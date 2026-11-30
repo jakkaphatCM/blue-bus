@@ -1,6 +1,7 @@
 {
   "name": "blue-bus",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@10.6.1",
   "scripts": {
     "preinstall": "npx only-allow pnpm",
