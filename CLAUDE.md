@@ -14,6 +14,10 @@ Both frontends are Next.js 16 App Router apps scaffolded from the same deeploy-l
 
 `feature-list/` is the source of truth for scope and acceptance criteria. Read `feature-list/README.md` (roles, permission matrix, working assumptions such as the 10-minute seat hold, THB, Asia/Bangkok) and the relevant `feature-list/features/NN-*.md` before implementing a feature. `feature-list/cross-cutting/technical-features.md` lists the hard correctness requirements (TECH-01..19): race-free atomic seat holds, hold expiry judged by deadline rather than by cleanup jobs, idempotent payment callbacks, SSE seat updates, signed QR tokens, and server-side role/ownership checks.
 
+### Feature progress
+
+Before working on feature NN, read its spec `feature-list/features/NN-*.md` and, if it exists, its progress file `feature-list/progress/NN-*.md` (status per app, decisions and their reasons, open items, gotchas). At the end of a session that changed a feature, create or update its progress file from `feature-list/progress/_template.md`, bump its date, and record only what the code and git log don't show. Never edit the spec to track progress. A decision that other features must follow (e.g. the seat-locking strategy) goes into this CLAUDE.md, not a single feature's progress file.
+
 ## Commands
 
 Root `Taskfile.yml` only pulls in the deeploy-lab agent-skills catalog tasks (`task skills:…`, `agents:…`, `rules:…`, `templates:…`).
