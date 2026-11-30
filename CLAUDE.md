@@ -1,0 +1,82 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Blue Bus is a single-operator bus ticket booking web app (search → hold seats → book → simulated payment → e-ticket → staff QR check-in). It is a monorepo with three apps:
+
+- `apps/blue-bus-api`: Go backend (cobra + fx + gin + gorm, Postgres)
+- `apps/blue-bus-client`: customer (User role) frontend, port 3000
+- `apps/blue-bus-backoffice`: Admin and Staff frontend, port 3001
+
+Both frontends are Next.js 16 App Router apps scaffolded from the same deeploy-lab template (TypeScript, Auth.js v5, TanStack Query, axios, Tailwind v4, react-hook-form + zod) and share one architecture (see Frontend architecture). They are independent apps: no shared package, no imports between them. Next.js was chosen for the backoffice too because the API's JWT plugin only accepts `Authorization: Bearer`, which matches the Auth.js flow; the Vite template's httpOnly-cookie flow would need a second auth transport in Go. Each app accepts only its own roles at sign-in; the API still enforces role and ownership on every endpoint. Role-based permissions (CASL in `src/lib/casl/`, per `frontend-module/references/authz-decision.md`) belong in the backoffice only; the client has a single role.
+
+`feature-list/` is the source of truth for scope and acceptance criteria. Read `feature-list/README.md` (roles, permission matrix, working assumptions such as the 10-minute seat hold, THB, Asia/Bangkok) and the relevant `feature-list/features/NN-*.md` before implementing a feature. `feature-list/cross-cutting/technical-features.md` lists the hard correctness requirements (TECH-01..19): race-free atomic seat holds, hold expiry judged by deadline rather than by cleanup jobs, idempotent payment callbacks, SSE seat updates, signed QR tokens, and server-side role/ownership checks.
+
+## Commands
+
+Root `Taskfile.yml` only pulls in the deeploy-lab agent-skills catalog tasks (`task skills:…`, `agents:…`, `rules:…`, `templates:…`).
+
+The root is a pnpm workspace (`pnpm-workspace.yaml` → `apps/*`; the Go API has no `package.json` so it is not a member) with one `pnpm-lock.yaml`. Run `pnpm install` at the root, never inside an app. Root scripts: `pnpm dev:client`, `pnpm dev:backoffice`, and `pnpm test | typecheck | lint | build` (recursive across both frontends).
+
+### API (`apps/blue-bus-api`, needs `.env` copied from `.env.example`)
+
+```bash
+task dev                          # docker compose Postgres (waits until healthy), then go run ./cmd/app serve
+task db:up / task db:down         # Postgres 17 only
+task build                        # -> bin/blue-bus-api
+task test                         # go test ./...
+go test ./internal/engine -run TestCORS   # single package / single test
+task migrate:new -- create_users  # golang-migrate pair in migrations/ (sequential numbering)
+task migrate:up / task migrate:down
+```
+
+Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
+
+### Frontends (`apps/blue-bus-client`, `apps/blue-bus-backoffice`; pnpm only, `preinstall` rejects npm and yarn)
+
+Same scripts in each app directory:
+
+```bash
+pnpm dev                          # client :3000, backoffice :3001
+pnpm test                         # vitest run (only src/**/*.test.ts)
+pnpm vitest run src/lib/format-currency.test.ts   # single file; add -t "name" for one test
+pnpm typecheck                    # tsc --noEmit
+pnpm lint                         # eslint (type-aware strict, jsx-a11y strict)
+pnpm format
+```
+
+`.env.local` per app: `AUTH_SECRET` and `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8080`). The API's `CORS_ALLOW_ORIGINS` must list both frontend origins (`http://localhost:3000,http://localhost:3001`).
+
+## Git conventions (enforced by hooks)
+
+Husky, commitlint and lint-staged live at the repo root (`.husky/`, `commitlint.config.js`, root `package.json`), so the hooks apply to **every** commit in the monorepo, including API-only changes. pre-commit runs root lint-staged, which picks up each frontend's own `lint-staged` config in its `package.json` (Go files are not linted by the hook). commit-msg runs commitlint with a custom pattern:
+
+```
+<type> : <module> :: <task>        e.g.  feat : booking :: add seat hold endpoint
+```
+
+Spaced single colon, then a double colon. Standard `type(scope): subject` is rejected. Lowercase subject, header ≤ 100 chars. Branches: `<type>/<module>-<short-task>` off `main`. See the `git-conventions` skill for MR description rules.
+
+## Backend architecture
+
+- **Wiring is centralized in `cmd/app/serve.go`.** Every constructor gets one `fx.Provide` line, and every route registrar gets one `fx.Invoke` line. Nothing self-registers. `httpserver.Start` must stay the last `fx.Invoke` so all routes exist before serving.
+- `infrastructure/`: `config` (env + optional `.env`; `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` required), `database` (opens `*repo.DB`, pings on fx start), `httpserver` (builds the engine with recovery, zap request logging, CORS with credentials, docs).
+- `internal/engine` and `internal/repo` are code vendored by the **banana CLI** (`banana.yaml` lists installed plugins: cors, docs, graceful, jwt, logger, pagination, postgres). We own the code and can edit it freely, but `banana update` may touch those files.
+  - `engine` wraps gin. Handlers take `*engine.Context`, not `*gin.Context`. Respond through the envelope helpers `c.OK(engine.Data{Kind/Item/Items/Pagination…})` and `c.Fail(status, engine.ErrXxx, msg)`, never raw `c.JSON`.
+  - OpenAPI is generated from code: chain `.Doc(engine.Summary(..), engine.Tags(..), engine.In[T](), engine.Out[T](status))` on a route. Only routes with `.Doc` appear in the spec. This replaces the swaggo annotations described in the `backend-module` skill.
+  - `repo` wraps gorm. `repo.New[T](db)` gives a generic context-aware CRUD `Repository[T]`. Transactions travel in the context: any repo call made with the ctx from `db.InTx(ctx, fn)` joins that transaction. Seat hold, booking, payment and cancellation atomicity (TECH-03..09) should be built on this.
+  - Don't set `TimeZone` in the DSN (the URL encoding breaks the pgx driver). Use `timestamptz` columns.
+- Feature layering (from the `backend-module` skill, which only `health` currently exercises): `routers/{feature}.router.go` → `internal/handler/{feature}.handler.go` → `internal/usecase` (interface + `.implem.go`) → `internal/repository` (interface + `.implem.go`) → `models/`. Request/response DTOs go in `internal/domain/{requestForm,responseForm}` and are imported only by routers and handlers. Health is a deliberate exception: it calls the DB directly with no usecase.
+- Schema is migration-driven (golang-migrate in `migrations/`, no `AutoMigrate`). GORM models mirror the migrations. Entities get an internal auto-increment PK plus a public ULID (see `backend-module/references/id-decision.md`).
+
+## Frontend architecture
+
+Applies identically to both `apps/blue-bus-client` and `apps/blue-bus-backoffice`.
+
+- Feature-folder layout per the `frontend-module` skill: `src/app/` is the routing layer (thin route files that compose features; **never** create `src/pages/`), `src/features/{x}/` holds `api/ components/ hooks/ types/ utils/ store/` behind an `index.ts` barrel, and ESLint blocks cross-feature imports and deep imports. Shared code goes in `components/` (cva), `lib/`, `types/`.
+- Named exports only. Default exports are allowed solely in Next framework files (`page.tsx`, `layout.tsx`, `next.config.ts`, etc.).
+- `src/service/api.ts` holds the axios singleton, the only path to the network. Feature data calls plus their TanStack Query hooks live in that feature's `api/`.
+- Auth flow: `src/auth.ts` (Auth.js, JWT strategy) stores the backend access token on the session. `AccessTokenSync` in `app/providers.tsx` copies it into an in-memory store (`service/token-store.ts`) during render. The axios request interceptor reads it on the client, or calls `auth()` on the server. On a 401 the client does one single-flight session refresh and retries once, then signs out to `/login`. Open seams still marked `SEAM:`: the credentials `authorize()` login call, token refresh in the `jwt` callback, and the login route.
+- The `frontend-testing` and `frontend-review` skills define test conventions and pre-merge review.
