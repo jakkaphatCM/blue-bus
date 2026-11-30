@@ -1,0 +1,76 @@
+# Managed by the banana CLI. `banana config set` edits settings;
+# `installed` is updated by `banana install` / `banana update`.
+installed:
+  engine/base:
+    path: internal/engine
+    ref: main
+    files:
+      - doc.go
+      - context.go
+      - engine.go
+      - router.go
+      - route.go
+      - docs.go
+      - response.go
+      - pagination.go
+      - engine_test.go
+      - docs_test.go
+      - docs_nested_test.go
+      - response_test.go
+  engine/plugin-cors:
+    path: internal/engine
+    ref: main
+    into: engine/base
+    files:
+      - cors.go
+      - cors_test.go
+  engine/plugin-docs:
+    path: internal/engine
+    ref: main
+    into: engine/base
+    files:
+      - docs_ui.go
+      - docs_ui_test.go
+  engine/plugin-graceful:
+    path: internal/engine
+    ref: main
+    into: engine/base
+    files:
+      - graceful.go
+      - graceful_test.go
+  engine/plugin-jwt:
+    path: internal/engine
+    ref: main
+    into: engine/base
+    files:
+      - jwt.go
+      - jwt_test.go
+  engine/plugin-logger:
+    path: internal/engine
+    ref: main
+    into: engine/base
+    files:
+      - logger.go
+      - logger_test.go
+  repo/base:
+    path: internal/repo
+    ref: main
+    files:
+      - doc.go
+      - db.go
+      - repository.go
+      - repo_test.go
+  repo/plugin-pagination:
+    path: internal/repo
+    ref: main
+    into: repo/base
+    files:
+      - pagination.go
+      - pagination_test.go
+  repo/plugin-postgres:
+    path: internal/repo
+    ref: main
+    into: repo/base
+    files:
+      - postgres.go
+      - postgres_test.go
