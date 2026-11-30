@@ -4,9 +4,9 @@ dotenv: ['.env']
 
 tasks:
   db:up:
-    desc: Start local Postgres and wait until it is ready
+    desc: Start local Postgres and Mailpit and wait until they are ready
     cmds:
-      - docker compose up -d --wait postgres
+      - docker compose up -d --wait postgres mailpit
 
   db:down:
     desc: Stop local Postgres (data is kept in the pgdata volume)
@@ -43,3 +43,21 @@ tasks:
     desc: Roll back the last migration
     cmds:
       - migrate -path migrations -database "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/$DB_NAME?sslmode=$DB_SSLMODE" down 1
+
+  db:test:create:
+    desc: Create the bluebus_test database used by integration tests
+    cmds:
+      - docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" bluebus_test || true'
+
+  migrate:test:
+    desc: Apply all pending migrations to bluebus_test
+    cmds:
+      - migrate -path migrations -database "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_test?sslmode=$DB_SSLMODE" up
+
+  test:integration:
+    desc: Run integration tests against bluebus_test
+    deps: [db:up]
+    cmds:
+      - task: db:test:create
+      - task: migrate:test
+      - TEST_DATABASE_URL=postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_test?sslmode=disable go test -tags integration -p 1 ./...

@@ -6,8 +6,10 @@ package config
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 )
@@ -27,6 +29,22 @@ type Config struct {
 	CORSAllowOrigins []string
 
 	DocsEnabled bool
+
+	JWTAccessSecret       string
+	AccessTokenTTL        time.Duration
+	RefreshTokenTTL       time.Duration
+	SessionMaxAge         time.Duration
+	PasswordResetTTL      time.Duration
+	PasswordResetCooldown time.Duration
+
+	ClientURL     string
+	BackofficeURL string
+
+	SMTPHost string
+	SMTPPort string
+	MailFrom string
+
+	GoogleClientID string
 }
 
 func (c *Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -50,6 +68,22 @@ func Load() (*Config, error) {
 		CORSAllowOrigins: envList("CORS_ALLOW_ORIGINS", []string{"http://localhost:3000", "http://localhost:3001"}),
 
 		DocsEnabled: envBool("DOCS_ENABLED", true),
+
+		JWTAccessSecret:       os.Getenv("JWT_ACCESS_SECRET"),
+		AccessTokenTTL:        envDuration("ACCESS_TOKEN_TTL", 24*time.Hour),
+		RefreshTokenTTL:       envDuration("REFRESH_TOKEN_TTL", 168*time.Hour),
+		SessionMaxAge:         envDuration("SESSION_MAX_AGE", 720*time.Hour),
+		PasswordResetTTL:      envDuration("PASSWORD_RESET_TTL", 30*time.Minute),
+		PasswordResetCooldown: envDuration("PASSWORD_RESET_COOLDOWN", time.Minute),
+
+		ClientURL:     env("CLIENT_URL", "http://localhost:3000"),
+		BackofficeURL: env("BACKOFFICE_URL", "http://localhost:3001"),
+
+		SMTPHost: env("SMTP_HOST", "localhost"),
+		SMTPPort: env("SMTP_PORT", "1025"),
+		MailFrom: env("MAIL_FROM", "Blue Bus <no-reply@bluebus.local>"),
+
+		GoogleClientID: os.Getenv("GOOGLE_CLIENT_ID"),
 	}
 
 	var missing []string
@@ -57,11 +91,15 @@ func Load() (*Config, error) {
 		"DB_USERNAME": cfg.DBUser,
 		"DB_PASSWORD": cfg.DBPassword,
 		"DB_NAME":     cfg.DBName,
+
+		"JWT_ACCESS_SECRET": cfg.JWTAccessSecret,
+		"GOOGLE_CLIENT_ID":  cfg.GoogleClientID,
 	} {
 		if v == "" {
 			missing = append(missing, name)
 		}
 	}
+	sort.Strings(missing)
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("config: missing required env: %s", strings.Join(missing, ", "))
 	}
@@ -78,6 +116,13 @@ func env(key, def string) string {
 func envInt(key string, def int) int {
 	if n, err := strconv.Atoi(os.Getenv(key)); err == nil {
 		return n
+	}
+	return def
+}
+
+func envDuration(key string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(os.Getenv(key)); err == nil {
+		return d
 	}
 	return def
 }
