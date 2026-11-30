@@ -1,0 +1,2 @@
+# lint-staged picks up each app's own config (apps/*/package.json).
+pnpm exec lint-staged

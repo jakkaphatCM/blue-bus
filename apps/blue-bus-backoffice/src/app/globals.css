@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* design tokens — colors/spacing come from tokens, no hardcoded hex in components */
+@theme {
+  --color-brand: oklch(0.55 0.2 260);
+  --color-brand-foreground: oklch(0.99 0 0);
+  --spacing-touch: 44px; /* WCAG 2.5.5 minimum touch target */
+}

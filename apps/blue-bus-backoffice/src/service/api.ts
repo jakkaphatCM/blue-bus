@@ -1,0 +1,101 @@
+import axios from "axios";
+import { getAccessToken, setAccessToken } from "./token-store";
+
+// Trailing slash trimmed so `${baseURL}/path` never produces a double slash.
+const baseURL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api").replace(/\/+$/, "");
+
+/**
+ * Shared singleton axios instance — the only place the app touches the
+ * transport layer (fetching-decision.md).
+ *
+ * Auth model (Next.js per fetching-decision.md): Auth.js owns the backend
+ * access token on the session; interceptors read it isomorphically and drive
+ * the 401 → refresh → retry-once flow on the client.
+ */
+export const api = axios.create({
+  baseURL,
+  timeout: 10_000,
+});
+
+// Track our one-time retry on the request config without leaking `any`.
+declare module "axios" {
+  interface InternalAxiosRequestConfig {
+    _retry?: boolean;
+  }
+}
+
+// Isomorphic session-token reader.
+// Server: lazy-imports auth() to keep it out of the client bundle.
+// Client: reads the in-memory store written by AccessTokenSync — no async
+//         getSession() network call per request.
+async function getSessionAccessToken(): Promise<string | undefined> {
+  if (typeof window === "undefined") {
+    const { auth } = await import("@/auth");
+    const session = await auth();
+    return session?.accessToken;
+  }
+  return getAccessToken();
+}
+
+api.interceptors.request.use(async (config) => {
+  const token = await getSessionAccessToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Single-flight refresh: concurrent 401s share one /api/auth/session
+// round-trip (which runs the Auth.js jwt callback — the refresh seam in
+// src/auth.ts). Resolves to the fresh token, or undefined if the session
+// is dead.
+let refreshPromise: Promise<string | undefined> | null = null;
+
+async function refreshSession(): Promise<string | undefined> {
+  refreshPromise ??= (async () => {
+    const { getSession } = await import("next-auth/react");
+    const session = await getSession();
+    const token = session?.accessToken;
+    setAccessToken(token);
+    return token;
+  })().finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
+
+async function endSession(): Promise<void> {
+  setAccessToken(undefined);
+  const { signOut } = await import("next-auth/react");
+  await signOut({ redirectTo: "/login" }); // SEAM: the app's login route
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: unknown) => {
+    // Server-side and non-401 errors just reject — on the server the Auth.js
+    // jwt callback owns refresh; only the client drives interactive recovery.
+    if (
+      !axios.isAxiosError(error) ||
+      error.response?.status !== 401 ||
+      typeof window === "undefined" ||
+      !error.config
+    ) {
+      throw error;
+    }
+    // 401 = bad access token (403 is authorization): refresh once, retry
+    // once; a second 401 means the session is dead.
+    const config = error.config;
+    if (config._retry) {
+      await endSession();
+      throw error;
+    }
+    const token = await refreshSession();
+    if (!token) {
+      await endSession();
+      throw error;
+    }
+    config._retry = true;
+    return api(config);
+  },
+);

@@ -1,0 +1,20 @@
+{
+  "name": "blue-bus",
+  "private": true,
+  "packageManager": "pnpm@10.6.1",
+  "scripts": {
+    "preinstall": "npx only-allow pnpm",
+    "prepare": "husky",
+    "dev:client": "pnpm --filter blue-bus-client dev",
+    "dev:backoffice": "pnpm --filter blue-bus-backoffice dev",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "build": "pnpm -r build"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.1.0"
+  }
+}

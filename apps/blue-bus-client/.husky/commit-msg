@@ -1,4 +1,0 @@
-# core.hooksPath is set from the monorepo root, so hooks start there.
-# Resolve the message file before cd-ing into this app.
-msg_file="$(pwd)/$1"
-cd apps/blue-bus-client && pnpm exec commitlint --edit "$msg_file"
