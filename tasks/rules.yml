@@ -1,0 +1,18 @@
+version: '3'
+
+# Self-contained tasks — see tasks/skills.yml for the tiged/--subgroup
+# pattern. Add one task per rule set under rules/ (excluding _template).
+
+vars:
+  REPO: git@gitlab.deeploytech.co:deeploy/deeploy-lab/agent-skills
+
+tasks:
+  deeploy-lab-glossary:
+    desc: Install deeploy-lab-glossary rules into .claude/rules/deeploy-lab-glossary
+    cmds:
+      - npx tiged --subgroup --sub-directory rules/deeploy-lab-glossary --mode=git "{{.REPO}}#main" .claude/rules/deeploy-lab-glossary
+
+  deeploy-lab-frontend:
+    desc: Install deeploy-lab-frontend rules into .claude/rules/deeploy-lab-frontend
+    cmds:
+      - npx tiged --subgroup --sub-directory rules/deeploy-lab-frontend --mode=git "{{.REPO}}#main" .claude/rules/deeploy-lab-frontend

@@ -1,0 +1,10 @@
+version: '3'
+
+# Self-contained tasks — see tasks/skills.yml for the tiged/--subgroup
+# pattern. Add one task per agent under agents/ (excluding _template) — no
+# installable agents yet.
+
+vars:
+  REPO: git@gitlab.deeploytech.co:deeploy/deeploy-lab/agent-skills
+
+tasks: {}

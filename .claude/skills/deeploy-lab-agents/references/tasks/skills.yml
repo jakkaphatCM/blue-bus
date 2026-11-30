@@ -1,0 +1,50 @@
+version: '3'
+
+# Self-contained tasks — run from the caller's own project root, no local
+# clone needed. Each task fetches its own subtree straight from the remote
+# via tiged and copies it into .claude/skills/<name>.
+#
+# This repo lives under a GitLab subgroup (deeploy/deeploy-lab/agent-skills),
+# so tiged needs --subgroup + --sub-directory: `src` must end at the project
+# name (no .git suffix, no extra path segments), and the in-repo path goes
+# in --sub-directory separately — appending it to `src` directly mis-parses
+# the subgroup segment as the repo name. See tasks/skills.yml history for
+# why (tiged/src/index.js parse()).
+#
+# Self-hosted GitLab also isn't covered by tiged's anonymous tarball mode,
+# so --mode=git is required — that clones the full repo under the hood on
+# every run (tiged limitation), then extracts just the requested subpath.
+
+vars:
+  REPO: git@gitlab.deeploytech.co:deeploy/deeploy-lab/agent-skills
+
+tasks:
+  backend-module:
+    desc: Install backend-module skill into .claude/skills/backend-module
+    cmds:
+      - npx tiged --subgroup --sub-directory skills/backend-module --mode=git "{{.REPO}}#main" .claude/skills/backend-module
+
+  deeploy-lab-agents:
+    desc: Install deeploy-lab-agents skill into .claude/skills/deeploy-lab-agents
+    cmds:
+      - npx tiged --subgroup --sub-directory skills/deeploy-lab-agents --mode=git "{{.REPO}}#main" .claude/skills/deeploy-lab-agents
+
+  frontend-module:
+    desc: Install frontend-module skill into .claude/skills/frontend-module
+    cmds:
+      - npx tiged --subgroup --sub-directory skills/frontend-module --mode=git "{{.REPO}}#main" .claude/skills/frontend-module
+
+  git-conventions:
+    desc: Install git-conventions skill into .claude/skills/git-conventions
+    cmds:
+      - npx tiged --subgroup --sub-directory skills/git-conventions --mode=git "{{.REPO}}#main" .claude/skills/git-conventions
+
+  frontend-testing:
+    desc: Install frontend-testing skill into .claude/skills/frontend-testing
+    cmds:
+      - npx tiged --subgroup --sub-directory skills/frontend-testing --mode=git "{{.REPO}}#main" .claude/skills/frontend-testing
+
+  frontend-review:
+    desc: Install frontend-review skill into .claude/skills/frontend-review
+    cmds:
+      - npx tiged --subgroup --sub-directory skills/frontend-review --mode=git "{{.REPO}}#main" .claude/skills/frontend-review

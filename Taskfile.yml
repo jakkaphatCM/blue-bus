@@ -1,0 +1,7 @@
+version: '3'
+
+includes:
+  skills: ./tasks/skills.yml
+  agents: ./tasks/agents.yml
+  rules: ./tasks/rules.yml
+  templates: ./tasks/templates.yml

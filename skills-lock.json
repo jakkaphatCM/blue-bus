@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "skills": {
+    "deeploy-lab-agents": {
+      "source": "git@gitlab.deeploytech.co:deeploy/deeploy-lab/agent-skills.git",
+      "sourceUrl": "git@gitlab.deeploytech.co:deeploy/deeploy-lab/agent-skills.git",
+      "commit": "1d71ec07e1f9d1cc8e2f0997a2521ca4e4d2d3f5",
+      "sourceType": "git",
+      "skillPath": "skills/deeploy-lab-agents/SKILL.md",
+      "computedHash": "a6a4c4539ffd626a4ebc7126e83f7bf98fcaad0634425a122e2d7b5368b2f1d7"
+    }
+  }
+}

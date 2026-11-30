@@ -1,0 +1,23 @@
+# Technical Features
+
+| ID | Technical feature | Acceptance criteria | Related |
+| --- | --- | --- | --- |
+| TECH-01 | **SSE seat updates** | Clients viewing a trip get an event for every held, released, booked, blocked and available change within 2 seconds. Events for one trip never reach viewers of another. Events contain seat number and state only. | SSE-01, SSE-04 |
+| TECH-02 | **SSE connection and reconnection** | Dropped connections retry automatically. After reconnect the client holds the same seat states as a fresh page load. A long-idle connection stays open. Stream failure never blocks booking. | SSE-02, SSE-05 |
+| TECH-03 | **Race condition prevention** | With 20 simultaneous hold requests for one seat, exactly one succeeds and 19 get a clear conflict. With overlapping multi-seat requests, no seat ever belongs to two holds. No sequence of actions produces two confirmed tickets for one seat on a trip. | HOLD-01, HOLD-02 |
+| TECH-04 | **Atomic reservation** | A multi-seat hold succeeds entirely or not at all. A round-trip hold covers both legs or neither. | HOLD-01, HOLD-07 |
+| TECH-05 | **Booking transactions** | Booking creation leaves either a complete booking with all passengers and legs or nothing. A failure midway leaves the hold intact and usable. | BKG-03, RT-04 |
+| TECH-06 | **Payment confirmation transaction** | Payment success, booking confirmation, seat booking and ticket issuance commit together. A failure in any step leaves the booking pending with no tickets and can be safely retried. | PAY-02, TKT-01 |
+| TECH-07 | **Cancellation transaction** | Booking status, seat release and ticket invalidation change together. Concurrent cancel and check-in on the same ticket result in exactly one of them succeeding. | CXL-01, CHK-01 |
+| TECH-08 | **Seat hold expiration** | Availability is judged by the hold deadline at the moment of each request, so an expired hold never blocks a new one. Cleanup running late, twice or not at all does not change correctness. Expiry releases are broadcast over SSE. | HOLD-04 |
+| TECH-09 | **Expiry versus payment race** | A success event and an expiry processed at the same moment end in one consistent outcome: Confirmed with booked seats, or Expired with a refund-required payment. Never both. | PAY-09, BKG-07 |
+| TECH-10 | **Payment idempotency** | Each payment attempt carries a unique key. Replaying a callback any number of times, including in parallel, yields one payment, one confirmation and one ticket set, and returns the same result. Double-clicking Pay starts one attempt. | PAY-08 |
+| TECH-11 | **Callback verification** | Callbacks without a valid signature are rejected. Callbacks for unknown, cancelled or expired bookings are acknowledged without confirming anything. | SEC-07, PAY-07 |
+| TECH-12 | **Object storage** | Bus images and ticket PDFs are stored outside the application server. The application keeps working for booking when storage is unavailable; only uploads and PDF downloads fail, with a clear message. | OBJ-01, TKT-05 |
+| TECH-13 | **Presigned upload** | Upload links are issued only to Admin, expire within minutes, and accept only the declared type and size. A file is linked to a bus only after its upload is confirmed. | OBJ-01, OBJ-03, OBJ-04 |
+| TECH-14 | **Presigned download** | Ticket PDF links are issued only to the booking owner or Admin and expire within minutes. | OBJ-02, TKT-04 |
+| TECH-15 | **QR security** | QR content is a signed token that cannot be forged or altered without detection. Validity is always decided by current server data, so a screenshot of a cancelled ticket fails. The token reveals nothing readable about the passenger. | TKT-03, QR-04 |
+| TECH-16 | **Duplicate check-in control** | Simultaneous check-in requests for one ticket produce one check-in record. | CHK-02 |
+| TECH-17 | **Authorization** | Every data-reading and data-changing action enforces role, ownership and staff scope on the server. A role-by-action test set covers each row of the permission table in README.md. | SEC-01 to SEC-03 |
+| TECH-18 | **Input and file validation** | Server rejects out-of-range, malformed and oversized input with field-level errors. Uploaded files are checked by actual content type, not just extension. | SEC-04, OBJ-03 |
+| TECH-19 | **Integration testing** | Automated tests cover at minimum: concurrent holds on one seat; hold expiry with delayed cleanup; round-trip hold rollback; payment success end to end; duplicate callback; late callback after expiry; cancellation releasing seats; duplicate check-in; wrong-trip scan; cross-user booking access; unassigned staff access. All pass before the demo. | All above |

@@ -1,0 +1,30 @@
+version: '3'
+
+# Project templates — unlike skills/agents/rules (which install into
+# .claude/), a template scaffolds a NEW PROJECT directory in the caller's
+# cwd. Same tiged/--subgroup fetch pattern as tasks/skills.yml.
+#
+# Usage: task templates:frontend-vite -- <dir>   (default: frontend-app)
+
+vars:
+  REPO: git@gitlab.deeploytech.co:deeploy/deeploy-lab/agent-skills
+
+tasks:
+  # GATE: ask which stack BEFORE scaffolding — Vite SPA (internal tool/dashboard)
+  # or Next.js (SEO / server rendering / public content). Never assume.
+
+  frontend-vite:
+    desc: Scaffold a new Vite SPA project from templates/frontend-vite (usage -- <dir>)
+    vars:
+      DIR: '{{default "frontend-app" .CLI_ARGS}}'
+    cmds:
+      - npx tiged --subgroup --sub-directory templates/frontend-vite --mode=git "{{.REPO}}#main" "{{.DIR}}"
+      - 'echo "Scaffolded {{.DIR}} (Vite) — next: cd {{.DIR}} && git init -b main && pnpm install && pnpm test, then read README.md"'
+
+  frontend-next:
+    desc: Scaffold a new Next.js project from templates/frontend-next (usage -- <dir>)
+    vars:
+      DIR: '{{default "frontend-app" .CLI_ARGS}}'
+    cmds:
+      - npx tiged --subgroup --sub-directory templates/frontend-next --mode=git "{{.REPO}}#main" "{{.DIR}}"
+      - 'echo "Scaffolded {{.DIR}} (Next.js) — next: cd {{.DIR}} && git init -b main && pnpm install && pnpm test, then read README.md"'
