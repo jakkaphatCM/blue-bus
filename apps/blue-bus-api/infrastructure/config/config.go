@@ -47,7 +47,7 @@ func Load() (*Config, error) {
 		DBSSLMode:  env("DB_SSLMODE", "disable"),
 		DBMaxConns: envInt("DB_MAX_CONNS", 20),
 
-		CORSAllowOrigins: envList("CORS_ALLOW_ORIGINS", []string{"http://localhost:5173"}),
+		CORSAllowOrigins: envList("CORS_ALLOW_ORIGINS", []string{"http://localhost:3000"}),
 
 		DocsEnabled: envBool("DOCS_ENABLED", true),
 	}

@@ -1,0 +1,37 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Secrets / local env (ต้องคง .env.example ไว้ เพราะ track อยู่แล้ว)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code: settings ส่วนตัวของแต่ละคน
+.claude/settings.local.json
+
+# Taskfile cache
+.task/
+
+# Go
+*.test
+*.out
+coverage.out
+
+# Frontend (เตรียมไว้สำหรับ apps/web ที่จะมาทีหลัง)
+node_modules/
+dist/
+build/
+.next/
+coverage/
+package-lock.json
+yarn.lock
+
+# Logs
+*.log

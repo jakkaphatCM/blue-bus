@@ -1,0 +1,2 @@
+# core.hooksPath is set from the monorepo root, so hooks start there.
+cd apps/blue-bus-client && pnpm exec lint-staged

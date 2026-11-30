@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+
+# build output (vite)
+dist/
+
+# secrets / local-only
+.env
+.env.*
+!.env.example
+
+# editor / OS cruft
+.DS_Store
+*.local
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# logs
+npm-debug.log*
+*.log
+
+# foreign lockfiles (pnpm only — see tooling-decision.md)
+package-lock.json
+yarn.lock
+
+# next build output
+.next/
+out/
+next-env.d.ts.bak
+
+# typescript incremental cache
+*.tsbuildinfo
