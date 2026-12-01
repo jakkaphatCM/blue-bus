@@ -30,28 +30,9 @@ func newServeCmd() *cobra.Command {
 				fx.WithLogger(func(log *zap.Logger) fxevent.Logger {
 					return &fxevent.ZapLogger{Logger: log.Named("fx")}
 				}),
+				coreProviders(),
 				fx.Provide(
-					// infrastructure
-					config.Load,
-					newLogger,
-					database.New,
 					httpserver.NewEngine,
-					clock.Real,
-					newAccessJWT,
-					newTxRunner,
-					newTokenIssuer,
-
-					// third-party
-					mailer.NewSMTPMailer,
-					google.NewIDTokenVerifier,
-
-					// repositories
-					repository.NewUserRepository,
-					repository.NewSessionRepository,
-					repository.NewPasswordResetRepository,
-
-					// usecases
-					usecase.NewAuthUsecase,
 
 					// middlewares
 					middlewares.NewAuthenticator,
@@ -73,6 +54,33 @@ func newServeCmd() *cobra.Command {
 			return app.Err()
 		},
 	}
+}
+
+// coreProviders is everything the usecases need (no HTTP layer), shared by
+// serve and the CLI commands.
+func coreProviders() fx.Option {
+	return fx.Provide(
+		// infrastructure
+		config.Load,
+		newLogger,
+		database.New,
+		clock.Real,
+		newAccessJWT,
+		newTxRunner,
+		newTokenIssuer,
+
+		// third-party
+		mailer.NewSMTPMailer,
+		google.NewIDTokenVerifier,
+
+		// repositories
+		repository.NewUserRepository,
+		repository.NewSessionRepository,
+		repository.NewPasswordResetRepository,
+
+		// usecases
+		usecase.NewAuthUsecase,
+	)
 }
 
 func newLogger(cfg *config.Config, lc fx.Lifecycle) (*zap.Logger, error) {
