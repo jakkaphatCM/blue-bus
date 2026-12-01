@@ -8,7 +8,7 @@ Last updated: 2026-12-01
 | App | State | Notes |
 | --- | --- | --- |
 | API | done | AUTH-01..07 endpoints under `/api/v1/auth`, session middleware, role guard, `create-user` command. |
-| Client | done | Login, register, forgot/reset, `/account`, header user menu, Google via Auth.js, `proxy.ts` guard; unit tests plus Playwright E2E (`pnpm e2e`). |
+| Client | done (manual Google check pending — run by user) | Login, register, forgot/reset, `/account`, header user menu, Google via Auth.js, `proxy.ts` guard; unit tests plus Playwright E2E (`pnpm e2e`). |
 | Backoffice | not started | Phase C, branch `feat/auth-backoffice`. |
 
 ## Decisions
@@ -53,6 +53,10 @@ Made during implementation:
 - Client: `src/features/auth/server.ts` is a second, server-safe barrel (no `"use client"` components) for `src/auth.ts`, `src/next-auth.d.ts` and `src/proxy.ts`. ESLint allows exactly `@/features/*/server` besides the main barrel — keeps the Auth.js route and proxy graph free of client code.
 - Client: `proxy.ts` runs `auth()` on every page route on purpose. A refresh inside a server component cannot write the rotated cookie; in the proxy it can. The refresh single-flight (10 s reuse, one process only) lets the same-request render reuse the result.
 - Client: a session with `error: "RefreshFailed"` counts as signed out everywhere (`isSignedIn`).
+- Client: only a refused refresh ends the session — a 4xx response (401 `REFRESH_TOKEN_INVALID`, 403) sets `RefreshFailed`; a 5xx, 408, 429 or network error keeps the token so the next request retries (`nextToken`/`shouldEndSession` in the auth server barrel). Matches the API's "500 not 401 on a blip" rule.
+- Client: a password reset while signed in signs the visitor out to `/login?reset=1`. The reset revokes every API session, but the cookie still looks signed in, so a plain redirect got bounced by the proxy to `/` with a dead session and no notice.
+- Client: `safeCallbackUrl` returns the normalized path and rejects any that normalizes to `//…` (dot segments such as `/.//evil.com`, `/%2e//evil.com`).
+- Client: form-error alerts carry `data-error-code`; E2E asserts the code, not just a visible error.
 - Client E2E runs its own stack: API on `:8081` against `bluebus_e2e`, `next dev` on `:3100`, fixed test-only secrets (`e2e/env.ts`). It never touches the dev DB or the dev servers. Specs that change a password use their own account, so specs run in parallel.
 
 ## Open items / next steps
@@ -64,6 +68,9 @@ Made during implementation:
 - [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser`.
 - [ ] L10N: language switcher and persistence.
 - [ ] Phase C (backoffice), including its own E2E (same pattern as the client's).
+- [ ] Client never validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401.
+- [ ] Client axios 401 path after a transient refresh failure: the jwt callback keeps the expired access token, the interceptor's retry gets 401 again and signs out. Only server-side (proxy/render) refreshes are spared today.
+- [ ] Manual Google sign-in check on the client (D17), run by the user.
 
 ## Gotchas
 
