@@ -542,18 +542,22 @@ type sentMail struct {
 }
 
 // fakeMailer records every password reset mail. When err is set it records
-// nothing and returns err. Like the SMTP mailer it rejects CR/LF in the
-// recipient and name. onSend, when set, runs before each send.
+// nothing and returns err. Like the SMTP mailer it fails on a done context
+// and rejects CR/LF in the recipient and name. onSend, when set, runs before
+// each send with the ctx the mailer was given.
 type fakeMailer struct {
 	mu     sync.Mutex
 	sent   []sentMail
 	err    error
-	onSend func()
+	onSend func(ctx context.Context)
 }
 
-func (m *fakeMailer) SendPasswordReset(_ context.Context, to, name, link string) error {
+func (m *fakeMailer) SendPasswordReset(ctx context.Context, to, name, link string) error {
 	if m.onSend != nil {
-		m.onSend()
+		m.onSend(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -644,8 +648,13 @@ type authEnv struct {
 	google   *fakeGoogle
 	tokens   *fakeTokens
 	logs     *observer.ObservedLogs
+	async    sync.WaitGroup // background work started by the usecase
 	uc       AuthUsecase
 }
+
+// waitAsync blocks until every background task the usecase started (the
+// reset mail) has finished.
+func (e *authEnv) waitAsync() { e.async.Wait() }
 
 func testConfig() *config.Config {
 	return &config.Config{
@@ -684,6 +693,13 @@ func newAuthEnv(t *testing.T) *authEnv {
 		Config:   e.cfg,
 		Log:      zap.New(core),
 	})
+	e.uc.(*authUsecase).goAsync = func(fn func()) {
+		e.async.Add(1)
+		go func() {
+			defer e.async.Done()
+			fn()
+		}()
+	}
 	return e
 }
 

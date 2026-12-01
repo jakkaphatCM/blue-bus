@@ -21,6 +21,7 @@ func requestReset(t *testing.T, e *authEnv, email string) {
 	if err := e.uc.RequestPasswordReset(context.Background(), email); err != nil {
 		t.Fatalf("RequestPasswordReset(%q) = %v, want nil", email, err)
 	}
+	e.waitAsync()
 }
 
 func resetPassword(e *authEnv, token, plain string) error {
@@ -192,7 +193,7 @@ func TestRequestReset_MailIsSentAfterCommit(t *testing.T) {
 	e := newAuthEnv(t)
 	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
 	sends := 0
-	e.mailer.onSend = func() {
+	e.mailer.onSend = func(context.Context) {
 		sends++
 		if e.tx.inTx() {
 			t.Error("mail sent while the transaction was open")
@@ -231,6 +232,7 @@ func TestRequestReset_CancelledContextReturnsError(t *testing.T) {
 	cancel()
 
 	err := e.uc.RequestPasswordReset(ctx, "c@example.com")
+	e.waitAsync()
 	requireErrIs(t, err, context.Canceled)
 	if n := len(e.mailer.mails()); n != 0 {
 		t.Errorf("mails = %d, want 0", n)
@@ -440,5 +442,130 @@ func TestResetPassword_TokenConsumedWhileWaitingForLockIsInvalid(t *testing.T) {
 	requireErrIs(t, resetPassword(e, token, newPassword), apperror.ErrResetTokenInvalid)
 	if got := e.users.get(u.ID).PasswordHash; got == nil || *got != before {
 		t.Error("password changed by a reset whose token was already used")
+	}
+}
+
+// --- Asynchronous reset mail (AUTH-05 timing) -------------------------------
+
+// The mail is sent in the background so an existing account does not answer
+// slower than an unknown email, and a hanging SMTP server cannot hold the
+// request.
+func TestRequestReset_ReturnsBeforeMailIsSent(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	release := make(chan struct{})
+	e.mailer.onSend = func(context.Context) { <-release }
+
+	returned := make(chan error, 1)
+	go func() { returned <- e.uc.RequestPasswordReset(context.Background(), "c@example.com") }()
+	select {
+	case err := <-returned:
+		if err != nil {
+			t.Fatalf("RequestPasswordReset = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		close(release)
+		t.Fatal("RequestPasswordReset waited for the mail to be sent")
+	}
+	if n := len(e.mailer.mails()); n != 0 {
+		t.Fatalf("mails before release = %d, want 0", n)
+	}
+
+	close(release)
+	e.waitAsync()
+	if n := len(e.mailer.mails()); n != 1 {
+		t.Fatalf("mails = %d, want 1", n)
+	}
+}
+
+// A client that disconnects after the commit must still get its mail: the
+// token exists and the cooldown would block a retry for a minute.
+func TestRequestReset_MailIgnoresRequestCancellation(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e.mailer.onSend = func(context.Context) { cancel() } // the request ends before the send
+
+	if err := e.uc.RequestPasswordReset(ctx, "c@example.com"); err != nil {
+		t.Fatalf("RequestPasswordReset = %v", err)
+	}
+	e.waitAsync()
+
+	if n := len(e.mailer.mails()); n != 1 {
+		t.Fatalf("mails = %d, want 1 after the request context was cancelled", n)
+	}
+}
+
+func TestRequestReset_MailHasTimeout(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	var deadline time.Time
+	var hasDeadline bool
+	e.mailer.onSend = func(ctx context.Context) { deadline, hasDeadline = ctx.Deadline() }
+
+	before := time.Now()
+	requestReset(t, e, "c@example.com")
+
+	if !hasDeadline {
+		t.Fatal("mail context has no deadline")
+	}
+	if deadline.Before(before) || deadline.After(time.Now().Add(resetMailTimeout)) {
+		t.Errorf("deadline %v not within %v of the send", deadline, resetMailTimeout)
+	}
+}
+
+// --- Clock read after waiting for the user lock -----------------------------
+
+func TestRequestReset_UsesTimeAfterLockWait(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	waited := testNow.Add(5 * time.Second)
+	e.users.onLockForUpdate = func(*models.User) { e.now = waited }
+
+	requestReset(t, e, "c@example.com")
+
+	tokens := e.resets.all()
+	if len(tokens) != 1 {
+		t.Fatalf("tokens = %d, want 1", len(tokens))
+	}
+	if !tokens[0].CreatedAt.Equal(waited) || !tokens[0].ExpiresAt.Equal(waited.Add(30*time.Minute)) {
+		t.Errorf("created %v expires %v, want times after the lock wait (%v)", tokens[0].CreatedAt, tokens[0].ExpiresAt, waited)
+	}
+}
+
+func TestResetPassword_UsesTimeAfterLockWait(t *testing.T) {
+	e := newAuthEnv(t)
+	old := signedInCustomer(t, e, "c@example.com")
+	requestReset(t, e, "c@example.com")
+	token := lastToken(t, e, 1)
+	waited := testNow.Add(10 * time.Minute)
+	e.users.onLockForUpdate = func(*models.User) { e.now = waited }
+
+	if err := resetPassword(e, token, newPassword); err != nil {
+		t.Fatalf("ResetPassword: %v", err)
+	}
+
+	if used := e.resets.all()[0].UsedAt; used == nil || !used.Equal(waited) {
+		t.Errorf("used_at = %v, want %v", used, waited)
+	}
+	for _, s := range e.sessions.forUser(old.User.ID) {
+		if s.RevokedAt == nil || !s.RevokedAt.Equal(waited) {
+			t.Errorf("session %s revoked_at = %v, want %v", s.PublicID, s.RevokedAt, waited)
+		}
+	}
+}
+
+func TestResetPassword_TokenExpiredWhileWaitingForLockIsInvalid(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	requestReset(t, e, "c@example.com")
+	token := lastToken(t, e, 1)
+	before := *e.users.get(u.ID).PasswordHash
+	e.users.onLockForUpdate = func(*models.User) { e.now = testNow.Add(30*time.Minute + time.Second) }
+
+	requireErrIs(t, resetPassword(e, token, newPassword), apperror.ErrResetTokenInvalid)
+	if got := e.users.get(u.ID).PasswordHash; got == nil || *got != before {
+		t.Error("password changed with a token that expired during the lock wait")
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+	"time"
 
 	"go.uber.org/fx"
 	"go.uber.org/zap"
@@ -49,7 +50,14 @@ type authUsecase struct {
 	now      clock.Clock
 	cfg      *config.Config
 	log      *zap.Logger
+	// goAsync runs fn in the background. Tests replace it to wait for the
+	// work to finish.
+	goAsync func(fn func())
 }
+
+// resetMailTimeout bounds one reset mail send, which runs after the request
+// has returned.
+const resetMailTimeout = 15 * time.Second
 
 // NewAuthUsecase builds the AuthUsecase.
 func NewAuthUsecase(p AuthDeps) AuthUsecase {
@@ -64,6 +72,7 @@ func NewAuthUsecase(p AuthDeps) AuthUsecase {
 		now:      p.Clock,
 		cfg:      p.Config,
 		log:      p.Log,
+		goAsync:  func(fn func()) { go fn() },
 	}
 }
 
@@ -496,11 +505,11 @@ func (uc *authUsecase) RequestPasswordReset(ctx context.Context, email string) e
 	}
 	sent := false
 	err = uc.tx.InTx(ctx, func(ctx context.Context) error {
-		now := uc.now()
 		locked, err := uc.users.FindByIDForUpdate(ctx, user.ID)
 		if err != nil {
 			return err
 		}
+		now := uc.now() // after the lock wait, so the cooldown sees the latest token
 		if locked.Status == enums.UserStatusInactive {
 			return nil
 		}
@@ -533,12 +542,32 @@ func (uc *authUsecase) RequestPasswordReset(ctx context.Context, email string) e
 		return nil
 	}
 
-	link := uc.resetLink(user.Role, plain)
-	if err := uc.mailer.SendPasswordReset(ctx, user.Email, mailHeaderName(user.Name), link); err != nil {
-		// Never log the link or the token: either one resets the password.
-		uc.log.Error("password reset mail not sent", zap.String("user", user.PublicID), zap.Error(err))
-	}
+	uc.sendResetMailAsync(ctx, user, uc.resetLink(user.Role, plain))
 	return nil
+}
+
+// sendResetMailAsync sends the reset mail in the background, so an existing
+// account answers as fast as an unknown email (AUTH-05) and a slow SMTP
+// server cannot hold the request. The send outlives the request context (a
+// client that disconnects after the commit still gets the mail the cooldown
+// would otherwise block for a minute) but is bounded by resetMailTimeout.
+// Failures are logged with the user's public ID only: never the link or the
+// token, since either one resets the password.
+func (uc *authUsecase) sendResetMailAsync(ctx context.Context, user *models.User, link string) {
+	mailCtx := context.WithoutCancel(ctx)
+	to, name, userID := user.Email, mailHeaderName(user.Name), user.PublicID
+	uc.goAsync(func() {
+		defer func() {
+			if r := recover(); r != nil {
+				uc.log.Error("password reset mail panicked", zap.String("user", userID), zap.Any("panic", r))
+			}
+		}()
+		ctx, cancel := context.WithTimeout(mailCtx, resetMailTimeout)
+		defer cancel()
+		if err := uc.mailer.SendPasswordReset(ctx, to, name, link); err != nil {
+			uc.log.Error("password reset mail not sent", zap.String("user", userID), zap.Error(err))
+		}
+	})
 }
 
 // resetRequestFailed logs a failure inside RequestPasswordReset and hides it
@@ -593,8 +622,7 @@ func (uc *authUsecase) ResetPassword(ctx context.Context, token, newPassword str
 	tokenHash := securetoken.Hash(token)
 
 	return uc.tx.InTx(ctx, func(ctx context.Context) error {
-		now := uc.now()
-		found, err := uc.resets.FindUsable(ctx, tokenHash, now)
+		found, err := uc.resets.FindUsable(ctx, tokenHash, uc.now())
 		if errors.Is(err, repository.ErrNotFound) {
 			return apperror.ErrResetTokenInvalid
 		}
@@ -608,6 +636,7 @@ func (uc *authUsecase) ResetPassword(ctx context.Context, token, newPassword str
 		if err != nil {
 			return apperror.Internal(err)
 		}
+		now := uc.now() // after the lock wait: a token that expired meanwhile fails
 		if _, err := uc.resets.Consume(ctx, tokenHash, now); errors.Is(err, repository.ErrNotFound) {
 			return apperror.ErrResetTokenInvalid
 		} else if err != nil {
