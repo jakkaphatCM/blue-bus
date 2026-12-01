@@ -1,0 +1,95 @@
+{
+  "common": {
+    "appName": "Blue Bus",
+    "or": "or"
+  },
+  "home": {
+    "tagline": "Book bus tickets online"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "See your bookings and tickets from anywhere",
+      "email": "Email",
+      "password": "Password",
+      "forgotPassword": "Forgot password?",
+      "submit": "Sign in",
+      "noAccount": "Don't have an account?",
+      "registerLink": "Sign up"
+    },
+    "register": {
+      "title": "Create an account",
+      "subtitle": "Sign up once and book faster next time",
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "passwordHint": "At least 8 characters. Thai characters work too.",
+      "submit": "Sign up",
+      "emailTakenActions": "<login>Sign in</login> or <reset>reset your password</reset>",
+      "haveAccount": "Already have an account?",
+      "loginLink": "Sign in"
+    },
+    "forgot": {
+      "backToLogin": "Back to sign in",
+      "title": "Forgot password",
+      "subtitle": "Enter the email you signed up with and we'll send you a link to set a new password.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "sentTitle": "Check your email",
+      "sent": "If {email} has an account with us, a reset link will arrive within a few minutes.",
+      "sentNote": "The link works once and expires in 30 minutes."
+    },
+    "reset": {
+      "title": "Set a new password",
+      "forEmail": "For {email}",
+      "password": "New password",
+      "passwordHint": "At least 8 characters",
+      "signOutNotice": "Once you save, every device signed in to your account will be signed out. Sign in again with this password.",
+      "submit": "Save password",
+      "success": "Password updated. You can now sign in with your new password.",
+      "invalidTitle": "This link no longer works",
+      "invalidBody": "It may have expired (links last 30 minutes) or already been used. Request a new one.",
+      "requestNewLink": "Request a new link"
+    },
+    "google": {
+      "signIn": "Sign in with Google",
+      "signUp": "Sign up with Google",
+      "denied": "Google sign-in was cancelled. Try again, or use your email instead."
+    },
+    "logout": "Sign out",
+    "userMenu": {
+      "label": "Account menu",
+      "account": "My account",
+      "login": "Sign in",
+      "register": "Sign up"
+    },
+    "account": {
+      "title": "My account",
+      "name": "Name",
+      "email": "Email",
+      "comingSoon": "For now this page shows your account details only. Profile settings and booking history are coming later."
+    }
+  },
+  "errors": {
+    "VALIDATION_FAILED": "Some fields need fixing. Check them and try again.",
+    "EMAIL_TAKEN": "An account with this email already exists.",
+    "INVALID_CREDENTIALS": "Incorrect email or password.",
+    "ACCOUNT_DISABLED": "This account has been disabled. Contact us if you need help.",
+    "GOOGLE_TOKEN_INVALID": "Couldn't sign in with Google. Please try again.",
+    "GOOGLE_NOT_ALLOWED_FOR_ROLE": "Staff accounts must sign in with email and password.",
+    "GOOGLE_ACCOUNT_CONFLICT": "This email is already linked to a different Google account. Try signing in with your email and password instead.",
+    "REFRESH_TOKEN_INVALID": "Your session has expired. Please sign in again.",
+    "RESET_TOKEN_INVALID": "This link no longer works. It may have expired or already been used. Request a new one.",
+    "UNAUTHORIZED": "Please sign in to continue.",
+    "FORBIDDEN": "You don't have permission to do that.",
+    "BAD_REQUEST": "We couldn't process that request. Please try again.",
+    "INTERNAL_SERVER_ERROR": "Something went wrong on our side. Please try again in a moment."
+  },
+  "fieldErrors": {
+    "REQUIRED": "Required",
+    "INVALID_EMAIL": "Enter a valid email address",
+    "TOO_SHORT": "At least {min} characters",
+    "TOO_LONG": "No more than {max} characters",
+    "INVALID_VALUE": "Invalid value"
+  }
+}

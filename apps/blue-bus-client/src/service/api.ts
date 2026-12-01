@@ -17,6 +17,10 @@ export const api = axios.create({
   timeout: 10_000,
 });
 
+// Re-exported so code outside the service layer can inspect errors thrown by
+// `api` without importing axios (eslint import seam).
+export { isAxiosError } from "axios";
+
 // Track our one-time retry on the request config without leaking `any`.
 declare module "axios" {
   interface InternalAxiosRequestConfig {

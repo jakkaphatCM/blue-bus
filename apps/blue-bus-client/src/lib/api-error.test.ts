@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { parseApiError } from "@/lib/api-error";
+
+// Shaped like an AxiosError: axios' own guard checks `isAxiosError === true`.
+function axiosError(response?: { status: number; data: unknown }) {
+  return { isAxiosError: true, name: "AxiosError", message: "Request failed", response };
+}
+
+const FALLBACK = { status: 0, code: "INTERNAL_SERVER_ERROR", fields: [] };
+
+describe("parseApiError", () => {
+  it("parses code and fields from the API envelope", () => {
+    const error = axiosError({
+      status: 422,
+      data: {
+        apiVersion: "1.0.0",
+        error: {
+          code: "VALIDATION_FAILED",
+          message: "validation failed",
+          fields: [
+            { field: "password", code: "TOO_SHORT", params: { min: 8 } },
+            { field: "email", code: "INVALID_EMAIL" },
+          ],
+        },
+      },
+    });
+
+    expect(parseApiError(error)).toEqual({
+      status: 422,
+      code: "VALIDATION_FAILED",
+      fields: [
+        { field: "password", code: "TOO_SHORT", params: { min: 8 } },
+        { field: "email", code: "INVALID_EMAIL" },
+      ],
+    });
+  });
+
+  it("returns an empty field list when the envelope has no fields", () => {
+    const error = axiosError({
+      status: 401,
+      data: { apiVersion: "1.0.0", error: { code: "INVALID_CREDENTIALS" } },
+    });
+
+    expect(parseApiError(error)).toEqual({ status: 401, code: "INVALID_CREDENTIALS", fields: [] });
+  });
+
+  it("drops malformed field entries", () => {
+    const error = axiosError({
+      status: 422,
+      data: {
+        error: {
+          code: "VALIDATION_FAILED",
+          fields: [{ field: "name" }, "oops", { field: "name", code: "REQUIRED", params: "x" }],
+        },
+      },
+    });
+
+    expect(parseApiError(error).fields).toEqual([{ field: "name", code: "REQUIRED" }]);
+  });
+
+  it("falls back to INTERNAL_SERVER_ERROR for a network error", () => {
+    expect(parseApiError(axiosError())).toEqual(FALLBACK);
+  });
+
+  it("falls back to INTERNAL_SERVER_ERROR when the response has no error envelope", () => {
+    expect(parseApiError(axiosError({ status: 502, data: "<html>Bad Gateway</html>" }))).toEqual(
+      FALLBACK,
+    );
+  });
+
+  it("falls back to INTERNAL_SERVER_ERROR for a non-axios error", () => {
+    expect(parseApiError(new Error("boom"))).toEqual(FALLBACK);
+    expect(parseApiError(undefined)).toEqual(FALLBACK);
+  });
+});

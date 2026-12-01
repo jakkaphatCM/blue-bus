@@ -76,6 +76,8 @@ export default tseslint.config(
       "src/app/**/error.tsx",
       "src/app/**/not-found.tsx",
       "src/app/**/route.ts",
+      // next-intl loads its request config through the plugin's default export.
+      "src/i18n/request.ts",
     ],
     rules: { "no-restricted-syntax": "off" },
   },
