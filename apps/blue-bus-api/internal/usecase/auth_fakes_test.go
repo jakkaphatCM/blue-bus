@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
@@ -49,15 +50,29 @@ var testNow = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 // stay in the fakes, so no test may assert "nothing persisted after a
 // mid-transaction failure" through it (that belongs in an integration test).
 type fakeTx struct {
-	mu    sync.Mutex
-	calls int
+	mu     sync.Mutex
+	calls  int
+	active int // transactions currently running fn
 }
 
 func (f *fakeTx) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	f.mu.Lock()
 	f.calls++
+	f.active++
 	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		f.active--
+		f.mu.Unlock()
+	}()
 	return fn(ctx)
+}
+
+// inTx reports whether a transaction is running.
+func (f *fakeTx) inTx() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.active > 0
 }
 
 // ---------------------------------------------------------------------------
@@ -476,6 +491,21 @@ func (r *fakeResetRepo) InvalidateUnused(_ context.Context, userID uint, now tim
 	return nil
 }
 
+func (r *fakeResetRepo) FindUsable(_ context.Context, hash []byte, now time.Time) (*models.PasswordResetToken, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.err != nil {
+		return nil, r.err
+	}
+	for _, t := range r.tokens {
+		if bytes.Equal(t.TokenHash, hash) && fakeTokenUsable(t, now) {
+			c := *t
+			return &c, nil
+		}
+	}
+	return nil, repository.ErrNotFound
+}
+
 func (r *fakeResetRepo) Consume(_ context.Context, hash []byte, now time.Time) (*models.PasswordResetToken, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -512,18 +542,26 @@ type sentMail struct {
 }
 
 // fakeMailer records every password reset mail. When err is set it records
-// nothing and returns err.
+// nothing and returns err. Like the SMTP mailer it rejects CR/LF in the
+// recipient and name. onSend, when set, runs before each send.
 type fakeMailer struct {
-	mu   sync.Mutex
-	sent []sentMail
-	err  error
+	mu     sync.Mutex
+	sent   []sentMail
+	err    error
+	onSend func()
 }
 
 func (m *fakeMailer) SendPasswordReset(_ context.Context, to, name, link string) error {
+	if m.onSend != nil {
+		m.onSend()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
+	}
+	if strings.ContainsAny(to+name, "\r\n") {
+		return errors.New("fake mailer: CR/LF not allowed in header fields")
 	}
 	m.sent = append(m.sent, sentMail{To: to, Name: name, Link: link})
 	return nil
@@ -605,6 +643,7 @@ type authEnv struct {
 	mailer   *fakeMailer
 	google   *fakeGoogle
 	tokens   *fakeTokens
+	logs     *observer.ObservedLogs
 	uc       AuthUsecase
 }
 
@@ -631,6 +670,8 @@ func newAuthEnv(t *testing.T) *authEnv {
 	e.mailer = &fakeMailer{}
 	e.google = newFakeGoogle()
 	e.tokens = &fakeTokens{clock: clk, ttl: e.cfg.AccessTokenTTL}
+	core, logs := observer.New(zap.DebugLevel)
+	e.logs = logs
 	e.uc = NewAuthUsecase(AuthDeps{
 		Tx:       e.tx,
 		Users:    e.users,
@@ -641,7 +682,7 @@ func newAuthEnv(t *testing.T) *authEnv {
 		Tokens:   e.tokens,
 		Clock:    clk,
 		Config:   e.cfg,
-		Log:      zap.NewNop(),
+		Log:      zap.New(core),
 	})
 	return e
 }

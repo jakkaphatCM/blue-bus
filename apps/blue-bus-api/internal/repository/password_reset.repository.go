@@ -16,6 +16,10 @@ type PasswordResetRepository interface {
 	LatestUnusedCreatedAt(ctx context.Context, userID uint, now time.Time) (*time.Time, error)
 	// InvalidateUnused marks every unused token of the user as used.
 	InvalidateUnused(ctx context.Context, userID uint, now time.Time) error
+	// FindUsable returns the usable token with this hash without changing it,
+	// or ErrNotFound. ResetPassword uses it to learn which user to lock
+	// before it consumes the token.
+	FindUsable(ctx context.Context, hash []byte, now time.Time) (*models.PasswordResetToken, error)
 	// Consume atomically marks a usable token as used and returns it. Only one
 	// caller can consume a token; the rest get ErrNotFound.
 	Consume(ctx context.Context, hash []byte, now time.Time) (*models.PasswordResetToken, error)

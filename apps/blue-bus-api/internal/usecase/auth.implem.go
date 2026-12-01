@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
 
 	"go.uber.org/fx"
@@ -20,9 +21,6 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/google"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
-
-// errNotImplemented marks flows that later tasks fill in.
-var errNotImplemented = errors.New("not implemented")
 
 // AuthDeps are the auth usecase's dependencies, injected by fx.
 type AuthDeps struct {
@@ -470,12 +468,160 @@ func (uc *authUsecase) Authenticate(ctx context.Context, sessionPublicID string)
 	}, nil
 }
 
-// RequestPasswordReset is implemented in Task 9.
+// RequestPasswordReset mails a reset link to an active account. It returns
+// nil whether or not the email exists, and on every failure except context
+// cancellation, so the response never reveals an account (AUTH-05). A new
+// token is not created while an unused one is younger than the cooldown
+// (D16); otherwise older tokens are invalidated and a new one is stored in
+// one transaction that holds the user's row lock, so concurrent requests
+// cannot both pass the cooldown. The mail goes out after the commit.
 func (uc *authUsecase) RequestPasswordReset(ctx context.Context, email string) error {
-	return errNotImplemented
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	user, err := uc.users.FindByEmail(ctx, normalizeEmail(email))
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return uc.resetRequestFailed(ctx, "", err)
+	}
+	if user.Status == enums.UserStatusInactive {
+		return nil
+	}
+
+	plain, hash, err := securetoken.New()
+	if err != nil {
+		return uc.resetRequestFailed(ctx, user.PublicID, err)
+	}
+	sent := false
+	err = uc.tx.InTx(ctx, func(ctx context.Context) error {
+		now := uc.now()
+		locked, err := uc.users.FindByIDForUpdate(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		if locked.Status == enums.UserStatusInactive {
+			return nil
+		}
+		latest, err := uc.resets.LatestUnusedCreatedAt(ctx, locked.ID, now)
+		if err != nil {
+			return err
+		}
+		if latest != nil && now.Sub(*latest) < uc.cfg.PasswordResetCooldown {
+			return nil
+		}
+		if err := uc.resets.InvalidateUnused(ctx, locked.ID, now); err != nil {
+			return err
+		}
+		if err := uc.resets.Create(ctx, &models.PasswordResetToken{
+			PublicID:  id.New(),
+			UserID:    locked.ID,
+			TokenHash: hash,
+			ExpiresAt: now.Add(uc.cfg.PasswordResetTTL),
+			CreatedAt: now,
+		}); err != nil {
+			return err
+		}
+		user, sent = locked, true
+		return nil
+	})
+	if err != nil {
+		return uc.resetRequestFailed(ctx, user.PublicID, err)
+	}
+	if !sent {
+		return nil
+	}
+
+	link := uc.resetLink(user.Role, plain)
+	if err := uc.mailer.SendPasswordReset(ctx, user.Email, mailHeaderName(user.Name), link); err != nil {
+		// Never log the link or the token: either one resets the password.
+		uc.log.Error("password reset mail not sent", zap.String("user", user.PublicID), zap.Error(err))
+	}
+	return nil
 }
 
-// ResetPassword is implemented in Task 9.
+// resetRequestFailed logs a failure inside RequestPasswordReset and hides it
+// from the caller, except a cancelled or timed-out context.
+func (uc *authUsecase) resetRequestFailed(ctx context.Context, userPublicID string, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	fields := []zap.Field{zap.Error(err)}
+	if userPublicID != "" {
+		fields = append(fields, zap.String("user", userPublicID))
+	}
+	uc.log.Error("password reset request failed", fields...)
+	return nil
+}
+
+// resetLink points customers at the client app and staff and admins at the
+// backoffice (D9).
+func (uc *authUsecase) resetLink(role enums.Role, token string) string {
+	base := uc.cfg.BackofficeURL
+	if role == enums.RoleCustomer {
+		base = uc.cfg.ClientURL
+	}
+	return strings.TrimRight(base, "/") + "/reset-password?" + url.Values{"token": {token}}.Encode()
+}
+
+// mailHeaderName replaces CR and LF, which the mailer rejects to prevent
+// header injection, so an odd stored name cannot block reset mail.
+func mailHeaderName(name string) string {
+	return strings.NewReplacer("\r", " ", "\n", " ").Replace(name)
+}
+
+// ResetPassword sets a new password with a reset token and ends every session
+// of the user (AUTH-05). The token is consumed atomically, so it works once
+// and two concurrent uses yield one success. The user row is locked so a
+// password login that verified the old hash cannot issue a session after the
+// revoke. Google-only accounts may set a first password this way (D9).
+//
+// Lock order: the user row is locked before the token is consumed, the same
+// order RequestPasswordReset uses (user, then InvalidateUnused), so the two
+// cannot deadlock. FindUsable only learns which user to lock; Consume then
+// decides, so a token used by a concurrent reset during the wait fails.
 func (uc *authUsecase) ResetPassword(ctx context.Context, token, newPassword string) error {
-	return errNotImplemented
+	if fields := validatePassword(newPassword); len(fields) > 0 {
+		return apperror.Validation(fields...)
+	}
+	// Hash before the transaction so argon2 does not hold a pooled connection.
+	hash, err := password.Hash(newPassword)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	tokenHash := securetoken.Hash(token)
+
+	return uc.tx.InTx(ctx, func(ctx context.Context) error {
+		now := uc.now()
+		found, err := uc.resets.FindUsable(ctx, tokenHash, now)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrResetTokenInvalid
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		user, err := uc.users.FindByIDForUpdate(ctx, found.UserID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrResetTokenInvalid
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if _, err := uc.resets.Consume(ctx, tokenHash, now); errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrResetTokenInvalid
+		} else if err != nil {
+			return apperror.Internal(err)
+		}
+		if user.Status == enums.UserStatusInactive {
+			return apperror.ErrResetTokenInvalid
+		}
+		if err := uc.users.SetPasswordHash(ctx, user.ID, &hash); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := uc.sessions.RevokeAllForUser(ctx, user.ID, now); err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
 }

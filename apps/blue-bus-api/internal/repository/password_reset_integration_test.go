@@ -198,3 +198,28 @@ func TestResetRepo_LatestUnusedCreatedAt(t *testing.T) {
 		t.Fatalf("after invalidate: (%v, %v), want (nil, nil)", got, err)
 	}
 }
+
+func TestResetRepo_FindUsable_ReadsWithoutConsuming(t *testing.T) {
+	db, ctx := setup(t)
+	resets := repository.NewPasswordResetRepository(db)
+	u := newUser(t, db, "usable@example.com")
+	tok := newResetToken(t, db, u.ID, "usable", fixedNow.Add(time.Hour))
+	newResetToken(t, db, u.ID, "expired", fixedNow.Add(-time.Second))
+
+	got, err := resets.FindUsable(ctx, securetoken.Hash("usable"), fixedNow)
+	if err != nil {
+		t.Fatalf("FindUsable: %v", err)
+	}
+	if got.ID != tok.ID || got.UserID != u.ID || got.UsedAt != nil {
+		t.Fatalf("found %+v, want unused %+v", got, tok)
+	}
+	if _, err := resets.Consume(ctx, securetoken.Hash("usable"), fixedNow); err != nil {
+		t.Fatalf("FindUsable must not consume: %v", err)
+	}
+
+	for _, seed := range []string{"usable", "expired", "unknown"} {
+		if _, err := resets.FindUsable(ctx, securetoken.Hash(seed), fixedNow); !errors.Is(err, repository.ErrNotFound) {
+			t.Errorf("FindUsable(%s) err = %v, want ErrNotFound", seed, err)
+		}
+	}
+}

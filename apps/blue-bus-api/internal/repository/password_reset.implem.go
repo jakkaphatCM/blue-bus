@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 )
@@ -43,6 +45,16 @@ func (r *passwordResetRepository) InvalidateUnused(ctx context.Context, userID u
 	return mapErr(r.db.Conn(ctx).Exec(
 		`UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL`, now, userID,
 	).Error)
+}
+
+func (r *passwordResetRepository) FindUsable(ctx context.Context, hash []byte, now time.Time) (*models.PasswordResetToken, error) {
+	t, err := r.tokens.First(ctx, func(q *gorm.DB) *gorm.DB {
+		return q.Where("token_hash = ? AND used_at IS NULL AND expires_at > ?", hash, now)
+	})
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return t, nil
 }
 
 func (r *passwordResetRepository) Consume(ctx context.Context, hash []byte, now time.Time) (*models.PasswordResetToken, error) {
