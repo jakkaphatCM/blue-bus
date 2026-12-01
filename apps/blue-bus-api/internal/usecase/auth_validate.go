@@ -1,0 +1,63 @@
+package usecase
+
+import (
+	"net/mail"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+)
+
+const (
+	nameMaxRunes     = 100
+	passwordMinRunes = 8
+	passwordMaxRunes = 128
+)
+
+// normalizeEmail trims and lowercases an email (D22). Every lookup and every
+// write goes through it; repositories store and match the value as given.
+func normalizeEmail(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// validateName checks an already trimmed name: 1..100 characters.
+func validateName(name string) []apperror.FieldError {
+	switch n := utf8.RuneCountInString(name); {
+	case n == 0:
+		return []apperror.FieldError{apperror.Required("name")}
+	case n > nameMaxRunes:
+		return []apperror.FieldError{apperror.TooLong("name", nameMaxRunes)}
+	}
+	return nil
+}
+
+// validateEmail checks an already normalized email. It must parse as a bare
+// address: display names and angle brackets are rejected.
+func validateEmail(email string) []apperror.FieldError {
+	if email == "" {
+		return []apperror.FieldError{apperror.Required("email")}
+	}
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Address != email {
+		return []apperror.FieldError{apperror.InvalidEmail("email")}
+	}
+	return nil
+}
+
+// validatePassword counts characters (runes), not bytes (D15): 8..128.
+func validatePassword(plain string) []apperror.FieldError {
+	switch n := utf8.RuneCountInString(plain); {
+	case n == 0:
+		return []apperror.FieldError{apperror.Required("password")}
+	case n < passwordMinRunes:
+		return []apperror.FieldError{apperror.TooShort("password", passwordMinRunes)}
+	case n > passwordMaxRunes:
+		return []apperror.FieldError{apperror.TooLong("password", passwordMaxRunes)}
+	}
+	return nil
+}
+
+func validRole(r enums.Role) bool {
+	return r == enums.RoleCustomer || r == enums.RoleAdmin || r == enums.RoleStaff
+}
