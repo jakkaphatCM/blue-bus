@@ -1,0 +1,85 @@
+# 01 — Authentication
+
+Spec: [features/01-authentication.md](../features/01-authentication.md)
+Last updated: 2026-12-01
+
+## Status
+
+| App | State | Notes |
+| --- | --- | --- |
+| API | done | AUTH-01..07 endpoints under `/api/v1/auth`, session middleware, role guard, `create-user` command. |
+| Client | not started | Phase B, branch `feat/auth-client`. |
+| Backoffice | not started | Phase C, branch `feat/auth-backoffice`. |
+
+## Decisions
+
+Agreed 2026-11-30:
+
+- D1: Scope is AUTH-01..07 across API, client and backoffice — one plan, three phases and branches.
+- D2: `sessions` table; access JWT `sub` = user public ID, `jti` = session public ID; middleware loads session + user each request. Refresh token is 32 random bytes stored as SHA-256, rotated on every refresh — instant revocation without trusting claims.
+- D3: `users` holds auth columns only — phone, language and staff preset belong to their own features.
+- D4: `role` and `status` are `text` with CHECK constraints; role is read from the DB, never from the JWT — claims can be stale.
+- D5: Admin and test staff come from the `create-user` command; no demo seed — no known default passwords.
+- D6: Auth.js runs the Google OAuth dance in the client, then `POST /api/v1/auth/google {idToken}`; the API verifies with `idtoken.Validate` (audience `GOOGLE_CLIENT_ID`).
+- D7: Linking Google to an existing email needs `email_verified=true`, sets `password_hash = NULL`, revokes all sessions. Staff/Admin refused, inactive refused — prevents account takeover through an unverified email.
+- D8: Reset mail goes through Mailpit (SMTP `:1025`, UI `:8025`) — no real mail in dev.
+- D9: Reset link base follows the owner's role (customer → `CLIENT_URL`, admin/staff → `BACKOFFICE_URL`). Google-only accounts may use reset to set a first password.
+- D10: Error envelope has stable codes plus `fields[]`; the API never localizes, frontends translate.
+- D11: next-intl in both apps, `th` default and `en`, cookie `NEXT_LOCALE`, no locale in the URL. Auth strings only; the full switcher belongs to L10N.
+- D12: Access TTL 24h, refresh 7 days sliding, absolute max 30 days; expiry goes to `/login?callbackUrl=` and back.
+- D13: App-role enforcement is in the API; a role/app mismatch at login returns `INVALID_CREDENTIALS`, same as a wrong password — no role enumeration.
+- D14: Backoffice `/` redirects by role; CASL role-only rules; two guard layers (`proxy.ts`, server layout). Client: home `/`, protected `/account`.
+- D15: argon2id PHC passwords, 8–128 runes, no composition rules; a dummy hash verify runs for missing or passwordless users — timing equality.
+- D16: No rate limiter (SEC-08 open). Reset mail is not re-sent if an unused token is under 60s old; the response is unchanged.
+- D17: Tests are API unit (fakes) and integration (`bluebus_test`), frontend unit, Playwright per app. Google is tested manually.
+- D18: After register: auto sign-in, then `callbackUrl` or `/`. After reset: `/login` with a notice.
+- D19: No refresh-token reuse detection; a rotated-out token returns `REFRESH_TOKEN_INVALID`.
+- D20: Branches `feat/auth-api`, `feat/auth-client`, `feat/auth-backoffice`, merged in that order; each app's E2E lives in its own branch.
+- D21: API paths under `/api/v1/auth`; `/health` stays put.
+- D22: Email trimmed and lowercased before storage and lookup; name trimmed, 1–100 chars.
+- D23: Correct password on an inactive account returns `ACCOUNT_DISABLED`; the middleware answers 401 for inactive users.
+- D24: Logout revokes only the current session.
+
+Made during implementation:
+
+- Login locks the user row (`SELECT … FOR UPDATE`) and re-checks the password hash before issuing a session — closes a race where a login could outlive Google-link or password-reset revoke-all.
+- Reset, link and request take the user row lock first (order: users row → tokens/sessions) — avoids deadlocks. `ResetPassword` reads the token (`FindUsable`), locks the user, then `Consume` (atomic compare-and-set).
+- `LinkGoogle` UPDATE guards `google_sub IS NULL AND role='customer' AND status='active'` — the check holds even if state changed after the read.
+- Reset mail is sent asynchronously after commit (`context.WithoutCancel`, 15s timeout, ctx-aware SMTP dial) — keeps AUTH-05 response timing equal for existing and unknown emails, and a stuck SMTP server cannot hang requests.
+- No `email` binding tag on request forms — gin would reject padded emails before the usecase normalizes them (D22). The usecase returns `INVALID_EMAIL`.
+- Auth middleware answers 500, not 401, on DB errors — frontends must not sign users out on a blip.
+- Register hashes the password outside the DB transaction — no connection held during argon2.
+- Dependency pins to keep `go 1.25.0`: `golang.org/x/crypto` (v0.55 via api), `google.golang.org/api` v0.296.0, `golang.org/x/term` v0.45.0.
+
+## Open items / next steps
+
+- [ ] SEC-08 rate limiting (login, register, reset request).
+- [ ] Clean up old session and password-reset rows.
+- [ ] Set gin trusted proxies before deploy; `ClientIP` is spoofable until then.
+- [ ] An in-flight reset mail is lost on shutdown (async send).
+- [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser`.
+- [ ] L10N: language switcher and persistence.
+- [ ] Phase B (client) and Phase C (backoffice).
+
+## Gotchas
+
+- Banana-vendored files were edited: `internal/engine/response.go` (`FieldError`, `Fields`, `FailFields`, `SuccessStatus`) and `internal/engine/jwt.go` (`IssueSession`). Re-check them after `banana update`.
+- `shared/response` `init()` registers a JSON tag-name func on gin's global validator.
+- `idtoken.Validate` needs network access to Google's certs.
+- gopls hides `integration`-tagged files unless `buildFlags` includes `-tags=integration`.
+- `WriteError` hides the message for `AppError` status >= 500.
+- ULID public IDs are predictable; never use them as secrets.
+- The gorm logger (`infrastructure/database/gormlogger.go`) writes through zap with `ParameterizedQueries` and `IgnoreRecordNotFoundError`. Don't switch back to `gormlogger.Default`: it logs bound values (emails, argon2 hashes, reset token hashes) on every failed or slow query and on every not-found.
+- Never log a mailer error's text: SMTP replies echo the recipient. `sendResetMailAsync` logs a reason class (`timeout`, `smtp reply 550`, ...).
+- Google sign-in by an already linked `google_sub` issues the session without the user row lock, so a password reset committing in the same instant can miss that session. Narrow race on a passwordless path; accepted.
+- `config.Load` refuses a `JWT_ACCESS_SECRET` under 32 bytes or equal to the `.env.example` placeholder, and an unparsable or non-positive TTL/cooldown. A fresh `.env` copied from `.env.example` will not boot until the secret is generated.
+- Request bodies are capped at 1 MiB (`httpserver`); an oversized JSON body surfaces as 400 `BAD_REQUEST` from binding, not 413. Login skips the lookup for a password over 128 runes (dummy verify, `INVALID_CREDENTIALS`).
+- The auth middleware also requires the token's `sub` to equal the session owner's public ID.
+
+## Key files
+
+- `apps/blue-bus-api/internal/usecase/auth.implem.go`
+- `apps/blue-bus-api/shared/middlewares/auth.go`
+- `apps/blue-bus-api/shared/response/error.go`
+- `apps/blue-bus-api/internal/repository/{user,session,password_reset}.implem.go`
+- `apps/blue-bus-api/internal/engine/jwt.go`

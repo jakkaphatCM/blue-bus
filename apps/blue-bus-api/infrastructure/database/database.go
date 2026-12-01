@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"go.uber.org/fx"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
@@ -15,7 +16,7 @@ import (
 )
 
 // New opens the database, checks it on start and closes it on stop.
-func New(lc fx.Lifecycle, cfg *config.Config) (*repo.DB, error) {
+func New(lc fx.Lifecycle, cfg *config.Config, log *zap.Logger) (*repo.DB, error) {
 	logLevel := gormlogger.Warn
 	if cfg.IsProduction() {
 		logLevel = gormlogger.Error
@@ -33,7 +34,7 @@ func New(lc fx.Lifecycle, cfg *config.Config) (*repo.DB, error) {
 		SSLMode:      cfg.DBSSLMode,
 		MaxOpenConns: cfg.DBMaxConns,
 		MaxIdleConns: cfg.DBMaxConns,
-	}, &gorm.Config{Logger: gormlogger.Default.LogMode(logLevel)})
+	}, &gorm.Config{Logger: newGormLogger(log, logLevel)})
 	if err != nil {
 		return nil, fmt.Errorf("database: open: %w", err)
 	}

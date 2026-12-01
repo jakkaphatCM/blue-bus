@@ -13,6 +13,7 @@ func main() {
 		SilenceUsage: true,
 	}
 	root.AddCommand(newServeCmd())
+	root.AddCommand(newCreateUserCmd())
 
 	if err := root.Execute(); err != nil {
 		os.Exit(1)

@@ -19,14 +19,19 @@ import (
 // the Scalar UI served by engine/plugin-docs (engine.ScalarPath).
 const DocsPath = "/api/docs"
 
+// maxRequestBodyBytes caps every request body (1 MiB). A read past it fails,
+// so binding answers 400 instead of buffering an unbounded body.
+const maxRequestBodyBytes = 1 << 20
+
 var docsInfo = engine.DocsInfo{
 	Title:       "Blue Bus API",
 	Version:     "0.1.0",
 	Description: "Bus ticket booking API.",
 }
 
-// NewEngine returns the engine with recovery, request logging, CORS and the
-// standard 404/405 error envelopes. Feature routes are registered by routers/.
+// NewEngine returns the engine with recovery, a request body limit, request
+// logging, CORS and the standard 404/405 error envelopes. Feature routes are
+// registered by routers/.
 func NewEngine(cfg *config.Config, log *zap.Logger) *engine.Engine {
 	if cfg.IsProduction() {
 		gin.SetMode(gin.ReleaseMode)
@@ -35,6 +40,7 @@ func NewEngine(cfg *config.Config, log *zap.Logger) *engine.Engine {
 	e := engine.New()
 	e.UseDefaultErrors()
 	e.Engine.Use(gin.Recovery())
+	e.Engine.Use(limitRequestBody(maxRequestBodyBytes))
 	e.Use(engine.RequestLogger(log))
 
 	cors := engine.DefaultCORSConfig()
@@ -51,6 +57,16 @@ func NewEngine(cfg *config.Config, log *zap.Logger) *engine.Engine {
 		})
 	}
 	return e
+}
+
+// limitRequestBody makes reading more than limit bytes of a request body fail.
+func limitRequestBody(limit int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.Body != nil {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		}
+		c.Next()
+	}
 }
 
 // Start serves HTTP once fx has started every component, and shuts down

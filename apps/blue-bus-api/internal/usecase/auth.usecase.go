@@ -1,0 +1,84 @@
+// Package usecase holds application logic. It must not import engine or gin;
+// it reports failures as *apperror.AppError.
+package usecase
+
+import (
+	"context"
+	"time"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+)
+
+// TxRunner runs fn in one transaction; repository calls made with the ctx
+// passed to fn join it. *repo.DB satisfies it.
+type TxRunner interface {
+	InTx(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// TokenIssuer signs an access token for a session. *engine.JWT satisfies it.
+type TokenIssuer interface {
+	IssueSession(subject, sessionID string) (string, time.Time, error)
+}
+
+// CreateUserInput creates a password account with any role (CLI and admin use).
+type CreateUserInput struct {
+	Name     string
+	Email    string
+	Password string
+	Role     enums.Role
+}
+
+// RegisterInput is a customer self-registration.
+type RegisterInput struct {
+	Name      string
+	Email     string
+	Password  string
+	UserAgent string
+	IP        string
+}
+
+// LoginInput is a password sign-in from one of the two frontends.
+type LoginInput struct {
+	Email     string
+	Password  string
+	App       enums.App
+	UserAgent string
+	IP        string
+}
+
+// GoogleLoginInput is a sign-in with a Google ID token (client app only).
+type GoogleLoginInput struct {
+	IDToken   string
+	UserAgent string
+	IP        string
+}
+
+// AuthResult is a freshly issued session.
+type AuthResult struct {
+	AccessToken           string
+	AccessTokenExpiresAt  time.Time
+	RefreshToken          string
+	RefreshTokenExpiresAt time.Time
+	User                  models.User
+}
+
+// Principal is the authenticated caller of a request.
+type Principal struct {
+	User            models.User
+	SessionID       uint
+	SessionPublicID string
+}
+
+// AuthUsecase is the auth module's application logic.
+type AuthUsecase interface {
+	CreateUser(ctx context.Context, in CreateUserInput) (*models.User, error)
+	Register(ctx context.Context, in RegisterInput) (*AuthResult, error)
+	Login(ctx context.Context, in LoginInput) (*AuthResult, error)
+	LoginWithGoogle(ctx context.Context, in GoogleLoginInput) (*AuthResult, error)
+	Refresh(ctx context.Context, refreshToken string) (*AuthResult, error)
+	Logout(ctx context.Context, p *Principal) error
+	Authenticate(ctx context.Context, sessionPublicID string) (*Principal, error)
+	RequestPasswordReset(ctx context.Context, email string) error
+	ResetPassword(ctx context.Context, token, newPassword string) error
+}

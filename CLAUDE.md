@@ -27,16 +27,18 @@ The root is a pnpm workspace (`pnpm-workspace.yaml` → `apps/*`; the Go API has
 ### API (`apps/blue-bus-api`, needs `.env` copied from `.env.example`)
 
 ```bash
-task dev                          # docker compose Postgres (waits until healthy), then go run ./cmd/app serve
-task db:up / task db:down         # Postgres 17 only
+task dev                          # task db:up (Postgres + Mailpit, waits until healthy), then go run ./cmd/app serve
+task db:up / task db:down         # Postgres 17 and Mailpit (SMTP :1025, UI :8025)
 task build                        # -> bin/blue-bus-api
 task test                         # go test ./...
+task test:integration             # needs Postgres; uses bluebus_test, build tag `integration`, -p 1
+task user:create -- --role admin --email a@b.c --name Admin [--password-stdin]
 go test ./internal/engine -run TestCORS   # single package / single test
 task migrate:new -- create_users  # golang-migrate pair in migrations/ (sequential numbering)
 task migrate:up / task migrate:down
 ```
 
-Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
+Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. Reset mail lands in the Mailpit UI at `http://localhost:8025`. There is no seed data: create local admin and staff accounts (e.g. `admin@bluebus.local`, `staff@bluebus.local`) with `task user:create`. `JWT_ACCESS_SECRET` must be at least 32 bytes; the `.env.example` placeholder is refused, so generate one with `openssl rand -base64 64`. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
 
 ### Frontends (`apps/blue-bus-client`, `apps/blue-bus-backoffice`; pnpm only, `preinstall` rejects npm and yarn)
 
@@ -74,6 +76,16 @@ Spaced single colon, then a double colon. Standard `type(scope): subject` is rej
   - Don't set `TimeZone` in the DSN (the URL encoding breaks the pgx driver). Use `timestamptz` columns.
 - Feature layering (from the `backend-module` skill, which only `health` currently exercises): `routers/{feature}.router.go` → `internal/handler/{feature}.handler.go` → `internal/usecase` (interface + `.implem.go`) → `internal/repository` (interface + `.implem.go`) → `models/`. Request/response DTOs go in `internal/domain/{requestForm,responseForm}` and are imported only by routers and handlers. Health is a deliberate exception: it calls the DB directly with no usecase.
 - Schema is migration-driven (golang-migrate in `migrations/`, no `AutoMigrate`). GORM models mirror the migrations. Entities get an internal auto-increment PK plus a public ULID (see `backend-module/references/id-decision.md`).
+
+### Auth and sessions (all features follow this)
+
+- The access JWT `jti` is the session public ID and `sub` is the user public ID. `sessions` rows are the source of truth. Refresh tokens are random, stored as SHA-256 and rotated on every refresh.
+- Protect routes with `Authenticator.Require()`, then `middlewares.RequireRoles(...)`. Read the caller with `middlewares.PrincipalFrom(c)`.
+- Never trust a role claim. The middleware loads session and user from the DB on every request, so role and status are always current. A DB error answers 500, not 401, so frontends do not sign users out on a blip.
+- Usecases return `apperror` values. Handlers write them with `response.WriteError`, which emits stable codes plus `fields[]`. The API never localizes. Frontends translate codes.
+- Anything that deactivates a user or changes their credentials must call `SessionRepository.RevokeAllForUser`.
+- Lock order is the `users` row first, then tokens and sessions.
+- ULID public IDs are predictable. Never use them as secrets.
 
 ## Frontend architecture
 

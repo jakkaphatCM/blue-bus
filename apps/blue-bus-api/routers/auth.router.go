@@ -1,0 +1,90 @@
+package routers
+
+import (
+	"net/http"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/responseForm"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
+)
+
+// RegisterAuthRoutes mounts the auth endpoints under /api/v1/auth. Only
+// logout and me require a session; the rest are public.
+func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlewares.Authenticator) {
+	g := e.Group("/api/v1/auth")
+	tags := engine.Tags("auth")
+	errorOut := func(status int) engine.RouteOption { return engine.Out[engine.ErrorResponse](status) }
+
+	g.POST("/register", h.Register).Doc(
+		engine.Summary("Register a customer account"),
+		engine.Description("Creates a customer with a password and signs them in. Field errors come back as VALIDATION_FAILED with fields[]; a used email is EMAIL_TAKEN."),
+		tags,
+		engine.In[requestForm.RegisterRequest](),
+		engine.Out[responseForm.AuthSessionEnvelope](http.StatusCreated),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/login", h.Login).Doc(
+		engine.Summary("Sign in with email and password"),
+		engine.Description("A wrong password, an unknown email and a role that may not use the given app are all INVALID_CREDENTIALS. A deactivated account is ACCOUNT_DISABLED."),
+		tags,
+		engine.In[requestForm.LoginRequest](),
+		engine.Out[responseForm.AuthSessionEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
+	g.POST("/google", h.Google).Doc(
+		engine.Summary("Sign in with a Google ID token"),
+		engine.Description("Customers only. Errors: GOOGLE_TOKEN_INVALID, GOOGLE_NOT_ALLOWED_FOR_ROLE, GOOGLE_ACCOUNT_CONFLICT, ACCOUNT_DISABLED."),
+		tags,
+		engine.In[requestForm.GoogleLoginRequest](),
+		engine.Out[responseForm.AuthSessionEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/refresh", h.Refresh).Doc(
+		engine.Summary("Rotate the refresh token"),
+		engine.Description("Returns a new access token and a new refresh token; the old refresh token stops working. An unknown, used or expired token is REFRESH_TOKEN_INVALID."),
+		tags,
+		engine.In[requestForm.RefreshRequest](),
+		engine.Out[responseForm.AuthSessionEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+	)
+	g.POST("/logout", authn.Require(), h.Logout).Doc(
+		engine.Summary("Sign out of the current session"),
+		engine.Description("Revokes only the session of the access token used."),
+		tags,
+		engine.In[requestForm.BearerAuth](),
+		engine.Out[responseForm.KindEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+	)
+	g.POST("/forgot-password", h.ForgotPassword).Doc(
+		engine.Summary("Request a password reset mail"),
+		engine.Description("Always 202 with the same body, whether or not the email has an account."),
+		tags,
+		engine.In[requestForm.ForgotPasswordRequest](),
+		engine.Out[responseForm.KindEnvelope](http.StatusAccepted),
+		errorOut(http.StatusBadRequest),
+	)
+	g.POST("/reset-password", h.ResetPassword).Doc(
+		engine.Summary("Set a new password with a reset token"),
+		engine.Description("Ends every session of the account. A used, replaced or expired token is RESET_TOKEN_INVALID."),
+		tags,
+		engine.In[requestForm.ResetPasswordRequest](),
+		engine.Out[responseForm.KindEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+	)
+	g.GET("/me", authn.Require(), h.Me).Doc(
+		engine.Summary("Get the signed-in user"),
+		tags,
+		engine.In[requestForm.BearerAuth](),
+		engine.Out[responseForm.UserEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+	)
+}
