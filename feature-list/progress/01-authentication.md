@@ -8,7 +8,7 @@ Last updated: 2026-12-01
 | App | State | Notes |
 | --- | --- | --- |
 | API | done | AUTH-01..07 endpoints under `/api/v1/auth`, session middleware, role guard, `create-user` command. |
-| Client | not started | Phase B, branch `feat/auth-client`. |
+| Client | done | Login, register, forgot/reset, `/account`, header user menu, Google via Auth.js, `proxy.ts` guard; unit tests plus Playwright E2E (`pnpm e2e`). |
 | Backoffice | not started | Phase C, branch `feat/auth-backoffice`. |
 
 ## Decisions
@@ -50,6 +50,10 @@ Made during implementation:
 - Auth middleware answers 500, not 401, on DB errors — frontends must not sign users out on a blip.
 - Register hashes the password outside the DB transaction — no connection held during argon2.
 - Dependency pins to keep `go 1.25.0`: `golang.org/x/crypto` (v0.55 via api), `google.golang.org/api` v0.296.0, `golang.org/x/term` v0.45.0.
+- Client: `src/features/auth/server.ts` is a second, server-safe barrel (no `"use client"` components) for `src/auth.ts`, `src/next-auth.d.ts` and `src/proxy.ts`. ESLint allows exactly `@/features/*/server` besides the main barrel — keeps the Auth.js route and proxy graph free of client code.
+- Client: `proxy.ts` runs `auth()` on every page route on purpose. A refresh inside a server component cannot write the rotated cookie; in the proxy it can. The refresh single-flight (10 s reuse, one process only) lets the same-request render reuse the result.
+- Client: a session with `error: "RefreshFailed"` counts as signed out everywhere (`isSignedIn`).
+- Client E2E runs its own stack: API on `:8081` against `bluebus_e2e`, `next dev` on `:3100`, fixed test-only secrets (`e2e/env.ts`). It never touches the dev DB or the dev servers. Specs that change a password use their own account, so specs run in parallel.
 
 ## Open items / next steps
 
@@ -59,7 +63,7 @@ Made during implementation:
 - [ ] An in-flight reset mail is lost on shutdown (async send).
 - [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser`.
 - [ ] L10N: language switcher and persistence.
-- [ ] Phase B (client) and Phase C (backoffice).
+- [ ] Phase C (backoffice), including its own E2E (same pattern as the client's).
 
 ## Gotchas
 
@@ -75,6 +79,11 @@ Made during implementation:
 - `config.Load` refuses a `JWT_ACCESS_SECRET` under 32 bytes or equal to the `.env.example` placeholder, and an unparsable or non-positive TTL/cooldown. A fresh `.env` copied from `.env.example` will not boot until the secret is generated.
 - Request bodies are capped at 1 MiB (`httpserver`); an oversized JSON body surfaces as 400 `BAD_REQUEST` from binding, not 413. Login skips the lookup for a password over 128 runes (dummy verify, `INVALID_CREDENTIALS`).
 - The auth middleware also requires the token's `sub` to equal the session owner's public ID.
+- Denied Google consent arrives as `/login?error=OAuthCallbackError` (Auth.js beta.31), not `AccessDenied`; `AccessDenied` only comes from a refusing `signIn` callback. The login page maps both to the "Google cancelled" notice.
+- `next start` needs `AUTH_TRUST_HOST=true` (or `AUTH_URL`), otherwise Auth.js throws `UntrustedHost`; `next dev` does not. The E2E config sets both.
+- Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so the E2E API command creates and migrates `bluebus_e2e` itself (`task db:up db:e2e:create migrate:e2e && go run …`). `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only Mailpit mail to `*e2e.bluebus.local` (developer mail stays).
+- Reset mail is sent async, so `latestResetLink` polls Mailpit (`toPass`, 15 s). Two specs on one account inside 60 s would hit the reset-mail cooldown (D16) — another reason each reset spec has its own account.
+- Next 16 allows one `next dev` per app directory, so stop `pnpm dev` in the client before `pnpm e2e`. Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.
 
 ## Key files
 
@@ -83,3 +92,5 @@ Made during implementation:
 - `apps/blue-bus-api/shared/response/error.go`
 - `apps/blue-bus-api/internal/repository/{user,session,password_reset}.implem.go`
 - `apps/blue-bus-api/internal/engine/jwt.go`
+- `apps/blue-bus-client/src/auth.ts`, `src/proxy.ts`, `src/features/auth/`
+- `apps/blue-bus-client/playwright.config.ts`, `e2e/`
