@@ -1,0 +1,98 @@
+package response_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/response"
+)
+
+func serveErr(t *testing.T, err error) *httptest.ResponseRecorder {
+	t.Helper()
+	r := engine.New()
+	r.GET("/e", func(c *engine.Context) { response.WriteError(c, err) })
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/e", nil))
+	return w
+}
+
+func TestWriteError_AppErrorUsesItsStatusAndCode(t *testing.T) {
+	w := serveErr(t, apperror.ErrEmailTaken)
+	if w.Code != 409 || !strings.Contains(w.Body.String(), `"code":"EMAIL_TAKEN"`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestWriteError_WrappedAppError(t *testing.T) {
+	w := serveErr(t, fmt.Errorf("x: %w", apperror.ErrInvalidCredentials))
+	if w.Code != 401 || !strings.Contains(w.Body.String(), `"code":"INVALID_CREDENTIALS"`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestWriteError_UnknownErrorIs500WithoutLeakingMessage(t *testing.T) {
+	w := serveErr(t, fmt.Errorf("secret db detail"))
+	if w.Code != 500 || strings.Contains(w.Body.String(), "message") || strings.Contains(w.Body.String(), "secret") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestWriteError_ValidationFields(t *testing.T) {
+	w := serveErr(t, apperror.Validation(apperror.TooShort("password", 8)))
+	want := `{"apiVersion":"1.0.0","error":{"code":"VALIDATION_FAILED","fields":[{"field":"password","code":"TOO_SHORT","params":{"min":8}}]}}`
+	if w.Code != 400 || w.Body.String() != want {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestWriteError_DoesNotMutateSentinel(t *testing.T) {
+	serveErr(t, apperror.ErrEmailTaken)
+	if apperror.ErrEmailTaken.Fields != nil || apperror.ErrEmailTaken.Err != nil {
+		t.Fatal("sentinel mutated")
+	}
+}
+
+type bindBody struct {
+	Email string `json:"email" binding:"required,email"`
+	Name  string `json:"name" binding:"required"`
+}
+
+func bindErr(t *testing.T, body string) error {
+	t.Helper()
+	var err error
+	r := engine.New()
+	r.POST("/b", func(c *engine.Context) {
+		var b bindBody
+		err = c.ShouldBind(&b)
+	})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/b", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	return err
+}
+
+func TestFromBinding_MapsTagsToFieldCodes(t *testing.T) {
+	e := response.FromBinding(bindErr(t, `{"email":"nope","name":"a"}`))
+	if e.Code != "VALIDATION_FAILED" || len(e.Fields) != 1 || e.Fields[0].Field != "email" || e.Fields[0].Code != "INVALID_EMAIL" {
+		t.Fatalf("%+v", e)
+	}
+	e = response.FromBinding(bindErr(t, `{"email":"a@b.co"}`))
+	if len(e.Fields) != 1 || e.Fields[0].Field != "name" || e.Fields[0].Code != "REQUIRED" {
+		t.Fatalf("%+v", e)
+	}
+}
+
+func TestFromBinding_MalformedJSONIsBadRequest(t *testing.T) {
+	for _, body := range []string{`{`, ``, `{"email":5}`} {
+		e := response.FromBinding(bindErr(t, body))
+		if e.Status != 400 || e.Code != "BAD_REQUEST" {
+			t.Fatalf("%q: %+v", body, e)
+		}
+	}
+}

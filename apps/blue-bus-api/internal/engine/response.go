@@ -37,10 +37,19 @@ type SuccessResponse struct {
 	Data       Data   `json:"data"`
 }
 
+// FieldError describes one invalid request field. Code is a stable
+// machine-readable string the frontend translates.
+type FieldError struct {
+	Field  string         `json:"field"`
+	Code   string         `json:"code"`
+	Params map[string]any `json:"params,omitempty"`
+}
+
 // ErrorBody is the error part of ErrorResponse.
 type ErrorBody struct {
-	Code    string `json:"code"`
-	Message string `json:"message,omitempty"`
+	Code    string       `json:"code"`
+	Message string       `json:"message,omitempty"`
+	Fields  []FieldError `json:"fields,omitempty"`
 }
 
 // ErrorResponse is the error envelope: {"apiVersion": ..., "error": {...}}.
@@ -72,6 +81,14 @@ func (c *Context) Created(data Data) {
 // Fail aborts the request with an error envelope.
 func (c *Context) Fail(status int, code, message string) {
 	c.AbortWithStatusJSON(status, ErrorMessage(code, message))
+}
+
+// FailFields aborts the request with an error envelope that carries
+// field-level errors.
+func (c *Context) FailFields(status int, code, message string, fields []FieldError) {
+	resp := ErrorMessage(code, message)
+	resp.Error.Fields = fields
+	c.AbortWithStatusJSON(status, resp)
 }
 
 // BadRequest aborts with 400 BAD_REQUEST and err's message.

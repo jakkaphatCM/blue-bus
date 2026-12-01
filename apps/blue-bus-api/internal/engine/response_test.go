@@ -95,3 +95,24 @@ func TestNewPagination(t *testing.T) {
 		t.Fatal("offset")
 	}
 }
+
+func TestFailFields_WritesFieldsArray(t *testing.T) {
+	r := New()
+	r.POST("/f", func(c *Context) {
+		c.FailFields(400, "VALIDATION_FAILED", "", []FieldError{{Field: "password", Code: "TOO_SHORT", Params: map[string]any{"min": 8}}})
+	})
+	w := respServe(t, r, http.MethodPost, "/f", "")
+	want := `{"apiVersion":"1.0.0","error":{"code":"VALIDATION_FAILED","fields":[{"field":"password","code":"TOO_SHORT","params":{"min":8}}]}}`
+	if w.Code != 400 || w.Body.String() != want {
+		t.Fatalf("got %d %s", w.Code, w.Body)
+	}
+}
+
+func TestFail_OmitsFieldsWhenEmpty(t *testing.T) {
+	r := New()
+	r.GET("/f", func(c *Context) { c.Fail(400, ErrBadRequest, "x") })
+	w := respServe(t, r, http.MethodGet, "/f", "")
+	if strings.Contains(w.Body.String(), "fields") {
+		t.Fatalf("fields present: %s", w.Body)
+	}
+}

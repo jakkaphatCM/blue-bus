@@ -1,0 +1,73 @@
+// Package response bridges apperror to the engine's error envelope.
+package response
+
+import (
+	"errors"
+	"net/http"
+	"reflect"
+	"strings"
+
+	"github.com/gin-gonic/gin/binding"
+	"github.com/go-playground/validator/v10"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+)
+
+// Make validator report the JSON tag name as the field name.
+func init() {
+	if v, ok := binding.Validator.Engine().(*validator.Validate); ok {
+		v.RegisterTagNameFunc(func(f reflect.StructField) string {
+			name := strings.SplitN(f.Tag.Get("json"), ",", 2)[0]
+			if name == "-" {
+				return ""
+			}
+			return name
+		})
+	}
+}
+
+// WriteError writes err as an error envelope. An *apperror.AppError (also
+// when wrapped) keeps its status, code and fields. Anything else becomes a
+// 500 whose message is never sent to the client.
+func WriteError(c *engine.Context, err error) {
+	var ae *apperror.AppError
+	if !errors.As(err, &ae) {
+		c.InternalError(err)
+		return
+	}
+	if ae.Status >= http.StatusInternalServerError {
+		c.InternalError(err)
+		return
+	}
+	var fields []engine.FieldError
+	if len(ae.Fields) > 0 {
+		fields = make([]engine.FieldError, len(ae.Fields))
+		for i, f := range ae.Fields {
+			fields[i] = engine.FieldError{Field: f.Field, Code: f.Code, Params: f.Params}
+		}
+	}
+	c.FailFields(ae.Status, ae.Code, ae.Message, fields)
+}
+
+// FromBinding converts a gin binding error into an AppError. Validator
+// errors become VALIDATION_FAILED with field codes; anything else (malformed
+// JSON, wrong types, empty body) becomes BAD_REQUEST.
+func FromBinding(err error) *apperror.AppError {
+	var ves validator.ValidationErrors
+	if !errors.As(err, &ves) {
+		return apperror.New(http.StatusBadRequest, engine.ErrBadRequest)
+	}
+	fields := make([]apperror.FieldError, 0, len(ves))
+	for _, fe := range ves {
+		switch fe.Tag() {
+		case "required":
+			fields = append(fields, apperror.Required(fe.Field()))
+		case "email":
+			fields = append(fields, apperror.InvalidEmail(fe.Field()))
+		default:
+			fields = append(fields, apperror.InvalidValue(fe.Field()))
+		}
+	}
+	return apperror.Validation(fields...)
+}
