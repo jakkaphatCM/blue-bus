@@ -3,7 +3,10 @@ package usecase
 import (
 	"context"
 	"errors"
+	"net"
+	"net/textproto"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -551,8 +554,9 @@ func (uc *authUsecase) RequestPasswordReset(ctx context.Context, email string) e
 // server cannot hold the request. The send outlives the request context (a
 // client that disconnects after the commit still gets the mail the cooldown
 // would otherwise block for a minute) but is bounded by resetMailTimeout.
-// Failures are logged with the user's public ID only: never the link or the
-// token, since either one resets the password.
+// Failures are logged with the user's public ID and a reason class only:
+// never the link or the token, since either one resets the password, and
+// never the error text, which can echo the recipient address.
 func (uc *authUsecase) sendResetMailAsync(ctx context.Context, user *models.User, link string) {
 	mailCtx := context.WithoutCancel(ctx)
 	to, name, userID := user.Email, mailHeaderName(user.Name), user.PublicID
@@ -565,9 +569,28 @@ func (uc *authUsecase) sendResetMailAsync(ctx context.Context, user *models.User
 		ctx, cancel := context.WithTimeout(mailCtx, resetMailTimeout)
 		defer cancel()
 		if err := uc.mailer.SendPasswordReset(ctx, to, name, link); err != nil {
-			uc.log.Error("password reset mail not sent", zap.String("user", userID), zap.Error(err))
+			uc.log.Error("password reset mail not sent", zap.String("user", userID), zap.String("reason", mailFailureReason(err)))
 		}
 	})
+}
+
+// mailFailureReason classifies a mail send error without its text: SMTP
+// replies often echo the recipient address ("550 <a@b.c>: user unknown").
+func mailFailureReason(err error) string {
+	var smtpErr *textproto.Error
+	var netErr net.Error
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.As(err, &smtpErr):
+		return "smtp reply " + strconv.Itoa(smtpErr.Code)
+	case errors.As(err, &netErr):
+		return "network"
+	default:
+		return "other"
+	}
 }
 
 // resetRequestFailed logs a failure inside RequestPasswordReset and hides it

@@ -3,6 +3,9 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
+	"net/textproto"
 	"net/url"
 	"reflect"
 	"strings"
@@ -186,6 +189,33 @@ func TestRequestReset_MailFailureStillReturnsNil(t *testing.T) {
 	}
 	if _, ok := fields["email"]; ok {
 		t.Error("log must identify the user by public ID only")
+	}
+}
+
+// SMTP servers echo the recipient in their replies ("550 <a@b.c>: user
+// unknown"), so the raw error text must not reach the log.
+func TestRequestReset_MailFailureLogDoesNotEchoRecipient(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	e.mailer.err = errors.New("550 5.1.1 <c@example.com>: Recipient address rejected")
+
+	requestReset(t, e, "c@example.com")
+
+	entries := e.logs.All()
+	if len(entries) != 1 {
+		t.Fatalf("log entries = %d, want 1: %+v", len(entries), entries)
+	}
+	if strings.Contains(entries[0].Message, "c@example.com") {
+		t.Errorf("log message echoes the recipient: %q", entries[0].Message)
+	}
+	fields := entries[0].ContextMap()
+	if fields["user"] != u.PublicID {
+		t.Errorf("log user = %v, want public ID %s", fields["user"], u.PublicID)
+	}
+	for k, v := range fields {
+		if strings.Contains(fmt.Sprint(v), "c@example.com") {
+			t.Errorf("log field %s echoes the recipient: %v", k, v)
+		}
 	}
 }
 
@@ -567,5 +597,20 @@ func TestResetPassword_TokenExpiredWhileWaitingForLockIsInvalid(t *testing.T) {
 	requireErrIs(t, resetPassword(e, token, newPassword), apperror.ErrResetTokenInvalid)
 	if got := e.users.get(u.ID).PasswordHash; got == nil || *got != before {
 		t.Error("password changed with a token that expired during the lock wait")
+	}
+}
+
+func TestMailFailureReason(t *testing.T) {
+	cases := map[string]error{
+		"timeout":        fmt.Errorf("send reset mail: %w", context.DeadlineExceeded),
+		"canceled":       context.Canceled,
+		"smtp reply 550": fmt.Errorf("send reset mail: %w", &textproto.Error{Code: 550, Msg: "<c@example.com> unknown"}),
+		"network":        &net.OpError{Op: "dial", Err: errors.New("connection refused")},
+		"other":          errors.New("mailer: invalid recipient c@example.com"),
+	}
+	for want, err := range cases {
+		if got := mailFailureReason(err); got != want {
+			t.Errorf("mailFailureReason(%v) = %q, want %q", err, got, want)
+		}
 	}
 }
