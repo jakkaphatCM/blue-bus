@@ -1,0 +1,65 @@
+import { type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { cn } from "@/lib/utils";
+
+export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
+  /** Used for the input id and its `data-testid`. */
+  id: string;
+  label: ReactNode;
+  /** Field name for the error's `data-testid="field-error-<field>"`. */
+  field: string;
+  /** Already translated error text. */
+  error?: string;
+  hint?: ReactNode;
+  /** Rendered at the end of the label row (e.g. a "forgot password" link). */
+  labelAside?: ReactNode;
+  ref?: Ref<HTMLInputElement>;
+};
+
+/** Labelled 48px input with hint and error wiring (aria-invalid/-describedby). */
+export function TextField({
+  id,
+  label,
+  field,
+  error,
+  hint,
+  labelAside,
+  className,
+  ...inputProps
+}: TextFieldProps) {
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [error ? errorId : undefined, hint && !error ? hintId : undefined]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        {labelAside}
+      </div>
+      <input
+        id={id}
+        data-testid={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
+        className={cn(
+          "h-field rounded-field border border-line-strong bg-surface px-3.5 text-base text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand",
+          error && "border-danger-strong",
+          className,
+        )}
+        {...inputProps}
+      />
+      {error ? (
+        <p id={errorId} data-testid={`field-error-${field}`} className="text-caption text-danger">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={hintId} className="text-caption text-muted">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}

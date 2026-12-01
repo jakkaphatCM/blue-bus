@@ -82,7 +82,9 @@ async function refreshSession(): Promise<string | undefined> {
 async function endSession(): Promise<void> {
   setAccessToken(undefined);
   const { signOut } = await import("next-auth/react");
-  await signOut({ redirectTo: "/login" }); // SEAM: the app's login route
+  // D12: back to the current page after signing in again.
+  const callbackUrl = encodeURIComponent(location.pathname + location.search);
+  await signOut({ redirectTo: `/login?callbackUrl=${callbackUrl}` });
 }
 
 api.interceptors.response.use(

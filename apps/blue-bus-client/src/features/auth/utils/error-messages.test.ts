@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { errorMessageKey, fieldErrorMessageKey, loginQueryNotice } from "./error-messages";
+
+describe("errorMessageKey", () => {
+  it("maps a known API code to its errors key", () => {
+    expect(errorMessageKey("EMAIL_TAKEN")).toBe("errors.EMAIL_TAKEN");
+  });
+
+  it("maps an unknown code to the generic error", () => {
+    expect(errorMessageKey("SOMETHING_NEW")).toBe("errors.INTERNAL_SERVER_ERROR");
+  });
+});
+
+describe("fieldErrorMessageKey", () => {
+  it("maps a known field code to its fieldErrors key", () => {
+    expect(fieldErrorMessageKey("TOO_SHORT")).toBe("fieldErrors.TOO_SHORT");
+  });
+
+  it("maps an unknown field code to INVALID_VALUE", () => {
+    expect(fieldErrorMessageKey("weird")).toBe("fieldErrors.INVALID_VALUE");
+  });
+});
+
+describe("loginQueryNotice", () => {
+  it("shows nothing without query flags", () => {
+    expect(loginQueryNotice({})).toBeUndefined();
+  });
+
+  it("treats denied Google consent as a cancellation", () => {
+    expect(loginQueryNotice({ error: "OAuthCallbackError" })).toEqual({
+      tone: "warn",
+      key: "auth.google.denied",
+    });
+    expect(loginQueryNotice({ error: "AccessDenied" })).toEqual({
+      tone: "warn",
+      key: "auth.google.denied",
+    });
+  });
+
+  it("shows the API message for a Google refusal code", () => {
+    expect(loginQueryNotice({ error: "GOOGLE_NOT_ALLOWED_FOR_ROLE" })).toEqual({
+      tone: "error",
+      key: "errors.GOOGLE_NOT_ALLOWED_FOR_ROLE",
+    });
+  });
+
+  it("never echoes an unknown error value", () => {
+    expect(loginQueryNotice({ error: "<script>alert(1)</script>" })).toEqual({
+      tone: "error",
+      key: "errors.INTERNAL_SERVER_ERROR",
+    });
+  });
+
+  it("shows the password-updated notice after a reset", () => {
+    expect(loginQueryNotice({ reset: "1" })).toEqual({
+      tone: "success",
+      key: "auth.reset.success",
+    });
+  });
+});

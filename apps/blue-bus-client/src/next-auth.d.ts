@@ -1,4 +1,4 @@
-import type { AuthUser, BackendSession } from "@/features/auth";
+import type { AuthUser, BackendSession } from "@/features/auth/server";
 
 // Session/JWT augmentation for the backend session (see src/auth.ts). The
 // refresh token stays in the encrypted JWT cookie and is never put on the

@@ -1,0 +1,160 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useRef, useState } from "react";
+import { isSignedIn } from "../utils/session-state";
+
+function initial(name: string): string {
+  const first = name.trim().codePointAt(0);
+  return first === undefined ? "" : String.fromCodePoint(first).toUpperCase();
+}
+
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? name;
+}
+
+function SignedOutLinks() {
+  const t = useTranslations("auth.userMenu");
+  const pathname = usePathname();
+  // Hide the link to the page the visitor is already on.
+  return (
+    <div className="flex items-center gap-1">
+      {pathname !== "/login" ? (
+        <Link href="/login" className="inline-flex min-h-touch items-center px-2.5 text-sm">
+          {t("login")}
+        </Link>
+      ) : null}
+      {pathname !== "/register" ? (
+        <Link
+          href="/register"
+          className="group inline-flex min-h-touch items-center hover:no-underline"
+        >
+          {/* 36px pill (mockup) inside a 44px touch target. */}
+          <span className="inline-flex h-9 items-center rounded-full bg-brand px-3.5 text-sm font-medium text-brand-foreground group-hover:bg-brand-hover">
+            {t("register")}
+          </span>
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Header account control. Signed in: a disclosure button with the user's
+ * first name that opens the account link and sign-out. Signed out (including
+ * a session whose refresh failed): sign-in and sign-up links.
+ */
+export function UserMenu() {
+  const t = useTranslations("auth");
+  const { data: session, status } = useSession();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+
+  // Close on navigation, outside click and Escape.
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  if (status === "loading") {
+    return <div aria-hidden="true" className="h-touch w-28 animate-pulse rounded-full bg-page" />;
+  }
+  if (!isSignedIn(session)) return <SignedOutLinks />;
+
+  const { name, email } = session.user;
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-label={t("userMenu.label")}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => {
+          setOpen((value) => !value);
+        }}
+        className="flex h-touch items-center gap-2 rounded-full pr-1.5 pl-1 text-ink focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        <span
+          aria-hidden="true"
+          className="flex size-8 items-center justify-center rounded-full bg-brand text-sm font-semibold text-brand-foreground"
+        >
+          {initial(name)}
+        </span>
+        <span data-testid="user-menu-name" className="max-w-32 truncate text-sm font-medium">
+          {firstName(name)}
+        </span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+
+      {open ? (
+        <div
+          id={panelId}
+          className="absolute top-[calc(100%+4px)] right-0 z-10 flex w-56 flex-col rounded-xl border border-line bg-surface p-1.5 shadow-lg"
+        >
+          <div className="mb-1 border-b border-line px-3 py-2.5">
+            <p className="truncate text-sm font-semibold">{name}</p>
+            <p className="truncate text-caption text-muted">{email}</p>
+          </div>
+          <Link
+            href="/account"
+            className="flex min-h-touch items-center rounded-lg px-3 text-sm text-ink hover:bg-page hover:text-ink hover:no-underline"
+          >
+            {t("userMenu.account")}
+          </Link>
+          <button
+            type="button"
+            data-testid="logout-button"
+            onClick={() => signOut({ redirectTo: "/" })}
+            className="flex min-h-touch items-center gap-2 rounded-lg px-3 text-left text-sm text-danger hover:bg-danger-subtle"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+              <path d="M10 17l5-5-5-5M15 12H4" />
+            </svg>
+            {t("logout")}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -13,7 +13,7 @@ import {
   toJwtFields,
   type BackendSession,
   type SingleFlightEntry,
-} from "@/features/auth";
+} from "@/features/auth/server";
 import { parseApiError } from "@/lib/api-error";
 
 /**

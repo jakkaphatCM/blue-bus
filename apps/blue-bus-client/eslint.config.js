@@ -46,9 +46,13 @@ export default tseslint.config(
           ],
           patterns: [
             {
-              group: ["@/features/*/*"],
+              // A feature may also publish `server.ts`: a second barrel with
+              // only server-safe exports (no "use client" components), for
+              // src/auth.ts and src/proxy.ts. Every other deep path stays
+              // blocked.
+              group: ["@/features/*/*", "!@/features/*/server"],
               message:
-                "Import via the feature barrel (@/features/<name>); internal files use relative paths.",
+                "Import via the feature barrel (@/features/<name>, or @/features/<name>/server for server-only code); internal files use relative paths.",
             },
           ],
         },
