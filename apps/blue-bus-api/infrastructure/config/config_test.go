@@ -6,6 +6,9 @@ import (
 	"time"
 )
 
+// testSecret is 32 bytes, the shortest accepted JWT_ACCESS_SECRET.
+const testSecret = "0123456789abcdef0123456789abcdef"
+
 // isolate runs the test from an empty directory (no .env) with the DB vars set
 // and every auth var cleared.
 func isolate(t *testing.T) {
@@ -16,7 +19,7 @@ func isolate(t *testing.T) {
 	t.Setenv("DB_NAME", "n")
 	for _, k := range []string{
 		"JWT_ACCESS_SECRET", "GOOGLE_CLIENT_ID", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL",
-		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN",
+		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV",
 	} {
 		t.Setenv(k, "")
 	}
@@ -37,7 +40,7 @@ func TestLoad_RequiresJWTSecretAndGoogleClientID(t *testing.T) {
 
 func TestLoad_AuthDefaults(t *testing.T) {
 	isolate(t)
-	t.Setenv("JWT_ACCESS_SECRET", "s")
+	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	cfg, err := Load()
 	if err != nil {
@@ -62,7 +65,7 @@ func TestLoad_AuthDefaults(t *testing.T) {
 
 func TestLoad_ParsesDurations(t *testing.T) {
 	isolate(t)
-	t.Setenv("JWT_ACCESS_SECRET", "s")
+	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	t.Setenv("ACCESS_TOKEN_TTL", "90m")
 	cfg, err := Load()
@@ -71,5 +74,62 @@ func TestLoad_ParsesDurations(t *testing.T) {
 	}
 	if cfg.AccessTokenTTL != 90*time.Minute {
 		t.Errorf("AccessTokenTTL = %v", cfg.AccessTokenTTL)
+	}
+}
+
+// valid sets every required auth variable to an accepted value.
+func valid(t *testing.T) {
+	t.Helper()
+	isolate(t)
+	t.Setenv("JWT_ACCESS_SECRET", testSecret)
+	t.Setenv("GOOGLE_CLIENT_ID", "g")
+}
+
+func TestLoad_RejectsShortJWTSecret(t *testing.T) {
+	valid(t)
+	t.Setenv("JWT_ACCESS_SECRET", testSecret[:31])
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "JWT_ACCESS_SECRET") {
+		t.Fatalf("err = %v, want a JWT_ACCESS_SECRET length error", err)
+	}
+}
+
+// The .env.example placeholder is refused in every environment (it is also
+// shorter than the minimum), with a message that says how to fix it.
+func TestLoad_RejectsPlaceholderJWTSecret(t *testing.T) {
+	for _, appEnv := range []string{"development", "production"} {
+		valid(t)
+		t.Setenv("APP_ENV", appEnv)
+		t.Setenv("JWT_ACCESS_SECRET", jwtSecretPlaceholder)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "placeholder") {
+			t.Fatalf("%s: err = %v, want a placeholder error", appEnv, err)
+		}
+	}
+}
+
+func TestLoad_ProductionAcceptsRealSecret(t *testing.T) {
+	valid(t)
+	t.Setenv("APP_ENV", "production")
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoad_RejectsInvalidDurations(t *testing.T) {
+	for _, name := range []string{
+		"ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL", "SESSION_MAX_AGE",
+		"PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN",
+	} {
+		for _, v := range []string{"30", "soon", "0s", "-5m"} {
+			t.Run(name+"="+v, func(t *testing.T) {
+				valid(t)
+				t.Setenv(name, v)
+				_, err := Load()
+				if err == nil || !strings.Contains(err.Error(), name) {
+					t.Fatalf("err = %v, want an error naming %s", err, name)
+				}
+			})
+		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"go.uber.org/fx"
 	"go.uber.org/zap"
@@ -162,13 +163,19 @@ func (uc *authUsecase) insertUser(ctx context.Context, user *models.User) error 
 	return nil
 }
 
-// Login checks a password sign-in. Unknown email, no password, wrong password
-// and a role the app does not serve all return INVALID_CREDENTIALS (D13); the
-// role check comes before the status check so a disabled account is only
+// Login checks a password sign-in. Unknown email, no password, an overlong
+// password, wrong password and a role the app does not serve all return
+// INVALID_CREDENTIALS (D13); the role check comes before the status check so a disabled account is only
 // revealed to someone who has the password and the right app (D23).
 func (uc *authUsecase) Login(ctx context.Context, in LoginInput) (*AuthResult, error) {
 	if !in.App.Valid() {
 		return nil, apperror.Validation(apperror.InvalidValue("app"))
+	}
+	if utf8.RuneCountInString(in.Password) > passwordMaxRunes {
+		// No stored password can be this long (D15), so skip the lookup;
+		// the dummy verify keeps the timing of a normal miss.
+		password.VerifyDummy(in.Password)
+		return nil, apperror.ErrInvalidCredentials
 	}
 
 	user, err := uc.users.FindByEmail(ctx, normalizeEmail(in.Email))
@@ -275,8 +282,14 @@ func (uc *authUsecase) LoginWithGoogle(ctx context.Context, in GoogleLoginInput)
 	ident, err := uc.google.Verify(ctx, in.IDToken)
 	if err != nil {
 		// Network and validation failures alike: the client only learns that
-		// the token was not accepted.
-		uc.log.Debug("google id token rejected", zap.Error(err))
+		// the token was not accepted. A failure that is not a verdict on the
+		// token (Google unreachable) is a Warn so outages show up. The token
+		// is never logged.
+		if errors.Is(err, apperror.ErrGoogleTokenInvalid) {
+			uc.log.Info("google id token rejected", zap.Error(err))
+		} else {
+			uc.log.Warn("google id token could not be verified", zap.Error(err))
+		}
 		return nil, apperror.ErrGoogleTokenInvalid
 	}
 	if !ident.EmailVerified {

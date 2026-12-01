@@ -1,7 +1,9 @@
 package google
 
 import (
+	"context"
 	"errors"
+	"net/url"
 	"testing"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
@@ -43,6 +45,31 @@ func TestIdentityFromPayload_RejectsMissingSubOrEmail(t *testing.T) {
 	} {
 		if _, err := identityFromPayload(p); !errors.Is(err, apperror.ErrGoogleTokenInvalid) {
 			t.Errorf("want invalid, got %v", err)
+		}
+	}
+}
+
+func TestClassifyValidateError(t *testing.T) {
+	unavailable := []error{
+		&url.Error{Op: "Get", URL: "https://www.googleapis.com/oauth2/v3/certs", Err: errors.New("dial tcp: no such host")},
+		errors.New("idtoken: unable to retrieve cert, got status code 503"),
+		context.DeadlineExceeded,
+	}
+	for _, err := range unavailable {
+		got := classifyValidateError(err)
+		if !errors.Is(got, ErrUnavailable) || errors.Is(got, apperror.ErrGoogleTokenInvalid) {
+			t.Errorf("%v: got %v, want ErrUnavailable only", err, got)
+		}
+	}
+	invalid := []error{
+		errors.New("idtoken: token expired: now=2, expires=1"),
+		errors.New("idtoken: audience provided does not match aud claim in the JWT"),
+		errors.New("idtoken: invalid token, token must have three segments; found 1"),
+	}
+	for _, err := range invalid {
+		got := classifyValidateError(err)
+		if !errors.Is(got, apperror.ErrGoogleTokenInvalid) || errors.Is(got, ErrUnavailable) {
+			t.Errorf("%v: got %v, want ErrGoogleTokenInvalid only", err, got)
 		}
 	}
 }

@@ -503,3 +503,32 @@ func TestLogin_IssuesSessionInsideLockingTransaction(t *testing.T) {
 		t.Errorf("want one session for user %d, got user %d and %d sessions", u.ID, res.User.ID, len(e.sessions.forUser(u.ID)))
 	}
 }
+
+// A password longer than any that registration accepts cannot be right, so
+// login answers INVALID_CREDENTIALS without a database lookup, after a dummy
+// verify that keeps the timing of a normal miss (D15).
+func TestLogin_OverlongPasswordIsInvalidWithoutLookup(t *testing.T) {
+	e := newAuthEnv(t)
+	long := strings.Repeat("ก", passwordMaxRunes+1) // runes, not bytes
+	e.seedUser("C", "c@example.com", long, enums.RoleCustomer, enums.UserStatusActive, "")
+
+	_, err := login(e, "c@example.com", long, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrInvalidCredentials)
+	if len(e.sessions.all()) != 0 {
+		t.Error("no session may be issued")
+	}
+
+	// Any repository call would now fail with an internal error.
+	e.users.err = errors.New("users repo must not be called")
+	_, err = login(e, "c@example.com", long, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrInvalidCredentials)
+}
+
+func TestLogin_MaxLengthPasswordStillWorks(t *testing.T) {
+	e := newAuthEnv(t)
+	pw := strings.Repeat("ก", passwordMaxRunes)
+	e.seedUser("C", "c@example.com", pw, enums.RoleCustomer, enums.UserStatusActive, "")
+	if _, err := login(e, "c@example.com", pw, enums.AppClient); err != nil {
+		t.Fatal(err)
+	}
+}

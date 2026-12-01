@@ -167,3 +167,17 @@ func TestRequireRoles_AllowedRolePasses(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }
+
+// A token whose sub is not the session owner's public ID is refused, even
+// though its jti names a live session: sub and jti must agree.
+func TestRequire_SubjectMismatchIs401(t *testing.T) {
+	j := engine.NewJWT(testSecret, time.Hour)
+	uc := &fakeAuth{principals: map[string]*usecase.Principal{"S1": principal(enums.RoleCustomer, "S1")}}
+	r := newRouter(middlewares.NewAuthenticator(j, uc).Require())
+
+	tok, _, err := j.IssueSession("01SOMEONEELSE", "S1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertError(t, get(r, "Bearer "+tok), http.StatusUnauthorized, "UNAUTHORIZED")
+}

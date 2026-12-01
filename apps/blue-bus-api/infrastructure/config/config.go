@@ -4,6 +4,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -47,9 +48,18 @@ type Config struct {
 	GoogleClientID string
 }
 
+const (
+	// jwtSecretPlaceholder is the JWT_ACCESS_SECRET shipped in .env.example.
+	jwtSecretPlaceholder = "change-me-to-64-random-bytes"
+	// jwtSecretMinBytes is the shortest JWT_ACCESS_SECRET accepted. HS512
+	// keys this short are already weak; `openssl rand -base64 64` gives 88.
+	jwtSecretMinBytes = 32
+)
+
 func (c *Config) IsProduction() bool { return c.AppEnv == "production" }
 
-// Load reads the configuration. It fails fast when a required value is missing.
+// Load reads the configuration. It fails fast when a required value is
+// missing, the JWT secret is weak, or a duration does not parse.
 func Load() (*Config, error) {
 	_ = godotenv.Load() // optional; ignore "file not found"
 
@@ -69,12 +79,7 @@ func Load() (*Config, error) {
 
 		DocsEnabled: envBool("DOCS_ENABLED", true),
 
-		JWTAccessSecret:       os.Getenv("JWT_ACCESS_SECRET"),
-		AccessTokenTTL:        envDuration("ACCESS_TOKEN_TTL", 24*time.Hour),
-		RefreshTokenTTL:       envDuration("REFRESH_TOKEN_TTL", 168*time.Hour),
-		SessionMaxAge:         envDuration("SESSION_MAX_AGE", 720*time.Hour),
-		PasswordResetTTL:      envDuration("PASSWORD_RESET_TTL", 30*time.Minute),
-		PasswordResetCooldown: envDuration("PASSWORD_RESET_COOLDOWN", time.Minute),
+		JWTAccessSecret: os.Getenv("JWT_ACCESS_SECRET"),
 
 		ClientURL:     env("CLIENT_URL", "http://localhost:3000"),
 		BackofficeURL: env("BACKOFFICE_URL", "http://localhost:3001"),
@@ -103,6 +108,31 @@ func Load() (*Config, error) {
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("config: missing required env: %s", strings.Join(missing, ", "))
 	}
+
+	switch {
+	case cfg.JWTAccessSecret == jwtSecretPlaceholder:
+		return nil, errors.New("config: JWT_ACCESS_SECRET is the .env.example placeholder; generate one with `openssl rand -base64 64`")
+	case len(cfg.JWTAccessSecret) < jwtSecretMinBytes:
+		return nil, fmt.Errorf("config: JWT_ACCESS_SECRET must be at least %d bytes; generate one with `openssl rand -base64 64`", jwtSecretMinBytes)
+	}
+
+	for _, d := range []struct {
+		key string
+		def time.Duration
+		dst *time.Duration
+	}{
+		{"ACCESS_TOKEN_TTL", 24 * time.Hour, &cfg.AccessTokenTTL},
+		{"REFRESH_TOKEN_TTL", 168 * time.Hour, &cfg.RefreshTokenTTL},
+		{"SESSION_MAX_AGE", 720 * time.Hour, &cfg.SessionMaxAge},
+		{"PASSWORD_RESET_TTL", 30 * time.Minute, &cfg.PasswordResetTTL},
+		{"PASSWORD_RESET_COOLDOWN", time.Minute, &cfg.PasswordResetCooldown},
+	} {
+		v, err := envDuration(d.key, d.def)
+		if err != nil {
+			return nil, err
+		}
+		*d.dst = v
+	}
 	return cfg, nil
 }
 
@@ -120,11 +150,21 @@ func envInt(key string, def int) int {
 	return def
 }
 
-func envDuration(key string, def time.Duration) time.Duration {
-	if d, err := time.ParseDuration(os.Getenv(key)); err == nil {
-		return d
+// envDuration returns def when key is unset or empty. A value that does not
+// parse, or is not positive, is an error rather than a silent default.
+func envDuration(key string, def time.Duration) (time.Duration, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return def, nil
 	}
-	return def
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return 0, fmt.Errorf("config: %s: %w", key, err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("config: %s must be positive, got %s", key, v)
+	}
+	return d, nil
 }
 
 func envBool(key string, def bool) bool {

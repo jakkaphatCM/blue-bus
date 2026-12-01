@@ -2,7 +2,11 @@ package google
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/url"
+	"strings"
 
 	"google.golang.org/api/idtoken"
 
@@ -22,9 +26,25 @@ func NewIDTokenVerifier(cfg *config.Config) Verifier {
 func (v *idTokenVerifier) Verify(ctx context.Context, token string) (*Identity, error) {
 	p, err := idtoken.Validate(ctx, token, v.clientID)
 	if err != nil {
-		return nil, fmt.Errorf("validate google id token: %v: %w", err, apperror.ErrGoogleTokenInvalid)
+		return nil, classifyValidateError(err)
 	}
 	return identityFromPayload(p)
+}
+
+// classifyValidateError wraps an idtoken.Validate error as ErrUnavailable
+// when Google's certificates could not be fetched, and as
+// ErrGoogleTokenInvalid otherwise (a verdict on the token). Neither message
+// contains the token.
+func classifyValidateError(err error) error {
+	var urlErr *url.Error
+	var netErr net.Error
+	msg := err.Error()
+	if errors.As(err, &urlErr) || errors.As(err, &netErr) ||
+		errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) ||
+		strings.Contains(msg, "unable to retrieve cert") || strings.Contains(msg, "cert response is nil") {
+		return fmt.Errorf("fetch google certs: %v: %w", err, ErrUnavailable)
+	}
+	return fmt.Errorf("validate google id token: %v: %w", err, apperror.ErrGoogleTokenInvalid)
 }
 
 func invalid(reason string) error {

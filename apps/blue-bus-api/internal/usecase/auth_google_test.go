@@ -3,9 +3,12 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"go.uber.org/zap/zapcore"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
@@ -305,5 +308,43 @@ func TestGoogle_LinkRefusedByRepositoryIsConflict(t *testing.T) {
 	}
 	if got := storedUserByEmail(t, e, "cust@example.com"); got.GoogleSub != nil || got.PasswordHash == nil {
 		t.Errorf("refused link changed the user: sub %v, hash %v", got.GoogleSub, got.PasswordHash)
+	}
+}
+
+// A rejected token is logged at Info; a failure that is not a validation
+// failure (network, Google's certs) at Warn so outages are visible. The ID
+// token itself is never logged.
+func TestGoogle_VerifyFailuresAreLoggedWithoutToken(t *testing.T) {
+	const token = "eyJ.secret-id-token.sig"
+	cases := []struct {
+		name  string
+		err   error
+		level zapcore.Level
+	}{
+		{"validation", fmt.Errorf("idtoken: token expired: %w", apperror.ErrGoogleTokenInvalid), zapcore.InfoLevel},
+		{"unavailable", fmt.Errorf("get certs: connection refused: %w", google.ErrUnavailable), zapcore.WarnLevel},
+		{"unknown", errors.New("something else"), zapcore.WarnLevel},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := newAuthEnv(t)
+			e.google.err = c.err
+			_, err := googleLogin(e, token)
+			requireErrIs(t, err, apperror.ErrGoogleTokenInvalid)
+
+			entries := e.logs.All()
+			if len(entries) != 1 {
+				t.Fatalf("log entries = %d, want 1: %+v", len(entries), entries)
+			}
+			if entries[0].Level != c.level {
+				t.Errorf("level = %v, want %v", entries[0].Level, c.level)
+			}
+			if !strings.Contains(fmt.Sprint(entries[0].ContextMap()), c.err.Error()) {
+				t.Errorf("log lacks the error: %v", entries[0].ContextMap())
+			}
+			if strings.Contains(entries[0].Message, token) || strings.Contains(fmt.Sprint(entries[0].ContextMap()), token) {
+				t.Errorf("log leaks the ID token: %+v", entries[0])
+			}
+		})
 	}
 }

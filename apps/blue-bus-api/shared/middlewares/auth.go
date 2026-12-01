@@ -25,10 +25,13 @@ func NewAuthenticator(jwt *engine.JWT, uc usecase.AuthUsecase) *Authenticator {
 }
 
 // Require admits a request only with a valid access token whose session is
-// live and whose user is active. The token's signature and expiry are
-// checked first; then the session and user are loaded from the database on
-// every request (D2), so logout, password reset and deactivation take effect
-// immediately. Any failure is 401 UNAUTHORIZED, with no detail.
+// live, whose user is active and owns the session (sub = user public ID,
+// jti = session public ID). The token's signature and expiry are checked
+// first; then the session and user are loaded from the database on every
+// request (D2), so logout, password reset and deactivation take effect
+// immediately. A rejected token is 401 UNAUTHORIZED with no detail; a
+// database failure while loading the session is 500, so the frontends do not
+// sign the user out on a blip.
 func (a *Authenticator) Require() engine.HandlerFunc {
 	return func(c *engine.Context) {
 		token, err := engine.BearerToken(c.GetHeader("Authorization"))
@@ -45,6 +48,10 @@ func (a *Authenticator) Require() engine.HandlerFunc {
 		if err != nil {
 			// A database failure is a 500, not a sign-out.
 			response.WriteError(c, err)
+			return
+		}
+		if claims.Subject != p.User.PublicID {
+			response.WriteError(c, apperror.ErrUnauthorized)
 			return
 		}
 		c.Set(principalKey{}, p)
