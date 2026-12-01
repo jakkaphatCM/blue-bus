@@ -73,6 +73,9 @@ export default tseslint.config(
       "vitest.config.ts",
       "eslint.config.js",
       "commitlint.config.js",
+      "playwright.config.ts",
+      // Playwright loads globalSetup through the module's default export.
+      "e2e/global-setup.ts",
       "src/app/**/page.tsx",
       "src/app/**/layout.tsx",
       "src/app/**/template.tsx",
