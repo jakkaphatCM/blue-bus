@@ -391,3 +391,34 @@ func TestLogin_InvalidApp_IsValidationError(t *testing.T) {
 		t.Errorf("Fields = %+v, want %+v", ae.Fields, want)
 	}
 }
+
+func TestRegister_InvalidInputDoesNotOpenTransaction(t *testing.T) {
+	e := newAuthEnv(t)
+
+	_, err := register(t, e, "   ", "not-an-email")
+	if ae := asAppError(t, err); ae.Code != "VALIDATION_FAILED" {
+		t.Fatalf("code = %q, want VALIDATION_FAILED", ae.Code)
+	}
+	if e.tx.calls != 0 {
+		t.Errorf("InTx calls = %d, want 0: validation and hashing run before the transaction", e.tx.calls)
+	}
+}
+
+func TestFakeUserRepo_DoesNotSharePointers(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("A", "a@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "sub-a")
+	*u.PasswordHash = "tampered"
+	*u.GoogleSub = "tampered"
+
+	got, err := e.users.FindByID(context.Background(), u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *got.PasswordHash == "tampered" || *got.GoogleSub == "tampered" {
+		t.Fatal("stored user changed through the caller's pointer")
+	}
+	*got.GoogleSub = "tampered-again"
+	if s := *e.users.get(u.ID).GoogleSub; s != "sub-a" {
+		t.Fatalf("stored GoogleSub = %q, want sub-a", s)
+	}
+}

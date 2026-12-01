@@ -72,6 +72,47 @@ func NewAuthUsecase(p AuthDeps) AuthUsecase {
 // CreateUser validates, hashes and stores a password account. It reports
 // every invalid field at once.
 func (uc *authUsecase) CreateUser(ctx context.Context, in CreateUserInput) (*models.User, error) {
+	user, err := newPasswordUser(in)
+	if err != nil {
+		return nil, err
+	}
+	if err := uc.insertUser(ctx, user); err != nil {
+		return nil, err
+	}
+	return user, nil
+}
+
+// Register creates a customer and signs them in, in one transaction. The
+// argon2 hash is computed before the transaction opens so it does not hold a
+// pooled connection.
+func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthResult, error) {
+	user, err := newPasswordUser(CreateUserInput{
+		Name:     in.Name,
+		Email:    in.Email,
+		Password: in.Password,
+		Role:     enums.RoleCustomer,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	var result *AuthResult
+	err = uc.tx.InTx(ctx, func(ctx context.Context) error {
+		if err := uc.insertUser(ctx, user); err != nil {
+			return err
+		}
+		result, err = uc.issueSession(ctx, user, in.UserAgent, in.IP)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// newPasswordUser validates in and builds an unsaved active user with a
+// hashed password. It reports every invalid field at once.
+func newPasswordUser(in CreateUserInput) (*models.User, error) {
 	name := strings.TrimSpace(in.Name)
 	email := normalizeEmail(in.Email)
 
@@ -90,43 +131,25 @@ func (uc *authUsecase) CreateUser(ctx context.Context, in CreateUserInput) (*mod
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
-	user := &models.User{
+	return &models.User{
 		PublicID:     id.New(),
 		Name:         name,
 		Email:        email,
 		PasswordHash: &hash,
 		Role:         in.Role,
 		Status:       enums.UserStatusActive,
-	}
-	if err := uc.users.Create(ctx, user); err != nil {
-		if errors.Is(err, repository.ErrEmailTaken) {
-			return nil, apperror.ErrEmailTaken
-		}
-		return nil, apperror.Internal(err)
-	}
-	return user, nil
+	}, nil
 }
 
-// Register creates a customer and signs them in, in one transaction.
-func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthResult, error) {
-	var result *AuthResult
-	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
-		user, err := uc.CreateUser(ctx, CreateUserInput{
-			Name:     in.Name,
-			Email:    in.Email,
-			Password: in.Password,
-			Role:     enums.RoleCustomer,
-		})
-		if err != nil {
-			return err
+// insertUser stores user, mapping a duplicate email to EMAIL_TAKEN.
+func (uc *authUsecase) insertUser(ctx context.Context, user *models.User) error {
+	if err := uc.users.Create(ctx, user); err != nil {
+		if errors.Is(err, repository.ErrEmailTaken) {
+			return apperror.ErrEmailTaken
 		}
-		result, err = uc.issueSession(ctx, user, in.UserAgent, in.IP)
-		return err
-	})
-	if err != nil {
-		return nil, err
+		return apperror.Internal(err)
 	}
-	return result, nil
+	return nil
 }
 
 // Login checks a password sign-in. Unknown email, no password, wrong password

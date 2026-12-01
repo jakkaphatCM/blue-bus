@@ -45,7 +45,9 @@ var testNow = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 // Transactions
 
 // fakeTx runs fn directly. It counts calls so tests can assert that a flow
-// ran inside a transaction. It never rolls back.
+// ran inside a transaction. It never rolls back: writes made before fn fails
+// stay in the fakes, so no test may assert "nothing persisted after a
+// mid-transaction failure" through it (that belongs in an integration test).
 type fakeTx struct {
 	mu    sync.Mutex
 	calls int
@@ -96,9 +98,25 @@ func (r *fakeUserRepo) Create(_ context.Context, u *models.User) error {
 	if u.Status == "" {
 		u.Status = enums.UserStatusActive
 	}
-	stored := *u
-	r.users[u.ID] = &stored
+	r.users[u.ID] = cloneUser(u)
 	return nil
+}
+
+// cloneUser deep-copies u, including its pointer fields, so neither the fake
+// nor a caller can change the other's copy through a shared pointer.
+func cloneUser(u *models.User) *models.User {
+	c := *u
+	c.PasswordHash = clonePtr(u.PasswordHash)
+	c.GoogleSub = clonePtr(u.GoogleSub)
+	return &c
+}
+
+func clonePtr(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }
 
 func (r *fakeUserRepo) FindByID(_ context.Context, userID uint) (*models.User, error) {
@@ -111,8 +129,7 @@ func (r *fakeUserRepo) FindByID(_ context.Context, userID uint) (*models.User, e
 	if !ok {
 		return nil, repository.ErrNotFound
 	}
-	c := *u
-	return &c, nil
+	return cloneUser(u), nil
 }
 
 func (r *fakeUserRepo) FindByEmail(_ context.Context, email string) (*models.User, error) {
@@ -131,8 +148,7 @@ func (r *fakeUserRepo) find(match func(*models.User) bool) (*models.User, error)
 	}
 	for _, u := range r.users {
 		if match(u) {
-			c := *u
-			return &c, nil
+			return cloneUser(u), nil
 		}
 	}
 	return nil, repository.ErrNotFound
@@ -140,7 +156,7 @@ func (r *fakeUserRepo) find(match func(*models.User) bool) (*models.User, error)
 
 func (r *fakeUserRepo) SetPasswordHash(_ context.Context, userID uint, hash *string) error {
 	return r.update(userID, func(u *models.User) error {
-		u.PasswordHash = hash
+		u.PasswordHash = clonePtr(hash)
 		return nil
 	})
 }
@@ -179,8 +195,7 @@ func (r *fakeUserRepo) get(userID uint) *models.User {
 	if !ok {
 		return nil
 	}
-	c := *u
-	return &c
+	return cloneUser(u)
 }
 
 func (r *fakeUserRepo) count() int {
