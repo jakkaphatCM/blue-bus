@@ -9,7 +9,7 @@ type PasswordResetToken struct {
 	TokenHash []byte     `gorm:"column:token_hash" json:"-"`
 	ExpiresAt time.Time  `gorm:"column:expires_at"`
 	UsedAt    *time.Time `gorm:"column:used_at"`
-	CreatedAt time.Time  `gorm:"column:created_at"`
+	CreatedAt time.Time  `gorm:"column:created_at;autoCreateTime"`
 }
 
 func (PasswordResetToken) TableName() string { return "password_reset_tokens" }

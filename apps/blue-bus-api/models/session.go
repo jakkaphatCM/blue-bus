@@ -10,10 +10,10 @@ type Session struct {
 	ExpiresAt         time.Time  `gorm:"column:expires_at"`
 	AbsoluteExpiresAt time.Time  `gorm:"column:absolute_expires_at"`
 	RevokedAt         *time.Time `gorm:"column:revoked_at"`
-	LastUsedAt        time.Time  `gorm:"column:last_used_at"`
+	LastUsedAt        time.Time  `gorm:"column:last_used_at;default:now()"`
 	UserAgent         string     `gorm:"column:user_agent"`
 	IP                string     `gorm:"column:ip"`
-	CreatedAt         time.Time  `gorm:"column:created_at"`
+	CreatedAt         time.Time  `gorm:"column:created_at;autoCreateTime"`
 }
 
 func (Session) TableName() string { return "sessions" }
