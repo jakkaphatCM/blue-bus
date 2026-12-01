@@ -70,6 +70,17 @@ type fakeUserRepo struct {
 	nextID uint
 	users  map[uint]*models.User
 	err    error // when set, every call returns it
+
+	// lockCalls counts FindByIDForUpdate calls.
+	lockCalls int
+	// onLockForUpdate, when set, runs on the stored user inside
+	// FindByIDForUpdate before it is read: it simulates a transaction that
+	// committed while the caller was waiting for the row lock.
+	onLockForUpdate func(stored *models.User)
+	// beforeLink, when set, runs on the stored user inside LinkGoogle before
+	// the guard is checked: it simulates a concurrent change that lands
+	// between the caller's lookup and the guarded UPDATE.
+	beforeLink func(stored *models.User)
 }
 
 func newFakeUserRepo() *fakeUserRepo {
@@ -132,6 +143,25 @@ func (r *fakeUserRepo) FindByID(_ context.Context, userID uint) (*models.User, e
 	return cloneUser(u), nil
 }
 
+// FindByIDForUpdate stands in for SELECT ... FOR UPDATE. The fake has no
+// real lock; onLockForUpdate lets a test change the row "while waiting".
+func (r *fakeUserRepo) FindByIDForUpdate(_ context.Context, userID uint) (*models.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.lockCalls++
+	if r.err != nil {
+		return nil, r.err
+	}
+	u, ok := r.users[userID]
+	if !ok {
+		return nil, repository.ErrNotFound
+	}
+	if r.onLockForUpdate != nil {
+		r.onLockForUpdate(u)
+	}
+	return cloneUser(u), nil
+}
+
 func (r *fakeUserRepo) FindByEmail(_ context.Context, email string) (*models.User, error) {
 	return r.find(func(u *models.User) bool { return u.Email == email })
 }
@@ -161,17 +191,33 @@ func (r *fakeUserRepo) SetPasswordHash(_ context.Context, userID uint, hash *str
 	})
 }
 
+// LinkGoogle mirrors the real guarded UPDATE: it only links an active
+// customer with no Google account yet, and otherwise (including a missing
+// user) returns ErrLinkRefused.
 func (r *fakeUserRepo) LinkGoogle(_ context.Context, userID uint, sub string) error {
-	return r.update(userID, func(u *models.User) error {
-		for _, other := range r.users {
-			if other.ID != userID && other.GoogleSub != nil && *other.GoogleSub == sub {
-				return repository.ErrGoogleSubTaken
-			}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.err != nil {
+		return r.err
+	}
+	u, ok := r.users[userID]
+	if !ok {
+		return repository.ErrLinkRefused
+	}
+	if r.beforeLink != nil {
+		r.beforeLink(u)
+	}
+	if u.GoogleSub != nil || u.Role != enums.RoleCustomer || u.Status != enums.UserStatusActive {
+		return repository.ErrLinkRefused
+	}
+	for _, other := range r.users {
+		if other.ID != userID && other.GoogleSub != nil && *other.GoogleSub == sub {
+			return repository.ErrGoogleSubTaken
 		}
-		u.GoogleSub = &sub
-		u.PasswordHash = nil
-		return nil
-	})
+	}
+	u.GoogleSub = &sub
+	u.PasswordHash = nil
+	return nil
 }
 
 func (r *fakeUserRepo) update(userID uint, fn func(*models.User) error) error {

@@ -5,6 +5,8 @@ package repository_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -168,8 +170,8 @@ func TestUserRepo_LinkGoogle_ClearsPasswordHash(t *testing.T) {
 	if err := users.LinkGoogle(ctx, other.ID, "google-sub-42"); !errors.Is(err, repository.ErrGoogleSubTaken) {
 		t.Fatalf("relink err = %v, want ErrGoogleSubTaken", err)
 	}
-	if err := users.LinkGoogle(ctx, 999, "google-sub-99"); !errors.Is(err, repository.ErrNotFound) {
-		t.Fatalf("missing user err = %v, want ErrNotFound", err)
+	if err := users.LinkGoogle(ctx, 999, "google-sub-99"); !errors.Is(err, repository.ErrLinkRefused) {
+		t.Fatalf("missing user err = %v, want ErrLinkRefused", err)
 	}
 }
 
@@ -192,5 +194,140 @@ func TestUserRepo_JoinsTransaction(t *testing.T) {
 	}
 	if _, err := users.FindByEmail(ctx, "tx@example.com"); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("user survived rollback: err = %v", err)
+	}
+}
+
+func TestUserRepo_FindByIDForUpdate_NotFound(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+
+	err := db.InTx(ctx, func(txCtx context.Context) error {
+		_, err := users.FindByIDForUpdate(txCtx, 999)
+		return err
+	})
+	if !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+// TestUserRepo_FindByIDForUpdate_BlocksUntilHolderCommits pins the row lock
+// that serializes password login with Google linking and password reset: a
+// second locker waits for the first transaction and then reads its write.
+func TestUserRepo_FindByIDForUpdate_BlocksUntilHolderCommits(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+	u := newUser(t, db, "lock@example.com")
+
+	locked := make(chan struct{})
+	release := make(chan struct{})
+	holderDone := make(chan error, 1)
+	go func() {
+		holderDone <- db.InTx(ctx, func(txCtx context.Context) error {
+			if _, err := users.FindByIDForUpdate(txCtx, u.ID); err != nil {
+				close(locked)
+				return err
+			}
+			if err := users.SetPasswordHash(txCtx, u.ID, ptr("changed-by-holder")); err != nil {
+				close(locked)
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+
+	type result struct {
+		user *models.User
+		err  error
+	}
+	waiterDone := make(chan result, 1)
+	go func() {
+		var got *models.User
+		err := db.InTx(ctx, func(txCtx context.Context) error {
+			var err error
+			got, err = users.FindByIDForUpdate(txCtx, u.ID)
+			return err
+		})
+		waiterDone <- result{got, err}
+	}()
+
+	select {
+	case r := <-waiterDone:
+		close(release)
+		t.Fatalf("second FindByIDForUpdate returned while the row was locked: %+v", r)
+	case <-time.After(200 * time.Millisecond):
+	}
+
+	close(release)
+	if err := <-holderDone; err != nil {
+		t.Fatalf("holder tx: %v", err)
+	}
+	select {
+	case r := <-waiterDone:
+		if r.err != nil {
+			t.Fatalf("waiter: %v", r.err)
+		}
+		if r.user.PasswordHash == nil || *r.user.PasswordHash != "changed-by-holder" {
+			t.Fatalf("waiter read hash %v, want the holder's committed write", r.user.PasswordHash)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("second FindByIDForUpdate did not return after the holder committed")
+	}
+}
+
+func TestUserRepo_LinkGoogle_RefusesWhenGuardFails(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+
+	tests := []struct {
+		name string
+		prep func(t *testing.T, u *models.User)
+	}{
+		{"already linked", func(t *testing.T, u *models.User) {
+			if err := users.LinkGoogle(ctx, u.ID, "first-sub-"+u.Email); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"staff", func(t *testing.T, u *models.User) {
+			mustExec(t, db, "UPDATE users SET role = 'staff' WHERE id = ?", u.ID)
+		}},
+		{"admin", func(t *testing.T, u *models.User) {
+			mustExec(t, db, "UPDATE users SET role = 'admin' WHERE id = ?", u.ID)
+		}},
+		{"inactive", func(t *testing.T, u *models.User) {
+			mustExec(t, db, "UPDATE users SET status = 'inactive' WHERE id = ?", u.ID)
+		}},
+	}
+	for i, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u := newUser(t, db, fmt.Sprintf("guard%d@example.com", i))
+			tt.prep(t, u)
+			before, err := users.FindByID(ctx, u.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = users.LinkGoogle(ctx, u.ID, fmt.Sprintf("new-sub-%d", i))
+			if !errors.Is(err, repository.ErrLinkRefused) {
+				t.Fatalf("err = %v, want ErrLinkRefused", err)
+			}
+			after, err := users.FindByID(ctx, u.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(after.GoogleSub, before.GoogleSub) || !reflect.DeepEqual(after.PasswordHash, before.PasswordHash) {
+				t.Fatalf("refused link changed the row: before sub=%v hash=%v, after sub=%v hash=%v",
+					before.GoogleSub, before.PasswordHash, after.GoogleSub, after.PasswordHash)
+			}
+		})
+	}
+}
+
+func mustExec(t *testing.T, db *repo.DB, sql string, args ...any) {
+	t.Helper()
+	if err := db.Exec(sql, args...).Error; err != nil {
+		t.Fatalf("exec %q: %v", sql, err)
 	}
 }

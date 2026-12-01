@@ -288,3 +288,22 @@ type racingUserRepo struct {
 }
 
 func (r *racingUserRepo) Create(context.Context, *models.User) error { return r.createErr }
+
+// A concurrent change (deactivation, role change, another link) that lands
+// between the lookup and the guarded UPDATE makes the repository refuse the
+// link; the usecase reports a conflict and issues nothing.
+func TestGoogle_LinkRefusedByRepositoryIsConflict(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("Cust", "cust@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	e.users.beforeLink = func(stored *models.User) { stored.Status = enums.UserStatusInactive }
+	e.google.set("tok", google.Identity{Sub: "sub-1", Email: "cust@example.com", EmailVerified: true})
+
+	_, err := googleLogin(e, "tok")
+	requireErrIs(t, err, apperror.ErrGoogleAccountConflict)
+	if n := len(e.sessions.forUser(u.ID)); n != 0 {
+		t.Errorf("sessions = %d, want 0", n)
+	}
+	if got := storedUserByEmail(t, e, "cust@example.com"); got.GoogleSub != nil || got.PasswordHash == nil {
+		t.Errorf("refused link changed the user: sub %v, hash %v", got.GoogleSub, got.PasswordHash)
+	}
+}

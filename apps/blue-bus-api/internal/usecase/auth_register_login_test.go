@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/securetoken"
@@ -420,5 +421,85 @@ func TestFakeUserRepo_DoesNotSharePointers(t *testing.T) {
 	*got.GoogleSub = "tampered-again"
 	if s := *e.users.get(u.ID).GoogleSub; s != "sub-a" {
 		t.Fatalf("stored GoogleSub = %q, want sub-a", s)
+	}
+}
+
+// --- Login vs concurrent revoke-all ----------------------------------------
+
+// The hooks below run inside FindByIDForUpdate, i.e. after Login verified the
+// password against the row it read first. They stand in for a Google link or
+// a password reset that committed during the argon2 verify.
+
+func TestLogin_PasswordChangedDuringVerify_IsInvalidCredentials(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	e.users.onLockForUpdate = func(stored *models.User) {
+		changed := "$argon2id$changed-by-reset"
+		stored.PasswordHash = &changed
+	}
+
+	_, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrInvalidCredentials)
+	if n := len(e.sessions.forUser(u.ID)); n != 0 {
+		t.Errorf("sessions = %d, want 0", n)
+	}
+	if e.users.lockCalls != 1 {
+		t.Errorf("FindByIDForUpdate calls = %d, want 1", e.users.lockCalls)
+	}
+}
+
+func TestLogin_PasswordClearedByGoogleLinkDuringVerify_IsInvalidCredentials(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	e.users.onLockForUpdate = func(stored *models.User) {
+		sub := "sub-linked"
+		stored.GoogleSub = &sub
+		stored.PasswordHash = nil
+	}
+
+	_, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrInvalidCredentials)
+	if n := len(e.sessions.forUser(u.ID)); n != 0 {
+		t.Errorf("sessions = %d, want 0", n)
+	}
+}
+
+func TestLogin_RoleChangedDuringVerify_IsInvalidCredentials(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	e.users.onLockForUpdate = func(stored *models.User) { stored.Role = enums.RoleStaff }
+
+	_, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrInvalidCredentials)
+	if n := len(e.sessions.forUser(u.ID)); n != 0 {
+		t.Errorf("sessions = %d, want 0", n)
+	}
+}
+
+func TestLogin_DeactivatedDuringVerify_IsAccountDisabled(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	e.users.onLockForUpdate = func(stored *models.User) { stored.Status = enums.UserStatusInactive }
+
+	_, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrAccountDisabled)
+	if n := len(e.sessions.forUser(u.ID)); n != 0 {
+		t.Errorf("sessions = %d, want 0", n)
+	}
+}
+
+func TestLogin_IssuesSessionInsideLockingTransaction(t *testing.T) {
+	e := newAuthEnv(t)
+	u := e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+
+	res, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+	if err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+	if e.tx.calls != 1 || e.users.lockCalls != 1 {
+		t.Errorf("InTx calls = %d, lock calls = %d; want 1 and 1", e.tx.calls, e.users.lockCalls)
+	}
+	if res.User.ID != u.ID || len(e.sessions.forUser(u.ID)) != 1 {
+		t.Errorf("want one session for user %d, got user %d and %d sessions", u.ID, res.User.ID, len(e.sessions.forUser(u.ID)))
 	}
 }

@@ -182,7 +182,37 @@ func (uc *authUsecase) Login(ctx context.Context, in LoginInput) (*AuthResult, e
 	if user.Status == enums.UserStatusInactive {
 		return nil, apperror.ErrAccountDisabled
 	}
-	return uc.issueSession(ctx, user, in.UserAgent, in.IP)
+	return uc.issuePasswordSession(ctx, user, *user.PasswordHash, in)
+}
+
+// issuePasswordSession re-reads the user under a row lock and issues the
+// session in the same transaction. A Google link or password reset that
+// committed during the argon2 verify changed the hash, so the login fails;
+// one that starts later waits for this transaction and then revokes the new
+// session with the rest (D7, AUTH-05).
+func (uc *authUsecase) issuePasswordSession(ctx context.Context, user *models.User, verifiedHash string, in LoginInput) (*AuthResult, error) {
+	var result *AuthResult
+	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
+		locked, err := uc.users.FindByIDForUpdate(ctx, user.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrInvalidCredentials
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if locked.PasswordHash == nil || *locked.PasswordHash != verifiedHash || !in.App.Allows(locked.Role) {
+			return apperror.ErrInvalidCredentials
+		}
+		if locked.Status == enums.UserStatusInactive {
+			return apperror.ErrAccountDisabled
+		}
+		result, err = uc.issueSession(ctx, locked, in.UserAgent, in.IP)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // issueSession stores a new session for user and returns its tokens. The
@@ -334,11 +364,13 @@ func (uc *authUsecase) createGoogleUser(ctx context.Context, ident *google.Ident
 	return result, nil
 }
 
-// mapGoogleWriteError turns a unique violation from a concurrent sign-in or
-// registration (the lookups saw nothing, the write lost the race) into
-// GOOGLE_ACCOUNT_CONFLICT.
+// mapGoogleWriteError turns a lost race into GOOGLE_ACCOUNT_CONFLICT: a unique
+// violation from a concurrent sign-in or registration (the lookups saw
+// nothing, the write lost), or a link refused because the account changed
+// (deactivated, role changed, linked elsewhere) after the lookup.
 func mapGoogleWriteError(err error) error {
-	if errors.Is(err, repository.ErrEmailTaken) || errors.Is(err, repository.ErrGoogleSubTaken) {
+	if errors.Is(err, repository.ErrEmailTaken) || errors.Is(err, repository.ErrGoogleSubTaken) ||
+		errors.Is(err, repository.ErrLinkRefused) {
 		return apperror.ErrGoogleAccountConflict
 	}
 	return apperror.Internal(err)

@@ -14,6 +14,10 @@ var (
 	ErrEmailTaken = errors.New("repository: email taken")
 	// ErrGoogleSubTaken means users_google_sub_key was violated.
 	ErrGoogleSubTaken = errors.New("repository: google account already linked")
+	// ErrLinkRefused means LinkGoogle's guarded UPDATE matched no row: the
+	// user is missing, already has a Google account, is not a customer, or is
+	// not active (checked at write time, not at lookup time).
+	ErrLinkRefused = errors.New("repository: google link refused")
 )
 
 const pgUniqueViolation = "23505"
