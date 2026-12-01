@@ -34,6 +34,17 @@ describe("safeCallbackUrl", () => {
     expect(safeCallbackUrl("/\n/evil.com", FALLBACK)).toBe(FALLBACK);
   });
 
+  it("rejects dot segments that normalize to a protocol-relative path", () => {
+    expect(safeCallbackUrl("/.//evil.com", FALLBACK)).toBe(FALLBACK);
+    expect(safeCallbackUrl("/..//evil.com", FALLBACK)).toBe(FALLBACK);
+    expect(safeCallbackUrl("/%2e//evil.com", FALLBACK)).toBe(FALLBACK);
+    expect(safeCallbackUrl("/a/..//evil.com", FALLBACK)).toBe(FALLBACK);
+  });
+
+  it("returns the normalized path", () => {
+    expect(safeCallbackUrl("/a/../trips/./01J?seat=3#top", FALLBACK)).toBe("/trips/01J?seat=3#top");
+  });
+
   it("rejects relative paths without a leading slash", () => {
     expect(safeCallbackUrl("account", FALLBACK)).toBe(FALLBACK);
   });
