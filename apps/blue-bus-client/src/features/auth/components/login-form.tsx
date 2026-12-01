@@ -53,7 +53,7 @@ export function LoginForm({ callbackUrl, notice }: LoginFormProps) {
       <AuthHeading title={t("title")} subtitle={t("subtitle")} />
 
       {rootCode ? (
-        <Alert tone="error" data-testid="form-error">
+        <Alert tone="error" data-testid="form-error" data-error-code={rootCode}>
           {formError(rootCode)}
         </Alert>
       ) : notice ? (

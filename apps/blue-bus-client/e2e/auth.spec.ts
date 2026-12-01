@@ -18,7 +18,8 @@ test.describe("registration", () => {
     await page.getByTestId("register-password").fill(account.password);
     await page.getByTestId("register-submit").click();
 
-    await expect(page.getByTestId("user-menu-name")).toHaveText("Nok");
+    const firstName = account.name.split(" ")[0] ?? account.name;
+    await expect(page.getByTestId("user-menu-name")).toHaveText(firstName);
     await expect(page).toHaveURL("/");
   });
 });
@@ -33,7 +34,7 @@ test.describe("duplicate registration", () => {
     await page.getByTestId("register-password").fill(account.password);
     await page.getByTestId("register-submit").click();
 
-    await expect(page.getByTestId("form-error")).toBeVisible();
+    await expect(page.getByTestId("form-error")).toHaveAttribute("data-error-code", "EMAIL_TAKEN");
   });
 });
 
@@ -43,7 +44,10 @@ test.describe("wrong password", () => {
     await page.goto("/login");
     await submitLogin(page, { email: ACCOUNTS.customer.email, password: WRONG_PASSWORD });
 
-    await expect(page.getByTestId("form-error")).toBeVisible();
+    await expect(page.getByTestId("form-error")).toHaveAttribute(
+      "data-error-code",
+      "INVALID_CREDENTIALS",
+    );
   });
 });
 
@@ -53,7 +57,11 @@ test.describe("app role", () => {
     await page.goto("/login");
     await submitLogin(page, ACCOUNTS.staff);
 
-    await expect(page.getByTestId("form-error")).toBeVisible();
+    // Same code as a wrong password: no role enumeration.
+    await expect(page.getByTestId("form-error")).toHaveAttribute(
+      "data-error-code",
+      "INVALID_CREDENTIALS",
+    );
     await expect(page).toHaveURL("/login");
   });
 });
@@ -138,6 +146,9 @@ test.describe("reset link reuse", () => {
     await page.getByTestId("reset-password").fill(account.password);
     await page.getByTestId("reset-submit").click();
 
-    await expect(page.getByTestId("form-error")).toBeVisible();
+    await expect(page.getByTestId("form-error")).toHaveAttribute(
+      "data-error-code",
+      "RESET_TOKEN_INVALID",
+    );
   });
 });

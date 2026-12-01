@@ -37,11 +37,17 @@ function BrokenLinkIcon() {
   );
 }
 
-function InvalidLink() {
+/** `code` is the API error that refused the token; none for a missing token. */
+function InvalidLink({ code }: { code?: string | undefined }) {
   const t = useTranslations("auth.reset");
   return (
     <StatusCard iconTone="danger" icon={<BrokenLinkIcon />} title={t("invalidTitle")}>
-      <p data-testid="form-error" role="alert" className="text-lead leading-relaxed text-muted">
+      <p
+        data-testid="form-error"
+        data-error-code={code}
+        role="alert"
+        className="text-lead leading-relaxed text-muted"
+      >
         {t("invalidBody")}
       </p>
       <Link href="/forgot-password" className={buttonVariants({ size: "lg", block: true })}>
@@ -76,7 +82,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const apiError = reset.isError ? parseApiError(reset.error) : undefined;
   const tokenRejected =
     apiError?.code === "RESET_TOKEN_INVALID" || apiError?.fields.some((f) => f.field === "token");
-  if (tokenRejected) return <InvalidLink />;
+  if (tokenRejected) return <InvalidLink code={apiError?.code} />;
 
   const onValid = ({ password }: ResetInput) => {
     reset.mutate(
@@ -109,7 +115,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     <>
       <AuthHeading title={t("title")} />
       {rootCode ? (
-        <Alert tone="error" data-testid="form-error">
+        <Alert tone="error" data-testid="form-error" data-error-code={rootCode}>
           {formError(rootCode)}
         </Alert>
       ) : null}
