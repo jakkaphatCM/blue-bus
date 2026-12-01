@@ -1,6 +1,7 @@
 package response_test
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -94,5 +95,28 @@ func TestFromBinding_MalformedJSONIsBadRequest(t *testing.T) {
 		if e.Status != 400 || e.Code != "BAD_REQUEST" {
 			t.Fatalf("%q: %+v", body, e)
 		}
+	}
+}
+
+// An AppError with a 5xx status is answered like any internal error: 500,
+// no message, and neither its cause nor a custom code reaches the client.
+func TestWriteError_5xxAppErrorHidesCause(t *testing.T) {
+	cases := map[string]error{
+		"Internal":         apperror.Internal(errors.New("secret db detail")),
+		"wrapped Internal": fmt.Errorf("ctx: %w", apperror.Internal(errors.New("secret db detail"))),
+		"New 503":          &apperror.AppError{Status: http.StatusServiceUnavailable, Code: "SECRET_UPSTREAM", Message: "secret db detail"},
+		"New 500":          apperror.New(http.StatusInternalServerError, "SECRET_CODE"),
+	}
+	for name, err := range cases {
+		t.Run(name, func(t *testing.T) {
+			w := serveErr(t, err)
+			body := w.Body.String()
+			if w.Code != http.StatusInternalServerError || !strings.Contains(body, `"code":"INTERNAL_SERVER_ERROR"`) {
+				t.Fatalf("%d %s", w.Code, body)
+			}
+			if strings.Contains(body, "message") || strings.Contains(body, "secret") || strings.Contains(body, "SECRET") {
+				t.Fatalf("leaked detail: %s", body)
+			}
+		})
 	}
 }

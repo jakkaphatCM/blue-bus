@@ -4,11 +4,15 @@ package routers_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"sort"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,6 +27,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/testsupport"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/routers"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
@@ -372,4 +377,88 @@ func TestMe_WithoutTokenIs401(t *testing.T) {
 	h := newHarness(t)
 	h.expect(h.do(http.MethodGet, "/api/v1/auth/me", "", nil), http.StatusUnauthorized, "UNAUTHORIZED")
 	h.expect(h.do(http.MethodPost, "/api/v1/auth/logout", "", nil), http.StatusUnauthorized, "UNAUTHORIZED")
+}
+
+// RF1: registration normalizes the email before the unique check, so a
+// differently cased or padded address is the same account.
+func TestRegister_EmailNormalizedEndToEnd(t *testing.T) {
+	h := newHarness(t)
+
+	r := h.do(http.MethodPost, "/api/v1/auth/register", "", map[string]string{
+		"name": "Foo", "email": "  Foo@Example.COM ", "password": testPassword,
+	})
+	h.expect(r, http.StatusCreated, "auth.session")
+	assertUser(t, r.Body.Data.Item["user"].(map[string]any), "foo@example.com", enums.RoleCustomer, true)
+
+	h.login("foo@example.com", testPassword, "client")
+
+	r = h.do(http.MethodPost, "/api/v1/auth/register", "", map[string]string{
+		"name": "Foo again", "email": "FOO@example.com", "password": testPassword,
+	})
+	h.expect(r, http.StatusConflict, "EMAIL_TAKEN")
+}
+
+// RF2: a refresh token works once; the rotated-out token is then refused.
+func TestRefresh_RotatedOutTokenIsInvalid(t *testing.T) {
+	h := newHarness(t)
+	r := h.do(http.MethodPost, "/api/v1/auth/register", "", map[string]string{
+		"name": "Rot", "email": "rot@example.com", "password": testPassword,
+	})
+	h.expect(r, http.StatusCreated, "auth.session")
+	original := r.Body.Data.Item["refreshToken"].(string)
+
+	r = h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": original})
+	h.expect(r, http.StatusOK, "auth.session")
+	rotated := r.Body.Data.Item["refreshToken"].(string)
+
+	r = h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": original})
+	h.expect(r, http.StatusUnauthorized, "REFRESH_TOKEN_INVALID")
+
+	// The reuse attempt does not revoke the session (D19): the current token
+	// still works.
+	r = h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": rotated})
+	h.expect(r, http.StatusOK, "auth.session")
+}
+
+// RF3: concurrent resets with one token on real Postgres: exactly one wins,
+// the rest get RESET_TOKEN_INVALID, and the winner's password is the one set.
+func TestResetPassword_ConcurrentUseOfOneTokenOneWins(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("race@example.com", enums.RoleCustomer)
+	if err := h.uc.RequestPasswordReset(t.Context(), "race@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	token := h.mailer.Next(t).Token(t)
+
+	const n = 10
+	errs := make([]error, n)
+	var start, done sync.WaitGroup
+	start.Add(1)
+	for i := range n {
+		done.Add(1)
+		go func() {
+			defer done.Done()
+			start.Wait()
+			errs[i] = h.uc.ResetPassword(context.Background(), token, fmt.Sprintf("new password %02d", i))
+		}()
+	}
+	start.Done()
+	done.Wait()
+
+	winner := -1
+	for i, err := range errs {
+		switch {
+		case err == nil:
+			if winner >= 0 {
+				t.Fatalf("resets %d and %d both succeeded", winner, i)
+			}
+			winner = i
+		case !errors.Is(err, apperror.ErrResetTokenInvalid):
+			t.Fatalf("reset %d: %v, want RESET_TOKEN_INVALID", i, err)
+		}
+	}
+	if winner < 0 {
+		t.Fatal("no reset succeeded")
+	}
+	h.login("race@example.com", fmt.Sprintf("new password %02d", winner), "client")
 }
