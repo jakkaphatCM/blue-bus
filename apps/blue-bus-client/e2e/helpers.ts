@@ -52,6 +52,13 @@ export const ACCOUNTS = {
     newPassword: "used-new-pass-456",
     role: "customer",
   },
+  signedInResetCustomer: {
+    name: "Sudarat Signedin",
+    email: "signed-in-reset.customer@e2e.bluebus.local",
+    password: "signed-in-old-pass-123",
+    newPassword: "signed-in-new-pass-456",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -60,6 +67,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.staff,
   ACCOUNTS.resetCustomer,
   ACCOUNTS.usedLinkCustomer,
+  ACCOUNTS.signedInResetCustomer,
 ];
 
 /** A password no E2E account has. */

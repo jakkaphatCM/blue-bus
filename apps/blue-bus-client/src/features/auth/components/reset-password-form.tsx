@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
@@ -50,6 +51,8 @@ function InvalidLink() {
   );
 }
 
+const RESET_NOTICE_URL = "/login?reset=1";
+
 export interface ResetPasswordFormProps {
   /** `?token=` from the emailed link; missing means the link is broken. */
   token?: string;
@@ -59,6 +62,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const t = useTranslations("auth.reset");
   const { fieldError, formError } = useErrorText();
   const router = useRouter();
+  const { status: sessionStatus } = useSession();
   const reset = useResetPassword();
   const {
     register,
@@ -78,9 +82,16 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     reset.mutate(
       { token, password },
       {
-        // D18: back to sign-in with the "password updated" notice.
+        // D18: back to sign-in with the "password updated" notice. The reset
+        // revoked every API session, so a signed-in visitor is signed out
+        // first; otherwise the proxy would bounce /login to / with a dead
+        // session that still looks signed in.
         onSuccess: () => {
-          router.replace("/login?reset=1");
+          if (sessionStatus === "authenticated") {
+            void signOut({ redirectTo: RESET_NOTICE_URL });
+          } else {
+            router.replace(RESET_NOTICE_URL);
+          }
         },
         onError: (error) => {
           const parsed = parseApiError(error);

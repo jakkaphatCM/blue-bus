@@ -104,6 +104,25 @@ test.describe("password reset", () => {
   });
 });
 
+// Resetting revokes every API session, so a signed-in customer is signed
+// out too instead of landing home with a dead session (D18).
+test.describe("password reset while signed in", () => {
+  test("a signed-in customer who resets the password is signed out and sees the notice", async ({
+    page,
+  }) => {
+    const account = ACCOUNTS.signedInResetCustomer;
+    await login(page, account);
+    await requestPasswordReset(page, account.email);
+    await page.goto(await latestResetLink(account.email));
+    await page.getByTestId("reset-password").fill(account.newPassword);
+    await page.getByTestId("reset-submit").click();
+
+    await expect(page.getByTestId("reset-success")).toBeVisible();
+    await expect(page).toHaveURL("/login?reset=1");
+    await expect(page.getByTestId("user-menu-name")).toHaveCount(0);
+  });
+});
+
 // A reset link works once; replaying it is refused (Review Focus 3).
 test.describe("reset link reuse", () => {
   test("a used reset link is refused", async ({ page }) => {
