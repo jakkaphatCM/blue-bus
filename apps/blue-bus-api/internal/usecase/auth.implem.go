@@ -227,24 +227,215 @@ func (uc *authUsecase) issueSession(ctx context.Context, user *models.User, user
 	}, nil
 }
 
-// LoginWithGoogle is implemented in Task 8.
+// LoginWithGoogle signs a customer in with a verified Google ID token. The
+// Google sub identifies a linked account; otherwise a customer with the same
+// email is linked (D7), and otherwise a new customer is created. Staff and
+// admin accounts are refused so they keep using their password.
 func (uc *authUsecase) LoginWithGoogle(ctx context.Context, in GoogleLoginInput) (*AuthResult, error) {
-	return nil, errNotImplemented
+	ident, err := uc.google.Verify(ctx, in.IDToken)
+	if err != nil {
+		// Network and validation failures alike: the client only learns that
+		// the token was not accepted.
+		uc.log.Debug("google id token rejected", zap.Error(err))
+		return nil, apperror.ErrGoogleTokenInvalid
+	}
+	if !ident.EmailVerified {
+		return nil, apperror.ErrGoogleTokenInvalid
+	}
+
+	user, err := uc.users.FindByGoogleSub(ctx, ident.Sub)
+	switch {
+	case err == nil:
+		if err := googleSignInAllowed(user); err != nil {
+			return nil, err
+		}
+		return uc.issueSession(ctx, user, in.UserAgent, in.IP)
+	case !errors.Is(err, repository.ErrNotFound):
+		return nil, apperror.Internal(err)
+	}
+
+	email := normalizeEmail(ident.Email)
+	user, err = uc.users.FindByEmail(ctx, email)
+	switch {
+	case err == nil:
+		if err := googleSignInAllowed(user); err != nil {
+			return nil, err
+		}
+		if user.GoogleSub != nil {
+			return nil, apperror.ErrGoogleAccountConflict
+		}
+		return uc.linkGoogle(ctx, user, ident.Sub, in)
+	case !errors.Is(err, repository.ErrNotFound):
+		return nil, apperror.Internal(err)
+	}
+
+	return uc.createGoogleUser(ctx, ident, email, in)
 }
 
-// Refresh is implemented in Task 8.
+// googleSignInAllowed refuses staff and admin accounts, then inactive ones.
+func googleSignInAllowed(user *models.User) error {
+	if user.Role != enums.RoleCustomer {
+		return apperror.ErrGoogleNotAllowedForRole
+	}
+	if user.Status == enums.UserStatusInactive {
+		return apperror.ErrAccountDisabled
+	}
+	return nil
+}
+
+// linkGoogle links sub to an existing customer, clears their password and
+// revokes every other session before issuing a new one, in one transaction
+// (D7).
+func (uc *authUsecase) linkGoogle(ctx context.Context, user *models.User, sub string, in GoogleLoginInput) (*AuthResult, error) {
+	var result *AuthResult
+	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
+		if err := uc.users.LinkGoogle(ctx, user.ID, sub); err != nil {
+			return mapGoogleWriteError(err)
+		}
+		if err := uc.sessions.RevokeAllForUser(ctx, user.ID, uc.now()); err != nil {
+			return apperror.Internal(err)
+		}
+		user.GoogleSub = &sub
+		user.PasswordHash = nil
+		var err error
+		result, err = uc.issueSession(ctx, user, in.UserAgent, in.IP)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// createGoogleUser creates a passwordless customer linked to ident and signs
+// them in, in one transaction.
+func (uc *authUsecase) createGoogleUser(ctx context.Context, ident *google.Identity, email string, in GoogleLoginInput) (*AuthResult, error) {
+	sub := ident.Sub
+	user := &models.User{
+		PublicID:  id.New(),
+		Name:      googleUserName(ident.Name, email),
+		Email:     email,
+		GoogleSub: &sub,
+		Role:      enums.RoleCustomer,
+		Status:    enums.UserStatusActive,
+	}
+	var result *AuthResult
+	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
+		if err := uc.users.Create(ctx, user); err != nil {
+			return mapGoogleWriteError(err)
+		}
+		var err error
+		result, err = uc.issueSession(ctx, user, in.UserAgent, in.IP)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// mapGoogleWriteError turns a unique violation from a concurrent sign-in or
+// registration (the lookups saw nothing, the write lost the race) into
+// GOOGLE_ACCOUNT_CONFLICT.
+func mapGoogleWriteError(err error) error {
+	if errors.Is(err, repository.ErrEmailTaken) || errors.Is(err, repository.ErrGoogleSubTaken) {
+		return apperror.ErrGoogleAccountConflict
+	}
+	return apperror.Internal(err)
+}
+
+// googleUserName is the Google profile name trimmed and cut to 100 runes,
+// falling back to the email's local part when Google sends no name.
+func googleUserName(name, email string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		local, _, _ := strings.Cut(email, "@")
+		name = local
+	}
+	if r := []rune(name); len(r) > nameMaxRunes {
+		name = strings.TrimSpace(string(r[:nameMaxRunes]))
+	}
+	return name
+}
+
+// Refresh rotates a session's refresh token. The token must belong to an
+// active session of an active user; the compare-and-swap in Rotate makes
+// exactly one of two concurrent refreshes win (D19). The sliding expiry never
+// passes the session's absolute lifetime.
 func (uc *authUsecase) Refresh(ctx context.Context, refreshToken string) (*AuthResult, error) {
-	return nil, errNotImplemented
+	now := uc.now()
+	oldHash := securetoken.Hash(refreshToken)
+	ac, err := uc.sessions.FindActiveByRefreshHash(ctx, oldHash, now)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, apperror.ErrRefreshTokenInvalid
+	}
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	if ac.User.Status == enums.UserStatusInactive {
+		return nil, apperror.ErrRefreshTokenInvalid
+	}
+
+	newPlain, newHash, err := securetoken.New()
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	expires := now.Add(uc.cfg.RefreshTokenTTL)
+	if ac.Session.AbsoluteExpiresAt.Before(expires) {
+		expires = ac.Session.AbsoluteExpiresAt
+	}
+
+	won, err := uc.sessions.Rotate(ctx, ac.Session.ID, oldHash, newHash, expires, now)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	if !won {
+		return nil, apperror.ErrRefreshTokenInvalid
+	}
+
+	access, accessExpires, err := uc.tokens.IssueSession(ac.User.PublicID, ac.Session.PublicID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return &AuthResult{
+		AccessToken:           access,
+		AccessTokenExpiresAt:  accessExpires,
+		RefreshToken:          newPlain,
+		RefreshTokenExpiresAt: expires,
+		User:                  ac.User,
+	}, nil
 }
 
-// Logout is implemented in Task 8.
+// Logout revokes only the caller's current session (D24).
 func (uc *authUsecase) Logout(ctx context.Context, p *Principal) error {
-	return errNotImplemented
+	if p == nil {
+		return apperror.ErrUnauthorized
+	}
+	if err := uc.sessions.Revoke(ctx, p.SessionID, uc.now()); err != nil {
+		return apperror.Internal(err)
+	}
+	return nil
 }
 
-// Authenticate is implemented in Task 8.
+// Authenticate resolves the session named by an access token's jti. A
+// missing, revoked or expired session, or an inactive user, is UNAUTHORIZED
+// (D23).
 func (uc *authUsecase) Authenticate(ctx context.Context, sessionPublicID string) (*Principal, error) {
-	return nil, errNotImplemented
+	ac, err := uc.sessions.FindAuthContext(ctx, sessionPublicID, uc.now())
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, apperror.ErrUnauthorized
+	}
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	if ac.User.Status == enums.UserStatusInactive {
+		return nil, apperror.ErrUnauthorized
+	}
+	return &Principal{
+		User:            ac.User,
+		SessionID:       ac.Session.ID,
+		SessionPublicID: ac.Session.PublicID,
+	}, nil
 }
 
 // RequestPasswordReset is implemented in Task 9.
