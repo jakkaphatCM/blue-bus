@@ -116,3 +116,12 @@ func TestFail_OmitsFieldsWhenEmpty(t *testing.T) {
 		t.Fatalf("fields present: %s", w.Body)
 	}
 }
+
+func TestSuccessStatus_WritesEnvelopeWithStatus(t *testing.T) {
+	r := New()
+	r.POST("/later", func(c *Context) { c.SuccessStatus(http.StatusAccepted, Data{Kind: "job.queued"}) })
+	w := respServe(t, r, http.MethodPost, "/later", "")
+	if want := `{"apiVersion":"1.0.0","data":{"kind":"job.queued"}}`; w.Code != http.StatusAccepted || w.Body.String() != want {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}

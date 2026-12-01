@@ -11,7 +11,14 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/httpserver"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/routers"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/google"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
 
 func newServeCmd() *cobra.Command {
@@ -29,13 +36,34 @@ func newServeCmd() *cobra.Command {
 					newLogger,
 					database.New,
 					httpserver.NewEngine,
+					clock.Real,
+					newAccessJWT,
+					newTxRunner,
+					newTokenIssuer,
+
+					// third-party
+					mailer.NewSMTPMailer,
+					google.NewIDTokenVerifier,
+
+					// repositories
+					repository.NewUserRepository,
+					repository.NewSessionRepository,
+					repository.NewPasswordResetRepository,
+
+					// usecases
+					usecase.NewAuthUsecase,
+
+					// middlewares
+					middlewares.NewAuthenticator,
 
 					// handlers (one line per feature)
 					handler.NewHealthHandler,
+					handler.NewAuthHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
 					routers.RegisterHealthRoutes,
+					routers.RegisterAuthRoutes,
 
 					// must stay last: starts serving after every route is registered
 					httpserver.Start,
@@ -55,3 +83,14 @@ func newLogger(cfg *config.Config, lc fx.Lifecycle) (*zap.Logger, error) {
 	lc.Append(fx.StopHook(func() { _ = log.Sync() }))
 	return log, nil
 }
+
+// newAccessJWT signs and verifies access tokens.
+func newAccessJWT(cfg *config.Config) *engine.JWT {
+	return engine.NewJWT(cfg.JWTAccessSecret, cfg.AccessTokenTTL)
+}
+
+// newTxRunner exposes the database as the usecase's transaction port.
+func newTxRunner(db *repo.DB) usecase.TxRunner { return db }
+
+// newTokenIssuer exposes the access JWT as the usecase's token port.
+func newTokenIssuer(j *engine.JWT) usecase.TokenIssuer { return j }

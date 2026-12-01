@@ -78,6 +78,12 @@ func (c *Context) Created(data Data) {
 	c.JSON(http.StatusCreated, Success(data))
 }
 
+// SuccessStatus writes a success envelope with another 2xx status, such as
+// 202 Accepted. (gin.Context already has an Accepted field.)
+func (c *Context) SuccessStatus(status int, data Data) {
+	c.JSON(status, Success(data))
+}
+
 // Fail aborts the request with an error envelope.
 func (c *Context) Fail(status int, code, message string) {
 	c.AbortWithStatusJSON(status, ErrorMessage(code, message))
