@@ -83,10 +83,16 @@ export async function submitLogin(page: Page, account: Pick<Account, "email" | "
   await page.getByTestId("login-submit").click();
 }
 
-/** Signs in from /login and waits until the header shows the user. */
+/**
+ * Signs in from /login and waits until the app has left /login and the
+ * header shows the user. The header turns signed-in before the redirect
+ * lands, and the user menu closes on navigation, so a caller that opens the
+ * menu any earlier can see it close under the click.
+ */
 export async function login(page: Page, account: Pick<Account, "email" | "password">) {
   await page.goto("/login");
   await submitLogin(page, account);
+  await expect(page).not.toHaveURL(/\/login(\?|$)/);
   await expect(page.getByTestId("user-menu-name")).toBeVisible();
 }
 
