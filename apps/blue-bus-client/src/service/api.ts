@@ -26,6 +26,16 @@ declare module "axios" {
   interface InternalAxiosRequestConfig {
     _retry?: boolean;
   }
+
+  interface AxiosRequestConfig {
+    /**
+     * Leave the request's auth to the caller: no session token is injected
+     * and a 401 is not treated as an expired session. Used by the Auth.js
+     * server calls in src/auth.ts (login, register, google, refresh, logout),
+     * which run inside auth() and must not call auth() again.
+     */
+    skipAuth?: boolean;
+  }
 }
 
 // Isomorphic session-token reader.
@@ -42,6 +52,7 @@ async function getSessionAccessToken(): Promise<string | undefined> {
 }
 
 api.interceptors.request.use(async (config) => {
+  if (config.skipAuth) return config;
   const token = await getSessionAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -83,7 +94,8 @@ api.interceptors.response.use(
       !axios.isAxiosError(error) ||
       error.response?.status !== 401 ||
       typeof window === "undefined" ||
-      !error.config
+      !error.config ||
+      error.config.skipAuth
     ) {
       throw error;
     }
