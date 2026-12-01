@@ -69,6 +69,12 @@ Made during implementation:
 - gopls hides `integration`-tagged files unless `buildFlags` includes `-tags=integration`.
 - `WriteError` hides the message for `AppError` status >= 500.
 - ULID public IDs are predictable; never use them as secrets.
+- The gorm logger (`infrastructure/database/gormlogger.go`) writes through zap with `ParameterizedQueries` and `IgnoreRecordNotFoundError`. Don't switch back to `gormlogger.Default`: it logs bound values (emails, argon2 hashes, reset token hashes) on every failed or slow query and on every not-found.
+- Never log a mailer error's text: SMTP replies echo the recipient. `sendResetMailAsync` logs a reason class (`timeout`, `smtp reply 550`, ...).
+- Google sign-in by an already linked `google_sub` issues the session without the user row lock, so a password reset committing in the same instant can miss that session. Narrow race on a passwordless path; accepted.
+- `config.Load` refuses a `JWT_ACCESS_SECRET` under 32 bytes or equal to the `.env.example` placeholder, and an unparsable or non-positive TTL/cooldown. A fresh `.env` copied from `.env.example` will not boot until the secret is generated.
+- Request bodies are capped at 1 MiB (`httpserver`); an oversized JSON body surfaces as 400 `BAD_REQUEST` from binding, not 413. Login skips the lookup for a password over 128 runes (dummy verify, `INVALID_CREDENTIALS`).
+- The auth middleware also requires the token's `sub` to equal the session owner's public ID.
 
 ## Key files
 

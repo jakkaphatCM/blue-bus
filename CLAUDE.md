@@ -27,7 +27,7 @@ The root is a pnpm workspace (`pnpm-workspace.yaml` → `apps/*`; the Go API has
 ### API (`apps/blue-bus-api`, needs `.env` copied from `.env.example`)
 
 ```bash
-task dev                          # docker compose Postgres (waits until healthy), then go run ./cmd/app serve
+task dev                          # task db:up (Postgres + Mailpit, waits until healthy), then go run ./cmd/app serve
 task db:up / task db:down         # Postgres 17 and Mailpit (SMTP :1025, UI :8025)
 task build                        # -> bin/blue-bus-api
 task test                         # go test ./...
@@ -38,7 +38,7 @@ task migrate:new -- create_users  # golang-migrate pair in migrations/ (sequenti
 task migrate:up / task migrate:down
 ```
 
-Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. Reset mail lands in the Mailpit UI at `http://localhost:8025`. Local dev accounts `admin@bluebus.local` and `staff@bluebus.local` exist (created with `task user:create`). `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
+Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. Reset mail lands in the Mailpit UI at `http://localhost:8025`. There is no seed data: create local admin and staff accounts (e.g. `admin@bluebus.local`, `staff@bluebus.local`) with `task user:create`. `JWT_ACCESS_SECRET` must be at least 32 bytes; the `.env.example` placeholder is refused, so generate one with `openssl rand -base64 64`. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
 
 ### Frontends (`apps/blue-bus-client`, `apps/blue-bus-backoffice`; pnpm only, `preinstall` rejects npm and yarn)
 

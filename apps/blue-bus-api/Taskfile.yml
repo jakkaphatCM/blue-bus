@@ -60,7 +60,7 @@ tasks:
     cmds:
       - task: db:test:create
       - task: migrate:test
-      - TEST_DATABASE_URL=postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_test?sslmode=disable go test -tags integration -p 1 ./...
+      - TEST_DATABASE_URL=postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_test?sslmode=$DB_SSLMODE go test -tags integration -p 1 ./...
 
   user:create:
     desc: "Create a user (usage: task user:create -- --role admin --email a@b.c --name Admin [--password-stdin])"
