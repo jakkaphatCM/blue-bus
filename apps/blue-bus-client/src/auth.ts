@@ -1,16 +1,14 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import type { JWT } from "next-auth/jwt";
 import {
   createKeyedSingleFlight,
   googleRequest,
   loginRequest,
   logoutRequest,
-  needsRefresh,
+  nextToken,
   refreshRequest,
   registerRequest,
-  toJwtFields,
   type BackendSession,
   type SingleFlightEntry,
 } from "@/features/auth/server";
@@ -61,25 +59,15 @@ function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Keeps the user, drops every backend token and flags the session. */
-function refreshFailed(token: JWT): JWT {
-  return {
-    ...token,
-    accessToken: undefined,
-    accessTokenExpiresAt: undefined,
-    refreshToken: undefined,
-    refreshTokenExpiresAt: undefined,
-    error: "RefreshFailed",
-  };
-}
-
 /**
  * Auth.js (next-auth v5) instance. The JWT cookie owns the backend session
  * (access + refresh token); the jwt callback is the single place that stores
  * and refreshes it.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  // Absolute 30-day ceiling (D12); the API's own session expiry still applies.
+  // Cookie lifetime. Auth.js slides it on every request, so it is no hard cap;
+  // the real limit is the API session's absolute 30 days (D12), after which
+  // the refresh is refused and the session ends.
   session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
   // Every Auth.js error lands on /login?error=<type>. Denied Google consent
   // arrives as OAuthCallbackError (kind "signIn"); a refusing signIn callback
@@ -129,18 +117,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // `user` and `account` are only present on the sign-in call; next-auth's
       // types declare `user` non-optional (known quirk), so widen it first.
       const signInUser = user as typeof user | undefined;
-      const signInSession = signInUser?.backendSession ?? account?.backendSession;
-      if (signInSession) {
-        return { ...token, sub: signInSession.user.id, ...toJwtFields(signInSession) };
-      }
-
-      if (!token.refreshToken || !token.accessTokenExpiresAt) return token;
-      if (!needsRefresh(token.accessTokenExpiresAt, new Date())) return token;
-      try {
-        return { ...token, ...toJwtFields(await refreshOnce(token.refreshToken)) };
-      } catch {
-        return refreshFailed(token);
-      }
+      // Only a refused refresh (4xx) ends the session; on a 5xx or network
+      // error the token is kept and the next request tries again.
+      return nextToken(token, {
+        signInSession: signInUser?.backendSession ?? account?.backendSession,
+        now: new Date(),
+        refresh: refreshOnce,
+      });
     },
     session({ session, token }) {
       session.accessToken = token.accessToken;

@@ -12,6 +12,7 @@ export {
   registerRequest,
 } from "./api/auth-api";
 export { needsRefresh, toJwtFields } from "./utils/session-tokens";
+export { nextToken, shouldEndSession, type NextTokenInput } from "./utils/next-token";
 export { createKeyedSingleFlight, type SingleFlightEntry } from "./utils/single-flight";
 export { isSignedIn } from "./utils/session-state";
 export { safeCallbackUrl } from "./utils/callback-url";
