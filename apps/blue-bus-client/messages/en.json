@@ -41,7 +41,6 @@
     },
     "reset": {
       "title": "Set a new password",
-      "forEmail": "For {email}",
       "password": "New password",
       "passwordHint": "At least 8 characters",
       "signOutNotice": "Once you save, every device signed in to your account will be signed out. Sign in again with this password.",
