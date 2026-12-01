@@ -69,7 +69,7 @@ Made during implementation:
 - [ ] L10N: language switcher and persistence.
 - [ ] Phase C (backoffice), including its own E2E (same pattern as the client's).
 - [ ] Client never validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401.
-- [ ] Client axios 401 path after a transient refresh failure: the jwt callback keeps the expired access token, the interceptor's retry gets 401 again and signs out. Only server-side (proxy/render) refreshes are spared today.
+- [ ] Transient refresh failures can still sign the user out. (1) Client axios path: the jwt callback keeps the expired access token, `getSession()` returns it, the retry gets 401 again and `endSession` runs. Do NOT fix this by skipping sign-out when the refreshed token equals the rejected one: that is also the shape of a session revoked elsewhere (reset on another device, logout-all; token not expired, `needsRefresh` false, API 401), where signing out is correct. A real fix needs a signal that tells the two apart, e.g. the access-token expiry or a "refresh pending" flag on the session (`accessTokenExpiresAt` is not exposed to the session today). (2) Server path, narrow race: the proxy's refresh gets a 5xx and keeps the cookie; the same request's server-component `auth()` retries (the single-flight does not cache rejections); if the API has recovered it rotates the refresh token, but an RSC cannot write cookies, so the next request presents the rotated-out token, gets 401 and signs out. Not a regression.
 - [ ] Manual Google sign-in check on the client (D17), run by the user.
 
 ## Gotchas
