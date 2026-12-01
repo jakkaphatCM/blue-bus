@@ -73,3 +73,27 @@ func TestJWTRejectsExpiredAndAlgSwap(t *testing.T) {
 		t.Fatal("unexpected algorithm accepted")
 	}
 }
+
+func TestIssueSession_SetsJTIAndExpiry(t *testing.T) {
+	j := NewJWT("secret", 15*time.Minute)
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	j.now = func() time.Time { return now }
+
+	tok, exp, err := j.IssueSession("user-ulid", "01JSESSION")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !exp.Equal(now.Add(15 * time.Minute)) {
+		t.Fatalf("expiresAt = %v", exp)
+	}
+	claims, err := j.Parse(tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claims.ID != "01JSESSION" || claims.Subject != "user-ulid" || claims.Role != 0 {
+		t.Fatalf("claims: %+v", claims)
+	}
+	if !claims.ExpiresAt.Time.Equal(exp) {
+		t.Fatalf("exp claim %v vs %v", claims.ExpiresAt, exp)
+	}
+}

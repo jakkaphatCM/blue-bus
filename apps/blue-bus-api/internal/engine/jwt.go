@@ -57,6 +57,26 @@ func (j *JWT) Issue(subject string, role uint) (string, error) {
 	return jwt.NewWithClaims(j.method, claims).SignedString(j.secret)
 }
 
+// IssueSession signs a token for subject whose jti is sessionID. It carries
+// no role. It returns the token and its expiry.
+func (j *JWT) IssueSession(subject, sessionID string) (string, time.Time, error) {
+	now := j.now()
+	exp := now.Add(j.ttl)
+	claims := Claims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   subject,
+			ID:        sessionID,
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(exp),
+		},
+	}
+	token, err := jwt.NewWithClaims(j.method, claims).SignedString(j.secret)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return token, exp, nil
+}
+
 // Parse verifies token (signature, algorithm, expiry) and returns its claims.
 func (j *JWT) Parse(token string) (*Claims, error) {
 	var claims Claims
