@@ -23,6 +23,7 @@ Last updated: 2026-12-02
 
 ## Gotchas
 
+- Trip search (`TripRepository.SearchBookable`) hides trips on routes with `status != active` (RTE-02); `BookableTrips` is unchanged, so a trip on an inactive route can still be held by ID. Decide in RTE-02 whether deactivating a route should block holds too.
 - Stations are referenced `ON DELETE RESTRICT`, so a station with routes cannot be deleted. Deactivating a station does not touch its routes; filter on station status in queries that should hide them.
 
 ## Key files

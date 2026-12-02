@@ -37,6 +37,7 @@ type Config struct {
 	SessionMaxAge         time.Duration
 	PasswordResetTTL      time.Duration
 	PasswordResetCooldown time.Duration
+	SeatHoldTTL           time.Duration
 
 	ClientURL     string
 	BackofficeURL string
@@ -54,6 +55,11 @@ const (
 	// jwtSecretMinBytes is the shortest JWT_ACCESS_SECRET accepted. HS512
 	// keys this short are already weak; `openssl rand -base64 64` gives 88.
 	jwtSecretMinBytes = 32
+
+	// SEAT_HOLD_TTL bounds. The upper bound equals the booking cutoff
+	// (repository.BookingCutoff), so a hold can never outlive departure.
+	seatHoldTTLMin = time.Minute
+	seatHoldTTLMax = 15 * time.Minute
 )
 
 func (c *Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -126,12 +132,16 @@ func Load() (*Config, error) {
 		{"SESSION_MAX_AGE", 720 * time.Hour, &cfg.SessionMaxAge},
 		{"PASSWORD_RESET_TTL", 30 * time.Minute, &cfg.PasswordResetTTL},
 		{"PASSWORD_RESET_COOLDOWN", time.Minute, &cfg.PasswordResetCooldown},
+		{"SEAT_HOLD_TTL", 10 * time.Minute, &cfg.SeatHoldTTL},
 	} {
 		v, err := envDuration(d.key, d.def)
 		if err != nil {
 			return nil, err
 		}
 		*d.dst = v
+	}
+	if cfg.SeatHoldTTL < seatHoldTTLMin || cfg.SeatHoldTTL > seatHoldTTLMax {
+		return nil, errors.New("config: SEAT_HOLD_TTL must be between 1m and 15m")
 	}
 	return cfg, nil
 }

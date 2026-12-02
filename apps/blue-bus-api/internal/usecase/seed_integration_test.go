@@ -72,6 +72,12 @@ func TestSeed_FirstRun_CreatesCatalogue(t *testing.T) {
 			t.Errorf("%s = %d, want %d", table, c, n)
 		}
 	}
+	var seatRows, tripCapacity int
+	e.db.Raw("SELECT count(*) FROM trip_seats").Scan(&seatRows)
+	e.db.Raw("SELECT sum(b.capacity) FROM trips t JOIN buses b ON b.id = t.bus_id").Scan(&tripCapacity)
+	if seatRows != tripCapacity || seatRows == 0 {
+		t.Errorf("trip_seats = %d, want sum of trip bus capacity %d", seatRows, tripCapacity)
+	}
 	var std, vip, capSum int
 	e.db.Raw("SELECT count(*) FROM buses WHERE bus_type = 'standard'").Scan(&std)
 	e.db.Raw("SELECT count(*) FROM buses WHERE bus_type = 'vip'").Scan(&vip)

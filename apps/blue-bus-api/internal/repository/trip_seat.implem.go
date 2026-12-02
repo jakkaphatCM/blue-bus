@@ -1,0 +1,79 @@
+package repository
+
+import (
+	"context"
+	"time"
+
+	"gorm.io/gorm/clause"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+)
+
+type tripSeatRepository struct {
+	db *repo.DB
+}
+
+// NewTripSeatRepository returns a transaction-aware TripSeatRepository.
+func NewTripSeatRepository(db *repo.DB) TripSeatRepository {
+	return &tripSeatRepository{db: db}
+}
+
+func (r *tripSeatRepository) SeatMap(ctx context.Context, tripID uint, now time.Time) ([]SeatStateRow, error) {
+	var rows []SeatStateRow
+	err := r.db.Conn(ctx).Table("trip_seats").
+		Select("trip_seats.seat_no, trip_seats.row_no, trip_seats.col_no, ? AS state, trip_seats.version", SeatStateSQL(now)).
+		Where("trip_seats.trip_id = ?", tripID).
+		Order("trip_seats.row_no, trip_seats.col_no").
+		Scan(&rows).Error
+	return rows, mapErr(err)
+}
+
+func (r *tripSeatRepository) LockForHold(ctx context.Context, keys []SeatKey, alsoHoldID *uint) ([]models.TripSeat, error) {
+	if len(keys) == 0 && alsoHoldID == nil {
+		return nil, nil
+	}
+	q := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"})
+	pairs := make([][]any, len(keys))
+	for i, k := range keys {
+		pairs[i] = []any{k.TripID, k.SeatNo}
+	}
+	switch {
+	case len(keys) > 0 && alsoHoldID != nil:
+		q = q.Where("(trip_id, seat_no) IN ? OR hold_id = ?", pairs, *alsoHoldID)
+	case len(keys) > 0:
+		q = q.Where("(trip_id, seat_no) IN ?", pairs)
+	default:
+		q = q.Where("hold_id = ?", *alsoHoldID)
+	}
+	var rows []models.TripSeat
+	err := q.Order("trip_id, bus_seat_id").Find(&rows).Error
+	return rows, mapErr(err)
+}
+
+func (r *tripSeatRepository) LockByHold(ctx context.Context, holdID uint) ([]models.TripSeat, error) {
+	var rows []models.TripSeat
+	err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("hold_id = ?", holdID).Order("trip_id, bus_seat_id").Find(&rows).Error
+	return rows, mapErr(err)
+}
+
+func (r *tripSeatRepository) Claim(ctx context.Context, seatIDs []uint, holdID uint, until time.Time) error {
+	if len(seatIDs) == 0 {
+		return nil
+	}
+	return mapErr(r.db.Conn(ctx).Model(&models.TripSeat{}).Where("id IN ?", seatIDs).
+		Updates(map[string]any{"hold_id": holdID, "held_until": until}).Error)
+}
+
+func (r *tripSeatRepository) ReleaseByHold(ctx context.Context, holdID uint) (int64, error) {
+	res := r.db.Conn(ctx).Model(&models.TripSeat{}).Where("hold_id = ?", holdID).
+		Updates(map[string]any{"hold_id": nil, "held_until": nil})
+	return res.RowsAffected, mapErr(res.Error)
+}
+
+func (r *tripSeatRepository) SeatsOfHold(ctx context.Context, holdID uint) ([]models.TripSeat, error) {
+	var rows []models.TripSeat
+	err := r.db.Conn(ctx).Where("hold_id = ?", holdID).Order("trip_id, row_no, col_no").Find(&rows).Error
+	return rows, mapErr(err)
+}

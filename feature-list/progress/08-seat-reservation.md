@@ -1,0 +1,44 @@
+# 08 — Seat reservation
+
+Spec: [features/08-seat-reservation.md](../features/08-seat-reservation.md)
+Last updated: 2026-12-02
+
+## Status
+
+| App | State | Notes |
+| --- | --- | --- |
+| API | done (HOLD-01, 02, 04 by deadline, 05, 06, 07, 08) | `POST /api/v1/holds`, `DELETE /api/v1/holds/{holdId}`, `GET /api/v1/holds/current` on branch `feat/seat-hold-api`. No sweeper. |
+| Client | not started | Hold page, countdown (HOLD-03), resume (HOLD-08) are PR2. |
+| Backoffice | n/a | |
+
+## Decisions
+
+- 2026-12-02 (H2, H3): A hold has 1–2 legs and one deadline, all-or-nothing. Leg 2's route is the reverse of leg 1's, departs at or after leg 1 arrives, and has a different trip; same seat count per leg. One active hold per user across all trips; a new hold replaces the old one in the same transaction, and a failed new hold leaves the old one untouched. Max 6 seats per leg.
+- 2026-12-02 (H4): Seats are locked users row → holds row(s) → `trip_seats` in one `FOR UPDATE ORDER BY trip_id, bus_seat_id` that includes the old hold's seats (see CLAUDE.md). Claim first, then release: releasing before claiming emitted two NOTIFYs for a re-selected seat, and per-request-order locking deadlocked (40P01) in mutation checks.
+- 2026-12-02 (H6): Errors are 400 `VALIDATION_FAILED`, 404 `TRIP_NOT_FOUND`, 409 `TRIP_NOT_BOOKABLE`, 409 `SEATS_UNAVAILABLE`, all with `fields[]` keyed `legs[i].…`. `params.seatNos` lists every unavailable seat in request order; a booked or blocked seat that still carries the caller's old `hold_id` counts as unavailable. TTL is `SEAT_HOLD_TTL` (default 10m, 1m–15m).
+- 2026-12-02 (H7, H8): `DELETE` is owner-only and idempotent (204 for active, released or expired; 404 `HOLD_NOT_FOUND` for someone else's or unknown). Releasing an active hold whose deadline has passed sets status `released`; nobody reads status for correctness, only the deadline.
+- 2026-12-02: Release locks only the caller's own hold row (`FindOwnedByPublicIDForUpdate`, filtered by `user_id`), so a stranger's hold is never locked and answers 404. `GET /holds/current` reads without locks and returns `{hold:null}` if the hold's seats vanish between its two reads. Trip objects in hold and search responses carry `layout` (`2-2`/`2-1`).
+- 2026-12-02: `GET /holds/current` builds its view through `TripRepository.FindSummaryByID` (shares a private `findSummary` with `FindSummaryByPublicID`).
+
+## Open items / next steps
+
+- [ ] PR2: hold page, countdown from `expiresAt` and `serverTime`, resume from `/holds/current` (HOLD-03, HOLD-08), and the expiry sweeper (status only, not correctness).
+- [ ] HOLD-07 round-trip UI comes with feature 06; the API already accepts two legs.
+- [ ] ATR-07 block endpoints (out of scope for both PRs).
+- [ ] Trip cancel / close-booking (feature 20) must lock `trip_seats` in `ORDER BY trip_id, bus_seat_id`, or `CreateHold` must re-check `IsBookable` after `LockForHold`: it checks bookability before locking seats and trips are not in the lock order, so a hold can otherwise slip in.
+- [ ] Booking (feature 10) and payment must follow the same lock order and mark the hold `converted`.
+
+## Gotchas
+
+- `GET /holds/current` returns the wrapper `{hold: null}` when there is none, not 404 or an empty body.
+- `held_until == now` counts as available.
+- The hold response's `legs[].trip.seatsLeft` is read before the claim, so it is approximate; use the seat map and SSE (PR2) for live counts.
+- The `trip_seats_bump_version()` BEFORE UPDATE trigger also nulls `held_until` when `hold_id` becomes NULL; without that, `hold_id ON DELETE SET NULL` would break `trip_seats_hold_pair_check`. So deleting a hold, or a user (users → holds CASCADE), frees their seats and emits NOTIFY.
+- Times are UTC RFC 3339 to the second here, but the auth endpoints marshal `time.Time` raw.
+- Money is a string: `price`, `subtotal`, `total` use `StringFixed(2)`.
+
+## Key files
+
+- `apps/blue-bus-api/internal/usecase/hold.implem.go`
+- `apps/blue-bus-api/internal/repository/` (hold and trip_seat repositories)
+- `apps/blue-bus-api/migrations/000009_create_holds.up.sql`, `000010_create_trip_seats.up.sql`

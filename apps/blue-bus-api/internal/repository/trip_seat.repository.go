@@ -1,0 +1,48 @@
+package repository
+
+import (
+	"context"
+	"time"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+)
+
+// SeatStateRow is one seat of a trip with its public state at a given now.
+type SeatStateRow struct {
+	SeatNo  string
+	RowNo   int
+	ColNo   int
+	State   enums.SeatState
+	Version int64
+}
+
+// SeatKey names one seat of one trip.
+type SeatKey struct {
+	TripID uint
+	SeatNo string
+}
+
+// TripSeatRepository reads and writes the per-trip seat rows.
+type TripSeatRepository interface {
+	// SeatMap returns every seat of the trip with its state at now (see
+	// SeatStateSQL), ordered by row_no, col_no.
+	SeatMap(ctx context.Context, tripID uint, now time.Time) ([]SeatStateRow, error)
+
+	// LockForHold locks, in one SELECT ... FOR UPDATE ordered by (trip_id,
+	// bus_seat_id), the rows named by keys plus (when alsoHoldID is set) every
+	// row owned by that hold. It has no availability predicate: the caller
+	// judges each returned row. Unknown keys simply return no row. Call it
+	// only with a ctx from InTx.
+	LockForHold(ctx context.Context, keys []SeatKey, alsoHoldID *uint) ([]models.TripSeat, error)
+	// LockByHold locks every row owned by the hold, in the same order.
+	LockByHold(ctx context.Context, holdID uint) ([]models.TripSeat, error)
+	// Claim sets hold_id and held_until on exactly the given trip_seats ids.
+	Claim(ctx context.Context, seatIDs []uint, holdID uint, until time.Time) error
+	// ReleaseByHold clears hold_id and held_until on the hold's rows and
+	// returns how many it cleared.
+	ReleaseByHold(ctx context.Context, holdID uint) (int64, error)
+	// SeatsOfHold lists the hold's rows ordered by trip_id, row_no, col_no.
+	// No lock.
+	SeatsOfHold(ctx context.Context, holdID uint) ([]models.TripSeat, error)
+}

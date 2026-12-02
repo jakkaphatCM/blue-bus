@@ -429,7 +429,7 @@ func TestTripRepo_ExistsForBusAt(t *testing.T) {
 
 func TestBookableTrips(t *testing.T) {
 	db, ctx := setup(t)
-	f := newTripFixture(t, db, 6)
+	f := newTripFixture(t, db, 8)
 	trips := repository.NewTripRepository(db)
 	now := at(12)
 
@@ -444,7 +444,8 @@ func TestBookableTrips(t *testing.T) {
 		return tr
 	}
 	want := mk(0, at(14), nil)
-	mk(1, now, nil)
+	mk(1, now.Add(repository.BookingCutoff), nil) // exactly at the cutoff: closed
+	included := mk(6, now.Add(16*time.Minute), nil)
 	mk(2, at(14), func(tr *models.Trip) { tr.BookingOpen = false })
 	mk(3, at(14), func(tr *models.Trip) { tr.Status = enums.TripStatusDeparted })
 	mk(4, at(14), func(tr *models.Trip) { tr.Status = enums.TripStatusCancelled })
@@ -454,8 +455,12 @@ func TestBookableTrips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find: %v", err)
 	}
-	if len(got) != 1 || got[0].ID != want.ID {
-		t.Fatalf("bookable = %+v, want only trip %d", got, want.ID)
+	ids := map[uint]bool{}
+	for _, g := range got {
+		ids[g.ID] = true
+	}
+	if len(got) != 2 || !ids[want.ID] || !ids[included.ID] {
+		t.Fatalf("bookable = %+v, want trips %d and %d", got, want.ID, included.ID)
 	}
 }
 
