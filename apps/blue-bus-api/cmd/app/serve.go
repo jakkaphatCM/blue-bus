@@ -77,9 +77,14 @@ func coreProviders() fx.Option {
 		repository.NewUserRepository,
 		repository.NewSessionRepository,
 		repository.NewPasswordResetRepository,
+		repository.NewStationRepository,
+		repository.NewRouteRepository,
+		repository.NewBusRepository,
+		repository.NewTripRepository,
 
 		// usecases
 		usecase.NewAuthUsecase,
+		usecase.NewSeedUsecase,
 	)
 }
 

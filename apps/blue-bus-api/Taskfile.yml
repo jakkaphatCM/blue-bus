@@ -75,6 +75,11 @@ tasks:
     cmds:
       - migrate -path migrations -database "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/{{.E2E_DB | default "bluebus_e2e"}}?sslmode=$DB_SSLMODE" up
 
+  seed:
+    desc: "Seed demo stations, routes, buses and trips (usage: task seed [-- --days 14])"
+    cmds:
+      - go run ./cmd/app seed {{.CLI_ARGS}}
+
   user:create:
     desc: "Create a user (usage: task user:create -- --role admin --email a@b.c --name Admin [--password-stdin])"
     cmds:

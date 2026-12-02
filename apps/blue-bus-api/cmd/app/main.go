@@ -14,6 +14,7 @@ func main() {
 	}
 	root.AddCommand(newServeCmd())
 	root.AddCommand(newCreateUserCmd())
+	root.AddCommand(newSeedCmd())
 
 	if err := root.Execute(); err != nil {
 		os.Exit(1)
