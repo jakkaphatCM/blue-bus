@@ -19,7 +19,7 @@ func isolate(t *testing.T) {
 	t.Setenv("DB_NAME", "n")
 	for _, k := range []string{
 		"JWT_ACCESS_SECRET", "GOOGLE_CLIENT_ID", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL",
-		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL",
+		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL", "SEAT_HOLD_SWEEP_INTERVAL",
 	} {
 		t.Setenv(k, "")
 	}
@@ -165,6 +165,40 @@ func TestLoad_SeatHoldTTL(t *testing.T) {
 			}
 			if cfg.SeatHoldTTL != tt.want {
 				t.Errorf("SeatHoldTTL = %s, want %s", cfg.SeatHoldTTL, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoad_SeatHoldSweepInterval(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{"unset", "", 10 * time.Second, false},
+		{"valid", "2s", 2 * time.Second, false},
+		{"too short", "500ms", 0, true},
+		{"too long", "2m", 0, true},
+		{"not a duration", "x", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			valid(t)
+			t.Setenv("SEAT_HOLD_SWEEP_INTERVAL", tt.value)
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "SEAT_HOLD_SWEEP_INTERVAL") {
+					t.Fatalf("SEAT_HOLD_SWEEP_INTERVAL=%q: err = %v, want an error naming SEAT_HOLD_SWEEP_INTERVAL", tt.value, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.SeatHoldSweepInterval != tt.want {
+				t.Errorf("SeatHoldSweepInterval = %s, want %s", cfg.SeatHoldSweepInterval, tt.want)
 			}
 		})
 	}

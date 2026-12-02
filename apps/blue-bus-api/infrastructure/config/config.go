@@ -38,6 +38,7 @@ type Config struct {
 	PasswordResetTTL      time.Duration
 	PasswordResetCooldown time.Duration
 	SeatHoldTTL           time.Duration
+	SeatHoldSweepInterval time.Duration
 
 	ClientURL     string
 	BackofficeURL string
@@ -60,6 +61,11 @@ const (
 	// (repository.BookingCutoff), so a hold can never outlive departure.
 	seatHoldTTLMin = time.Minute
 	seatHoldTTLMax = 15 * time.Minute
+
+	// SEAT_HOLD_SWEEP_INTERVAL bounds. The sweeper is status hygiene and the
+	// broadcast of expiries; correctness reads only the deadline.
+	seatHoldSweepIntervalMin = time.Second
+	seatHoldSweepIntervalMax = time.Minute
 )
 
 func (c *Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -133,6 +139,7 @@ func Load() (*Config, error) {
 		{"PASSWORD_RESET_TTL", 30 * time.Minute, &cfg.PasswordResetTTL},
 		{"PASSWORD_RESET_COOLDOWN", time.Minute, &cfg.PasswordResetCooldown},
 		{"SEAT_HOLD_TTL", 10 * time.Minute, &cfg.SeatHoldTTL},
+		{"SEAT_HOLD_SWEEP_INTERVAL", 10 * time.Second, &cfg.SeatHoldSweepInterval},
 	} {
 		v, err := envDuration(d.key, d.def)
 		if err != nil {
@@ -142,6 +149,9 @@ func Load() (*Config, error) {
 	}
 	if cfg.SeatHoldTTL < seatHoldTTLMin || cfg.SeatHoldTTL > seatHoldTTLMax {
 		return nil, errors.New("config: SEAT_HOLD_TTL must be between 1m and 15m")
+	}
+	if cfg.SeatHoldSweepInterval < seatHoldSweepIntervalMin || cfg.SeatHoldSweepInterval > seatHoldSweepIntervalMax {
+		return nil, errors.New("config: SEAT_HOLD_SWEEP_INTERVAL must be between 1s and 1m")
 	}
 	return cfg, nil
 }

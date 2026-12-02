@@ -14,6 +14,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/worker"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/routers"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
@@ -49,6 +50,9 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterAuthRoutes,
 					routers.RegisterCatalogueRoutes,
 					routers.RegisterHoldRoutes,
+
+					// background workers (serve only, not the CLI commands)
+					worker.RunHoldSweeper,
 
 					// must stay last: starts serving after every route is registered
 					httpserver.Start,

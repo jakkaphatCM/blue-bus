@@ -56,6 +56,11 @@ type HoldUsecase interface {
 	// CurrentHold returns the user's live hold (active and not past its
 	// deadline), or nil, nil when there is none. It takes no locks.
 	CurrentHold(ctx context.Context, userID uint) (*HoldView, error)
+	// ExpireDueHolds marks every active hold whose deadline is at or before
+	// now as expired and frees its seats, one transaction per hold, and
+	// returns how many it expired. It is status hygiene and the broadcast of
+	// the freed seats: availability already reads only the deadline.
+	ExpireDueHolds(ctx context.Context) (int, error)
 }
 
 // HoldDeps are the hold usecase's dependencies. serve.go builds it so TTL
