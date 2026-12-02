@@ -5,6 +5,9 @@
   },
   "nav": {
     "title": "Backoffice",
+    "open": "Open menu",
+    "close": "Close menu",
+    "userMenu": "User menu",
     "label": "Main menu",
     "home": "Home",
     "Bus": "Buses",

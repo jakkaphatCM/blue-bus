@@ -7,6 +7,8 @@ import { AbilityProvider, defineRulesFor } from "@/lib/casl";
 import { getServerAbility } from "@/lib/casl/server";
 import { currentSession } from "@/lib/session";
 
+const MENU_LOGOUT = "h-11 w-full justify-start border-0 text-danger hover:bg-danger-subtle";
+
 /**
  * Server guard for /staff (the proxy is only the first layer): anyone who may
  * not read StaffArea goes to "/", which routes them by role. The ability
@@ -17,10 +19,15 @@ export async function StaffLayout({ children }: { children: ReactNode }) {
   if (ability.cannot("read", "StaffArea")) redirect("/");
   const session = await currentSession();
   if (!isBackofficeSession(session)) redirect("/login");
-  const { name, role } = session.user;
+  const { name, email, role } = session.user;
   return (
     <AbilityProvider rules={defineRulesFor({ role })}>
-      <AppShell user={{ name, role }} nav={<AppNav />} logout={<LogoutButton />}>
+      <AppShell
+        user={{ name, email, role }}
+        nav={<AppNav />}
+        logout={<LogoutButton />}
+        menuLogout={<LogoutButton className={MENU_LOGOUT} />}
+      >
         {children}
       </AppShell>
     </AbilityProvider>
