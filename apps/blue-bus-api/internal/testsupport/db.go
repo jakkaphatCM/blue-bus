@@ -34,10 +34,10 @@ func OpenDB(t *testing.T) *repo.DB {
 	return db
 }
 
-// Reset empties every auth table and restarts their id sequences.
+// Reset empties every table and restarts their id sequences.
 func Reset(t *testing.T, db *repo.DB) {
 	t.Helper()
-	if err := db.Exec("TRUNCATE users, sessions, password_reset_tokens RESTART IDENTITY CASCADE").Error; err != nil {
+	if err := db.Exec("TRUNCATE users, sessions, password_reset_tokens, stations, routes, buses, bus_seats, trips RESTART IDENTITY CASCADE").Error; err != nil {
 		t.Fatalf("reset test db: %v", err)
 	}
 }

@@ -18,9 +18,28 @@ var (
 	// user is missing, already has a Google account, is not a customer, or is
 	// not active (checked at write time, not at lookup time).
 	ErrLinkRefused = errors.New("repository: google link refused")
+	// ErrStationNameTaken means stations_name_th_key or stations_name_en_key
+	// was violated (names compare ignoring case and surrounding spaces).
+	ErrStationNameTaken = errors.New("repository: station name taken")
+	// ErrRouteExists means routes_pair_key was violated.
+	ErrRouteExists = errors.New("repository: route exists")
+	// ErrPlateTaken means buses_plate_number_key was violated.
+	ErrPlateTaken = errors.New("repository: plate number taken")
+	// ErrNoSeats means CreateWithSeats got an empty seat list.
+	ErrNoSeats = errors.New("repository: bus needs at least one seat")
+	// ErrTripBusOverlap means trips_bus_no_overlap was violated: the bus has
+	// another non-cancelled trip overlapping the same time range.
+	ErrTripBusOverlap = errors.New("repository: bus already has an overlapping trip")
+	// ErrReferenced means a foreign key (SQLSTATE 23503) blocked the write,
+	// e.g. deleting a row that other rows still reference.
+	ErrReferenced = errors.New("repository: referenced by other rows")
 )
 
-const pgUniqueViolation = "23505"
+const (
+	pgUniqueViolation     = "23505"
+	pgForeignKeyViolation = "23503"
+	pgExclusionViolation  = "23P01"
+)
 
 // mapErr translates driver and GORM errors into repository sentinels.
 // Errors it does not recognise are returned unchanged.
@@ -32,12 +51,27 @@ func mapErr(err error) error {
 		return ErrNotFound
 	}
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation {
-		switch pgErr.ConstraintName {
-		case "users_email_key":
-			return ErrEmailTaken
-		case "users_google_sub_key":
-			return ErrGoogleSubTaken
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case pgUniqueViolation:
+			switch pgErr.ConstraintName {
+			case "users_email_key":
+				return ErrEmailTaken
+			case "users_google_sub_key":
+				return ErrGoogleSubTaken
+			case "stations_name_th_key", "stations_name_en_key":
+				return ErrStationNameTaken
+			case "routes_pair_key":
+				return ErrRouteExists
+			case "buses_plate_number_key":
+				return ErrPlateTaken
+			}
+		case pgExclusionViolation:
+			if pgErr.ConstraintName == "trips_bus_no_overlap" {
+				return ErrTripBusOverlap
+			}
+		case pgForeignKeyViolation:
+			return ErrReferenced
 		}
 	}
 	return err
