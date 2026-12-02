@@ -78,12 +78,24 @@ func TestStationRepo_DuplicateNames_ReturnErrStationNameTaken(t *testing.T) {
 	newStation(t, db, "จันทบุรี", nil)
 }
 
+// assertCheckViolation fails unless err is a Postgres CHECK violation (23514)
+// of the named constraint.
+func assertCheckViolation(t *testing.T, err error, constraint string) {
+	t.Helper()
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		t.Fatalf("err = %v, want *pgconn.PgError", err)
+	}
+	if pgErr.Code != "23514" || pgErr.ConstraintName != constraint {
+		t.Fatalf("pg error = code %s constraint %q, want 23514 %q", pgErr.Code, pgErr.ConstraintName, constraint)
+	}
+}
+
 func TestRouteRepo_SameStation_Rejected(t *testing.T) {
 	db, _ := setup(t)
 	a := newStation(t, db, "A", nil)
-	if _, err := newRoute(t, db, a.ID, a.ID); err == nil {
-		t.Fatal("route with origin == destination was accepted")
-	}
+	_, err := newRoute(t, db, a.ID, a.ID)
+	assertCheckViolation(t, err, "routes_distinct_stations_check")
 }
 
 func TestRouteRepo_DuplicatePair_ReturnsErrRouteExists(t *testing.T) {
@@ -201,9 +213,7 @@ func TestBusRepo_UnnormalizedPlate_Rejected(t *testing.T) {
 	db, ctx := setup(t)
 	seats, _ := seatlayout.Generate(enums.Layout22, 2)
 	err := repository.NewBusRepository(db).CreateWithSeats(ctx, newBus("10-1001  กรุงเทพมหานคร"), seats)
-	if err == nil {
-		t.Fatal("unnormalized plate was accepted")
-	}
+	assertCheckViolation(t, err, "buses_plate_number_normalized_check")
 	if n := countRows(t, db, "SELECT count(*) FROM buses"); n != 0 {
 		t.Errorf("buses = %d, want 0", n)
 	}
@@ -350,13 +360,9 @@ func TestTripRepo_PriceAndTimeChecks(t *testing.T) {
 
 	free := f.trip(f.buses[0], at(8), at(18))
 	free.Price = decimal.Zero
-	if err := trips.Create(ctx, free); err == nil {
-		t.Error("price 0 was accepted")
-	}
+	assertCheckViolation(t, trips.Create(ctx, free), "trips_price_check")
 	instant := f.trip(f.buses[0], at(8), at(8))
-	if err := trips.Create(ctx, instant); err == nil {
-		t.Error("arrival == departure was accepted")
-	}
+	assertCheckViolation(t, trips.Create(ctx, instant), "trips_arrival_after_departure_check")
 }
 
 func TestTripRepo_PriceRoundTrip(t *testing.T) {
@@ -371,8 +377,8 @@ func TestTripRepo_PriceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reload: %v", err)
 	}
-	if !got.Price.Equal(tr.Price) || got.Price.StringFixed(2) != "1050.00" {
-		t.Errorf("price = %s, want 1050.00", got.Price.StringFixed(2))
+	if !got.Price.Equal(tr.Price) || got.Price.StringFixed(2) != "1050.00" || got.Price.Exponent() != -2 {
+		t.Errorf("price = %s (exponent %d), want 1050.00 (exponent -2)", got.Price.StringFixed(2), got.Price.Exponent())
 	}
 }
 
@@ -447,6 +453,28 @@ func TestBookableTrips(t *testing.T) {
 	got, err := repo.New[models.Trip](db).Find(ctx, repository.BookableTrips(now))
 	if err != nil {
 		t.Fatalf("find: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != want.ID {
+		t.Fatalf("bookable = %+v, want only trip %d", got, want.ID)
+	}
+}
+
+func TestBookableTrips_QualifiedColumnsWorkWithJoins(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	now := at(12)
+	want := f.trip(f.buses[0], at(14), at(16))
+	if err := repository.NewTripRepository(db).Create(ctx, want); err != nil {
+		t.Fatalf("create trip: %v", err)
+	}
+
+	var got []models.Trip
+	err := db.Conn(ctx).Model(&models.Trip{}).
+		Joins("JOIN routes ON routes.id = trips.route_id").
+		Scopes(repository.BookableTrips(now)).
+		Find(&got).Error
+	if err != nil {
+		t.Fatalf("bookable scope joined with routes: %v", err)
 	}
 	if len(got) != 1 || got[0].ID != want.ID {
 		t.Fatalf("bookable = %+v, want only trip %d", got, want.ID)
