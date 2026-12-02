@@ -778,3 +778,19 @@ func TestCurrentHold_AfterPartialTakeover(t *testing.T) {
 		t.Fatalf("view=%v err=%v, want nil, nil", v, err)
 	}
 }
+
+// A hold replaced or released between FindLiveByUser and SeatsOfHold has no
+// seats left; the view must be nil, not a hold with no legs.
+func TestCurrentHold_SeatsGoneBetweenReads(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	v := e.mustHold(t, u, leg(trip, "1A", "1B"))
+	h := e.holdRow(t, v.PublicID)
+	if err := e.db.Exec("UPDATE trip_seats SET hold_id = NULL WHERE hold_id = ?", h.ID).Error; err != nil {
+		t.Fatalf("clear seats: %v", err)
+	}
+	if got, err := e.uc.CurrentHold(t.Context(), u.ID); err != nil || got != nil {
+		t.Fatalf("view=%v err=%v, want nil, nil", got, err)
+	}
+}

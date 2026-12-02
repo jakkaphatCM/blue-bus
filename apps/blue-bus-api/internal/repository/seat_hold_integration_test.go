@@ -624,8 +624,8 @@ func TestHoldRepo_FindLiveByUser(t *testing.T) {
 	if got, err := holds.FindActiveByUserForUpdate(ctx, u.ID); err != nil || got.ID != h.ID {
 		t.Errorf("FindActiveByUserForUpdate: %+v, %v", got, err)
 	}
-	if got, err := holds.FindByPublicIDForUpdate(ctx, h.PublicID); err != nil || got.ID != h.ID {
-		t.Errorf("FindByPublicIDForUpdate: %+v, %v", got, err)
+	if got, err := holds.FindOwnedByPublicIDForUpdate(ctx, h.PublicID, u.ID); err != nil || got.ID != h.ID {
+		t.Errorf("FindOwnedByPublicIDForUpdate: %+v, %v", got, err)
 	}
 	if err := holds.SetStatus(ctx, h.ID, enums.HoldStatusReleased); err != nil {
 		t.Fatalf("SetStatus: %v", err)
@@ -636,7 +636,10 @@ func TestHoldRepo_FindLiveByUser(t *testing.T) {
 	if _, err := holds.FindActiveByUserForUpdate(ctx, u.ID); !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("released active lookup: err = %v", err)
 	}
-	if _, err := holds.FindByPublicIDForUpdate(ctx, id.New()); !errors.Is(err, repository.ErrNotFound) {
+	if _, err := holds.FindOwnedByPublicIDForUpdate(ctx, h.PublicID, u.ID+1); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("other user's hold: err = %v, want ErrNotFound", err)
+	}
+	if _, err := holds.FindOwnedByPublicIDForUpdate(ctx, id.New(), u.ID); !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("unknown public id: err = %v", err)
 	}
 }

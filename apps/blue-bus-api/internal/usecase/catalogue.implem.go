@@ -148,6 +148,7 @@ func tripSummary(r *repository.TripSummaryRow) TripSummary {
 		ArrivalAt:   r.ArrivalAt,
 		Price:       r.Price,
 		BusType:     r.BusType,
+		Layout:      r.Layout,
 		Origin:      StationRef{PublicID: r.OriginPublicID, NameTH: r.OriginNameTH, NameEN: r.OriginNameEN},
 		Destination: StationRef{PublicID: r.DestinationPublicID, NameTH: r.DestinationNameTH, NameEN: r.DestinationNameEN},
 		SeatsLeft:   r.SeatsLeft,

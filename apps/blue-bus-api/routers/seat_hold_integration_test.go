@@ -114,7 +114,7 @@ func TestTripSearch_PublicAndShape(t *testing.T) {
 	it := r.Body.Data.Items[0]
 	origin, _ := it["origin"].(map[string]any)
 	dest, _ := it["destination"].(map[string]any)
-	if it["id"] != trip.PublicID || it["price"] != "650.00" || it["busType"] != "standard" ||
+	if it["id"] != trip.PublicID || it["price"] != "650.00" || it["busType"] != "standard" || it["layout"] != "2-2" ||
 		it["departureAt"] != "2026-12-03T01:00:00Z" || it["arrivalAt"] != "2026-12-03T03:00:00Z" ||
 		it["seatsLeft"] != float64(40) || it["capacity"] != float64(40) {
 		t.Errorf("items[0] = %v", it)
@@ -308,7 +308,7 @@ func TestHolds_CreateAndCurrent(t *testing.T) {
 	leg := legs[0].(map[string]any)
 	lt, _ := leg["trip"].(map[string]any)
 	seats, _ := leg["seatNos"].([]any)
-	if lt["id"] != trip.PublicID || leg["price"] != "650.00" || leg["subtotal"] != "1300.00" || len(seats) != 2 || seats[0] != "1A" {
+	if lt["id"] != trip.PublicID || lt["layout"] != "2-2" || leg["price"] != "650.00" || leg["subtotal"] != "1300.00" || len(seats) != 2 || seats[0] != "1A" {
 		t.Errorf("leg = %v", leg)
 	}
 

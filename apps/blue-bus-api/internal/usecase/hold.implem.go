@@ -258,15 +258,12 @@ func (u *holdUsecase) ReleaseHold(ctx context.Context, userID uint, holdPublicID
 			}
 			return apperror.Internal(err)
 		}
-		h, err := u.holds.FindByPublicIDForUpdate(ctx, holdPublicID)
+		h, err := u.holds.FindOwnedByPublicIDForUpdate(ctx, holdPublicID, userID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrHoldNotFound
 		case err != nil:
 			return apperror.Internal(err)
-		}
-		if h.UserID != userID {
-			return apperror.ErrHoldNotFound
 		}
 		if h.Status != enums.HoldStatusActive {
 			return nil
@@ -306,6 +303,10 @@ func (u *holdUsecase) CurrentHold(ctx context.Context, userID uint) (*HoldView, 
 	seats, err := u.seats.SeatsOfHold(ctx, h.ID)
 	if err != nil {
 		return nil, apperror.Internal(err)
+	}
+	// The hold was replaced or released between the two reads.
+	if len(seats) == 0 {
+		return nil, nil
 	}
 	// SeatsOfHold is ordered by trip_id, so each trip's rows are adjacent.
 	var trips []*repository.TripSummaryRow

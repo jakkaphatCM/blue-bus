@@ -34,6 +34,7 @@ type TripSummary struct {
 	ArrivalAt   time.Time
 	Price       decimal.Decimal
 	BusType     enums.BusType
+	Layout      enums.LayoutTemplate
 	Origin      StationRef
 	Destination StationRef
 	SeatsLeft   int

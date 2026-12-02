@@ -37,6 +37,7 @@ type TripResponse struct {
 	ArrivalAt   string             `json:"arrivalAt" example:"2026-12-03T03:00:00Z"`
 	Price       string             `json:"price" example:"650.00"`
 	BusType     string             `json:"busType" enum:"standard,vip" example:"standard"`
+	Layout      string             `json:"layout" enum:"2-2,2-1" example:"2-2"`
 	Origin      StationRefResponse `json:"origin"`
 	Destination StationRefResponse `json:"destination"`
 	SeatsLeft   int                `json:"seatsLeft" example:"37" description:"Seats available at the time of the read"`
@@ -50,6 +51,7 @@ func NewTripResponse(t usecase.TripSummary) TripResponse {
 		ArrivalAt:   formatTime(t.ArrivalAt),
 		Price:       t.Price.StringFixed(2),
 		BusType:     string(t.BusType),
+		Layout:      string(t.Layout),
 		Origin:      newStationRefResponse(t.Origin),
 		Destination: newStationRefResponse(t.Destination),
 		SeatsLeft:   t.SeatsLeft,

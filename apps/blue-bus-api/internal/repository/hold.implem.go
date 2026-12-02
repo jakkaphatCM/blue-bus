@@ -34,10 +34,10 @@ func (r *holdRepository) FindActiveByUserForUpdate(ctx context.Context, userID u
 	return &h, nil
 }
 
-func (r *holdRepository) FindByPublicIDForUpdate(ctx context.Context, publicID string) (*models.Hold, error) {
+func (r *holdRepository) FindOwnedByPublicIDForUpdate(ctx context.Context, publicID string, userID uint) (*models.Hold, error) {
 	var h models.Hold
 	err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("public_id = ?", publicID).First(&h).Error
+		Where("public_id = ? AND user_id = ?", publicID, userID).First(&h).Error
 	if err != nil {
 		return nil, mapErr(err)
 	}
