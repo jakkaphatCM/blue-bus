@@ -16,7 +16,7 @@ Last updated: 2026-12-02
 - [x] AUTH-01 — client only (Customer role). API + client E2E.
 - [x] AUTH-02 — generic error, deactivated refused (`ACCOUNT_DISABLED`), role landing. Client + backoffice E2E.
 - [x] AUTH-03 — API session revoked on logout, protected pages go to `/login?callbackUrl=`. Client + backoffice E2E.
-- [x] AUTH-04 — API + client; Staff/Admin refused by the API. Manual Google check by the user still pending (D17).
+- [ ] AUTH-04 — done in API + client (Staff/Admin refused by the API) except the manual Google check, pending (user, D17).
 - [x] AUTH-05 — identical response, single-use 30-min link, sessions end; staff link points at the backoffice. API integration + both E2E suites.
 - [x] AUTH-06 — API `RequireRoles`; backoffice proxy + area layouts redirect the wrong role; nav lists only permitted modules. Backoffice E2E.
 - [x] AUTH-07 — refresh in the Auth.js `jwt` callback (both apps), expiry to `/login?callbackUrl=` and back. Unit tests; client E2E covers the callback return.
@@ -105,7 +105,7 @@ Phase C (backoffice), 2026-12-02:
 - The auth middleware also requires the token's `sub` to equal the session owner's public ID.
 - Denied Google consent arrives as `/login?error=OAuthCallbackError` (Auth.js beta.31), not `AccessDenied`; `AccessDenied` only comes from a refusing `signIn` callback. The login page maps both to the "Google cancelled" notice.
 - `next start` needs `AUTH_TRUST_HOST=true` (or `AUTH_URL`), otherwise Auth.js throws `UntrustedHost`; `next dev` does not. The E2E config sets both.
-- Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so the E2E API command creates and migrates `bluebus_e2e` itself (`task db:up db:e2e:create migrate:e2e && go run …`). `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only Mailpit mail to `*e2e.bluebus.local` (developer mail stays).
+- Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so each app's E2E API command creates and migrates its DB itself (client: `task db:up db:e2e:create migrate:e2e && go run …` on `bluebus_e2e`; backoffice: the same with `E2E_DB=bluebus_e2e_bo`). Each `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only its own Mailpit mail (client `*e2e.bluebus.local`, backoffice `*e2e-bo.bluebus.local`; developer mail stays). The backoffice setup also sets the inactive staff account's `status` with SQL.
 - Reset mail is sent async, so `latestResetLink` polls Mailpit (`toPass`, 15 s). Two specs on one account inside 60 s would hit the reset-mail cooldown (D16) — another reason each reset spec has its own account.
 - `next dev` does not pick up new keys in `messages/*.json` (loaded by a dynamic import in `src/i18n/request.ts`): restart it after adding keys, or it throws `MISSING_MESSAGE`.
 - Next 16 allows one `next dev` per app directory, so stop that app's `pnpm dev` before its `pnpm e2e` (client `:3000`, backoffice `:3001`). The two suites use different ports, databases and mail domains, so they should be able to run side by side (not tried yet). Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.

@@ -77,6 +77,10 @@ test.describe("navigation", () => {
     await login(page, ACCOUNTS.admin);
 
     await expect(page.getByTestId("nav-item-AdminArea")).toBeVisible();
+    // StaffArea has a page today, so only the CASL rules keep it out of the
+    // admin menu. CheckIn has no page yet (href null); this starts guarding
+    // the rules once its page ships.
+    await expect(page.getByTestId("nav-item-StaffArea")).toHaveCount(0);
     await expect(page.getByTestId("nav-item-CheckIn")).toHaveCount(0);
   });
 });
