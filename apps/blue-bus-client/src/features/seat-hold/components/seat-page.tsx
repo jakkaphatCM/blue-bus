@@ -1,0 +1,504 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { type ReactNode } from "react";
+import { Alert } from "@/components/alert";
+import { Button, buttonVariants } from "@/components/button";
+import { PageMain } from "@/components/page-main";
+import { useErrorText } from "@/hooks/use-error-text";
+import { useTimeLocale } from "@/hooks/use-time-locale";
+import {
+  bangkokDateKey,
+  dayOffset,
+  formatClock,
+  formatTripDate,
+  type TimeLocale,
+} from "@/lib/bangkok-time";
+import { formatCurrency } from "@/lib/format-currency";
+import { multiplyMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import type { StationRef } from "@/types/trip";
+import { useLiveSeatMap } from "../hooks/use-live-seat-map";
+import { useSeatSelection } from "../hooks/use-seat-selection";
+import type { Seat, SeatMap as SeatMapData } from "../types";
+import type { Selection } from "../utils/selection";
+import { SeatLegend } from "./seat-legend";
+import { SeatMap } from "./seat-map";
+import { StreamBanner } from "./stream-banner";
+
+const NO_SEATS: ReadonlySet<string> = new Set();
+const noop = () => undefined;
+
+function stationName(s: StationRef, locale: TimeLocale): string {
+  return locale === "en" && s.nameEn ? s.nameEn : s.nameTh;
+}
+
+function money(amount: string): string {
+  return formatCurrency(Number(amount));
+}
+
+/** Back to the search this trip came from, or to the blank search. */
+function backHref(map: SeatMapData | undefined, pax: number): string {
+  if (!map) return "/trips";
+  const q = new URLSearchParams({
+    from: map.trip.origin.id,
+    to: map.trip.destination.id,
+    date: bangkokDateKey(new Date(map.trip.departureAt)),
+    pax: String(pax),
+  });
+  return `/trips?${q.toString()}`;
+}
+
+function ChevronLeft({ size }: { size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+  );
+}
+
+/** Mobile: the page's own title bar under the site header. */
+function MobileTitleBar({ pax, href }: { pax: number; href: string }) {
+  const t = useTranslations("seats");
+  return (
+    <div className="flex h-header flex-none items-center gap-1 border-b border-line bg-surface pr-3 pl-1 lg:hidden">
+      <Link
+        href={href}
+        aria-label={t("back")}
+        className="flex size-touch items-center justify-center text-ink hover:text-ink"
+      >
+        <ChevronLeft size={22} />
+      </Link>
+      <h1 className="text-lg font-bold">{t("title")}</h1>
+      <span className="ml-auto text-caption text-muted">{t("passengers", { pax })}</span>
+    </div>
+  );
+}
+
+/** Desktop: back button and title above the board. */
+function DesktopHeading({ pax, href }: { pax: number; href: string }) {
+  const t = useTranslations("seats");
+  return (
+    <div className="hidden items-center gap-3 lg:flex">
+      <Link
+        href={href}
+        aria-label={t("back")}
+        className="flex size-touch items-center justify-center rounded-field border border-divider bg-surface text-ink hover:text-ink"
+      >
+        <ChevronLeft size={20} />
+      </Link>
+      <h1 className="text-2xl font-bold">{t("titleCount", { pax })}</h1>
+    </div>
+  );
+}
+
+function BusTypeBadge({ map }: { map: SeatMapData }) {
+  const tType = useTranslations("common.busType");
+  return (
+    <span
+      className={cn(
+        "rounded-full px-2 py-0.5 text-xs font-semibold",
+        map.trip.busType === "vip"
+          ? "bg-navy text-navy-foreground"
+          : "bg-brand-subtle text-brand-subtle-foreground",
+      )}
+    >
+      {tType(map.trip.busType)}
+    </span>
+  );
+}
+
+/** Mobile trip card: times, price per seat, route, date and bus. */
+function TripInfoCard({ map }: { map: SeatMapData }) {
+  const t = useTranslations("seats");
+  const tType = useTranslations("common.busType");
+  const locale = useTimeLocale();
+  const { trip } = map;
+  const days = dayOffset(trip.departureAt, trip.arrivalAt);
+  return (
+    <section
+      aria-label={t("tripInfo")}
+      className="flex flex-col gap-1 rounded-card border border-line bg-surface px-3.5 py-3 lg:hidden"
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-base font-bold tabular-nums">
+          {formatClock(trip.departureAt, locale)} → {formatClock(trip.arrivalAt, locale)}
+          {days > 0 ? (
+            <span className="ml-1 text-xs font-medium text-muted">{t("nextDay", { days })}</span>
+          ) : null}
+        </span>
+        <span className="text-sm font-semibold text-brand-subtle-foreground">
+          {money(trip.price)} <span className="font-normal text-muted">{t("perSeat")}</span>
+        </span>
+      </div>
+      <span className="text-sm">
+        {stationName(trip.origin, locale)} → {stationName(trip.destination, locale)}
+      </span>
+      <span className="text-caption text-muted">
+        {formatTripDate(trip.departureAt, locale)} ·{" "}
+        {t("busSeats", { type: tType(trip.busType), capacity: trip.capacity })}
+      </span>
+    </section>
+  );
+}
+
+/** Desktop trip card in the aside: route, departure, arrival, bus. */
+function TripDetails({ map }: { map: SeatMapData }) {
+  const t = useTranslations("seats");
+  const locale = useTimeLocale();
+  const { trip } = map;
+  const left = map.seats.filter((s) => s.status === "available").length;
+  const when = (iso: string) => `${formatTripDate(iso, locale)} · ${formatClock(iso, locale)}`;
+  return (
+    <section
+      aria-label={t("tripInfo")}
+      className="hidden flex-col gap-2.5 rounded-card border border-line bg-surface px-5 py-4 lg:flex"
+    >
+      <div className="flex items-start gap-2.5">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className="mt-0.5 flex-none text-brand"
+        >
+          <rect x="4" y="3" width="16" height="14" rx="3" />
+          <path d="M4 11h16" />
+          <circle cx="8" cy="20" r="1.5" />
+          <circle cx="16" cy="20" r="1.5" />
+        </svg>
+        <span className="text-[17px] leading-snug font-semibold">
+          {stationName(trip.origin, locale)} → {stationName(trip.destination, locale)}
+        </span>
+      </div>
+      <div className="h-px bg-line" />
+      <dl className="grid grid-cols-[96px_1fr] gap-y-1.5 text-sm">
+        <dt className="text-muted">{t("depart")}</dt>
+        <dd className="text-right tabular-nums">{when(trip.departureAt)}</dd>
+        <dt className="text-muted">{t("arrive")}</dt>
+        <dd className="text-right tabular-nums">{when(trip.arrivalAt)}</dd>
+        <dt className="text-muted">{t("bus")}</dt>
+        <dd className="text-right">
+          <BusTypeBadge map={map} /> {t("busDetail", { capacity: trip.capacity, left })}
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
+/** Desktop summary card: picked seats as chips, the line item and the total. */
+function SelectionSummary({
+  map,
+  pax,
+  selection,
+  total,
+}: {
+  map: SeatMapData;
+  pax: number;
+  selection: Selection;
+  total: string;
+}) {
+  const t = useTranslations("seats");
+  const count = selection.seatNos.length;
+  return (
+    <section
+      aria-label={t("summaryLabel")}
+      className="hidden flex-col gap-2.5 rounded-card border border-line bg-surface px-5 py-4 lg:flex"
+    >
+      <div className="flex min-h-7.5 items-center justify-between gap-3">
+        <span className="text-sm text-muted">{t("summaryTitle", { count, pax })}</span>
+        <span className="flex flex-wrap justify-end gap-1.5">
+          {count === 0 ? (
+            <span className="text-sm text-muted">{t("noneSelected")}</span>
+          ) : (
+            selection.seatNos.map((n) => (
+              <span
+                key={n}
+                className="rounded-lg bg-brand-subtle px-2.5 py-1 text-sm font-semibold text-brand-subtle-foreground"
+              >
+                {n}
+              </span>
+            ))
+          )}
+        </span>
+      </div>
+      <div className="flex justify-between text-sm text-muted">
+        <span>{t("lineItem", { count, price: money(map.trip.price) })}</span>
+        <span className="tabular-nums">{total}</span>
+      </div>
+      <div className="h-px bg-line" />
+      <div className="flex items-baseline justify-between">
+        <span className="text-lead font-semibold">{t("total")}</span>
+        <span className="text-heading font-bold tabular-nums">{total}</span>
+      </div>
+    </section>
+  );
+}
+
+function ClosedNotice() {
+  const t = useTranslations("seats");
+  return (
+    <div
+      role="status"
+      data-testid="trip-closed-banner"
+      className="flex items-start gap-2.5 rounded-field border border-divider bg-neutral-subtle px-3 py-2.5 text-sm leading-normal text-neutral-foreground lg:px-3.5 lg:py-3"
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        aria-hidden="true"
+        className="mt-px flex-none"
+      >
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+      <span>{t("closed")}</span>
+    </div>
+  );
+}
+
+interface SeatBoardProps {
+  map: SeatMapData;
+  pax: number;
+  own: ReadonlySet<string>;
+  selection: Selection;
+  lost: string[];
+  fullHint: boolean;
+  onToggle: (seat: Seat) => void;
+  onContinue: (seatNos: string[]) => void;
+}
+
+/**
+ * The loaded screen. Mobile is one column (trip card, notices, legend, map)
+ * over a fixed bottom bar. From lg it is a grid: the map on the left, the
+ * aside (notices, trip, summary, legend) and the CTA on the right.
+ */
+function SeatBoard({
+  map,
+  pax,
+  own,
+  selection,
+  lost,
+  fullHint,
+  onToggle,
+  onContinue,
+}: SeatBoardProps) {
+  const t = useTranslations("seats");
+  const count = selection.seatNos.length;
+  const canContinue = map.bookable && count === pax;
+  const total = money(multiplyMoney(map.trip.price, count));
+
+  return (
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_420px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-3.5">
+      <TripInfoCard map={map} />
+
+      <aside
+        aria-label={t("summaryLabel")}
+        className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:gap-3.5"
+      >
+        {lost.length > 0 ? (
+          <Alert tone="warn" data-testid="seat-conflict-alert">
+            {t.rich("conflict", {
+              b: (chunks: ReactNode) => <strong>{chunks}</strong>,
+              seats: lost.join(", "),
+              count: pax - count,
+            })}
+          </Alert>
+        ) : null}
+        {map.bookable ? null : <ClosedNotice />}
+        {/* Task 7: the hold-failed alert and the "mine" banner go here. */}
+        <TripDetails map={map} />
+        <SelectionSummary map={map} pax={pax} selection={selection} total={total} />
+        <SeatLegend />
+      </aside>
+
+      <div className="flex flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <SeatMap map={map} selected={selection.seatNos} own={own} onToggle={onToggle} />
+        {fullHint ? (
+          <p role="status" className="text-center text-caption text-muted lg:hidden">
+            {t("fullHint", { pax })}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-bar lg:static lg:z-auto lg:col-start-2 lg:row-start-2 lg:flex-col lg:items-stretch lg:gap-3.5 lg:border-0 lg:bg-transparent lg:p-0 lg:pb-0 lg:shadow-none">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 lg:hidden">
+          <span className="truncate text-caption text-muted">
+            {t("selectedCount", { count, pax })}{" "}
+            <span className="font-semibold text-ink">{selection.seatNos.join(", ")}</span>
+          </span>
+          <span className="text-lg font-bold tabular-nums">{total}</span>
+        </div>
+        <Button
+          size="lg"
+          data-testid="seat-continue"
+          disabled={!canContinue}
+          onClick={() => {
+            onContinue(selection.seatNos);
+          }}
+          className="flex-none px-5.5 font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100"
+        >
+          {map.bookable ? t("continue") : t("closedCta")}
+        </Button>
+        <p className="hidden text-center text-caption leading-relaxed text-muted lg:block">
+          {map.bookable ? t("holdNote") : t("closedNote")}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function LoadingState() {
+  const t = useTranslations("seats");
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      data-testid="seat-map-loading"
+      className="flex flex-col gap-3"
+    >
+      <span className="sr-only">{t("loading")}</span>
+      <div className="h-24 animate-pulse rounded-card border border-line bg-surface lg:hidden" />
+      <div className="h-120 animate-pulse rounded-card border border-line bg-surface" />
+    </div>
+  );
+}
+
+function NotFoundState() {
+  const t = useTranslations("seats");
+  const { formError } = useErrorText();
+  return (
+    <div
+      data-testid="seat-map-not-found"
+      className="flex flex-col items-center gap-1.5 rounded-card border border-line bg-surface px-4 py-8 text-center"
+    >
+      <p className="text-base font-semibold">{formError("TRIP_NOT_FOUND")}</p>
+      <p className="text-sm leading-relaxed text-muted">{t("notFoundHint")}</p>
+      <Link href="/trips" className={cn(buttonVariants({ intent: "primary" }), "mt-2.5")}>
+        {t("backToSearch")}
+      </Link>
+    </div>
+  );
+}
+
+export interface SeatPageProps {
+  tripId: string;
+  /** Passenger count, already clamped to 1–6. */
+  pax: number;
+  /** `?seats=` to preselect once (after sign-in), already parsed. */
+  initialSeats: string[];
+  /** Continue with the picked seats. Task 7 wires sign-in and the hold. */
+  onContinue?: (seatNos: string[]) => void;
+  /** The user's own held seats on this trip (Task 7). */
+  own?: ReadonlySet<string>;
+}
+
+/**
+ * `/trips/[tripId]/seats`: the live seat map.
+ * States: loading (skeleton), not found (404 with a way back), error (retry),
+ * empty (no seats laid out), default (the board). Success is N/A here: the
+ * screen has no mutation of its own; Continue hands off to the hold flow.
+ */
+export function SeatPage({
+  tripId,
+  pax,
+  initialSeats,
+  onContinue = noop,
+  own = NO_SEATS,
+}: SeatPageProps) {
+  const t = useTranslations("seats");
+  const { query, streamState, notFound } = useLiveSeatMap(tripId);
+  const map = query.data;
+  const { selection, lost, fullHint, toggle } = useSeatSelection({
+    map,
+    pax,
+    initialSeats,
+    own,
+  });
+  const href = backHref(map, pax);
+
+  let body: ReactNode;
+  if (notFound) {
+    body = <NotFoundState />;
+  } else if (map) {
+    body =
+      map.seats.length === 0 ? (
+        <p
+          data-testid="seat-map-empty"
+          className="rounded-card border border-line bg-surface px-4 py-8 text-center text-sm text-muted"
+        >
+          {t("empty")}
+        </p>
+      ) : (
+        <SeatBoard
+          map={map}
+          pax={pax}
+          own={own}
+          selection={selection}
+          lost={lost}
+          fullHint={fullHint}
+          onToggle={toggle}
+          onContinue={onContinue}
+        />
+      );
+  } else if (query.isError) {
+    body = (
+      <Alert tone="error" data-testid="seat-map-error" className="items-center">
+        <span className="flex flex-wrap items-center justify-between gap-3">
+          <span>{t("error")}</span>
+          <Button
+            intent="outline"
+            size="sm"
+            data-testid="seat-map-retry"
+            onClick={() => void query.refetch()}
+          >
+            {t("retry")}
+          </Button>
+        </span>
+      </Alert>
+    );
+  } else {
+    body = <LoadingState />;
+  }
+
+  return (
+    <>
+      <MobileTitleBar pax={pax} href={href} />
+      {map && !notFound ? (
+        <StreamBanner
+          state={streamState}
+          updatedAt={query.dataUpdatedAt}
+          refreshing={query.isFetching}
+          onRefresh={() => void query.refetch()}
+        />
+      ) : null}
+      <PageMain className="max-w-none gap-3 px-5 pt-3.5 pb-28 lg:max-w-none lg:items-center lg:gap-4 lg:px-10 lg:py-6">
+        <div className="flex w-full flex-col gap-3 lg:w-fit lg:min-w-195 lg:gap-4">
+          <DesktopHeading pax={pax} href={href} />
+          {body}
+        </div>
+      </PageMain>
+    </>
+  );
+}

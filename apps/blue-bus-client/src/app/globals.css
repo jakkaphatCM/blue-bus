@@ -31,6 +31,13 @@
   --color-warn-border: #fdba74;
   --color-warn-foreground: #9a3412;
 
+  /* Slate notices and seat states (mockup seat-hold): degraded and closed
+     banners, booked and blocked seats, seats of a closed trip. */
+  --color-neutral-subtle: #f1f5f9;
+  --color-neutral-foreground: #334155;
+  --color-subtle: #f8fafc;
+  --color-faint: #64748b;
+
   /* Brand panel on the desktop auth split layout (mockup BoLogin). */
   --color-navy: #13285c;
   --color-navy-foreground: #ffffff;
@@ -54,6 +61,17 @@
   --spacing-header: 56px;
 
   --container-auth: 420px; /* single-column auth pages */
+
+  --shadow-bar: 0 -4px 16px rgb(15 23 42 / 0.06); /* fixed bottom bars */
+}
+
+/* Blocked (not for sale) seats and their legend swatch. */
+@utility seat-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-neutral-subtle) 0 6px,
+    var(--color-line) 6px 12px
+  );
 }
 
 @layer base {
