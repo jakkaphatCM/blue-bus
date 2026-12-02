@@ -104,7 +104,7 @@ export function LoginForm({ callbackUrl, notice }: LoginFormProps) {
       <OrDivider />
       <GoogleButton mode="signIn" callbackUrl={callbackUrl} />
 
-      <p className="mt-auto text-center text-sm text-muted">
+      <p className="mt-auto text-center text-sm text-muted lg:mt-0">
         {t("noAccount")}{" "}
         <Link href={withCallbackUrl("/register", callbackUrl)}>{t("registerLink")}</Link>
       </p>

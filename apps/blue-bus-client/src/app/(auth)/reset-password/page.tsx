@@ -15,7 +15,7 @@ export async function generateMetadata() {
 export async function ResetPasswordPage({ searchParams }: ResetPasswordPageProps) {
   const token = firstParam((await searchParams).token);
   return (
-    <PageMain>
+    <PageMain className="lg:justify-center">
       <ResetPasswordForm token={token} />
     </PageMain>
   );

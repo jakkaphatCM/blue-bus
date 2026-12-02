@@ -31,11 +31,20 @@
   --color-warn-border: #fdba74;
   --color-warn-foreground: #9a3412;
 
+  /* Brand panel on the desktop auth split layout (mockup BoLogin). */
+  --color-navy: #13285c;
+  --color-navy-foreground: #ffffff;
+  --color-navy-muted: #c7d5f8;
+  --color-navy-faint: #9db0dd;
+  --color-navy-accent: #9db8ff;
+
   --text-caption: 13px;
   --text-lead: 15px;
   --text-heading: 22px;
   --text-title: 26px;
   --text-title--line-height: 1.3;
+  --text-display: 32px;
+  --text-display--line-height: 1.35;
 
   --radius-field: 10px;
   --radius-card: 14px;

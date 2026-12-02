@@ -67,6 +67,14 @@
       "name": "Name",
       "email": "Email",
       "comingSoon": "For now this page shows your account details only. Profile settings and booking history are coming later."
+    },
+    "shell": {
+      "headline": "Book your bus ticket online, all in one account",
+      "benefits": {
+        "seat": "Search trips and pick your own seat",
+        "ticket": "Pay and get an e-ticket with a QR code right away",
+        "bookings": "See all your bookings in one place"
+      }
     }
   },
   "errors": {

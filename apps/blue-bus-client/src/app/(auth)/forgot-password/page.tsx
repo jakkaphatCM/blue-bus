@@ -9,7 +9,7 @@ export async function generateMetadata() {
 
 export function ForgotPasswordPage() {
   return (
-    <PageMain>
+    <PageMain className="lg:justify-center">
       <ForgotPasswordForm />
     </PageMain>
   );

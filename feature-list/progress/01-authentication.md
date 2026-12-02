@@ -1,7 +1,7 @@
 # 01 — Authentication
 
 Spec: [features/01-authentication.md](../features/01-authentication.md)
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ## Status
 
@@ -38,6 +38,7 @@ Agreed 2026-11-30:
 - D21: API paths under `/api/v1/auth`; `/health` stays put.
 - D22: Email trimmed and lowercased before storage and lookup; name trimmed, 1–100 chars.
 - D23: Correct password on an inactive account returns `ACCOUNT_DISABLED`; the middleware answers 401 for inactive users.
+- D24 (2026-12-02): Client auth pages live in the `(auth)` route group under `AuthShell` (split layout from `lg`: navy brand panel left, header actions and form right; mobile unchanged); home and `/account` sit in `(site)` with the plain `SiteHeader`. The root layout has no header, so a new page must go in one of the two groups.
 - D24: Logout revokes only the current session.
 
 Made during implementation:
@@ -90,6 +91,7 @@ Made during implementation:
 - `next start` needs `AUTH_TRUST_HOST=true` (or `AUTH_URL`), otherwise Auth.js throws `UntrustedHost`; `next dev` does not. The E2E config sets both.
 - Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so the E2E API command creates and migrates `bluebus_e2e` itself (`task db:up db:e2e:create migrate:e2e && go run …`). `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only Mailpit mail to `*e2e.bluebus.local` (developer mail stays).
 - Reset mail is sent async, so `latestResetLink` polls Mailpit (`toPass`, 15 s). Two specs on one account inside 60 s would hit the reset-mail cooldown (D16) — another reason each reset spec has its own account.
+- `next dev` does not pick up new keys in `messages/*.json` (loaded by a dynamic import in `src/i18n/request.ts`): restart it after adding keys, or it throws `MISSING_MESSAGE`.
 - Next 16 allows one `next dev` per app directory, so stop `pnpm dev` in the client before `pnpm e2e`. Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.
 
 ## Key files

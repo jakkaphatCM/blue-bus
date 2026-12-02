@@ -124,7 +124,7 @@ export function RegisterForm({ callbackUrl }: RegisterFormProps) {
       <OrDivider />
       <GoogleButton mode="signUp" callbackUrl={callbackUrl} />
 
-      <p className="mt-auto text-center text-sm text-muted">
+      <p className="mt-auto text-center text-sm text-muted lg:mt-0">
         {t("haveAccount")} <Link href={loginHref}>{t("loginLink")}</Link>
       </p>
     </>

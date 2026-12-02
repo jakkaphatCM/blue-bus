@@ -22,7 +22,7 @@ export async function LoginPage({ searchParams }: LoginPageProps) {
     reset: firstParam(query.reset),
   });
   return (
-    <PageMain>
+    <PageMain className="lg:justify-center">
       <LoginForm callbackUrl={callbackUrl} notice={notice} />
     </PageMain>
   );

@@ -16,7 +16,7 @@ export async function RegisterPage({ searchParams }: RegisterPageProps) {
   const query = await searchParams;
   const callbackUrl = safeCallbackUrl(firstParam(query.callbackUrl), "") || undefined;
   return (
-    <PageMain className="gap-5 py-7">
+    <PageMain className="gap-5 py-7 lg:justify-center">
       <RegisterForm callbackUrl={callbackUrl} />
     </PageMain>
   );
