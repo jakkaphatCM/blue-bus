@@ -5,7 +5,16 @@ import tseslint from "typescript-eslint";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 
 export default tseslint.config(
-  { ignores: [".next/", "out/", "node_modules/", "next-env.d.ts"] },
+  {
+    ignores: [
+      ".next/",
+      "out/",
+      "node_modules/",
+      "next-env.d.ts",
+      "playwright-report/",
+      "test-results/",
+    ],
+  },
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
   jsxA11y.flatConfigs.strict,
@@ -46,9 +55,13 @@ export default tseslint.config(
           ],
           patterns: [
             {
-              group: ["@/features/*/*"],
+              // A feature may also publish `server.ts`: a second barrel with
+              // only server-safe exports (no "use client" components), for
+              // src/auth.ts and src/proxy.ts. Every other deep path stays
+              // blocked.
+              group: ["@/features/*/*", "!@/features/*/server"],
               message:
-                "Import via the feature barrel (@/features/<name>); internal files use relative paths.",
+                "Import via the feature barrel (@/features/<name>, or @/features/<name>/server for server-only code); internal files use relative paths.",
             },
           ],
         },
@@ -69,6 +82,9 @@ export default tseslint.config(
       "vitest.config.ts",
       "eslint.config.js",
       "commitlint.config.js",
+      "playwright.config.ts",
+      // Playwright loads globalSetup through the module's default export.
+      "e2e/global-setup.ts",
       "src/app/**/page.tsx",
       "src/app/**/layout.tsx",
       "src/app/**/template.tsx",
@@ -76,6 +92,8 @@ export default tseslint.config(
       "src/app/**/error.tsx",
       "src/app/**/not-found.tsx",
       "src/app/**/route.ts",
+      // next-intl loads its request config through the plugin's default export.
+      "src/i18n/request.ts",
     ],
     rules: { "no-restricted-syntax": "off" },
   },

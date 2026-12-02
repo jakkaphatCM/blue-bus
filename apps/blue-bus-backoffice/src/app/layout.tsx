@@ -1,17 +1,23 @@
 import { type ReactNode } from "react";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Providers } from "./providers";
 import "./globals.css";
 
-export const metadata = {
-  title: "Blue Bus Backoffice",
-  description: "ระบบจัดการสำหรับผู้ดูแลและพนักงาน",
-};
+export async function generateMetadata() {
+  const t = await getTranslations();
+  return { title: t("common.appName"), description: t("common.tagline") };
+}
 
-export function RootLayout({ children }: { children: ReactNode }) {
+export async function RootLayout({ children }: { children: ReactNode }) {
+  // Locale comes from the NEXT_LOCALE cookie via src/i18n/request.ts.
+  const locale = await getLocale();
   return (
-    <html lang="th">
+    <html lang={locale}>
       <body>
-        <Providers>{children}</Providers>
+        <NextIntlClientProvider>
+          <Providers>{children}</Providers>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

@@ -1,0 +1,51 @@
+import { isAxiosError } from "@/service/api";
+
+export interface ApiFieldError {
+  field: string;
+  code: string;
+  params?: Record<string, unknown>;
+}
+
+/**
+ * The API's error envelope reduced to what the UI needs (D10): a stable code
+ * to translate (`errors.<code>`) and per-field codes (`fieldErrors.<code>`).
+ */
+export interface ApiError {
+  status: number;
+  code: string;
+  fields: ApiFieldError[];
+}
+
+const FALLBACK_CODE = "INTERNAL_SERVER_ERROR";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseField(value: unknown): ApiFieldError | undefined {
+  if (!isRecord(value) || typeof value.field !== "string" || typeof value.code !== "string") {
+    return undefined;
+  }
+  return isRecord(value.params)
+    ? { field: value.field, code: value.code, params: value.params }
+    : { field: value.field, code: value.code };
+}
+
+/**
+ * Turns anything thrown by an `api` call into an `ApiError`. A non-axios
+ * error, a network failure or a response without the envelope (e.g. a proxy's
+ * HTML 502) becomes `{ status: 0, code: "INTERNAL_SERVER_ERROR", fields: [] }`.
+ */
+export function parseApiError(error: unknown): ApiError {
+  const fallback: ApiError = { status: 0, code: FALLBACK_CODE, fields: [] };
+  if (!isAxiosError<unknown>(error) || !error.response) return fallback;
+
+  const { status, data } = error.response;
+  const body = isRecord(data) ? data.error : undefined;
+  if (!isRecord(body) || typeof body.code !== "string" || body.code === "") return fallback;
+
+  const fields = Array.isArray(body.fields)
+    ? body.fields.map(parseField).filter((f): f is ApiFieldError => f !== undefined)
+    : [];
+  return { status, code: body.code, fields };
+}

@@ -1,0 +1,90 @@
+{
+  "common": {
+    "appName": "Blue Bus Backoffice",
+    "tagline": "Management console for admins and staff"
+  },
+  "nav": {
+    "title": "Backoffice",
+    "home": "Home",
+    "Bus": "Buses",
+    "Route": "Routes",
+    "Station": "Stations",
+    "Trip": "Trips",
+    "Booking": "Bookings",
+    "Staff": "Staff",
+    "Manifest": "Passenger manifest",
+    "CheckIn": "Check-in (scan QR)"
+  },
+  "home": {
+    "greeting": "Hello {name}",
+    "roles": {
+      "admin": "ADMIN",
+      "staff": "STAFF"
+    },
+    "admin": {
+      "subtitle": "Pick a menu on the left to manage data",
+      "placeholder": "Admin dashboard area"
+    },
+    "staff": {
+      "subtitle": "See today's trips and check passengers in",
+      "placeholder": "Staff dashboard area"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Use the email and password your administrator created for you",
+      "email": "Email",
+      "password": "Password",
+      "forgotPassword": "Forgot password?",
+      "submit": "Sign in",
+      "sessionExpired": "Your session expired. Sign in again and you will return to the page you were on",
+      "footnote": "There is no sign-up or Google sign-in here. Staff accounts are created by an administrator"
+    },
+    "shell": {
+      "brand": "Blue Bus Backoffice",
+      "headline": "Manage trips, bookings and passenger check-in",
+      "audience": "For administrators and staff only. Customers book tickets on the Blue Bus website"
+    },
+    "forgot": {
+      "backToLogin": "Back to sign in",
+      "title": "Forgot password",
+      "subtitle": "Enter the email you sign in with and we will send you a reset link",
+      "email": "Email",
+      "submit": "Send reset link",
+      "sentTitle": "Check your email",
+      "sent": "If {email} has an account, a reset link will arrive within a few minutes",
+      "sentNote": "The link works once and expires in 30 minutes"
+    },
+    "reset": {
+      "title": "Set a new password",
+      "password": "New password",
+      "passwordHint": "At least 8 characters",
+      "signOutNotice": "Once saved, every device you are signed in on will be signed out. Sign in again with this password",
+      "submit": "Save password",
+      "success": "Password changed. You can sign in with the new password now",
+      "invalidTitle": "This link no longer works",
+      "invalidBody": "The link may have expired (after 30 minutes) or already been used. Request a new one",
+      "requestNewLink": "Request a new link"
+    },
+    "logout": "Sign out"
+  },
+  "errors": {
+    "VALIDATION_FAILED": "Some fields are not valid. Check them and try again",
+    "INVALID_CREDENTIALS": "Incorrect email or password",
+    "ACCOUNT_DISABLED": "This account has been disabled. Contact an administrator",
+    "REFRESH_TOKEN_INVALID": "Your session expired. Sign in again",
+    "RESET_TOKEN_INVALID": "This link no longer works. It may have expired or been used. Request a new one",
+    "UNAUTHORIZED": "Sign in to continue",
+    "FORBIDDEN": "You do not have permission to do this",
+    "BAD_REQUEST": "The request failed. Try again",
+    "INTERNAL_SERVER_ERROR": "Something went wrong. Try again in a moment"
+  },
+  "fieldErrors": {
+    "REQUIRED": "This field is required",
+    "INVALID_EMAIL": "Enter a valid email address",
+    "TOO_SHORT": "At least {min} characters",
+    "TOO_LONG": "No more than {max} characters",
+    "INVALID_VALUE": "Invalid value"
+  }
+}
