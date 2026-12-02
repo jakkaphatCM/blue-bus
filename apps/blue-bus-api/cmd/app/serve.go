@@ -41,12 +41,14 @@ func newServeCmd() *cobra.Command {
 					handler.NewHealthHandler,
 					handler.NewAuthHandler,
 					handler.NewCatalogueHandler,
+					handler.NewHoldHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
 					routers.RegisterHealthRoutes,
 					routers.RegisterAuthRoutes,
 					routers.RegisterCatalogueRoutes,
+					routers.RegisterHoldRoutes,
 
 					// must stay last: starts serving after every route is registered
 					httpserver.Start,
