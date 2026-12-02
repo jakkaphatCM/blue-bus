@@ -11,16 +11,23 @@ import (
 )
 
 type tripRepository struct {
+	db    *repo.DB
 	trips *repo.Repository[models.Trip]
 }
 
 // NewTripRepository returns a transaction-aware TripRepository.
 func NewTripRepository(db *repo.DB) TripRepository {
-	return &tripRepository{trips: repo.New[models.Trip](db)}
+	return &tripRepository{db: db, trips: repo.New[models.Trip](db)}
 }
 
 func (r *tripRepository) Create(ctx context.Context, t *models.Trip) error {
-	return mapErr(r.trips.Create(ctx, t))
+	return mapErr(r.db.InTx(ctx, func(ctx context.Context) error {
+		if err := r.trips.Create(ctx, t); err != nil {
+			return err
+		}
+		return r.db.Conn(ctx).Exec(`INSERT INTO trip_seats (trip_id, bus_seat_id, seat_no, row_no, col_no)
+			SELECT ?, id, seat_no, row_no, col_no FROM bus_seats WHERE bus_id = ?`, t.ID, t.BusID).Error
+	}))
 }
 
 func (r *tripRepository) ExistsForBusAt(ctx context.Context, busID uint, departureAt time.Time) (bool, error) {

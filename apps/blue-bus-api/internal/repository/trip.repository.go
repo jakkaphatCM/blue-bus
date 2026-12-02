@@ -13,8 +13,9 @@ import (
 
 // TripRepository reads and writes trips.
 type TripRepository interface {
-	// Create inserts the trip. A bus double-booked over the same time range
-	// returns ErrTripBusOverlap.
+	// Create inserts the trip and one trip_seats row per seat of its bus, in
+	// one transaction (joining an outer one). A bus double-booked over the
+	// same time range returns ErrTripBusOverlap.
 	Create(ctx context.Context, t *models.Trip) error
 	// ExistsForBusAt reports whether the bus has a trip departing at exactly
 	// departureAt, whatever its status.
