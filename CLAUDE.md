@@ -33,13 +33,13 @@ task build                        # -> bin/blue-bus-api
 task test                         # go test ./...
 task test:integration             # needs Postgres; uses bluebus_test, build tag `integration`, -p 1
 task user:create -- --role admin --email a@b.c --name Admin [--password-stdin]
-task seed [-- --days 14]          # demo catalogue: stations, routes, buses, trips (idempotent)
+task seed [-- --days 14]          # demo catalogue: stations, routes, buses, trips (idempotent; run task migrate:up first)
 go test ./internal/engine -run TestCORS   # single package / single test
 task migrate:new -- create_users  # golang-migrate pair in migrations/ (sequential numbering)
 task migrate:up / task migrate:down
 ```
 
-Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. Reset mail lands in the Mailpit UI at `http://localhost:8025`. Catalogue demo data (stations, routes, buses, seats, trips) comes from `task seed`: idempotent, rolling window of today..today+N days, no users. Accounts still come from `task user:create` (e.g. `admin@bluebus.local`, `staff@bluebus.local`). `JWT_ACCESS_SECRET` must be at least 32 bytes; the `.env.example` placeholder is refused, so generate one with `openssl rand -base64 64`. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
+Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. Reset mail lands in the Mailpit UI at `http://localhost:8025`. Catalogue demo data (stations, routes, buses, seats, trips) comes from `task seed`: idempotent, rolling window of today..today+N days, no users. Run `task migrate:up` first; on an unmigrated DB the seed fails with `relation "stations" does not exist`. Accounts still come from `task user:create` (e.g. `admin@bluebus.local`, `staff@bluebus.local`). `JWT_ACCESS_SECRET` must be at least 32 bytes; the `.env.example` placeholder is refused, so generate one with `openssl rand -base64 64`. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
 
 ### Frontends (`apps/blue-bus-client`, `apps/blue-bus-backoffice`; pnpm only, `preinstall` rejects npm and yarn)
 
