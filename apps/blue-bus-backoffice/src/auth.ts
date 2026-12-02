@@ -57,11 +57,31 @@ function asString(value: unknown): string {
 }
 
 /**
+ * Own session cookie name. The client app also runs on localhost with the
+ * default `authjs.session-token`, and cookies ignore ports, so a shared name
+ * would make each app read (and overwrite) the other's session. Options mirror
+ * Auth.js defaultCookies (httpOnly, lax, path /, secure with the __Secure-
+ * prefix over https). The name doubles as the JWE salt, so proxy, auth() and
+ * the route handler all see this one config.
+ */
+const SESSION_COOKIE = "bluebus-bo.session-token";
+const useSecureCookies = process.env.AUTH_URL
+  ? process.env.AUTH_URL.startsWith("https:")
+  : process.env.NODE_ENV === "production";
+
+/**
  * Auth.js (next-auth v5) instance. The JWT cookie owns the backend session
  * (access + refresh token); the jwt callback is the single place that stores
  * and refreshes it.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  useSecureCookies,
+  cookies: {
+    sessionToken: {
+      name: `${useSecureCookies ? "__Secure-" : ""}${SESSION_COOKIE}`,
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: useSecureCookies },
+    },
+  },
   // Cookie lifetime. Auth.js slides it on every request, so it is no hard cap;
   // the real limit is the API session's absolute 30 days (D12), after which
   // the refresh is refused and the session ends.
