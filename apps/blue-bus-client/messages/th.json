@@ -1,7 +1,11 @@
 {
   "common": {
     "appName": "Blue Bus",
-    "or": "หรือ"
+    "or": "หรือ",
+    "busType": {
+      "standard": "มาตรฐาน",
+      "vip": "VIP"
+    }
   },
   "home": {
     "tagline": "จองตั๋วรถโดยสารออนไลน์"
@@ -109,5 +113,57 @@
     "SEAT_NOT_FOUND": "ไม่พบที่นั่งนี้",
     "SEAT_COUNT_MISMATCH": "จำนวนที่นั่งไม่ตรงกับจำนวนผู้โดยสาร",
     "INVALID_RETURN_TRIP": "เที่ยวกลับไม่ถูกต้อง"
+  },
+  "search": {
+    "formLabel": "ค้นหาเที่ยวรถ",
+    "tripType": "ประเภทการเดินทาง",
+    "oneWay": "เที่ยวเดียว",
+    "round": "ไป-กลับ",
+    "roundSoon": "ไป-กลับ จะเปิดให้จองพร้อมระบบจองเที่ยวกลับ",
+    "pax": "{count} ผู้โดยสาร",
+    "from": "จาก",
+    "to": "ถึง",
+    "fromAria": "ต้นทาง {name}",
+    "toAria": "ปลายทาง {name}",
+    "pickFrom": "เลือกต้นทาง",
+    "pickTo": "เลือกปลายทาง",
+    "loadingStations": "กำลังโหลดสถานี",
+    "swap": "สลับต้นทางกับปลายทาง",
+    "date": "ขาไป",
+    "dateAria": "วันเดินทางขาไป",
+    "submit": "ค้นหา",
+    "stationsError": "โหลดรายชื่อสถานีไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง",
+    "paxDialog": {
+      "title": "จำนวนผู้โดยสาร",
+      "close": "ปิด",
+      "label": "ผู้โดยสาร",
+      "range": "1–6 คนต่อการจอง",
+      "decrease": "ลดจำนวนผู้โดยสาร",
+      "increase": "เพิ่มจำนวนผู้โดยสาร",
+      "confirm": "ตกลง"
+    }
+  },
+  "trips": {
+    "title": "ผลการค้นหา",
+    "count": "พบ {count} เที่ยว · {date}",
+    "listLabel": "เที่ยวรถ",
+    "route": "{from} → {to}",
+    "depart": "ออกเดินทาง",
+    "arrive": "ถึงปลายทาง",
+    "nextDay": "+{days} วัน",
+    "durationHours": "{hours} ชม.",
+    "durationHoursMinutes": "{hours} ชม. {minutes} นาที",
+    "durationMinutes": "{minutes} นาที",
+    "seats": "ที่ว่าง <n>{left}</n>/{cap}",
+    "selectSeats": "เลือกที่นั่ง",
+    "selectSeatsFor": "เลือกที่นั่ง เที่ยว {time}",
+    "notEnough": "ไม่พอสำหรับ {pax} คน",
+    "full": "เต็มแล้ว",
+    "loading": "กำลังโหลดเที่ยวรถ",
+    "emptyTitle": "ไม่พบเที่ยวรถที่เปิดจอง",
+    "emptyHint": "ลองเปลี่ยนวันเดินทาง เที่ยวที่ใกล้เวลาออกซื้อได้ที่จุดขายตั๋ว",
+    "error": "โหลดผลการค้นหาไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง"
   }
 }

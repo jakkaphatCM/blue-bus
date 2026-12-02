@@ -6,6 +6,7 @@ import {
   durationMinutes,
   formatClock,
   formatClockSeconds,
+  formatDate,
   formatTripDate,
   formatWeekday,
 } from "./bangkok-time";
@@ -21,6 +22,11 @@ describe("bangkok-time", () => {
 
   it("formats a trip date in English", () => {
     expect(formatTripDate("2026-12-02T13:00:00Z", "en")).toBe("Wed, 2 Dec 2026");
+  });
+
+  it("formats a date key without the weekday", () => {
+    expect(formatDate("2026-12-02", "th")).toBe("2 ธ.ค. 2569");
+    expect(formatDate("2026-12-02", "en")).toBe("2 Dec 2026");
   });
 
   it("names the weekday of a date key", () => {

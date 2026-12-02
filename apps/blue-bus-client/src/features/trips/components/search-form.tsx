@@ -1,0 +1,249 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { Alert } from "@/components/alert";
+import { Button } from "@/components/button";
+import { useErrorText } from "@/hooks/use-error-text";
+import { useTimeLocale } from "@/hooks/use-time-locale";
+import { parseApiError } from "@/lib/api-error";
+import { bangkokDateKey } from "@/lib/bangkok-time";
+import { useStations } from "../api/use-stations";
+import { useTripSearch } from "../api/use-trip-search";
+import {
+  MIN_PAX,
+  searchFormSchema,
+  toSearchUrl,
+  type SearchCriteria,
+} from "../utils/search-params";
+import { DateField } from "./date-field";
+import { PassengerDialog } from "./passenger-dialog";
+import { StationField } from "./station-field";
+import { TripTypeToggle } from "./trip-type-toggle";
+
+export interface SearchFormProps {
+  /** Prefill, e.g. from the results url. Date defaults to today, pax to 1. */
+  initial?: Partial<SearchCriteria>;
+}
+
+const FORM_FIELDS = ["from", "to", "date"] as const;
+
+export function SearchForm({ initial }: SearchFormProps) {
+  const t = useTranslations("search");
+  const router = useRouter();
+  const locale = useTimeLocale();
+  const { fieldError, formError } = useErrorText();
+  // Fixed for this mount; Bangkok "today" is also the earliest selectable day.
+  const [today] = useState(() => bangkokDateKey(new Date()));
+  const schema = useMemo(() => searchFormSchema(today), [today]);
+  const [paxOpen, setPaxOpen] = useState(false);
+
+  const stations = useStations();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    watch,
+    getValues,
+    formState: { errors, isSubmitting },
+  } = useForm<SearchCriteria>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      from: initial?.from ?? "",
+      to: initial?.to ?? "",
+      date: initial?.date ?? today,
+      pax: initial?.pax ?? MIN_PAX,
+    },
+  });
+  const from = watch("from");
+  const to = watch("to");
+  const date = watch("date");
+  const pax = watch("pax");
+
+  // The results url's search shares its cache entry with TripResults. If the
+  // API rejects it, show the field errors under the matching fields.
+  const urlSearch = useTripSearch(
+    initial?.from && initial.to && initial.date
+      ? { from: initial.from, to: initial.to, date: initial.date }
+      : null,
+  );
+  useEffect(() => {
+    if (!urlSearch.error) return;
+    for (const f of parseApiError(urlSearch.error).fields) {
+      const field = FORM_FIELDS.find((name) => name === f.field);
+      if (field) setError(field, { type: "server", message: f.code });
+    }
+  }, [urlSearch.error, setError]);
+
+  const onValid = (values: SearchCriteria) => {
+    router.push(toSearchUrl(values));
+  };
+
+  const swap = () => {
+    const [a, b] = getValues(["from", "to"]);
+    setValue("from", b, { shouldDirty: true });
+    setValue("to", a, { shouldDirty: true });
+  };
+
+  const stationList = stations.data ?? [];
+  const fromProps = register("from");
+  const toProps = register("to");
+  // register() also returns min/max, which DateField sets itself.
+  const { name: dateName, onChange: dateChange, onBlur: dateBlur, ref: dateRef } = register("date");
+
+  return (
+    <form
+      role="search"
+      aria-label={t("formLabel")}
+      data-testid="search-form"
+      noValidate
+      onSubmit={(e) => {
+        void handleSubmit(onValid)(e);
+      }}
+      className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3.5 lg:gap-3.5 lg:rounded-2xl lg:px-6 lg:pt-5 lg:pb-6"
+    >
+      <div className="flex items-center justify-between gap-2 lg:justify-start lg:gap-2.5">
+        <TripTypeToggle />
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          data-testid="search-pax-open"
+          onClick={() => {
+            setPaxOpen(true);
+          }}
+          className="flex min-h-touch items-center gap-1.5 rounded-full border border-divider bg-surface pr-2.5 pl-3.5 text-sm text-ink lg:min-h-9.5"
+        >
+          {t("pax", { count: pax })}
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            className="text-brand"
+            aria-hidden="true"
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      </div>
+
+      {stations.isError ? (
+        <Alert tone="error" data-testid="stations-error">
+          <span className="flex flex-wrap items-center gap-3">
+            {t("stationsError")}
+            <Button
+              intent="outline"
+              size="sm"
+              onClick={() => void stations.refetch()}
+              data-testid="stations-retry"
+            >
+              {t("retry")}
+            </Button>
+          </span>
+        </Alert>
+      ) : null}
+
+      <div className="grid gap-2.5 lg:grid-cols-[1fr_auto_1fr_190px_150px] lg:items-start">
+        <div className="relative flex flex-col gap-1.5 lg:contents">
+          <StationField
+            kind="from"
+            stations={stationList}
+            loading={stations.isPending}
+            locale={locale}
+            value={from}
+            error={fieldError("from", errors.from)}
+            {...fromProps}
+          />
+          <button
+            type="button"
+            aria-label={t("swap")}
+            data-testid="search-swap"
+            onClick={swap}
+            className="absolute top-1/2 right-3 z-10 flex size-touch -translate-y-1/2 items-center justify-center rounded-full border border-divider bg-surface text-brand lg:static lg:translate-y-0 lg:self-center lg:mt-1.5"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="lg:hidden"
+            >
+              <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
+            </svg>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="hidden lg:block"
+            >
+              <path d="M4 7h16M20 7l-3-3M20 7l-3 3M20 17H4M4 17l3-3M4 17l3 3" />
+            </svg>
+          </button>
+          <StationField
+            kind="to"
+            stations={stationList}
+            loading={stations.isPending}
+            locale={locale}
+            value={to}
+            error={fieldError("to", errors.to)}
+            {...toProps}
+          />
+        </div>
+        <DateField
+          value={date}
+          min={today}
+          locale={locale}
+          error={fieldError("date", errors.date)}
+          name={dateName}
+          onChange={dateChange}
+          onBlur={dateBlur}
+          ref={dateRef}
+        />
+        <Button
+          type="submit"
+          size="lg"
+          data-testid="search-submit"
+          disabled={isSubmitting}
+          className="text-base lg:h-auto lg:self-stretch lg:text-xl"
+        >
+          {t("submit")}
+        </Button>
+      </div>
+
+      {errors.root?.message ? (
+        <Alert tone="error" data-testid="form-error">
+          {formError(errors.root.message)}
+        </Alert>
+      ) : null}
+
+      <PassengerDialog
+        open={paxOpen}
+        pax={pax}
+        onChange={(next) => {
+          setValue("pax", next, { shouldDirty: true });
+        }}
+        onClose={() => {
+          setPaxOpen(false);
+        }}
+      />
+    </form>
+  );
+}

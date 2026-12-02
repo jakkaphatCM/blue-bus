@@ -1,7 +1,11 @@
 {
   "common": {
     "appName": "Blue Bus",
-    "or": "or"
+    "or": "or",
+    "busType": {
+      "standard": "Standard",
+      "vip": "VIP"
+    }
   },
   "home": {
     "tagline": "Book bus tickets online"
@@ -109,5 +113,57 @@
     "SEAT_NOT_FOUND": "Seat not found",
     "SEAT_COUNT_MISMATCH": "The seat count doesn't match the passenger count",
     "INVALID_RETURN_TRIP": "Invalid return trip"
+  },
+  "search": {
+    "formLabel": "Search trips",
+    "tripType": "Trip type",
+    "oneWay": "One way",
+    "round": "Round trip",
+    "roundSoon": "Round trips will open together with return-trip booking",
+    "pax": "{count} passengers",
+    "from": "From",
+    "to": "To",
+    "fromAria": "Origin {name}",
+    "toAria": "Destination {name}",
+    "pickFrom": "Choose origin",
+    "pickTo": "Choose destination",
+    "loadingStations": "Loading stations",
+    "swap": "Swap origin and destination",
+    "date": "Departure",
+    "dateAria": "Departure date",
+    "submit": "Search",
+    "stationsError": "Could not load the station list",
+    "retry": "Try again",
+    "paxDialog": {
+      "title": "Passengers",
+      "close": "Close",
+      "label": "Passengers",
+      "range": "1-6 per booking",
+      "decrease": "Fewer passengers",
+      "increase": "More passengers",
+      "confirm": "OK"
+    }
+  },
+  "trips": {
+    "title": "Search results",
+    "count": "{count} trips found · {date}",
+    "listLabel": "Trips",
+    "route": "{from} → {to}",
+    "depart": "Departs",
+    "arrive": "Arrives",
+    "nextDay": "+{days} day",
+    "durationHours": "{hours} h",
+    "durationHoursMinutes": "{hours} h {minutes} min",
+    "durationMinutes": "{minutes} min",
+    "seats": "Seats <n>{left}</n>/{cap}",
+    "selectSeats": "Select seats",
+    "selectSeatsFor": "Select seats for the {time} trip",
+    "notEnough": "Not enough for {pax}",
+    "full": "Sold out",
+    "loading": "Loading trips",
+    "emptyTitle": "No trips open for booking",
+    "emptyHint": "Try another date. Trips close to departure can be bought at the ticket counter.",
+    "error": "Could not load the search results",
+    "retry": "Try again"
   }
 }

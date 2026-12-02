@@ -81,6 +81,16 @@ export function formatTripDate(isoOrDateKey: string, locale: TimeLocale): string
     : `${weekday}, ${rest}`;
 }
 
+/** th: "2 ธ.ค. 2569" (Buddhist year); en: "2 Dec 2026". No weekday. */
+export function formatDate(dateKey: string, locale: TimeLocale): string {
+  return new Intl.DateTimeFormat(BCP47[locale], {
+    timeZone: TIME_ZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(keyToDate(dateKey));
+}
+
 /** th: "วันพุธ"; en: "Wednesday". */
 export function formatWeekday(dateKey: string, locale: TimeLocale): string {
   return new Intl.DateTimeFormat(BCP47[locale], {

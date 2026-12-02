@@ -1,12 +1,14 @@
-import { useTranslations } from "next-intl";
+import { PageMain } from "@/components/page-main";
+import { SearchForm } from "@/features/trips";
 
 export function HomePage() {
-  const t = useTranslations();
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-2 p-6">
-      <h1 className="text-title font-bold">{t("common.appName")}</h1>
-      <p className="text-muted">{t("home.tagline")}</p>
-    </main>
+    <>
+      {/* Task 7: the resume-hold banner goes here (full width, under the header). */}
+      <PageMain className="gap-3.5 pt-4 pb-8 lg:max-w-6xl lg:py-6">
+        <SearchForm />
+      </PageMain>
+    </>
   );
 }
 
