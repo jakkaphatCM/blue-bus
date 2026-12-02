@@ -48,7 +48,7 @@ Agreed 2026-11-30:
 - D21: API paths under `/api/v1/auth`; `/health` stays put.
 - D22: Email trimmed and lowercased before storage and lookup; name trimmed, 1–100 chars.
 - D23: Correct password on an inactive account returns `ACCOUNT_DISABLED`; the middleware answers 401 for inactive users.
-- D24 (2026-12-02): Client auth pages live in the `(auth)` route group under `AuthShell` (split layout from `lg`: navy brand panel left, header actions and form right; mobile unchanged); home and `/account` sit in `(site)` with the plain `SiteHeader`. The root layout has no header, so a new page must go in one of the two groups.
+- D25 (2026-12-02): Client auth pages live in the `(auth)` route group under `AuthShell` (split layout from `lg`: navy brand panel left, header actions and form right; mobile unchanged); home and `/account` sit in `(site)` with the plain `SiteHeader`. The root layout has no header, so a new page must go in one of the two groups.
 - D24: Logout revokes only the current session.
 
 Made during implementation:
@@ -72,7 +72,7 @@ Made during implementation:
 
 Phase C (backoffice), 2026-12-02:
 
-- Route layout: `(auth)` group (`/login`, `/forgot-password`, `/reset-password`) under `AuthShell` (navy brand panel from `lg`, mockup BoLogin). `/admin` and `/staff` are plain segments whose layouts check the CASL area subject on the server and wrap `AppShell` (mockups BoAdmin/BoStaff: 248px white sidebar, 64px header with role badge, name, logout; below `lg` the sidebar stacks above the header). `/` has no page of its own and redirects by role. A new module page goes under its role's segment so it inherits the guard and shell.
+- Route layout: `(auth)` group (`/login`, `/forgot-password`, `/reset-password`) under `AuthShell` (navy brand panel from `lg`, mockup BoLogin). `/admin` and `/staff` are plain segments whose layouts check the CASL area subject on the server and wrap `AppShell` (mockups BoAdmin/BoStaff: 248px white sidebar, 64px header with role badge, name, logout; below `lg` the sidebar stacks above the header). `/` has no page of its own and redirects by role. A new module page goes under its role's segment so it inherits the guard and shell. Layout and page render in parallel, so a page must not rely on the layout redirect for anything privileged (API data is safe: the API answers 403).
 - Nav lists only modules whose page exists: `NAV_ITEMS` entries keep `href: null` until the module ships, so today each role sees only Home. Set the `href` when building the module; the CASL rule already decides who sees it.
 - A customer signing in to the backoffice gets `INVALID_CREDENTIALS` (the login sends `app: "backoffice"`, D13); a deactivated staff/admin gets `ACCOUNT_DISABLED`.
 - Backoffice E2E runs its own stack: API on `:8082` with `BACKOFFICE_URL=http://localhost:3101` (so staff reset links open the E2E backoffice), `next dev` on `:3101`, database `bluebus_e2e_bo`. Its own DB (not `bluebus_e2e`) because both suites truncate the auth tables in global setup; the API tasks `db:e2e:create`/`migrate:e2e` take `E2E_DB=<name>` (default `bluebus_e2e`). Accounts use `*@e2e-bo.bluebus.local`, chosen so neither suite's Mailpit cleanup query (`to:"e2e.bluebus.local"` vs `to:"e2e-bo.bluebus.local"`) matches the other's mail. The inactive staff account is created with `create-user`, then set `status='inactive'` with SQL in global setup.
@@ -83,14 +83,16 @@ Phase C (backoffice), 2026-12-02:
 - [ ] Clean up old session and password-reset rows.
 - [ ] Set gin trusted proxies before deploy; `ClientIP` is spoofable until then.
 - [ ] An in-flight reset mail is lost on shutdown (async send).
-- [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser` (STF-04 deactivation also has to log the staff member out of the backoffice on the next request; the middleware already refuses inactive users).
+- [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser` (the API middleware already refuses inactive users on the next request, but a deactivated or demoted staff member keeps the backoffice shell until the next token refresh or the first API call that returns 401/403; the API still enforces everything).
 - [ ] L10N: language switcher and persistence.
-- [ ] Client never validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401.
+- [ ] Neither app validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401. In the backoffice, role and ability come from the JWT copy of `user`, which only updates on refresh (up to 24 h).
+- [ ] Backoffice `AppNav` marks the active item with `startsWith`; Home needs an exact match once child module pages exist.
 - [ ] Transient refresh failures can still sign the user out. (1) Client axios path: the jwt callback keeps the expired access token, `getSession()` returns it, the retry gets 401 again and `endSession` runs. Do NOT fix this by skipping sign-out when the refreshed token equals the rejected one: that is also the shape of a session revoked elsewhere (reset on another device, logout-all; token not expired, `needsRefresh` false, API 401), where signing out is correct. A real fix needs a signal that tells the two apart, e.g. the access-token expiry or a "refresh pending" flag on the session (`accessTokenExpiresAt` is not exposed to the session today). (2) Server path, narrow race: the proxy's refresh gets a 5xx and keeps the cookie; the same request's server-component `auth()` retries (the single-flight does not cache rejections); if the API has recovered it rotates the refresh token, but an RSC cannot write cookies, so the next request presents the rotated-out token, gets 401 and signs out. Not a regression.
 - [ ] Manual Google sign-in check on the client (D17), run by the user.
 
 ## Gotchas
 
+- Backoffice I1 (2026-12-02): both apps ran on localhost with the default `authjs.session-token` cookie (cookies ignore ports) and a shared local `AUTH_SECRET`, so a customer session opened on :3001 decoded fine and looped `/` -> `/staff` -> `/`. Fixed twice: (a) `isBackofficeSession` (signed in AND runtime role admin/staff) gates the proxy (`proxyDecision`), `/`, the area layouts and `getServerAbility`; a foreign-role session counts as signed out; (b) the backoffice uses its own cookie `bluebus-bo.session-token` (`__Secure-` prefix over https). Use a different `AUTH_SECRET` per app.
 - Banana-vendored files were edited: `internal/engine/response.go` (`FieldError`, `Fields`, `FailFields`, `SuccessStatus`) and `internal/engine/jwt.go` (`IssueSession`). Re-check them after `banana update`.
 - `shared/response` `init()` registers a JSON tag-name func on gin's global validator.
 - `idtoken.Validate` needs network access to Google's certs.
