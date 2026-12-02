@@ -19,7 +19,7 @@ func isolate(t *testing.T) {
 	t.Setenv("DB_NAME", "n")
 	for _, k := range []string{
 		"JWT_ACCESS_SECRET", "GOOGLE_CLIENT_ID", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL",
-		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV",
+		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL",
 	} {
 		t.Setenv(k, "")
 	}
@@ -131,5 +131,41 @@ func TestLoad_RejectsInvalidDurations(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLoad_SeatHoldTTL(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{"unset", "", 10 * time.Minute, false},
+		{"valid", "5m", 5 * time.Minute, false},
+		{"too short", "30s", 0, true},
+		{"too long", "16m", 0, true},
+		{"not a duration", "abc", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			t.Setenv("JWT_ACCESS_SECRET", testSecret)
+			t.Setenv("GOOGLE_CLIENT_ID", "g")
+			t.Setenv("SEAT_HOLD_TTL", tt.value)
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("SEAT_HOLD_TTL=%q: expected error", tt.value)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.SeatHoldTTL != tt.want {
+				t.Errorf("SeatHoldTTL = %s, want %s", cfg.SeatHoldTTL, tt.want)
+			}
+		})
 	}
 }

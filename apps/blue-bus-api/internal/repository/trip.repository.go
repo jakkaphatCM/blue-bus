@@ -21,13 +21,19 @@ type TripRepository interface {
 	ExistsForBusAt(ctx context.Context, busID uint, departureAt time.Time) (bool, error)
 }
 
+// BookingCutoff is how long before departure online booking closes. It is at
+// least the maximum seat hold TTL, so a hold can never outlive departure.
+const BookingCutoff = 15 * time.Minute
+
 // BookableTrips is the only definition of a bookable trip: scheduled, open
-// for booking and departing strictly after now. Features that list or book
+// for booking and departing strictly after now + BookingCutoff (a departure
+// exactly at the cutoff is closed). Features that list or book
 // trips must reuse it. Columns are qualified with "trips.", so the scope is
 // safe to use in queries joined with routes, stations or buses, but callers
 // must not alias the trips table.
 func BookableTrips(now time.Time) repo.Scope {
+	cutoff := now.Add(BookingCutoff)
 	return func(q *gorm.DB) *gorm.DB {
-		return q.Where("trips.status = ? AND trips.booking_open AND trips.departure_at > ?", enums.TripStatusScheduled, now)
+		return q.Where("trips.status = ? AND trips.booking_open AND trips.departure_at > ?", enums.TripStatusScheduled, cutoff)
 	}
 }
