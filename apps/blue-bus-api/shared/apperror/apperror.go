@@ -70,6 +70,10 @@ var (
 	ErrResetTokenInvalid       = New(http.StatusBadRequest, "RESET_TOKEN_INVALID")
 	ErrUnauthorized            = New(http.StatusUnauthorized, "UNAUTHORIZED")
 	ErrForbidden               = New(http.StatusForbidden, "FORBIDDEN")
+	ErrTripNotFound            = New(http.StatusNotFound, "TRIP_NOT_FOUND")
+	ErrTripNotBookable         = New(http.StatusConflict, "TRIP_NOT_BOOKABLE")
+	ErrSeatsUnavailable        = New(http.StatusConflict, "SEATS_UNAVAILABLE")
+	ErrHoldNotFound            = New(http.StatusNotFound, "HOLD_NOT_FOUND")
 )
 
 // Required reports a missing field.
@@ -90,3 +94,14 @@ func TooLong(field string, max int) FieldError {
 
 // InvalidValue reports any other invalid value.
 func InvalidValue(field string) FieldError { return FieldError{Field: field, Code: "INVALID_VALUE"} }
+
+// SameAsOrigin reports a destination equal to the origin.
+func SameAsOrigin(field string) FieldError { return FieldError{Field: field, Code: "SAME_AS_ORIGIN"} }
+
+// StationNotFound reports an unknown or inactive station.
+func StationNotFound(field string) FieldError {
+	return FieldError{Field: field, Code: "STATION_NOT_FOUND"}
+}
+
+// DateInPast reports a date before today in Bangkok.
+func DateInPast(field string) FieldError { return FieldError{Field: field, Code: "DATE_IN_PAST"} }

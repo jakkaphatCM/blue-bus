@@ -36,3 +36,52 @@ func (r *tripRepository) ExistsForBusAt(ctx context.Context, busID uint, departu
 	})
 	return n > 0, mapErr(err)
 }
+
+// tripSummaryQuery selects TripSummaryRow columns. trips stays unaliased so
+// BookableTrips can be applied to it.
+func (r *tripRepository) tripSummaryQuery(ctx context.Context, now time.Time) *gorm.DB {
+	return r.db.Conn(ctx).Table("trips").
+		Select(`trips.id AS trip_id, trips.public_id, trips.departure_at, trips.arrival_at, trips.price,
+			buses.bus_type, buses.layout_template AS layout, buses.row_count, buses.capacity,
+			o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en,
+			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en,
+			routes.origin_station_id AS route_origin_id, routes.destination_station_id AS route_destination_id,
+			seats.seats_left`).
+		Joins("JOIN routes ON routes.id = trips.route_id").
+		Joins("JOIN stations o ON o.id = routes.origin_station_id").
+		Joins("JOIN stations d ON d.id = routes.destination_station_id").
+		Joins("JOIN buses ON buses.id = trips.bus_id").
+		Joins(`CROSS JOIN LATERAL (
+			SELECT count(*) FILTER (WHERE ? = 'available') AS seats_left
+			FROM trip_seats WHERE trip_seats.trip_id = trips.id
+		) seats`, SeatStateSQL(now))
+}
+
+func (r *tripRepository) FindSummaryByPublicID(ctx context.Context, publicID string, now time.Time) (*TripSummaryRow, error) {
+	var rows []TripSummaryRow
+	if err := r.tripSummaryQuery(ctx, now).Where("trips.public_id = ?", publicID).Limit(1).Scan(&rows).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	if len(rows) == 0 {
+		return nil, ErrNotFound
+	}
+	return &rows[0], nil
+}
+
+func (r *tripRepository) IsBookable(ctx context.Context, tripID uint, now time.Time) (bool, error) {
+	n, err := r.trips.Count(ctx, BookableTrips(now), func(q *gorm.DB) *gorm.DB {
+		return q.Where("trips.id = ?", tripID)
+	})
+	return n > 0, mapErr(err)
+}
+
+func (r *tripRepository) SearchBookable(ctx context.Context, q TripSearch, now time.Time) ([]TripSummaryRow, error) {
+	var rows []TripSummaryRow
+	err := r.tripSummaryQuery(ctx, now).
+		Where("routes.origin_station_id = ? AND routes.destination_station_id = ?", q.OriginID, q.DestinationID).
+		Where("trips.departure_at >= ? AND trips.departure_at < ?", q.From, q.To).
+		Scopes(BookableTrips(now)).
+		Order("trips.departure_at, trips.id").
+		Scan(&rows).Error
+	return rows, mapErr(err)
+}

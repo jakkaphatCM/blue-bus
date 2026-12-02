@@ -40,11 +40,13 @@ func newServeCmd() *cobra.Command {
 					// handlers (one line per feature)
 					handler.NewHealthHandler,
 					handler.NewAuthHandler,
+					handler.NewCatalogueHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
 					routers.RegisterHealthRoutes,
 					routers.RegisterAuthRoutes,
+					routers.RegisterCatalogueRoutes,
 
 					// must stay last: starts serving after every route is registered
 					httpserver.Start,
@@ -81,10 +83,12 @@ func coreProviders() fx.Option {
 		repository.NewRouteRepository,
 		repository.NewBusRepository,
 		repository.NewTripRepository,
+		repository.NewTripSeatRepository,
 
 		// usecases
 		usecase.NewAuthUsecase,
 		usecase.NewSeedUsecase,
+		usecase.NewCatalogueUsecase,
 	)
 }
 

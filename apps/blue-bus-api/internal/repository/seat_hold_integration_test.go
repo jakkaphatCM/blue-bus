@@ -12,11 +12,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/shopspring/decimal"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/testsupport"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
 
@@ -242,5 +245,199 @@ func TestTripSeats_HoldDeleteClearsSeat(t *testing.T) {
 				t.Errorf("seat 1A not cleared (matching rows = %d)", n)
 			}
 		})
+	}
+}
+
+func TestSeatState_SQLMatchesGo(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, at(14))
+	u := newUser(t, db, "u@example.com")
+	hold, err := newHold(t, db, u.ID, enums.HoldStatusActive)
+	if err != nil {
+		t.Fatalf("create hold: %v", err)
+	}
+	now := at(12)
+
+	mustExec(t, db, "UPDATE trip_seats SET status = 'booked' WHERE trip_id = ? AND seat_no = '1A'", trip.ID)
+	mustExec(t, db, "UPDATE trip_seats SET status = 'blocked' WHERE trip_id = ? AND seat_no = '1B'", trip.ID)
+	for seat, until := range map[string]time.Time{
+		"1D": now.Add(time.Second),
+		"2A": now,
+		"2B": now.Add(-time.Second),
+	} {
+		mustExec(t, db, "UPDATE trip_seats SET hold_id = ?, held_until = ? WHERE trip_id = ? AND seat_no = ?",
+			hold.ID, until, trip.ID, seat)
+	}
+	want := map[string]enums.SeatState{
+		"1A": enums.SeatStateBooked,
+		"1B": enums.SeatStateBlocked,
+		"1C": enums.SeatStateAvailable,
+		"1D": enums.SeatStateHeld,
+		"2A": enums.SeatStateAvailable, // deadline == now: expired
+		"2B": enums.SeatStateAvailable,
+	}
+
+	rows, err := repository.NewTripSeatRepository(db).SeatMap(ctx, trip.ID, now)
+	if err != nil {
+		t.Fatalf("SeatMap: %v", err)
+	}
+	if len(rows) != 40 {
+		t.Fatalf("seat map has %d seats, want 40", len(rows))
+	}
+	sqlState := map[string]enums.SeatState{}
+	for _, r := range rows {
+		sqlState[r.SeatNo] = r.State
+	}
+	var seats []models.TripSeat
+	if err := db.Where("trip_id = ?", trip.ID).Find(&seats).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range seats {
+		w, ok := want[s.SeatNo]
+		if !ok {
+			continue
+		}
+		if got := s.StateAt(now); got != w {
+			t.Errorf("%s: Go StateAt = %q, want %q", s.SeatNo, got, w)
+		}
+		if got := sqlState[s.SeatNo]; got != w {
+			t.Errorf("%s: SQL state = %q, want %q", s.SeatNo, got, w)
+		}
+	}
+}
+
+func TestSeatMap_OrderedByRowAndCol(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, at(14))
+
+	rows, err := repository.NewTripSeatRepository(db).SeatMap(ctx, trip.ID, at(12))
+	if err != nil {
+		t.Fatalf("SeatMap: %v", err)
+	}
+	if len(rows) != 40 || rows[0].SeatNo != "1A" || rows[3].SeatNo != "1D" || rows[4].SeatNo != "2A" || rows[39].SeatNo != "10D" {
+		t.Fatalf("seat order = %v..., want 1A 1B 1C 1D 2A ... 10D", rows[:5])
+	}
+	if rows[3].RowNo != 1 || rows[3].ColNo != 3 || rows[3].Version != 0 {
+		t.Errorf("1D = %+v, want row 1 col 3 version 0", rows[3])
+	}
+}
+
+func TestSearchBookable_RouteDateAndSeatsLeft(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trips := repository.NewTripRepository(db)
+	day := time.Date(2026, 12, 10, 0, 0, 0, 0, clock.Bangkok)
+	now := day.Add(-time.Hour)
+
+	main := cat.Trip(t, cat.RouteAB, day.Add(10*time.Hour))                                           // bus 0
+	cat.Trip(t, cat.RouteBA, day.Add(10*time.Hour))                                                   // bus 1: other direction
+	cat.Trip(t, cat.RouteAB, day.AddDate(0, 0, 1))                                                    // bus 2: next midnight, outside the window
+	cat.Trip(t, cat.RouteAB, day.Add(12*time.Hour), func(tr *models.Trip) { tr.BookingOpen = false }) // bus 3: closed
+	early := &models.Trip{
+		PublicID: id.New(), RouteID: cat.RouteAB.ID, BusID: cat.Buses[0].ID,
+		DepartureAt: day.Add(6 * time.Hour), ArrivalAt: day.Add(8 * time.Hour),
+		Price: decimal.RequireFromString("500.00"), Status: enums.TripStatusScheduled, BookingOpen: true,
+	}
+	if err := trips.Create(ctx, early); err != nil {
+		t.Fatalf("create early trip: %v", err)
+	}
+
+	u := newUser(t, db, "u@example.com")
+	hold, err := newHold(t, db, u.ID, enums.HoldStatusActive)
+	if err != nil {
+		t.Fatalf("create hold: %v", err)
+	}
+	for seat, until := range map[string]time.Time{"1A": now.Add(time.Minute), "1B": now.Add(time.Minute), "1C": now} {
+		mustExec(t, db, "UPDATE trip_seats SET hold_id = ?, held_until = ? WHERE trip_id = ? AND seat_no = ?", hold.ID, until, main.ID, seat)
+	}
+	mustExec(t, db, "UPDATE trip_seats SET status = 'booked' WHERE trip_id = ? AND seat_no = '2A'", main.ID)
+
+	got, err := trips.SearchBookable(ctx, repository.TripSearch{
+		OriginID: cat.StationA.ID, DestinationID: cat.StationB.ID, From: day, To: day.AddDate(0, 0, 1),
+	}, now)
+	if err != nil {
+		t.Fatalf("SearchBookable: %v", err)
+	}
+	if len(got) != 2 || got[0].TripID != early.ID || got[1].TripID != main.ID {
+		t.Fatalf("results = %+v, want trips [%d %d]", got, early.ID, main.ID)
+	}
+	m := got[1]
+	if m.SeatsLeft != 37 || m.Capacity != 40 || got[0].SeatsLeft != 40 {
+		t.Errorf("seats left = %d/%d (early %d), want 37/40 (early 40)", m.SeatsLeft, m.Capacity, got[0].SeatsLeft)
+	}
+	if m.PublicID != main.PublicID || !m.DepartureAt.Equal(main.DepartureAt) || !m.ArrivalAt.Equal(main.ArrivalAt) ||
+		m.Price.StringFixed(2) != "650.00" || m.BusType != enums.BusTypeStandard || m.Layout != enums.Layout22 || m.RowCount != 10 {
+		t.Errorf("trip fields = %+v", m)
+	}
+	if m.OriginPublicID != cat.StationA.PublicID || m.OriginNameTH != "A" || m.OriginNameEN != nil ||
+		m.DestinationPublicID != cat.StationB.PublicID || m.DestinationNameTH != "B" ||
+		m.RouteOriginID != cat.StationA.ID || m.RouteDestinationID != cat.StationB.ID {
+		t.Errorf("station fields = %+v", m)
+	}
+
+	sum, err := trips.FindSummaryByPublicID(ctx, main.PublicID, now)
+	if err != nil {
+		t.Fatalf("FindSummaryByPublicID: %v", err)
+	}
+	if sum.TripID != main.ID || sum.SeatsLeft != 37 || sum.OriginNameTH != "A" {
+		t.Errorf("summary = %+v, want trip %d with 37 seats left", sum, main.ID)
+	}
+	if _, err := trips.FindSummaryByPublicID(ctx, id.New(), now); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("unknown trip: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestTripRepo_IsBookable(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trips := repository.NewTripRepository(db)
+	now := at(12)
+	open := cat.Trip(t, cat.RouteAB, at(14))
+	closed := cat.Trip(t, cat.RouteAB, at(14), func(tr *models.Trip) { tr.BookingOpen = false })
+	atCutoff := cat.Trip(t, cat.RouteAB, now.Add(repository.BookingCutoff))
+
+	for _, c := range []struct {
+		name string
+		trip *models.Trip
+		want bool
+	}{{"open", open, true}, {"booking closed", closed, false}, {"at cutoff", atCutoff, false}} {
+		got, err := trips.IsBookable(ctx, c.trip.ID, now)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got != c.want {
+			t.Errorf("%s: IsBookable = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestStationRepo_ListActiveAndFindActive(t *testing.T) {
+	db, ctx := setup(t)
+	stations := repository.NewStationRepository(db)
+	kho := newStation(t, db, "ข", nil)
+	ko := newStation(t, db, "ก", ptr("Ko"))
+	inactive := &models.Station{PublicID: id.New(), NameTH: "ค", Province: "p", Address: "a", Status: enums.CatalogueStatusInactive}
+	if err := stations.Create(ctx, inactive); err != nil {
+		t.Fatalf("create inactive: %v", err)
+	}
+
+	list, err := stations.ListActive(ctx)
+	if err != nil {
+		t.Fatalf("ListActive: %v", err)
+	}
+	if len(list) != 2 || list[0].ID != ko.ID || list[1].ID != kho.ID {
+		t.Fatalf("ListActive = %+v, want [ก ข]", list)
+	}
+
+	got, err := stations.FindActiveByPublicID(ctx, ko.PublicID)
+	if err != nil || got.ID != ko.ID {
+		t.Fatalf("FindActiveByPublicID(active) = %+v, %v", got, err)
+	}
+	for name, pid := range map[string]string{"inactive": inactive.PublicID, "unknown": id.New()} {
+		if _, err := stations.FindActiveByPublicID(ctx, pid); !errors.Is(err, repository.ErrNotFound) {
+			t.Errorf("%s: err = %v, want ErrNotFound", name, err)
+		}
 	}
 }
