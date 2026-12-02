@@ -90,13 +90,24 @@
     "UNAUTHORIZED": "Please sign in to continue.",
     "FORBIDDEN": "You don't have permission to do that.",
     "BAD_REQUEST": "We couldn't process that request. Please try again.",
-    "INTERNAL_SERVER_ERROR": "Something went wrong on our side. Please try again in a moment."
+    "INTERNAL_SERVER_ERROR": "Something went wrong on our side. Please try again in a moment.",
+    "TRIP_NOT_FOUND": "We couldn't find this trip.",
+    "TRIP_NOT_BOOKABLE": "Booking for this trip is closed. Pick another trip.",
+    "SEATS_UNAVAILABLE": "Someone else just took those seats. Choose different seats.",
+    "HOLD_NOT_FOUND": "We couldn't find this seat hold. It may have expired."
   },
   "fieldErrors": {
     "REQUIRED": "Required",
     "INVALID_EMAIL": "Enter a valid email address",
     "TOO_SHORT": "At least {min} characters",
     "TOO_LONG": "No more than {max} characters",
-    "INVALID_VALUE": "Invalid value"
+    "INVALID_VALUE": "Invalid value",
+    "SAME_AS_ORIGIN": "Origin and destination must differ",
+    "STATION_NOT_FOUND": "Station not found",
+    "DATE_IN_PAST": "Choose today or a later date",
+    "SEAT_UNAVAILABLE": "This seat is no longer available",
+    "SEAT_NOT_FOUND": "Seat not found",
+    "SEAT_COUNT_MISMATCH": "The seat count doesn't match the passenger count",
+    "INVALID_RETURN_TRIP": "Invalid return trip"
   }
 }

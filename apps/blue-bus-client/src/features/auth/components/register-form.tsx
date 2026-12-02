@@ -9,9 +9,9 @@ import { useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
-import { useErrorText } from "../hooks/use-error-text";
+import { useErrorText } from "@/hooks/use-error-text";
 import { safeCallbackUrl, withCallbackUrl } from "../utils/callback-url";
-import { registerSchema, type RegisterInput } from "../utils/schemas";
+import { FIELD_LIMITS, registerSchema, type RegisterInput } from "../utils/schemas";
 import { AuthHeading } from "./auth-heading";
 import { GoogleButton } from "./google-button";
 import { OrDivider } from "./or-divider";
@@ -25,7 +25,7 @@ const ALERT_LINK = "text-danger-foreground underline hover:text-danger-foregroun
 
 export function RegisterForm({ callbackUrl }: RegisterFormProps) {
   const t = useTranslations("auth.register");
-  const { fieldError, formError } = useErrorText();
+  const { fieldError, formError } = useErrorText(FIELD_LIMITS);
   const router = useRouter();
   const {
     register,

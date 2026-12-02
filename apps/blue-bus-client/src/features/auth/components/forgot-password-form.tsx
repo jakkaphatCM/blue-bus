@@ -9,8 +9,8 @@ import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { parseApiError } from "@/lib/api-error";
 import { useForgotPassword } from "../api/password-reset";
-import { useErrorText } from "../hooks/use-error-text";
-import { forgotSchema, type ForgotInput } from "../utils/schemas";
+import { useErrorText } from "@/hooks/use-error-text";
+import { FIELD_LIMITS, forgotSchema, type ForgotInput } from "../utils/schemas";
 import { applyFieldErrors } from "../utils/server-errors";
 import { AuthHeading } from "./auth-heading";
 import { BackToLoginLink } from "./back-to-login-link";
@@ -37,7 +37,7 @@ function MailIcon() {
 
 export function ForgotPasswordForm() {
   const t = useTranslations("auth.forgot");
-  const { fieldError, formError } = useErrorText();
+  const { fieldError, formError } = useErrorText(FIELD_LIMITS);
   const forgot = useForgotPassword();
   const {
     register,

@@ -10,8 +10,8 @@ import { Button, buttonVariants } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { parseApiError } from "@/lib/api-error";
 import { useResetPassword } from "../api/password-reset";
-import { useErrorText } from "../hooks/use-error-text";
-import { resetSchema, type ResetInput } from "../utils/schemas";
+import { useErrorText } from "@/hooks/use-error-text";
+import { FIELD_LIMITS, resetSchema, type ResetInput } from "../utils/schemas";
 import { applyFieldErrors } from "../utils/server-errors";
 import { AuthHeading } from "./auth-heading";
 import { StatusCard } from "./status-card";
@@ -65,7 +65,7 @@ export interface ResetPasswordFormProps {
 
 export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const t = useTranslations("auth.reset");
-  const { fieldError, formError } = useErrorText();
+  const { fieldError, formError } = useErrorText(FIELD_LIMITS);
   const reset = useResetPassword();
   const {
     register,
