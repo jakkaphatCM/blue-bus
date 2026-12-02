@@ -645,3 +645,136 @@ func TestCreateHold_BookedAndBlockedRejected(t *testing.T) {
 		t.Errorf("1C held by %d after rejected holds", n)
 	}
 }
+
+func requireHoldNotFound(t *testing.T, err error) {
+	t.Helper()
+	if !errors.Is(err, apperror.ErrHoldNotFound) {
+		t.Fatalf("err = %v, want ErrHoldNotFound", err)
+	}
+}
+
+func TestReleaseHold_FreesSeats(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	v := e.mustHold(t, u, leg(trip, "1A", "1B"))
+	h := e.holdRow(t, v.PublicID)
+
+	if err := e.uc.ReleaseHold(t.Context(), u.ID, v.PublicID); err != nil {
+		t.Fatalf("ReleaseHold: %v", err)
+	}
+	if s := e.holdRow(t, v.PublicID).Status; s != enums.HoldStatusReleased {
+		t.Errorf("status = %s, want released", s)
+	}
+	if got := e.seatsOf(t, trip, h.ID); len(got) != 0 {
+		t.Errorf("seats still held: %v", got)
+	}
+	rows, err := repository.NewTripSeatRepository(e.db).SeatMap(t.Context(), trip.ID, holdNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if (r.SeatNo == "1A" || r.SeatNo == "1B") && r.State != enums.SeatStateAvailable {
+			t.Errorf("seat %s state = %s, want available", r.SeatNo, r.State)
+		}
+	}
+}
+
+func TestReleaseHold_Idempotent(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	v := e.mustHold(t, u, leg(trip, "1A"))
+	for i := range 2 {
+		if err := e.uc.ReleaseHold(t.Context(), u.ID, v.PublicID); err != nil {
+			t.Fatalf("release #%d: %v", i, err)
+		}
+	}
+
+	v2 := e.mustHold(t, u, leg(trip, "2A"))
+	e.clk.Advance(holdTTL + time.Second)
+	if err := e.uc.ReleaseHold(t.Context(), u.ID, v2.PublicID); err != nil {
+		t.Fatalf("release expired: %v", err)
+	}
+}
+
+func TestReleaseHold_OtherUser404(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	v := e.mustHold(t, a, leg(trip, "1A"))
+
+	requireHoldNotFound(t, e.uc.ReleaseHold(t.Context(), b.ID, v.PublicID))
+	h := e.holdRow(t, v.PublicID)
+	if h.Status != enums.HoldStatusActive || e.seatHolder(t, trip, "1A") != h.ID {
+		t.Errorf("A's hold was touched: %+v", h)
+	}
+	requireHoldNotFound(t, e.uc.ReleaseHold(t.Context(), a.ID, id.New()))
+}
+
+func TestReleaseHold_StaleIDLeavesNewHold(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	h1 := e.mustHold(t, u, leg(trip, "1A"))
+	h2 := e.mustHold(t, u, leg(trip, "1A", "1B"))
+
+	if err := e.uc.ReleaseHold(t.Context(), u.ID, h1.PublicID); err != nil {
+		t.Fatalf("stale release: %v", err)
+	}
+	row2 := e.holdRow(t, h2.PublicID)
+	if row2.Status != enums.HoldStatusActive {
+		t.Errorf("H2 status = %s, want active", row2.Status)
+	}
+	if got := e.seatsOf(t, trip, row2.ID); !slices.Equal(got, []string{"1A", "1B"}) {
+		t.Errorf("H2 seats = %v, want [1A 1B]", got)
+	}
+}
+
+func TestCurrentHold_LiveOnly(t *testing.T) {
+	e := newHoldEnv(t)
+	early := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	late := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
+	u := e.customer(t, "a@example.com")
+
+	if v, err := e.uc.CurrentHold(t.Context(), u.ID); err != nil || v != nil {
+		t.Fatalf("no hold: view=%v err=%v, want nil, nil", v, err)
+	}
+	// Round trip: outbound first, return second; seats given out of order.
+	created := e.mustHold(t, u, leg(early, "1B", "1A"), leg(late, "7C", "7A"))
+	e.clk.Advance(time.Minute)
+	now := e.clk.Now()
+
+	v, err := e.uc.CurrentHold(t.Context(), u.ID)
+	if err != nil || v == nil {
+		t.Fatalf("CurrentHold = %v, %v", v, err)
+	}
+	if v.PublicID != created.PublicID || !v.ServerTime.Equal(now) || !v.ExpiresAt.Equal(created.ExpiresAt) {
+		t.Errorf("view = %s server %s expires %s", v.PublicID, v.ServerTime, v.ExpiresAt)
+	}
+	if len(v.Legs) != 2 || v.Legs[0].Trip.PublicID != early.PublicID || v.Legs[1].Trip.PublicID != late.PublicID ||
+		!slices.Equal(v.Legs[1].SeatNos, []string{"7A", "7C"}) || !slices.Equal(v.Legs[0].SeatNos, []string{"1A", "1B"}) {
+		t.Errorf("legs = %+v", v.Legs)
+	}
+	if !v.Total.Equal(created.Total) || v.Legs[1].Subtotal.StringFixed(2) != created.Legs[1].Subtotal.StringFixed(2) {
+		t.Errorf("total = %s, want %s", v.Total, created.Total)
+	}
+
+	e.clk.Advance(holdTTL) // past the deadline
+	if v, err := e.uc.CurrentHold(t.Context(), u.ID); err != nil || v != nil {
+		t.Fatalf("expired: view=%v err=%v, want nil, nil", v, err)
+	}
+}
+
+func TestCurrentHold_AfterPartialTakeover(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	e.mustHold(t, a, leg(trip, "1A", "1B"))
+	e.clk.Advance(holdTTL + time.Second)
+	e.mustHold(t, b, leg(trip, "1A"))
+
+	if v, err := e.uc.CurrentHold(t.Context(), a.ID); err != nil || v != nil {
+		t.Fatalf("view=%v err=%v, want nil, nil", v, err)
+	}
+}

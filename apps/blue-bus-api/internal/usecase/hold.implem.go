@@ -245,3 +245,82 @@ func holdView(h *models.Hold, trips []*repository.TripSummaryRow, legRows [][]*m
 	})
 	return v
 }
+
+// ReleaseHold takes the same lock order as CreateHold: the users row, the
+// hold row, then the hold's trip_seats rows. A stale id (a hold already
+// replaced) is not active, so it returns nil and touches no seats. An active
+// hold past its deadline is released too; its status is only bookkeeping.
+func (u *holdUsecase) ReleaseHold(ctx context.Context, userID uint, holdPublicID string) error {
+	err := u.tx.InTx(ctx, func(ctx context.Context) error {
+		if _, err := u.users.FindByIDForUpdate(ctx, userID); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return apperror.ErrUnauthorized
+			}
+			return apperror.Internal(err)
+		}
+		h, err := u.holds.FindByPublicIDForUpdate(ctx, holdPublicID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrHoldNotFound
+		case err != nil:
+			return apperror.Internal(err)
+		}
+		if h.UserID != userID {
+			return apperror.ErrHoldNotFound
+		}
+		if h.Status != enums.HoldStatusActive {
+			return nil
+		}
+		if _, err := u.seats.LockByHold(ctx, h.ID); err != nil {
+			return apperror.Internal(err)
+		}
+		if _, err := u.seats.ReleaseByHold(ctx, h.ID); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := u.holds.SetStatus(ctx, h.ID, enums.HoldStatusReleased); err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return err
+		}
+		return apperror.Internal(err)
+	}
+	return nil
+}
+
+// CurrentHold reads without locks: a live hold's deadline is judged against
+// now, so a concurrent change at worst returns the hold a moment late.
+func (u *holdUsecase) CurrentHold(ctx context.Context, userID uint) (*HoldView, error) {
+	now := u.now()
+	h, err := u.holds.FindLiveByUser(ctx, userID, now)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, apperror.Internal(err)
+	}
+	seats, err := u.seats.SeatsOfHold(ctx, h.ID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	// SeatsOfHold is ordered by trip_id, so each trip's rows are adjacent.
+	var trips []*repository.TripSummaryRow
+	var legRows [][]*models.TripSeat
+	for i := range seats {
+		s := &seats[i]
+		if n := len(trips); n == 0 || trips[n-1].TripID != s.TripID {
+			t, err := u.trips.FindSummaryByID(ctx, s.TripID, now)
+			if err != nil {
+				return nil, apperror.Internal(err)
+			}
+			trips = append(trips, t)
+			legRows = append(legRows, nil)
+		}
+		legRows[len(legRows)-1] = append(legRows[len(legRows)-1], s)
+	}
+	return holdView(h, trips, legRows, now), nil
+}

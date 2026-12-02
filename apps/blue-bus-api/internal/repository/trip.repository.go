@@ -25,6 +25,8 @@ type TripRepository interface {
 	// FindSummaryByPublicID returns the trip's summary whatever its status,
 	// or ErrNotFound for an unknown trip.
 	FindSummaryByPublicID(ctx context.Context, publicID string, now time.Time) (*TripSummaryRow, error)
+	// FindSummaryByID is FindSummaryByPublicID for an internal trip ID.
+	FindSummaryByID(ctx context.Context, tripID uint, now time.Time) (*TripSummaryRow, error)
 	// IsBookable reports whether the trip passes BookableTrips(now).
 	IsBookable(ctx context.Context, tripID uint, now time.Time) (bool, error)
 	// SearchBookable returns the bookable trips of the active route from

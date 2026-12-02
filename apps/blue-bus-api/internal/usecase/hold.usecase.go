@@ -49,6 +49,13 @@ type HoldUsecase interface {
 	// now + TTL. It replaces the user's previous hold in the same
 	// transaction; if it fails, the previous hold is untouched.
 	CreateHold(ctx context.Context, in CreateHoldInput) (*HoldView, error)
+	// ReleaseHold frees the owner's hold. It is idempotent: a hold that is
+	// no longer active returns nil. An unknown hold, or another user's,
+	// returns ErrHoldNotFound.
+	ReleaseHold(ctx context.Context, userID uint, holdPublicID string) error
+	// CurrentHold returns the user's live hold (active and not past its
+	// deadline), or nil, nil when there is none. It takes no locks.
+	CurrentHold(ctx context.Context, userID uint) (*HoldView, error)
 }
 
 // HoldDeps are the hold usecase's dependencies. serve.go builds it so TTL

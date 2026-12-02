@@ -59,8 +59,16 @@ func (r *tripRepository) tripSummaryQuery(ctx context.Context, now time.Time) *g
 }
 
 func (r *tripRepository) FindSummaryByPublicID(ctx context.Context, publicID string, now time.Time) (*TripSummaryRow, error) {
+	return r.findSummary(ctx, now, "trips.public_id = ?", publicID)
+}
+
+func (r *tripRepository) FindSummaryByID(ctx context.Context, tripID uint, now time.Time) (*TripSummaryRow, error) {
+	return r.findSummary(ctx, now, "trips.id = ?", tripID)
+}
+
+func (r *tripRepository) findSummary(ctx context.Context, now time.Time, cond string, arg any) (*TripSummaryRow, error) {
 	var rows []TripSummaryRow
-	if err := r.tripSummaryQuery(ctx, now).Where("trips.public_id = ?", publicID).Limit(1).Scan(&rows).Error; err != nil {
+	if err := r.tripSummaryQuery(ctx, now).Where(cond, arg).Limit(1).Scan(&rows).Error; err != nil {
 		return nil, mapErr(err)
 	}
 	if len(rows) == 0 {
