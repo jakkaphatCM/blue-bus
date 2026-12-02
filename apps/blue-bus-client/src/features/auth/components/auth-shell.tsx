@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode } from "react";
-import { BusIcon } from "@/components/bus-icon";
+import { BrandMark } from "@/components/brand-mark";
 import { SiteHeader } from "@/components/site-header";
 import { UserMenu } from "./user-menu";
 
@@ -76,7 +76,9 @@ function BrandPanel() {
         href="/"
         className="flex items-center gap-2.5 self-start text-xl font-bold text-navy-foreground hover:text-navy-foreground hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-navy-accent"
       >
-        <BusIcon size={32} className="text-navy-accent" />
+        <span className="flex rounded-lg bg-white px-2 py-1">
+          <BrandMark height={40} />
+        </span>
         {t("common.appName")}
       </Link>
 

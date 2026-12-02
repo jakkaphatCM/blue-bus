@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { BusIcon } from "./bus-icon";
+import { BrandMark } from "./brand-mark";
 
 export interface SiteHeaderProps {
   /** Right-hand slot (the account menu); composed by the layout. */
@@ -37,7 +37,7 @@ export function SiteHeader({ actions, split = false }: SiteHeaderProps) {
             split && "lg:hidden",
           )}
         >
-          <BusIcon className="text-brand" />
+          <BrandMark height={32} />
           {t("appName")}
         </Link>
         {actions}
