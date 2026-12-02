@@ -23,6 +23,10 @@ var (
 	ErrStationNameTaken = errors.New("repository: station name taken")
 	// ErrRouteExists means routes_pair_key was violated.
 	ErrRouteExists = errors.New("repository: route exists")
+	// ErrPlateTaken means buses_plate_number_key was violated.
+	ErrPlateTaken = errors.New("repository: plate number taken")
+	// ErrNoSeats means CreateWithSeats got an empty seat list.
+	ErrNoSeats = errors.New("repository: bus needs at least one seat")
 	// ErrReferenced means a foreign key (SQLSTATE 23503) blocked the write,
 	// e.g. deleting a row that other rows still reference.
 	ErrReferenced = errors.New("repository: referenced by other rows")
@@ -55,6 +59,8 @@ func mapErr(err error) error {
 				return ErrStationNameTaken
 			case "routes_pair_key":
 				return ErrRouteExists
+			case "buses_plate_number_key":
+				return ErrPlateTaken
 			}
 		case pgForeignKeyViolation:
 			return ErrReferenced
