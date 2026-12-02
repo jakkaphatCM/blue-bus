@@ -17,6 +17,11 @@ import (
 // proxies keep the connection open and clients notice a dead one.
 const defaultHeartbeat = 15 * time.Second
 
+// frameWriteWindow bounds each frame's write. The deadline is renewed before
+// every frame, so the stream outlives the server's WriteTimeout while a
+// client that stops reading still cannot block a write for longer than this.
+const frameWriteWindow = 10 * time.Second
+
 // Fixed seat stream frames (H15).
 const (
 	streamOpening = "retry: 3000\n\nevent: ready\ndata: {}\n\n"
@@ -54,11 +59,9 @@ func (h *SeatStreamHandler) Stream(c *engine.Context) {
 	hdr.Set("Cache-Control", "no-store")
 	hdr.Set("X-Accel-Buffering", "no")
 	c.Status(http.StatusOK)
-	// The server's WriteTimeout would cut the stream; lift it for this
-	// response only. A writer that cannot set deadlines has none to lift.
-	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Time{})
+	rc := http.NewResponseController(c.Writer)
 
-	if !h.write(ctx, c, streamOpening) {
+	if !h.write(ctx, c, rc, streamOpening) {
 		return
 	}
 
@@ -81,16 +84,21 @@ func (h *SeatStreamHandler) Stream(c *engine.Context) {
 				return
 			}
 		}
-		if !h.write(ctx, c, frame) {
+		if !h.write(ctx, c, rc, frame) {
 			return
 		}
 	}
 }
 
-// write sends frame and flushes it. It reports false once the stream is
-// broken: a failed connection write also cancels the request context, so a
-// flush that hides the error is caught by the ctx check.
-func (h *SeatStreamHandler) write(ctx context.Context, c *engine.Context, frame string) bool {
+// write gives frame a fresh write deadline (replacing the server's
+// WriteTimeout for this response), sends it and flushes it. It reports false
+// once the deadline cannot be set or the stream is broken: a failed or timed
+// out connection write also cancels the request context, so a flush that
+// hides the error is caught by the ctx check.
+func (h *SeatStreamHandler) write(ctx context.Context, c *engine.Context, rc *http.ResponseController, frame string) bool {
+	if err := rc.SetWriteDeadline(time.Now().Add(frameWriteWindow)); err != nil {
+		return false
+	}
 	if _, err := io.WriteString(c.Writer, frame); err != nil {
 		return false
 	}
