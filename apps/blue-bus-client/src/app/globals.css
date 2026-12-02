@@ -51,4 +51,15 @@
   a {
     @apply font-medium text-brand hover:text-brand-hover hover:underline;
   }
+
+  /* Tailwind v4 preflight leaves buttons on the default arrow cursor. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
