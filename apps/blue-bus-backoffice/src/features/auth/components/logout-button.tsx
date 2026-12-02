@@ -22,7 +22,7 @@ export function LogoutButton({ className }: { className?: string }) {
         void signOut({ redirectTo: "/login" });
       }}
       className={cn(
-        "inline-flex min-h-touch items-center justify-center gap-2 rounded-field border border-navy-foreground/25 px-3.5 text-sm font-medium text-navy-foreground hover:bg-navy-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-accent disabled:opacity-60",
+        "inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-sm text-ink hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60",
         className,
       )}
     >

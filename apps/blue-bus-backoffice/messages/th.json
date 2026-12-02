@@ -5,6 +5,7 @@
   },
   "nav": {
     "title": "Backoffice",
+    "label": "เมนูหลัก",
     "home": "หน้าหลัก",
     "Bus": "รถโดยสาร",
     "Route": "เส้นทาง",
@@ -24,12 +25,12 @@
     "admin": {
       "title": "หน้าหลัก Admin",
       "subtitle": "เลือกเมนูทางซ้ายเพื่อจัดการข้อมูล",
-      "placeholder": "พื้นที่ Dashboard ของ Admin"
+      "placeholder": "พื้นที่ Dashboard ของ Admin (ฟีเจอร์ ADB)"
     },
     "staff": {
       "title": "หน้าหลัก Staff",
       "subtitle": "ดูเที่ยวรถของวันนี้และเช็กอินผู้โดยสาร",
-      "placeholder": "พื้นที่ Dashboard ของ Staff"
+      "placeholder": "พื้นที่ Dashboard ของ Staff (ฟีเจอร์ SDB)"
     }
   },
   "auth": {

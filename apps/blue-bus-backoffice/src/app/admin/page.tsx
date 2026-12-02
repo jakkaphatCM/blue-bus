@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
-import { auth } from "@/auth";
 import { AreaHome } from "@/components/area-home";
 import { firstName } from "@/features/auth";
+import { currentSession } from "@/lib/session";
 
 export async function generateMetadata() {
   const t = await getTranslations("home.admin");
@@ -10,8 +10,8 @@ export async function generateMetadata() {
 
 export async function AdminHomePage() {
   const t = await getTranslations("home");
-  // The layout already guarantees a signed-in admin session.
-  const name = (await auth())?.user.name ?? "";
+  // Same request-cached session the layout read; the layout guarantees a signed-in admin session.
+  const name = (await currentSession())?.user.name ?? "";
   return (
     <AreaHome
       testId="admin-home"

@@ -5,6 +5,7 @@
   },
   "nav": {
     "title": "Backoffice",
+    "label": "Main menu",
     "home": "Home",
     "Bus": "Buses",
     "Route": "Routes",
@@ -24,12 +25,12 @@
     "admin": {
       "title": "Admin home",
       "subtitle": "Pick a menu on the left to manage data",
-      "placeholder": "Admin dashboard area"
+      "placeholder": "Admin dashboard area (feature ADB)"
     },
     "staff": {
       "title": "Staff home",
       "subtitle": "See today's trips and check passengers in",
-      "placeholder": "Staff dashboard area"
+      "placeholder": "Staff dashboard area (feature SDB)"
     }
   },
   "auth": {
