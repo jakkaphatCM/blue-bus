@@ -9,7 +9,17 @@ Last updated: 2026-12-02
 | --- | --- | --- |
 | API | done | AUTH-01..07 endpoints under `/api/v1/auth`, session middleware, role guard, `create-user` command. |
 | Client | done (manual Google check pending — run by user) | Login, register, forgot/reset, `/account`, header user menu, Google via Auth.js, `proxy.ts` guard; unit tests plus Playwright E2E (`pnpm e2e`). |
-| Backoffice | not started | Phase C, branch `feat/auth-backoffice`. |
+| Backoffice | done | Login, forgot/reset, role home `/admin` and `/staff`, `/` redirects by role, CASL nav, `proxy.ts` plus server-layout guards; unit tests plus Playwright E2E (`pnpm e2e`). |
+
+### Acceptance (spec rows)
+
+- [x] AUTH-01 — client only (Customer role). API + client E2E.
+- [x] AUTH-02 — generic error, deactivated refused (`ACCOUNT_DISABLED`), role landing. Client + backoffice E2E.
+- [x] AUTH-03 — API session revoked on logout, protected pages go to `/login?callbackUrl=`. Client + backoffice E2E.
+- [x] AUTH-04 — API + client; Staff/Admin refused by the API. Manual Google check by the user still pending (D17).
+- [x] AUTH-05 — identical response, single-use 30-min link, sessions end; staff link points at the backoffice. API integration + both E2E suites.
+- [x] AUTH-06 — API `RequireRoles`; backoffice proxy + area layouts redirect the wrong role; nav lists only permitted modules. Backoffice E2E.
+- [x] AUTH-07 — refresh in the Auth.js `jwt` callback (both apps), expiry to `/login?callbackUrl=` and back. Unit tests; client E2E covers the callback return.
 
 ## Decisions
 
@@ -60,15 +70,21 @@ Made during implementation:
 - Client: form-error alerts carry `data-error-code`; E2E asserts the code, not just a visible error.
 - Client E2E runs its own stack: API on `:8081` against `bluebus_e2e`, `next dev` on `:3100`, fixed test-only secrets (`e2e/env.ts`). It never touches the dev DB or the dev servers. Specs that change a password use their own account, so specs run in parallel.
 
+Phase C (backoffice), 2026-12-02:
+
+- Route layout: `(auth)` group (`/login`, `/forgot-password`, `/reset-password`) under `AuthShell` (navy brand panel from `lg`, mockup BoLogin). `/admin` and `/staff` are plain segments whose layouts check the CASL area subject on the server and wrap `AppShell` (mockups BoAdmin/BoStaff: 248px white sidebar, 64px header with role badge, name, logout; below `lg` the sidebar stacks above the header). `/` has no page of its own and redirects by role. A new module page goes under its role's segment so it inherits the guard and shell.
+- Nav lists only modules whose page exists: `NAV_ITEMS` entries keep `href: null` until the module ships, so today each role sees only Home. Set the `href` when building the module; the CASL rule already decides who sees it.
+- A customer signing in to the backoffice gets `INVALID_CREDENTIALS` (the login sends `app: "backoffice"`, D13); a deactivated staff/admin gets `ACCOUNT_DISABLED`.
+- Backoffice E2E runs its own stack: API on `:8082` with `BACKOFFICE_URL=http://localhost:3101` (so staff reset links open the E2E backoffice), `next dev` on `:3101`, database `bluebus_e2e_bo`. Its own DB (not `bluebus_e2e`) because both suites truncate the auth tables in global setup; the API tasks `db:e2e:create`/`migrate:e2e` take `E2E_DB=<name>` (default `bluebus_e2e`). Accounts use `*@e2e-bo.bluebus.local`, chosen so neither suite's Mailpit cleanup query (`to:"e2e.bluebus.local"` vs `to:"e2e-bo.bluebus.local"`) matches the other's mail. The inactive staff account is created with `create-user`, then set `status='inactive'` with SQL in global setup.
+
 ## Open items / next steps
 
 - [ ] SEC-08 rate limiting (login, register, reset request).
 - [ ] Clean up old session and password-reset rows.
 - [ ] Set gin trusted proxies before deploy; `ClientIP` is spoofable until then.
 - [ ] An in-flight reset mail is lost on shutdown (async send).
-- [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser`.
+- [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser` (STF-04 deactivation also has to log the staff member out of the backoffice on the next request; the middleware already refuses inactive users).
 - [ ] L10N: language switcher and persistence.
-- [ ] Phase C (backoffice), including its own E2E (same pattern as the client's).
 - [ ] Client never validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401.
 - [ ] Transient refresh failures can still sign the user out. (1) Client axios path: the jwt callback keeps the expired access token, `getSession()` returns it, the retry gets 401 again and `endSession` runs. Do NOT fix this by skipping sign-out when the refreshed token equals the rejected one: that is also the shape of a session revoked elsewhere (reset on another device, logout-all; token not expired, `needsRefresh` false, API 401), where signing out is correct. A real fix needs a signal that tells the two apart, e.g. the access-token expiry or a "refresh pending" flag on the session (`accessTokenExpiresAt` is not exposed to the session today). (2) Server path, narrow race: the proxy's refresh gets a 5xx and keeps the cookie; the same request's server-component `auth()` retries (the single-flight does not cache rejections); if the API has recovered it rotates the refresh token, but an RSC cannot write cookies, so the next request presents the rotated-out token, gets 401 and signs out. Not a regression.
 - [ ] Manual Google sign-in check on the client (D17), run by the user.
@@ -92,7 +108,7 @@ Made during implementation:
 - Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so the E2E API command creates and migrates `bluebus_e2e` itself (`task db:up db:e2e:create migrate:e2e && go run …`). `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only Mailpit mail to `*e2e.bluebus.local` (developer mail stays).
 - Reset mail is sent async, so `latestResetLink` polls Mailpit (`toPass`, 15 s). Two specs on one account inside 60 s would hit the reset-mail cooldown (D16) — another reason each reset spec has its own account.
 - `next dev` does not pick up new keys in `messages/*.json` (loaded by a dynamic import in `src/i18n/request.ts`): restart it after adding keys, or it throws `MISSING_MESSAGE`.
-- Next 16 allows one `next dev` per app directory, so stop `pnpm dev` in the client before `pnpm e2e`. Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.
+- Next 16 allows one `next dev` per app directory, so stop that app's `pnpm dev` before its `pnpm e2e` (client `:3000`, backoffice `:3001`). The two suites use different ports, databases and mail domains, so they should be able to run side by side (not tried yet). Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.
 
 ## Key files
 
@@ -103,3 +119,5 @@ Made during implementation:
 - `apps/blue-bus-api/internal/engine/jwt.go`
 - `apps/blue-bus-client/src/auth.ts`, `src/proxy.ts`, `src/features/auth/`
 - `apps/blue-bus-client/playwright.config.ts`, `e2e/`
+- `apps/blue-bus-backoffice/src/auth.ts`, `src/proxy.ts`, `src/features/auth/`, `src/lib/casl/`, `src/components/{app-shell.tsx,nav/}`, `src/app/{admin,staff}/layout.tsx`
+- `apps/blue-bus-backoffice/playwright.config.ts`, `e2e/`
