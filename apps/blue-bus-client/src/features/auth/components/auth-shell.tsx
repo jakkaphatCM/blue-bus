@@ -76,9 +76,7 @@ function BrandPanel() {
         href="/"
         className="flex items-center gap-2.5 self-start text-xl font-bold text-navy-foreground hover:text-navy-foreground hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-navy-accent"
       >
-        <span className="flex rounded-lg bg-white px-2 py-1">
-          <BrandMark height={40} />
-        </span>
+        <BrandMark height={40} tone="light" />
         {t("common.appName")}
       </Link>
 

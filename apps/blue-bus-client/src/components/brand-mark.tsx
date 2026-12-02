@@ -4,10 +4,19 @@ import Image from "next/image";
 const RATIO = 1086 / 724;
 
 /** The Blue Bus logo. Decorative: always sits next to the app name. */
-export function BrandMark({ height = 32, className }: { height?: number; className?: string }) {
+export function BrandMark({
+  height = 32,
+  tone = "default",
+  className,
+}: {
+  height?: number;
+  /** "light" is the white-on-navy variant for dark panels. */
+  tone?: "default" | "light";
+  className?: string;
+}) {
   return (
     <Image
-      src="/brand/blue-bus-logo.svg"
+      src={tone === "light" ? "/brand/blue-bus-logo-light.svg" : "/brand/blue-bus-logo.svg"}
       alt=""
       width={Math.round(height * RATIO)}
       height={height}
