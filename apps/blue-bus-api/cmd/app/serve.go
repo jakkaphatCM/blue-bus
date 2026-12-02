@@ -9,6 +9,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/database"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/httpserver"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/realtime"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
@@ -35,6 +36,11 @@ func newServeCmd() *cobra.Command {
 				fx.Provide(
 					httpserver.NewEngine,
 
+					// realtime seat events (serve only)
+					realtime.NewBroker,
+					realtime.NewListener,
+					newSeatEventSource,
+
 					// middlewares
 					middlewares.NewAuthenticator,
 
@@ -53,6 +59,7 @@ func newServeCmd() *cobra.Command {
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
+					realtime.RunListener,
 
 					// must stay last: starts serving after every route is registered
 					httpserver.Start,
@@ -117,6 +124,9 @@ func newAccessJWT(cfg *config.Config) *engine.JWT {
 
 // newTxRunner exposes the database as the usecase's transaction port.
 func newTxRunner(db *repo.DB) usecase.TxRunner { return db }
+
+// newSeatEventSource exposes the broker as the usecase's seat event port.
+func newSeatEventSource(b *realtime.Broker) usecase.SeatEventSource { return b }
 
 // newTokenIssuer exposes the access JWT as the usecase's token port.
 func newTokenIssuer(j *engine.JWT) usecase.TokenIssuer { return j }
