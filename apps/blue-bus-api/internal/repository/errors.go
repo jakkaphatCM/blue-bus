@@ -18,9 +18,20 @@ var (
 	// user is missing, already has a Google account, is not a customer, or is
 	// not active (checked at write time, not at lookup time).
 	ErrLinkRefused = errors.New("repository: google link refused")
+	// ErrStationNameTaken means stations_name_th_key or stations_name_en_key
+	// was violated (names compare ignoring case and surrounding spaces).
+	ErrStationNameTaken = errors.New("repository: station name taken")
+	// ErrRouteExists means routes_pair_key was violated.
+	ErrRouteExists = errors.New("repository: route exists")
+	// ErrReferenced means a foreign key (SQLSTATE 23503) blocked the write,
+	// e.g. deleting a row that other rows still reference.
+	ErrReferenced = errors.New("repository: referenced by other rows")
 )
 
-const pgUniqueViolation = "23505"
+const (
+	pgUniqueViolation     = "23505"
+	pgForeignKeyViolation = "23503"
+)
 
 // mapErr translates driver and GORM errors into repository sentinels.
 // Errors it does not recognise are returned unchanged.
@@ -32,12 +43,21 @@ func mapErr(err error) error {
 		return ErrNotFound
 	}
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation {
-		switch pgErr.ConstraintName {
-		case "users_email_key":
-			return ErrEmailTaken
-		case "users_google_sub_key":
-			return ErrGoogleSubTaken
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case pgUniqueViolation:
+			switch pgErr.ConstraintName {
+			case "users_email_key":
+				return ErrEmailTaken
+			case "users_google_sub_key":
+				return ErrGoogleSubTaken
+			case "stations_name_th_key", "stations_name_en_key":
+				return ErrStationNameTaken
+			case "routes_pair_key":
+				return ErrRouteExists
+			}
+		case pgForeignKeyViolation:
+			return ErrReferenced
 		}
 	}
 	return err
