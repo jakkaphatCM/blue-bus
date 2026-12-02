@@ -2,8 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
@@ -67,8 +66,6 @@ export interface ResetPasswordFormProps {
 export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const t = useTranslations("auth.reset");
   const { fieldError, formError } = useErrorText();
-  const router = useRouter();
-  const { status: sessionStatus } = useSession();
   const reset = useResetPassword();
   const {
     register,
@@ -89,15 +86,13 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       { token, password },
       {
         // D18: back to sign-in with the "password updated" notice. The reset
-        // revoked every API session, so a signed-in visitor is signed out
-        // first; otherwise the proxy would bounce /login to / with a dead
-        // session that still looks signed in.
+        // revoked every API session, so always sign out first — otherwise a
+        // signed-in visitor's cookie makes the proxy bounce /login to / with a
+        // dead session. Don't branch on useSession(): it can still be
+        // "loading" right after the reset link opens. For a visitor who is
+        // not signed in, signOut only clears cookies and redirects.
         onSuccess: () => {
-          if (sessionStatus === "authenticated") {
-            void signOut({ redirectTo: RESET_NOTICE_URL });
-          } else {
-            router.replace(RESET_NOTICE_URL);
-          }
+          void signOut({ redirectTo: RESET_NOTICE_URL });
         },
         onError: (error) => {
           const parsed = parseApiError(error);

@@ -5,7 +5,16 @@ import tseslint from "typescript-eslint";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 
 export default tseslint.config(
-  { ignores: [".next/", "out/", "node_modules/", "next-env.d.ts"] },
+  {
+    ignores: [
+      ".next/",
+      "out/",
+      "node_modules/",
+      "next-env.d.ts",
+      "playwright-report/",
+      "test-results/",
+    ],
+  },
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
   jsxA11y.flatConfigs.strict,
