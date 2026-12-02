@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { createAbilityFor, createEmptyAbility } from "./ability";
+
+describe("casl rules", () => {
+  it("admin can read the admin area and cannot read the staff area", () => {
+    const ability = createAbilityFor({ role: "admin" });
+    expect(ability.can("read", "AdminArea")).toBe(true);
+    expect(ability.can("manage", "Bus")).toBe(true);
+    expect(ability.can("read", "StaffArea")).toBe(false);
+  });
+
+  it("staff can read the staff area and cannot read the admin area", () => {
+    const ability = createAbilityFor({ role: "staff" });
+    expect(ability.can("read", "StaffArea")).toBe(true);
+    expect(ability.can("manage", "CheckIn")).toBe(true);
+    expect(ability.can("read", "AdminArea")).toBe(false);
+  });
+
+  it("staff cannot manage buses", () => {
+    const ability = createAbilityFor({ role: "staff" });
+    expect(ability.can("manage", "Bus")).toBe(false);
+    expect(ability.can("read", "Bus")).toBe(false);
+  });
+
+  it("the empty ability can do nothing", () => {
+    const ability = createEmptyAbility();
+    expect(ability.can("read", "AdminArea")).toBe(false);
+    expect(ability.can("read", "StaffArea")).toBe(false);
+    expect(ability.can("manage", "all")).toBe(false);
+  });
+});

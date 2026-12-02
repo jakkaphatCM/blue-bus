@@ -9,7 +9,17 @@ Last updated: 2026-12-02
 | --- | --- | --- |
 | API | done | AUTH-01..07 endpoints under `/api/v1/auth`, session middleware, role guard, `create-user` command. |
 | Client | done (manual Google check pending — run by user) | Login, register, forgot/reset, `/account`, header user menu, Google via Auth.js, `proxy.ts` guard; unit tests plus Playwright E2E (`pnpm e2e`). |
-| Backoffice | not started | Phase C, branch `feat/auth-backoffice`. |
+| Backoffice | done | Login, forgot/reset, role home `/admin` and `/staff`, `/` redirects by role, CASL nav, `proxy.ts` plus server-layout guards; unit tests plus Playwright E2E (`pnpm e2e`). |
+
+### Acceptance (spec rows)
+
+- [x] AUTH-01 — client only (Customer role). API + client E2E.
+- [x] AUTH-02 — generic error, deactivated refused (`ACCOUNT_DISABLED`), role landing. Client + backoffice E2E.
+- [x] AUTH-03 — API session revoked on logout, protected pages go to `/login?callbackUrl=`. Client + backoffice E2E.
+- [ ] AUTH-04 — done in API + client (Staff/Admin refused by the API) except the manual Google check, pending (user, D17).
+- [x] AUTH-05 — identical response, single-use 30-min link, sessions end; staff link points at the backoffice. API integration + both E2E suites.
+- [x] AUTH-06 — API `RequireRoles`; backoffice proxy + area layouts redirect the wrong role; nav lists only permitted modules. Backoffice E2E.
+- [x] AUTH-07 — refresh in the Auth.js `jwt` callback (both apps), expiry to `/login?callbackUrl=` and back. Unit tests; client E2E covers the callback return.
 
 ## Decisions
 
@@ -38,7 +48,7 @@ Agreed 2026-11-30:
 - D21: API paths under `/api/v1/auth`; `/health` stays put.
 - D22: Email trimmed and lowercased before storage and lookup; name trimmed, 1–100 chars.
 - D23: Correct password on an inactive account returns `ACCOUNT_DISABLED`; the middleware answers 401 for inactive users.
-- D24 (2026-12-02): Client auth pages live in the `(auth)` route group under `AuthShell` (split layout from `lg`: navy brand panel left, header actions and form right; mobile unchanged); home and `/account` sit in `(site)` with the plain `SiteHeader`. The root layout has no header, so a new page must go in one of the two groups.
+- D25 (2026-12-02): Client auth pages live in the `(auth)` route group under `AuthShell` (split layout from `lg`: navy brand panel left, header actions and form right; mobile unchanged); home and `/account` sit in `(site)` with the plain `SiteHeader`. The root layout has no header, so a new page must go in one of the two groups.
 - D24: Logout revokes only the current session.
 
 Made during implementation:
@@ -60,21 +70,29 @@ Made during implementation:
 - Client: form-error alerts carry `data-error-code`; E2E asserts the code, not just a visible error.
 - Client E2E runs its own stack: API on `:8081` against `bluebus_e2e`, `next dev` on `:3100`, fixed test-only secrets (`e2e/env.ts`). It never touches the dev DB or the dev servers. Specs that change a password use their own account, so specs run in parallel.
 
+Phase C (backoffice), 2026-12-02:
+
+- Route layout: `(auth)` group (`/login`, `/forgot-password`, `/reset-password`) under `AuthShell` (navy brand panel from `lg`, mockup BoLogin). `/admin` and `/staff` are plain segments whose layouts check the CASL area subject on the server and wrap `AppShell` (mockups BoAdmin/BoStaff: 248px white sidebar, 64px header with role badge, name, logout; below `lg` the sidebar stacks above the header). `/` has no page of its own and redirects by role. A new module page goes under its role's segment so it inherits the guard and shell. Layout and page render in parallel, so a page must not rely on the layout redirect for anything privileged (API data is safe: the API answers 403).
+- Nav lists only modules whose page exists: `NAV_ITEMS` entries keep `href: null` until the module ships, so today each role sees only Home. Set the `href` when building the module; the CASL rule already decides who sees it.
+- A customer signing in to the backoffice gets `INVALID_CREDENTIALS` (the login sends `app: "backoffice"`, D13); a deactivated staff/admin gets `ACCOUNT_DISABLED`.
+- Backoffice E2E runs its own stack: API on `:8082` with `BACKOFFICE_URL=http://localhost:3101` (so staff reset links open the E2E backoffice), `next dev` on `:3101`, database `bluebus_e2e_bo`. Its own DB (not `bluebus_e2e`) because both suites truncate the auth tables in global setup; the API tasks `db:e2e:create`/`migrate:e2e` take `E2E_DB=<name>` (default `bluebus_e2e`). Accounts use `*@e2e-bo.bluebus.local`, chosen so neither suite's Mailpit cleanup query (`to:"e2e.bluebus.local"` vs `to:"e2e-bo.bluebus.local"`) matches the other's mail. The inactive staff account is created with `create-user`, then set `status='inactive'` with SQL in global setup.
+
 ## Open items / next steps
 
 - [ ] SEC-08 rate limiting (login, register, reset request).
 - [ ] Clean up old session and password-reset rows.
 - [ ] Set gin trusted proxies before deploy; `ClientIP` is spoofable until then.
 - [ ] An in-flight reset mail is lost on shutdown (async send).
-- [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser`.
+- [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser` (the API middleware already refuses inactive users on the next request, but a deactivated or demoted staff member keeps the backoffice shell until the next token refresh or the first API call that returns 401/403; the API still enforces everything).
 - [ ] L10N: language switcher and persistence.
-- [ ] Phase C (backoffice), including its own E2E (same pattern as the client's).
-- [ ] Client never validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401.
+- [ ] Neither app validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401. In the backoffice, role and ability come from the JWT copy of `user`, which only updates on refresh (up to 24 h).
+- [ ] Backoffice `AppNav` marks the active item with `startsWith`; Home needs an exact match once child module pages exist.
 - [ ] Transient refresh failures can still sign the user out. (1) Client axios path: the jwt callback keeps the expired access token, `getSession()` returns it, the retry gets 401 again and `endSession` runs. Do NOT fix this by skipping sign-out when the refreshed token equals the rejected one: that is also the shape of a session revoked elsewhere (reset on another device, logout-all; token not expired, `needsRefresh` false, API 401), where signing out is correct. A real fix needs a signal that tells the two apart, e.g. the access-token expiry or a "refresh pending" flag on the session (`accessTokenExpiresAt` is not exposed to the session today). (2) Server path, narrow race: the proxy's refresh gets a 5xx and keeps the cookie; the same request's server-component `auth()` retries (the single-flight does not cache rejections); if the API has recovered it rotates the refresh token, but an RSC cannot write cookies, so the next request presents the rotated-out token, gets 401 and signs out. Not a regression.
 - [ ] Manual Google sign-in check on the client (D17), run by the user.
 
 ## Gotchas
 
+- Backoffice I1 (2026-12-02): both apps ran on localhost with the default `authjs.session-token` cookie (cookies ignore ports) and a shared local `AUTH_SECRET`, so a customer session opened on :3001 decoded fine and looped `/` -> `/staff` -> `/`. Fixed twice: (a) `isBackofficeSession` (signed in AND runtime role admin/staff) gates the proxy (`proxyDecision`), `/`, the area layouts and `getServerAbility`; a foreign-role session counts as signed out; (b) the backoffice uses its own cookie `bluebus-bo.session-token` (`__Secure-` prefix over https). Use a different `AUTH_SECRET` per app.
 - Banana-vendored files were edited: `internal/engine/response.go` (`FieldError`, `Fields`, `FailFields`, `SuccessStatus`) and `internal/engine/jwt.go` (`IssueSession`). Re-check them after `banana update`.
 - `shared/response` `init()` registers a JSON tag-name func on gin's global validator.
 - `idtoken.Validate` needs network access to Google's certs.
@@ -89,10 +107,10 @@ Made during implementation:
 - The auth middleware also requires the token's `sub` to equal the session owner's public ID.
 - Denied Google consent arrives as `/login?error=OAuthCallbackError` (Auth.js beta.31), not `AccessDenied`; `AccessDenied` only comes from a refusing `signIn` callback. The login page maps both to the "Google cancelled" notice.
 - `next start` needs `AUTH_TRUST_HOST=true` (or `AUTH_URL`), otherwise Auth.js throws `UntrustedHost`; `next dev` does not. The E2E config sets both.
-- Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so the E2E API command creates and migrates `bluebus_e2e` itself (`task db:up db:e2e:create migrate:e2e && go run …`). `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only Mailpit mail to `*e2e.bluebus.local` (developer mail stays).
+- Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so each app's E2E API command creates and migrates its DB itself (client: `task db:up db:e2e:create migrate:e2e && go run …` on `bluebus_e2e`; backoffice: the same with `E2E_DB=bluebus_e2e_bo`). Each `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only its own Mailpit mail (client `*e2e.bluebus.local`, backoffice `*e2e-bo.bluebus.local`; developer mail stays). The backoffice setup also sets the inactive staff account's `status` with SQL.
 - Reset mail is sent async, so `latestResetLink` polls Mailpit (`toPass`, 15 s). Two specs on one account inside 60 s would hit the reset-mail cooldown (D16) — another reason each reset spec has its own account.
 - `next dev` does not pick up new keys in `messages/*.json` (loaded by a dynamic import in `src/i18n/request.ts`): restart it after adding keys, or it throws `MISSING_MESSAGE`.
-- Next 16 allows one `next dev` per app directory, so stop `pnpm dev` in the client before `pnpm e2e`. Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.
+- Next 16 allows one `next dev` per app directory, so stop that app's `pnpm dev` before its `pnpm e2e` (client `:3000`, backoffice `:3001`). The two suites use different ports, databases and mail domains, so they should be able to run side by side (not tried yet). Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.
 
 ## Key files
 
@@ -103,3 +121,5 @@ Made during implementation:
 - `apps/blue-bus-api/internal/engine/jwt.go`
 - `apps/blue-bus-client/src/auth.ts`, `src/proxy.ts`, `src/features/auth/`
 - `apps/blue-bus-client/playwright.config.ts`, `e2e/`
+- `apps/blue-bus-backoffice/src/auth.ts`, `src/proxy.ts`, `src/features/auth/`, `src/lib/casl/`, `src/components/{app-shell.tsx,nav/}`, `src/app/{admin,staff}/layout.tsx`
+- `apps/blue-bus-backoffice/playwright.config.ts`, `e2e/`

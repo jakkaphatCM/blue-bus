@@ -62,15 +62,18 @@ tasks:
       - task: migrate:test
       - TEST_DATABASE_URL=postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_test?sslmode=$DB_SSLMODE go test -tags integration -p 1 ./...
 
+  # Each app's Playwright suite has its own database so parallel runs cannot
+  # truncate each other's tables: the client uses the default bluebus_e2e, the
+  # backoffice passes E2E_DB=bluebus_e2e_bo.
   db:e2e:create:
-    desc: Create the bluebus_e2e database used by the Playwright E2E runs
+    desc: "Create an E2E database (default bluebus_e2e; override with E2E_DB=<name>)"
     cmds:
-      - docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" bluebus_e2e || true'
+      - docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" {{.E2E_DB | default "bluebus_e2e"}} || true'
 
   migrate:e2e:
-    desc: Apply all pending migrations to bluebus_e2e
+    desc: "Apply all pending migrations to an E2E database (default bluebus_e2e; override with E2E_DB=<name>)"
     cmds:
-      - migrate -path migrations -database "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_e2e?sslmode=$DB_SSLMODE" up
+      - migrate -path migrations -database "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/{{.E2E_DB | default "bluebus_e2e"}}?sslmode=$DB_SSLMODE" up
 
   user:create:
     desc: "Create a user (usage: task user:create -- --role admin --email a@b.c --name Admin [--password-stdin])"
