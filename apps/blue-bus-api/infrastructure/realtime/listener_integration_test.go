@@ -4,14 +4,11 @@ package realtime_test
 
 import (
 	"context"
-	"net/url"
-	"os"
 	"testing"
 	"time"
 
 	"go.uber.org/zap"
 
-	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/realtime"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
@@ -63,7 +60,7 @@ func newListenerEnv(t *testing.T) *listenerEnv {
 		t.Fatalf("create hold: %v", err)
 	}
 
-	l := realtime.NewListener(testConfig(t), env.broker, zap.NewNop()).WithBackoff(20*time.Millisecond, 100*time.Millisecond)
+	l := realtime.NewListener(testsupport.Config(t), env.broker, zap.NewNop()).WithBackoff(20*time.Millisecond, 100*time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
@@ -83,46 +80,11 @@ func newListenerEnv(t *testing.T) *listenerEnv {
 	return env
 }
 
-// testConfig maps TEST_DATABASE_URL onto the config fields the listener
-// reads.
-func testConfig(t *testing.T) *config.Config {
-	t.Helper()
-	u, err := url.Parse(os.Getenv("TEST_DATABASE_URL"))
-	if err != nil {
-		t.Fatalf("parse TEST_DATABASE_URL: %v", err)
-	}
-	pw, _ := u.User.Password()
-	return &config.Config{
-		DBHost:     u.Hostname(),
-		DBPort:     u.Port(),
-		DBUser:     u.User.Username(),
-		DBPassword: pw,
-		DBName:     u.Path[1:],
-		DBSSLMode:  u.Query().Get("sslmode"),
-	}
-}
-
 // listenerPID waits until the listener's backend has run LISTEN and is idle,
 // and returns its pid.
 func (e *listenerEnv) listenerPID(t *testing.T) int {
 	t.Helper()
-	deadline := time.Now().Add(signalWait)
-	for {
-		var pids []int
-		err := e.db.Raw(`SELECT pid FROM pg_stat_activity
-			WHERE application_name = 'bluebus-seat-listener' AND state = 'idle' AND query = 'LISTEN trip_seat_changes'`).
-			Scan(&pids).Error
-		if err != nil {
-			t.Fatalf("query pg_stat_activity: %v", err)
-		}
-		if len(pids) == 1 {
-			return pids[0]
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("listener not LISTENing within %s (backends: %v)", signalWait, pids)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	return testsupport.SeatListenerPID(t, e.db, signalWait)
 }
 
 func (e *listenerEnv) holdSeat(t *testing.T, trip *models.Trip, seatNo string) {
