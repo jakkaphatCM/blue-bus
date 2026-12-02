@@ -1,0 +1,27 @@
+package models
+
+import (
+	"time"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+)
+
+type Trip struct {
+	ID          uint   `gorm:"primaryKey" json:"-"`
+	PublicID    string `gorm:"column:public_id"`
+	RouteID     uint   `gorm:"column:route_id"`
+	BusID       uint   `gorm:"column:bus_id"`
+	DepartureAt time.Time
+	ArrivalAt   time.Time
+	Price       decimal.Decimal `gorm:"type:numeric(10,2)"`
+	Status      enums.TripStatus
+	// BookingOpen has no default tag so GORM writes false instead of
+	// skipping the zero value.
+	BookingOpen bool `gorm:"not null"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (Trip) TableName() string { return "trips" }

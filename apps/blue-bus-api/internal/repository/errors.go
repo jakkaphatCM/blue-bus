@@ -27,6 +27,9 @@ var (
 	ErrPlateTaken = errors.New("repository: plate number taken")
 	// ErrNoSeats means CreateWithSeats got an empty seat list.
 	ErrNoSeats = errors.New("repository: bus needs at least one seat")
+	// ErrTripBusOverlap means trips_bus_no_overlap was violated: the bus has
+	// another non-cancelled trip overlapping the same time range.
+	ErrTripBusOverlap = errors.New("repository: bus already has an overlapping trip")
 	// ErrReferenced means a foreign key (SQLSTATE 23503) blocked the write,
 	// e.g. deleting a row that other rows still reference.
 	ErrReferenced = errors.New("repository: referenced by other rows")
@@ -35,6 +38,7 @@ var (
 const (
 	pgUniqueViolation     = "23505"
 	pgForeignKeyViolation = "23503"
+	pgExclusionViolation  = "23P01"
 )
 
 // mapErr translates driver and GORM errors into repository sentinels.
@@ -61,6 +65,10 @@ func mapErr(err error) error {
 				return ErrRouteExists
 			case "buses_plate_number_key":
 				return ErrPlateTaken
+			}
+		case pgExclusionViolation:
+			if pgErr.ConstraintName == "trips_bus_no_overlap" {
+				return ErrTripBusOverlap
 			}
 		case pgForeignKeyViolation:
 			return ErrReferenced

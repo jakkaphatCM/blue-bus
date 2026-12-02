@@ -5,8 +5,10 @@ package repository_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/shopspring/decimal"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
@@ -245,5 +247,221 @@ func TestBusRepo_DeleteBus_CascadesSeats(t *testing.T) {
 	}
 	if n := countRows(t, db, "SELECT count(*) FROM bus_seats WHERE bus_id = ?", b.ID); n != 0 {
 		t.Errorf("bus_seats after delete = %d, want 0", n)
+	}
+}
+
+// tripFixture creates two stations, a route and n buses (plates 10-2001...).
+type tripFixture struct {
+	route *models.Route
+	buses []*models.Bus
+}
+
+func newTripFixture(t *testing.T, db *repo.DB, nBuses int) tripFixture {
+	t.Helper()
+	a := newStation(t, db, "A", nil)
+	b := newStation(t, db, "B", nil)
+	route, err := newRoute(t, db, a.ID, b.ID)
+	if err != nil {
+		t.Fatalf("create route: %v", err)
+	}
+	f := tripFixture{route: route}
+	for i := range nBuses {
+		seats, _ := seatlayout.Generate(enums.Layout21, 3)
+		bus := newBus("10-200" + string(rune('1'+i)))
+		if err := repository.NewBusRepository(db).CreateWithSeats(t.Context(), bus, seats); err != nil {
+			t.Fatalf("create bus: %v", err)
+		}
+		f.buses = append(f.buses, bus)
+	}
+	return f
+}
+
+var tripDay = time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+func at(h int) time.Time { return tripDay.Add(time.Duration(h) * time.Hour) }
+
+func (f tripFixture) trip(bus *models.Bus, dep, arr time.Time) *models.Trip {
+	return &models.Trip{
+		PublicID:    id.New(),
+		RouteID:     f.route.ID,
+		BusID:       bus.ID,
+		DepartureAt: dep,
+		ArrivalAt:   arr,
+		Price:       decimal.RequireFromString("650.00"),
+		Status:      enums.TripStatusScheduled,
+		BookingOpen: true,
+	}
+}
+
+func TestTripRepo_Overlap_ReturnsErrTripBusOverlap(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	trips := repository.NewTripRepository(db)
+	if err := trips.Create(ctx, f.trip(f.buses[0], at(8), at(18))); err != nil {
+		t.Fatalf("first trip: %v", err)
+	}
+	if err := trips.Create(ctx, f.trip(f.buses[0], at(17), at(20))); !errors.Is(err, repository.ErrTripBusOverlap) {
+		t.Fatalf("overlapping trip: err = %v, want ErrTripBusOverlap", err)
+	}
+}
+
+func TestTripRepo_BackToBack_Allowed(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	trips := repository.NewTripRepository(db)
+	if err := trips.Create(ctx, f.trip(f.buses[0], at(8), at(18))); err != nil {
+		t.Fatalf("first trip: %v", err)
+	}
+	if err := trips.Create(ctx, f.trip(f.buses[0], at(18), at(20))); err != nil {
+		t.Fatalf("back-to-back trip: %v", err)
+	}
+}
+
+func TestTripRepo_CancelledDoesNotBlock(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	trips := repository.NewTripRepository(db)
+	cancelled := f.trip(f.buses[0], at(8), at(18))
+	cancelled.Status = enums.TripStatusCancelled
+	if err := trips.Create(ctx, cancelled); err != nil {
+		t.Fatalf("cancelled trip: %v", err)
+	}
+	if err := trips.Create(ctx, f.trip(f.buses[0], at(9), at(10))); err != nil {
+		t.Fatalf("trip over cancelled one: %v", err)
+	}
+}
+
+func TestTripRepo_OtherBusSameTime_Allowed(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 2)
+	trips := repository.NewTripRepository(db)
+	if err := trips.Create(ctx, f.trip(f.buses[0], at(8), at(18))); err != nil {
+		t.Fatalf("first trip: %v", err)
+	}
+	if err := trips.Create(ctx, f.trip(f.buses[1], at(8), at(18))); err != nil {
+		t.Fatalf("other bus: %v", err)
+	}
+}
+
+func TestTripRepo_PriceAndTimeChecks(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	trips := repository.NewTripRepository(db)
+
+	free := f.trip(f.buses[0], at(8), at(18))
+	free.Price = decimal.Zero
+	if err := trips.Create(ctx, free); err == nil {
+		t.Error("price 0 was accepted")
+	}
+	instant := f.trip(f.buses[0], at(8), at(8))
+	if err := trips.Create(ctx, instant); err == nil {
+		t.Error("arrival == departure was accepted")
+	}
+}
+
+func TestTripRepo_PriceRoundTrip(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	tr := f.trip(f.buses[0], at(8), at(18))
+	tr.Price = decimal.RequireFromString("1050.00")
+	if err := repository.NewTripRepository(db).Create(ctx, tr); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	got, err := repo.New[models.Trip](db).FindByID(ctx, tr.ID)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if !got.Price.Equal(tr.Price) || got.Price.StringFixed(2) != "1050.00" {
+		t.Errorf("price = %s, want 1050.00", got.Price.StringFixed(2))
+	}
+}
+
+func TestTripRepo_BookingOpenFalsePersists(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	tr := f.trip(f.buses[0], at(8), at(18))
+	tr.BookingOpen = false
+	if err := repository.NewTripRepository(db).Create(ctx, tr); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	got, err := repo.New[models.Trip](db).FindByID(ctx, tr.ID)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if got.BookingOpen {
+		t.Error("booking_open = true, want false")
+	}
+}
+
+func TestTripRepo_ExistsForBusAt(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 2)
+	trips := repository.NewTripRepository(db)
+	if err := trips.Create(ctx, f.trip(f.buses[0], at(8), at(18))); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	cases := []struct {
+		name string
+		bus  uint
+		dep  time.Time
+		want bool
+	}{
+		{"exact", f.buses[0].ID, at(8), true},
+		{"other bus", f.buses[1].ID, at(8), false},
+		{"other minute", f.buses[0].ID, at(8).Add(time.Minute), false},
+	}
+	for _, c := range cases {
+		got, err := trips.ExistsForBusAt(ctx, c.bus, c.dep)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestBookableTrips(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 6)
+	trips := repository.NewTripRepository(db)
+	now := at(12)
+
+	mk := func(i int, dep time.Time, mut func(*models.Trip)) *models.Trip {
+		tr := f.trip(f.buses[i], dep, dep.Add(2*time.Hour))
+		if mut != nil {
+			mut(tr)
+		}
+		if err := trips.Create(ctx, tr); err != nil {
+			t.Fatalf("create trip %d: %v", i, err)
+		}
+		return tr
+	}
+	want := mk(0, at(14), nil)
+	mk(1, now, nil)
+	mk(2, at(14), func(tr *models.Trip) { tr.BookingOpen = false })
+	mk(3, at(14), func(tr *models.Trip) { tr.Status = enums.TripStatusDeparted })
+	mk(4, at(14), func(tr *models.Trip) { tr.Status = enums.TripStatusCancelled })
+	mk(5, at(9), nil)
+
+	got, err := repo.New[models.Trip](db).Find(ctx, repository.BookableTrips(now))
+	if err != nil {
+		t.Fatalf("find: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != want.ID {
+		t.Fatalf("bookable = %+v, want only trip %d", got, want.ID)
+	}
+}
+
+func TestBus_DeleteWithTrip_Restricted(t *testing.T) {
+	db, ctx := setup(t)
+	f := newTripFixture(t, db, 1)
+	if err := repository.NewTripRepository(db).Create(ctx, f.trip(f.buses[0], at(8), at(18))); err != nil {
+		t.Fatalf("create trip: %v", err)
+	}
+	err := db.Conn(ctx).Delete(f.buses[0]).Error
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
+		t.Fatalf("delete bus with trip: err = %v, want SQLSTATE 23503", err)
 	}
 }
