@@ -32,6 +32,7 @@ Last updated: 2026-12-02
 - `models.Trip.BookingOpen` deliberately has no GORM `default` tag, otherwise GORM would turn `false` into the DB default (true) on insert. The flip side: the Go zero value is `false`, so every create path must set `BookingOpen: true` explicitly. `TestTripRepo_BookingOpenFalsePersists` pins the first half.
 - `decimal.Decimal.String()` drops trailing zeros (`"650"`). Use `StringFixed(2)` on the wire and in assertions. Round-trip tests compare with `Equal`, not strings.
 - A departure exactly at `now` counts as past, for both the seed and `BookableTrips`.
+- `BookableTrips` qualifies its columns with `trips.` so joins with routes, stations or buses are not ambiguous; don't alias the trips table when reusing it.
 - At 18:30 UTC the Bangkok date is already tomorrow; the planner takes "today" from `now.In(clock.Bangkok)`. Step days with `AddDate` on midnight, never `+24h`.
 
 ## Key files

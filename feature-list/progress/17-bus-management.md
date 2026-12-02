@@ -27,7 +27,6 @@ Last updated: 2026-12-02
 ## Gotchas
 
 - Postgres regex `\s` does not match NBSP, so the plate CHECK accepts a plate containing U+00A0. Go's `strings.Fields` does split on it, so normalize in Go before insert and do not rely on the CHECK alone.
-- Same GORM zero-value trap as trips: a bool column whose DB default is true must not carry a `default` tag, and callers must then set it explicitly (see feature 20, `booking_open`).
 
 ## Key files
 

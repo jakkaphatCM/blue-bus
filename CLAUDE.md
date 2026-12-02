@@ -39,7 +39,7 @@ task migrate:new -- create_users  # golang-migrate pair in migrations/ (sequenti
 task migrate:up / task migrate:down
 ```
 
-Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. Reset mail lands in the Mailpit UI at `http://localhost:8025`. Catalogue demo data (stations, routes, buses, seats, trips) comes from `task seed`: idempotent, rolling window of today..today+N days, no users. Accounts still come from `task user:create`: create local admin and staff accounts (e.g. `admin@bluebus.local`, `staff@bluebus.local`) with `task user:create`. `JWT_ACCESS_SECRET` must be at least 32 bytes; the `.env.example` placeholder is refused, so generate one with `openssl rand -base64 64`. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
+Server listens on `:8080`. The OpenAPI spec and Scalar UI are at `/api/docs` when `DOCS_ENABLED=true`. `GET /health` pings the DB. Reset mail lands in the Mailpit UI at `http://localhost:8025`. Catalogue demo data (stations, routes, buses, seats, trips) comes from `task seed`: idempotent, rolling window of today..today+N days, no users. Accounts still come from `task user:create` (e.g. `admin@bluebus.local`, `staff@bluebus.local`). `JWT_ACCESS_SECRET` must be at least 32 bytes; the `.env.example` placeholder is refused, so generate one with `openssl rand -base64 64`. `.mcp.json` configures a Postgres MCP server against the local docker DB (`bluebus:bluebus@localhost:5432/bluebus`).
 
 ### Frontends (`apps/blue-bus-client`, `apps/blue-bus-backoffice`; pnpm only, `preinstall` rejects npm and yarn)
 
@@ -82,7 +82,7 @@ Spaced single colon, then a double colon. Standard `type(scope): subject` is rej
 - Schema is migration-driven (golang-migrate in `migrations/`, no `AutoMigrate`). GORM models mirror the migrations. Entities get an internal auto-increment PK plus a public ULID (see `backend-module/references/id-decision.md`).
 - Money is `numeric(10,2)` in the DB, `decimal.Decimal` in Go (never `float64`) and a JSON **string** on the wire (`"650.00"`, use `StringFixed(2)`: `decimal.String()` drops trailing zeros). Computed only by the API.
 - Seat identity is the trip's public ID plus `seat_no` (`1A`…`15D`); seats have no ULID. A trip's seat map is its bus's `bus_seats` rows (generated with the bus, layout from the `seatlayout` template).
-- "Bookable" (`scheduled` AND `booking_open` AND `departure_at > now`) is written once as `repository.BookableTrips(now)`. Search, trip details and seat holds must reuse it, never re-implement it.
+- "Bookable" (`scheduled` AND `booking_open` AND `departure_at > now`) is written once as `repository.BookableTrips(now)`. Search, trip details and seat holds must reuse it, never re-implement it. The scope qualifies its columns with `trips.`, so it is safe in queries joined with routes, stations or buses, but those queries must not alias the trips table.
 - `trips_bus_no_overlap` (exclusion constraint, no overlapping non-cancelled trips per bus) needs the `btree_gist` extension, created by migration 000008.
 - Time zone is Asia/Bangkok through `clock.Bangkok` / `clock.DayNumber` (`shared/utils/clock`), never `time.Local`.
 
