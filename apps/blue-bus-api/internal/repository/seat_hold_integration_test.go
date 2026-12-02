@@ -387,6 +387,19 @@ func TestSearchBookable_RouteDateAndSeatsLeft(t *testing.T) {
 	if _, err := trips.FindSummaryByPublicID(ctx, id.New(), now); !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("unknown trip: err = %v, want ErrNotFound", err)
 	}
+
+	// RTE-02: trips on an inactive route disappear from search (routes_pair_key
+	// allows one A->B route, so deactivate it rather than add a second one).
+	mustExec(t, db, "UPDATE routes SET status = 'inactive' WHERE id = ?", cat.RouteAB.ID)
+	got, err = trips.SearchBookable(ctx, repository.TripSearch{
+		OriginID: cat.StationA.ID, DestinationID: cat.StationB.ID, From: day, To: day.AddDate(0, 0, 1),
+	}, now)
+	if err != nil {
+		t.Fatalf("SearchBookable after deactivating route: %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("inactive route: results = %+v, want none", got)
+	}
 }
 
 func TestTripRepo_IsBookable(t *testing.T) {

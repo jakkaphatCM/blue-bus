@@ -8,6 +8,7 @@ import (
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 type tripRepository struct {
@@ -79,6 +80,7 @@ func (r *tripRepository) SearchBookable(ctx context.Context, q TripSearch, now t
 	var rows []TripSummaryRow
 	err := r.tripSummaryQuery(ctx, now).
 		Where("routes.origin_station_id = ? AND routes.destination_station_id = ?", q.OriginID, q.DestinationID).
+		Where("routes.status = ?", enums.CatalogueStatusActive). // RTE-02: inactive routes leave search
 		Where("trips.departure_at >= ? AND trips.departure_at < ?", q.From, q.To).
 		Scopes(BookableTrips(now)).
 		Order("trips.departure_at, trips.id").
