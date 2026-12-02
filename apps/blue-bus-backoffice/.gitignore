@@ -31,3 +31,7 @@ next-env.d.ts.bak
 
 # typescript incremental cache
 *.tsbuildinfo
+
+# playwright
+test-results/
+playwright-report/
