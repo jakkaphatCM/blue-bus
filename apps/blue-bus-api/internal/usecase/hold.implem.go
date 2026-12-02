@@ -1,0 +1,247 @@
+package usecase
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
+)
+
+// CreateHold runs one READ COMMITTED transaction whose lock order is the
+// same for every writer: the users row, then the user's active holds row,
+// then every trip_seats row involved (requested seats plus the old hold's
+// seats) in one SELECT ... FOR UPDATE ordered by (trip_id, bus_seat_id).
+// Any error rolls the whole thing back, so the old hold survives a failed
+// replacement.
+func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*HoldView, error) {
+	if fields := ValidateHoldRequest(in); len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	now := u.now()
+
+	var view *HoldView
+	err := u.tx.InTx(ctx, func(ctx context.Context) error {
+		if _, err := u.users.FindByIDForUpdate(ctx, in.UserID); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return apperror.ErrUnauthorized
+			}
+			return apperror.Internal(err)
+		}
+
+		old, err := u.holds.FindActiveByUserForUpdate(ctx, in.UserID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			old = nil
+		case err != nil:
+			return apperror.Internal(err)
+		}
+
+		trips, err := u.resolveTrips(ctx, in.Legs, now)
+		if err != nil {
+			return err
+		}
+		if len(trips) == 2 && !isReturnOf(trips[1], trips[0]) {
+			return apperror.Validation(apperror.InvalidReturnTrip(fmt.Sprintf(legTripIDField, 1)))
+		}
+
+		keys := make([]repository.SeatKey, 0, maxHoldLegs*maxSeatsPerLeg)
+		for i, l := range in.Legs {
+			for _, s := range l.SeatNos {
+				keys = append(keys, repository.SeatKey{TripID: trips[i].TripID, SeatNo: s})
+			}
+		}
+		var oldID *uint
+		if old != nil {
+			oldID = &old.ID
+		}
+		locked, err := u.seats.LockForHold(ctx, keys, oldID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		byKey := make(map[repository.SeatKey]*models.TripSeat, len(locked))
+		for i := range locked {
+			r := &locked[i]
+			byKey[repository.SeatKey{TripID: r.TripID, SeatNo: r.SeatNo}] = r
+		}
+
+		// Requested rows per leg, in request order.
+		legRows := make([][]*models.TripSeat, len(in.Legs))
+		var missing []apperror.FieldError
+		for i, l := range in.Legs {
+			var absent []string
+			for _, s := range l.SeatNos {
+				r, ok := byKey[repository.SeatKey{TripID: trips[i].TripID, SeatNo: s}]
+				if !ok {
+					absent = append(absent, s)
+					continue
+				}
+				legRows[i] = append(legRows[i], r)
+			}
+			if len(absent) > 0 {
+				missing = append(missing, apperror.SeatNotFound(fmt.Sprintf(legSeatNosField, i), absent))
+			}
+		}
+		if len(missing) > 0 {
+			return apperror.Validation(missing...)
+		}
+
+		var unavailable []apperror.FieldError
+		for i, rows := range legRows {
+			var taken []string
+			for _, r := range rows {
+				if !seatFreeFor(r, old, now) {
+					taken = append(taken, r.SeatNo)
+				}
+			}
+			if len(taken) > 0 {
+				unavailable = append(unavailable,
+					apperror.SeatUnavailable(fmt.Sprintf(legSeatNosField, i), trips[i].PublicID, taken))
+			}
+		}
+		if len(unavailable) > 0 {
+			e := *apperror.ErrSeatsUnavailable
+			e.Fields = unavailable
+			return &e
+		}
+
+		// The old hold leaves "active" before the insert: holds_one_active_per_user.
+		if old != nil {
+			status := enums.HoldStatusExpired
+			if old.ExpiresAt.After(now) {
+				status = enums.HoldStatusReleased
+			}
+			if err := u.holds.SetStatus(ctx, old.ID, status); err != nil {
+				return apperror.Internal(err)
+			}
+		}
+
+		h := &models.Hold{
+			PublicID:  id.New(),
+			UserID:    in.UserID,
+			ExpiresAt: now.Add(u.ttl),
+			Status:    enums.HoldStatusActive,
+		}
+		if err := u.holds.Create(ctx, h); err != nil {
+			return apperror.Internal(err)
+		}
+
+		ids := make([]uint, 0, len(keys))
+		for _, rows := range legRows {
+			for _, r := range rows {
+				ids = append(ids, r.ID)
+			}
+		}
+		if err := u.seats.Claim(ctx, ids, h.ID, h.ExpiresAt); err != nil {
+			return apperror.Internal(err)
+		}
+		// Claim first, then release what is left of the old hold, so a seat
+		// chosen again moves straight from the old hold to the new one: one
+		// update, one NOTIFY.
+		if old != nil {
+			if _, err := u.seats.ReleaseByHold(ctx, old.ID); err != nil {
+				return apperror.Internal(err)
+			}
+		}
+
+		view = holdView(h, trips, legRows, now)
+		return nil
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return nil, err
+		}
+		return nil, apperror.Internal(err)
+	}
+	return view, nil
+}
+
+// resolveTrips finds each leg's trip in request order and checks it is
+// bookable at now. Errors name the leg's tripId field.
+func (u *holdUsecase) resolveTrips(ctx context.Context, legs []HoldLegInput, now time.Time) ([]*repository.TripSummaryRow, error) {
+	out := make([]*repository.TripSummaryRow, len(legs))
+	for i, l := range legs {
+		field := fmt.Sprintf(legTripIDField, i)
+		row, err := u.trips.FindSummaryByPublicID(ctx, l.TripPublicID, now)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return nil, withField(apperror.ErrTripNotFound, field)
+		case err != nil:
+			return nil, apperror.Internal(err)
+		}
+		ok, err := u.trips.IsBookable(ctx, row.TripID, now)
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
+		if !ok {
+			return nil, withField(apperror.ErrTripNotBookable, field)
+		}
+		out[i] = row
+	}
+	return out, nil
+}
+
+// isReturnOf reports whether ret runs the reverse route of out and departs
+// at or after out arrives.
+func isReturnOf(ret, out *repository.TripSummaryRow) bool {
+	return ret.RouteOriginID == out.RouteDestinationID &&
+		ret.RouteDestinationID == out.RouteOriginID &&
+		!ret.DepartureAt.Before(out.ArrivalAt)
+}
+
+// seatFreeFor reports whether the requester may take the locked seat at now:
+// it is available, or it is held only by the requester's own old hold.
+// Booked and blocked always win.
+func seatFreeFor(r *models.TripSeat, old *models.Hold, now time.Time) bool {
+	switch r.StateAt(now) {
+	case enums.SeatStateAvailable:
+		return true
+	case enums.SeatStateHeld:
+		return old != nil && r.HoldID != nil && *r.HoldID == old.ID
+	}
+	return false
+}
+
+// withField copies a sentinel and names the field it applies to.
+func withField(sentinel *apperror.AppError, field string) *apperror.AppError {
+	e := *sentinel
+	e.Fields = []apperror.FieldError{{Field: field, Code: sentinel.Code}}
+	return &e
+}
+
+func holdView(h *models.Hold, trips []*repository.TripSummaryRow, legRows [][]*models.TripSeat, now time.Time) *HoldView {
+	v := &HoldView{
+		PublicID:   h.PublicID,
+		ExpiresAt:  h.ExpiresAt,
+		ServerTime: now,
+		Legs:       make([]HoldLegView, len(trips)),
+		Total:      decimal.Zero,
+	}
+	for i, t := range trips {
+		rows := slices.Clone(legRows[i])
+		slices.SortFunc(rows, func(a, b *models.TripSeat) int {
+			return cmp.Or(cmp.Compare(a.RowNo, b.RowNo), cmp.Compare(a.ColNo, b.ColNo))
+		})
+		seatNos := make([]string, len(rows))
+		for j, r := range rows {
+			seatNos[j] = r.SeatNo
+		}
+		subtotal := t.Price.Mul(decimal.NewFromInt(int64(len(rows))))
+		v.Legs[i] = HoldLegView{Trip: tripSummary(t), SeatNos: seatNos, Price: t.Price, Subtotal: subtotal}
+		v.Total = v.Total.Add(subtotal)
+	}
+	slices.SortStableFunc(v.Legs, func(a, b HoldLegView) int {
+		return a.Trip.DepartureAt.Compare(b.Trip.DepartureAt)
+	})
+	return v
+}

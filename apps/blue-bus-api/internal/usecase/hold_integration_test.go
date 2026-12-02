@@ -1,0 +1,647 @@
+//go:build integration
+
+package usecase
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/testsupport"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
+)
+
+// holdNow is 08:00 on 10 Dec in Bangkok.
+var holdNow = time.Date(2026, 12, 10, 8, 0, 0, 0, clock.Bangkok)
+
+const holdTTL = 10 * time.Minute
+
+// testClock is a fake clock that is safe to read from many goroutines.
+type testClock struct{ ns atomic.Int64 }
+
+func newTestClock(t time.Time) *testClock {
+	c := &testClock{}
+	c.ns.Store(t.UnixNano())
+	return c
+}
+
+func (c *testClock) Now() time.Time          { return time.Unix(0, c.ns.Load()).In(clock.Bangkok) }
+func (c *testClock) Advance(d time.Duration) { c.ns.Add(int64(d)) }
+
+type holdEnv struct {
+	db  *repo.DB
+	cat *testsupport.Catalogue
+	clk *testClock
+	uc  HoldUsecase
+}
+
+func newHoldEnv(t *testing.T) *holdEnv {
+	t.Helper()
+	db := testsupport.OpenDB(t)
+	testsupport.Reset(t, db)
+	clk := newTestClock(holdNow)
+	uc := NewHoldUsecase(HoldDeps{
+		Tx:    db,
+		Users: repository.NewUserRepository(db),
+		Trips: repository.NewTripRepository(db),
+		Seats: repository.NewTripSeatRepository(db),
+		Holds: repository.NewHoldRepository(db),
+		Clock: clk.Now,
+		TTL:   holdTTL,
+	})
+	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc}
+}
+
+func (e *holdEnv) customer(t *testing.T, email string) *models.User {
+	t.Helper()
+	u := &models.User{
+		PublicID: id.New(), Name: "Customer", Email: email,
+		Role: enums.RoleCustomer, Status: enums.UserStatusActive,
+	}
+	if err := repository.NewUserRepository(e.db).Create(t.Context(), u); err != nil {
+		t.Fatalf("create customer %s: %v", email, err)
+	}
+	return u
+}
+
+func (e *holdEnv) customers(t *testing.T, n int) []*models.User {
+	t.Helper()
+	out := make([]*models.User, n)
+	for i := range out {
+		out[i] = e.customer(t, fmt.Sprintf("c%d@example.com", i))
+	}
+	return out
+}
+
+func leg(trip *models.Trip, seats ...string) HoldLegInput {
+	return HoldLegInput{TripPublicID: trip.PublicID, SeatNos: seats}
+}
+
+func (e *holdEnv) hold(ctx context.Context, u *models.User, legs ...HoldLegInput) (*HoldView, error) {
+	return e.uc.CreateHold(ctx, CreateHoldInput{UserID: u.ID, Legs: legs})
+}
+
+func (e *holdEnv) mustHold(t *testing.T, u *models.User, legs ...HoldLegInput) *HoldView {
+	t.Helper()
+	v, err := e.hold(t.Context(), u, legs...)
+	if err != nil {
+		t.Fatalf("CreateHold: %v", err)
+	}
+	return v
+}
+
+// holdRow reads a hold by public ID.
+func (e *holdEnv) holdRow(t *testing.T, publicID string) models.Hold {
+	t.Helper()
+	var h models.Hold
+	if err := e.db.Where("public_id = ?", publicID).First(&h).Error; err != nil {
+		t.Fatalf("read hold %s: %v", publicID, err)
+	}
+	return h
+}
+
+// seatsOf lists the seat numbers a hold owns on a trip, ordered by row and col.
+func (e *holdEnv) seatsOf(t *testing.T, trip *models.Trip, holdID uint) []string {
+	t.Helper()
+	var out []string
+	if err := e.db.Raw("SELECT seat_no FROM trip_seats WHERE trip_id = ? AND hold_id = ? ORDER BY row_no, col_no",
+		trip.ID, holdID).Scan(&out).Error; err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// seatHolder returns the hold_id on a seat (0 when none).
+func (e *holdEnv) seatHolder(t *testing.T, trip *models.Trip, seatNo string) uint {
+	t.Helper()
+	var h *uint
+	if err := e.db.Raw("SELECT hold_id FROM trip_seats WHERE trip_id = ? AND seat_no = ?", trip.ID, seatNo).
+		Scan(&h).Error; err != nil {
+		t.Fatal(err)
+	}
+	if h == nil {
+		return 0
+	}
+	return *h
+}
+
+func requireSeatsUnavailable(t *testing.T, err error) *apperror.AppError {
+	t.Helper()
+	if !errors.Is(err, apperror.ErrSeatsUnavailable) {
+		t.Fatalf("err = %v, want SEATS_UNAVAILABLE", err)
+	}
+	ae := asAppError(t, err)
+	if ae.Status != 409 {
+		t.Fatalf("status = %d, want 409", ae.Status)
+	}
+	return ae
+}
+
+// requireField checks that ae has exactly one field error with field and code.
+func requireField(t *testing.T, ae *apperror.AppError, field, code string) apperror.FieldError {
+	t.Helper()
+	if len(ae.Fields) != 1 || ae.Fields[0].Field != field || ae.Fields[0].Code != code {
+		t.Fatalf("fields = %+v, want one %s:%s", ae.Fields, field, code)
+	}
+	return ae.Fields[0]
+}
+
+func paramSeats(t *testing.T, f apperror.FieldError) []string {
+	t.Helper()
+	s, ok := f.Params["seatNos"].([]string)
+	if !ok {
+		t.Fatalf("params.seatNos = %#v, want []string", f.Params["seatNos"])
+	}
+	return s
+}
+
+// startTogether runs fn(i) for i in [0,n) on n goroutines released at once
+// by a start barrier, and waits for all of them.
+func startTogether(n int, fn func(i int)) {
+	var ready, done sync.WaitGroup
+	start := make(chan struct{})
+	ready.Add(n)
+	done.Add(n)
+	for i := range n {
+		go func() {
+			defer done.Done()
+			ready.Done()
+			<-start
+			fn(i)
+		}()
+	}
+	ready.Wait()
+	close(start)
+	done.Wait()
+}
+
+func isDeadlock(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "40P01"
+}
+
+func TestCreateHold_Success(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+
+	v := e.mustHold(t, u, leg(trip, "1B", "1A"))
+
+	if v.PublicID == "" || !v.ExpiresAt.Equal(holdNow.Add(holdTTL)) || !v.ServerTime.Equal(holdNow) {
+		t.Errorf("hold = %s expires %s server %s, want expires now+10m, server now", v.PublicID, v.ExpiresAt, v.ServerTime)
+	}
+	if len(v.Legs) != 1 {
+		t.Fatalf("legs = %d, want 1", len(v.Legs))
+	}
+	l := v.Legs[0]
+	if l.Trip.PublicID != trip.PublicID || !slices.Equal(l.SeatNos, []string{"1A", "1B"}) ||
+		l.Price.StringFixed(2) != "650.00" || l.Subtotal.StringFixed(2) != "1300.00" ||
+		l.Trip.Origin.PublicID != e.cat.StationA.PublicID {
+		t.Errorf("leg = %+v", l)
+	}
+	if v.Total.StringFixed(2) != "1300.00" {
+		t.Errorf("total = %s, want 1300.00", v.Total.StringFixed(2))
+	}
+
+	h := e.holdRow(t, v.PublicID)
+	if h.UserID != u.ID || h.Status != enums.HoldStatusActive || !h.ExpiresAt.Equal(v.ExpiresAt) {
+		t.Errorf("hold row = %+v", h)
+	}
+	if got := e.seatsOf(t, trip, h.ID); !slices.Equal(got, []string{"1A", "1B"}) {
+		t.Errorf("seats held = %v, want [1A 1B]", got)
+	}
+	var n int64
+	if err := e.db.Raw("SELECT count(*) FROM trip_seats WHERE hold_id = ? AND held_until = ?", h.ID, v.ExpiresAt).
+		Scan(&n).Error; err != nil || n != 2 {
+		t.Errorf("seats with held_until = expiresAt: %d (%v), want 2", n, err)
+	}
+}
+
+func TestCreateHold_TwentyConcurrentOneSeat(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	users := e.customers(t, 20)
+
+	views := make([]*HoldView, len(users))
+	errs := make([]error, len(users))
+	startTogether(len(users), func(i int) {
+		views[i], errs[i] = e.hold(context.Background(), users[i], leg(trip, "1A"))
+	})
+
+	var winner *HoldView
+	for i, err := range errs {
+		switch {
+		case err == nil:
+			if winner != nil {
+				t.Errorf("user %d also got the seat", i)
+			}
+			winner = views[i]
+		case !errors.Is(err, apperror.ErrSeatsUnavailable):
+			t.Errorf("user %d: err = %v, want SEATS_UNAVAILABLE", i, err)
+		}
+	}
+	if winner == nil {
+		t.Fatal("no user got the seat")
+	}
+	var active int64
+	if err := e.db.Raw("SELECT count(*) FROM holds WHERE status = 'active'").Scan(&active).Error; err != nil || active != 1 {
+		t.Errorf("active holds = %d (%v), want 1", active, err)
+	}
+	if got := e.seatHolder(t, trip, "1A"); got != e.holdRow(t, winner.PublicID).ID {
+		t.Errorf("1A hold_id = %d, want the winner's hold", got)
+	}
+}
+
+func TestCreateHold_OverlappingMultiSeat(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	users := e.customers(t, 10)
+
+	var pool []string
+	for r := 1; r <= 3; r++ {
+		for _, c := range "ABCD" {
+			pool = append(pool, fmt.Sprintf("%d%c", r, c))
+		}
+	}
+	seed := uint64(time.Now().UnixNano())
+	t.Logf("seed %d", seed)
+	rng := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
+	asks := make([][]string, len(users))
+	for i := range asks {
+		p := slices.Clone(pool)
+		rng.Shuffle(len(p), func(a, b int) { p[a], p[b] = p[b], p[a] })
+		asks[i] = p[:2+rng.IntN(3)]
+	}
+
+	views := make([]*HoldView, len(users))
+	errs := make([]error, len(users))
+	startTogether(len(users), func(i int) {
+		views[i], errs[i] = e.hold(context.Background(), users[i], leg(trip, asks[i]...))
+	})
+
+	owner := map[string]int{}
+	successes := 0
+	for i, err := range errs {
+		if err != nil {
+			if !errors.Is(err, apperror.ErrSeatsUnavailable) {
+				t.Errorf("user %d: err = %v, want SEATS_UNAVAILABLE", i, err)
+			}
+			var n int64
+			if qerr := e.db.Raw(`SELECT count(*) FROM trip_seats ts JOIN holds h ON h.id = ts.hold_id WHERE h.user_id = ?`,
+				users[i].ID).Scan(&n).Error; qerr != nil || n != 0 {
+				t.Errorf("failed user %d owns %d seats (%v)", i, n, qerr)
+			}
+			continue
+		}
+		successes++
+		got := e.seatsOf(t, trip, e.holdRow(t, views[i].PublicID).ID)
+		want := slices.Clone(views[i].Legs[0].SeatNos)
+		if !slices.Equal(got, want) || len(want) != len(asks[i]) {
+			t.Errorf("user %d asked %v, view %v, DB %v", i, asks[i], want, got)
+		}
+		for _, s := range got {
+			if prev, ok := owner[s]; ok {
+				t.Errorf("seat %s held by users %d and %d", s, prev, i)
+			}
+			owner[s] = i
+		}
+	}
+	if successes == 0 {
+		t.Fatal("no hold succeeded")
+	}
+}
+
+func TestCreateHold_CrossSwapNoDeadlock(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+
+	for iter := range 30 {
+		mustExecUC(t, e.db, "UPDATE holds SET status = 'released' WHERE status = 'active'")
+		mustExecUC(t, e.db, "UPDATE trip_seats SET hold_id = NULL WHERE trip_id = ?", trip.ID)
+		ha := e.mustHold(t, a, leg(trip, "1A"))
+		hb := e.mustHold(t, b, leg(trip, "5A"))
+
+		var errA, errB error
+		startTogether(2, func(i int) {
+			if i == 0 {
+				_, errA = e.hold(context.Background(), a, leg(trip, "5A", "1A"))
+			} else {
+				_, errB = e.hold(context.Background(), b, leg(trip, "1A", "5A"))
+			}
+		})
+		for who, err := range map[string]error{"A": errA, "B": errB} {
+			if isDeadlock(err) {
+				t.Fatalf("iteration %d: %s deadlocked: %v", iter, who, err)
+			}
+			if !errors.Is(err, apperror.ErrSeatsUnavailable) {
+				t.Fatalf("iteration %d: %s err = %v, want SEATS_UNAVAILABLE", iter, who, err)
+			}
+		}
+		if e.holdRow(t, ha.PublicID).Status != enums.HoldStatusActive || e.holdRow(t, hb.PublicID).Status != enums.HoldStatusActive {
+			t.Fatalf("iteration %d: an old hold was touched", iter)
+		}
+		if e.seatHolder(t, trip, "1A") != e.holdRow(t, ha.PublicID).ID || e.seatHolder(t, trip, "5A") != e.holdRow(t, hb.PublicID).ID {
+			t.Fatalf("iteration %d: seats changed owner", iter)
+		}
+	}
+}
+
+func TestCreateHold_ExpiredHoldIsTakeable(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	ha := e.mustHold(t, a, leg(trip, "1A"))
+
+	e.clk.Advance(holdTTL + time.Second)
+	hb := e.mustHold(t, b, leg(trip, "1A"))
+
+	if got := e.seatHolder(t, trip, "1A"); got != e.holdRow(t, hb.PublicID).ID {
+		t.Errorf("1A hold_id = %d, want B's hold", got)
+	}
+	// No sweeper ran: A's hold row is still marked active.
+	if s := e.holdRow(t, ha.PublicID).Status; s != enums.HoldStatusActive {
+		t.Errorf("A's hold status = %s, want still active", s)
+	}
+}
+
+func TestCreateHold_ExpiredBoundaryExact(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	e.mustHold(t, a, leg(trip, "1A"))
+
+	e.clk.Advance(holdTTL - time.Second)
+	_, err := e.hold(t.Context(), b, leg(trip, "1A"))
+	requireSeatsUnavailable(t, err)
+
+	e.clk.Advance(time.Second) // held_until == now counts as available
+	hb := e.mustHold(t, b, leg(trip, "1A"))
+	if got := e.seatHolder(t, trip, "1A"); got != e.holdRow(t, hb.PublicID).ID {
+		t.Errorf("1A hold_id = %d, want B's hold", got)
+	}
+}
+
+type seatChange struct {
+	TripID  string `json:"tripId"`
+	SeatNo  string `json:"seatNo"`
+	Status  string `json:"status"`
+	Version int64  `json:"version"`
+}
+
+// drainNotifications collects trip_seat_changes payloads until none arrives
+// for a short while.
+func drainNotifications(t *testing.T, conn *pgx.Conn) []seatChange {
+	t.Helper()
+	var out []seatChange
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		n, err := conn.WaitForNotification(ctx)
+		cancel()
+		if errors.Is(err, context.DeadlineExceeded) {
+			return out
+		}
+		if err != nil {
+			t.Fatalf("wait for notification: %v", err)
+		}
+		var c seatChange
+		if err := json.Unmarshal([]byte(n.Payload), &c); err != nil {
+			t.Fatalf("payload %q: %v", n.Payload, err)
+		}
+		out = append(out, c)
+	}
+}
+
+func TestCreateHold_ReplaceOverlapping(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+
+	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect listener: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+
+	h1 := e.mustHold(t, a, leg(trip, "3A"))
+	drainNotifications(t, conn)
+
+	h2 := e.mustHold(t, a, leg(trip, "3A", "3B"))
+	changes := drainNotifications(t, conn)
+
+	if s := e.holdRow(t, h1.PublicID).Status; s != enums.HoldStatusReleased {
+		t.Errorf("old hold status = %s, want released", s)
+	}
+	newID := e.holdRow(t, h2.PublicID).ID
+	if got := e.seatsOf(t, trip, newID); !slices.Equal(got, []string{"3A", "3B"}) {
+		t.Errorf("new hold seats = %v, want [3A 3B]", got)
+	}
+	if got := e.seatsOf(t, trip, e.holdRow(t, h1.PublicID).ID); len(got) != 0 {
+		t.Errorf("old hold still owns %v", got)
+	}
+
+	count := map[string]int{}
+	for _, c := range changes {
+		if c.TripID != trip.PublicID {
+			t.Errorf("notification for another trip: %+v", c)
+		}
+		count[c.SeatNo]++
+		if c.Status != "held" {
+			t.Errorf("notification %+v, want status held", c)
+		}
+	}
+	if count["3A"] != 1 || count["3B"] != 1 || len(changes) != 2 {
+		t.Errorf("notifications = %+v, want exactly one for 3A and one for 3B", changes)
+	}
+}
+
+func TestCreateHold_ReplaceFailsKeepsOld(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	ha := e.mustHold(t, a, leg(trip, "1A"))
+	e.mustHold(t, b, leg(trip, "2A"))
+
+	_, err := e.hold(t.Context(), a, leg(trip, "2A"))
+	f := requireField(t, requireSeatsUnavailable(t, err), "legs[0].seatNos", "SEAT_UNAVAILABLE")
+	if f.Params["tripId"] != trip.PublicID || !slices.Equal(paramSeats(t, f), []string{"2A"}) {
+		t.Errorf("params = %+v", f.Params)
+	}
+
+	old := e.holdRow(t, ha.PublicID)
+	if old.Status != enums.HoldStatusActive {
+		t.Errorf("old hold status = %s, want active", old.Status)
+	}
+	if got := e.seatsOf(t, trip, old.ID); !slices.Equal(got, []string{"1A"}) {
+		t.Errorf("old hold seats = %v, want [1A]", got)
+	}
+}
+
+func TestCreateHold_ReportsAllUnavailable(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	e.mustHold(t, b, leg(trip, "1A", "1B"))
+	mustExecUC(t, e.db, "UPDATE trip_seats SET status = 'booked' WHERE trip_id = ? AND seat_no = '1C'", trip.ID)
+
+	_, err := e.hold(t.Context(), a, leg(trip, "1C", "1A", "1D", "1B"))
+	f := requireField(t, requireSeatsUnavailable(t, err), "legs[0].seatNos", "SEAT_UNAVAILABLE")
+	// Reported in request order.
+	if got := paramSeats(t, f); !slices.Equal(got, []string{"1C", "1A", "1B"}) {
+		t.Errorf("params.seatNos = %v, want [1C 1A 1B]", got)
+	}
+	if got := e.seatHolder(t, trip, "1D"); got != 0 {
+		t.Errorf("1D held by %d after a failed hold", got)
+	}
+}
+
+func TestCreateHold_RoundTripRollback(t *testing.T) {
+	e := newHoldEnv(t)
+	out := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	back := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(6*time.Hour))
+	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	prior := e.mustHold(t, a, leg(out, "5A"))
+	e.mustHold(t, b, leg(back, "2A"))
+
+	_, err := e.hold(t.Context(), a, leg(out, "1A"), leg(back, "2A"))
+	f := requireField(t, requireSeatsUnavailable(t, err), "legs[1].seatNos", "SEAT_UNAVAILABLE")
+	if f.Params["tripId"] != back.PublicID || !slices.Equal(paramSeats(t, f), []string{"2A"}) {
+		t.Errorf("params = %+v", f.Params)
+	}
+	if got := e.seatHolder(t, out, "1A"); got != 0 {
+		t.Errorf("leg 1 seat 1A held by %d after rollback", got)
+	}
+	old := e.holdRow(t, prior.PublicID)
+	if old.Status != enums.HoldStatusActive || !slices.Equal(e.seatsOf(t, out, old.ID), []string{"5A"}) {
+		t.Errorf("prior hold changed: %+v", old)
+	}
+}
+
+func TestCreateHold_RoundTripRules(t *testing.T) {
+	e := newHoldEnv(t)
+	out := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour)) // arrives +4h
+	sameDir := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(6*time.Hour))
+	tooEarly := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(3*time.Hour))
+	back := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(4*time.Hour)) // departs exactly at arrival; 2-1 bus (A-C)
+	a := e.customer(t, "a@example.com")
+
+	for name, ret := range map[string]*models.Trip{"same direction": sameDir, "departs before arrival": tooEarly} {
+		_, err := e.hold(t.Context(), a, leg(out, "1A"), leg(ret, "1A"))
+		if got := fieldCodes(t, err); !slices.Equal(got, []string{"legs[1].tripId:INVALID_RETURN_TRIP"}) {
+			t.Errorf("%s: fields = %v", name, got)
+		}
+	}
+	if n := e.seatHolder(t, out, "1A"); n != 0 {
+		t.Errorf("rejected round trip left 1A held by %d", n)
+	}
+
+	v := e.mustHold(t, a, leg(out, "2B", "2A"), leg(back, "7C", "7A"))
+	if len(v.Legs) != 2 || v.Legs[0].Trip.PublicID != out.PublicID || v.Legs[1].Trip.PublicID != back.PublicID {
+		t.Fatalf("legs = %+v, want [out back] by departure", v.Legs)
+	}
+	if !slices.Equal(v.Legs[0].SeatNos, []string{"2A", "2B"}) || !slices.Equal(v.Legs[1].SeatNos, []string{"7A", "7C"}) {
+		t.Errorf("seat numbers = %v / %v", v.Legs[0].SeatNos, v.Legs[1].SeatNos)
+	}
+	if v.Legs[1].Subtotal.StringFixed(2) != "1300.00" || v.Total.StringFixed(2) != "2600.00" {
+		t.Errorf("subtotal %s total %s, want 1300.00 / 2600.00", v.Legs[1].Subtotal.StringFixed(2), v.Total.StringFixed(2))
+	}
+	hid := e.holdRow(t, v.PublicID).ID
+	if !slices.Equal(e.seatsOf(t, out, hid), []string{"2A", "2B"}) || !slices.Equal(e.seatsOf(t, back, hid), []string{"7A", "7C"}) {
+		t.Errorf("seats in DB do not match the round trip hold")
+	}
+}
+
+func TestCreateHold_TripNotFoundAndNotBookable(t *testing.T) {
+	e := newHoldEnv(t)
+	open := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	closed := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(6*time.Hour), func(tr *models.Trip) { tr.BookingOpen = false })
+	a := e.customer(t, "a@example.com")
+
+	_, err := e.hold(t.Context(), a, HoldLegInput{TripPublicID: id.New(), SeatNos: []string{"1A"}})
+	if !errors.Is(err, apperror.ErrTripNotFound) || asAppError(t, err).Status != 404 {
+		t.Fatalf("unknown trip: err = %v, want 404 TRIP_NOT_FOUND", err)
+	}
+	requireField(t, asAppError(t, err), "legs[0].tripId", "TRIP_NOT_FOUND")
+
+	_, err = e.hold(t.Context(), a, leg(open, "1A"), HoldLegInput{TripPublicID: id.New(), SeatNos: []string{"1A"}})
+	requireField(t, asAppError(t, err), "legs[1].tripId", "TRIP_NOT_FOUND")
+
+	_, err = e.hold(t.Context(), a, leg(closed, "1A"))
+	if !errors.Is(err, apperror.ErrTripNotBookable) || asAppError(t, err).Status != 409 {
+		t.Fatalf("closed trip: err = %v, want 409 TRIP_NOT_BOOKABLE", err)
+	}
+	requireField(t, asAppError(t, err), "legs[0].tripId", "TRIP_NOT_BOOKABLE")
+
+	if len(apperror.ErrTripNotFound.Fields) != 0 || len(apperror.ErrTripNotBookable.Fields) != 0 {
+		t.Error("a sentinel was mutated")
+	}
+}
+
+func TestCreateHold_TripAtCutoff(t *testing.T) {
+	e := newHoldEnv(t)
+	atCutoff := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(repository.BookingCutoff))
+	after := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(repository.BookingCutoff+time.Minute))
+	a := e.customer(t, "a@example.com")
+
+	_, err := e.hold(t.Context(), a, leg(atCutoff, "1A"))
+	if !errors.Is(err, apperror.ErrTripNotBookable) {
+		t.Fatalf("departure == now+15m: err = %v, want TRIP_NOT_BOOKABLE", err)
+	}
+	e.mustHold(t, a, leg(after, "1A"))
+}
+
+func TestCreateHold_UnknownSeat(t *testing.T) {
+	e := newHoldEnv(t)
+	trip21 := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour), func(tr *models.Trip) { tr.BusID = e.cat.Buses[3].ID })
+	a := e.customer(t, "a@example.com")
+
+	_, err := e.hold(t.Context(), a, leg(trip21, "10D", "1A"))
+	if got := fieldCodes(t, err); !slices.Equal(got, []string{"legs[0].seatNos:SEAT_NOT_FOUND"}) {
+		t.Fatalf("fields = %v", got)
+	}
+	if got := paramSeats(t, asAppError(t, err).Fields[0]); !slices.Equal(got, []string{"10D"}) {
+		t.Errorf("params.seatNos = %v, want [10D]", got)
+	}
+	if n := e.seatHolder(t, trip21, "1A"); n != 0 {
+		t.Errorf("1A held by %d after SEAT_NOT_FOUND", n)
+	}
+}
+
+func TestCreateHold_BookedAndBlockedRejected(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+	mustExecUC(t, e.db, "UPDATE trip_seats SET status = 'booked' WHERE trip_id = ? AND seat_no = '1A'", trip.ID)
+	mustExecUC(t, e.db, "UPDATE trip_seats SET status = 'blocked' WHERE trip_id = ? AND seat_no = '1B'", trip.ID)
+
+	for _, seat := range []string{"1A", "1B"} {
+		_, err := e.hold(t.Context(), a, leg(trip, seat, "1C"))
+		f := requireField(t, requireSeatsUnavailable(t, err), "legs[0].seatNos", "SEAT_UNAVAILABLE")
+		if got := paramSeats(t, f); !slices.Equal(got, []string{seat}) {
+			t.Errorf("%s: params.seatNos = %v", seat, got)
+		}
+	}
+	if n := e.seatHolder(t, trip, "1C"); n != 0 {
+		t.Errorf("1C held by %d after rejected holds", n)
+	}
+}
