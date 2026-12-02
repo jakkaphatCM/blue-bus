@@ -17,6 +17,7 @@ Last updated: 2026-12-02
 - 2026-12-02 (H4): Seats are locked users row → holds row(s) → `trip_seats` in one `FOR UPDATE ORDER BY trip_id, bus_seat_id` that includes the old hold's seats (see CLAUDE.md). Claim first, then release: releasing before claiming emitted two NOTIFYs for a re-selected seat, and per-request-order locking deadlocked (40P01) in mutation checks.
 - 2026-12-02 (H6): Errors are 400 `VALIDATION_FAILED`, 404 `TRIP_NOT_FOUND`, 409 `TRIP_NOT_BOOKABLE`, 409 `SEATS_UNAVAILABLE`, all with `fields[]` keyed `legs[i].…`. `params.seatNos` lists every unavailable seat in request order; a booked or blocked seat that still carries the caller's old `hold_id` counts as unavailable. TTL is `SEAT_HOLD_TTL` (default 10m, 1m–15m).
 - 2026-12-02 (H7, H8): `DELETE` is owner-only and idempotent (204 for active, released or expired; 404 `HOLD_NOT_FOUND` for someone else's or unknown). Releasing an active hold whose deadline has passed sets status `released`; nobody reads status for correctness, only the deadline.
+- 2026-12-02: Release locks only the caller's own hold row (`FindOwnedByPublicIDForUpdate`, filtered by `user_id`), so a stranger's hold is never locked and answers 404. `GET /holds/current` reads without locks and returns `{hold:null}` if the hold's seats vanish between its two reads. Trip objects in hold and search responses carry `layout` (`2-2`/`2-1`).
 - 2026-12-02: `GET /holds/current` builds its view through `TripRepository.FindSummaryByID` (shares a private `findSummary` with `FindSummaryByPublicID`).
 
 ## Open items / next steps

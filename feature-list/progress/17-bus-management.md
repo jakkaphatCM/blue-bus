@@ -19,7 +19,7 @@ Last updated: 2026-12-02
 
 ## Open items / next steps
 
-- [ ] BUS-03: decide the layout-lock rule (no layout change once bookings or future trips exist). Since seat-hold, `trip_seats_bus_seat_fk` (RESTRICT) refuses regenerating `bus_seats` once any trip of the bus exists, so the repository call fails with an FK error; map it to a clear apperror instead of a 500.
+- [ ] BUS-03: decide the layout-lock rule (no layout change once bookings or future trips exist). Since seat-hold, `trip_seats_bus_seat_fk` (RESTRICT) refuses regenerating `bus_seats` once any trip of the bus exists, so a future layout change, which must delete or regenerate `bus_seats`, will hit it and surface as `repository.ErrReferenced` (`mapErr` turns SQLSTATE 23503 into it). The usecase needs its own apperror (e.g. "layout locked once trips exist") instead of a 500.
 - [ ] BUS-04: images wait for feature 26.
 - [ ] BUS-05: deactivation/deletion rules (trips reference buses `RESTRICT`).
 - [ ] Handlers, routes and OpenAPI for list/create/update.
