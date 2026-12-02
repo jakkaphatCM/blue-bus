@@ -24,8 +24,3 @@ export function safeCallbackUrl(raw: string | null | undefined, fallback: string
     return fallback;
   }
 }
-
-/** `path` with `?callbackUrl=` appended when there is one to carry along. */
-export function withCallbackUrl(path: string, callbackUrl: string | undefined): string {
-  return callbackUrl ? `${path}?callbackUrl=${encodeURIComponent(callbackUrl)}` : path;
-}

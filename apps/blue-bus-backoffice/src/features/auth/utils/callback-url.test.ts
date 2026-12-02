@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeCallbackUrl, withCallbackUrl } from "./callback-url";
+import { safeCallbackUrl } from "./callback-url";
 
 const FALLBACK = "/";
 
@@ -53,17 +53,5 @@ describe("safeCallbackUrl", () => {
     expect(safeCallbackUrl(undefined, FALLBACK)).toBe(FALLBACK);
     expect(safeCallbackUrl(null, FALLBACK)).toBe(FALLBACK);
     expect(safeCallbackUrl("", FALLBACK)).toBe(FALLBACK);
-  });
-});
-
-describe("withCallbackUrl", () => {
-  it("appends the encoded callback url", () => {
-    expect(withCallbackUrl("/login", "/trips/01J?seat=3")).toBe(
-      "/login?callbackUrl=%2Ftrips%2F01J%3Fseat%3D3",
-    );
-  });
-
-  it("returns the bare path without one", () => {
-    expect(withCallbackUrl("/login", undefined)).toBe("/login");
   });
 });

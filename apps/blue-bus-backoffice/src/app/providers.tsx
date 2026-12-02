@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider, useSession } from "next-auth/react";
-import { isSignedIn } from "@/features/auth";
+import { isBackofficeSession } from "@/features/auth";
 import { setAccessToken } from "@/service/token-store";
 import { makeQueryClient } from "@/lib/query-client";
 
@@ -15,7 +15,7 @@ import { makeQueryClient } from "@/lib/query-client";
  */
 function AccessTokenSync() {
   const { data } = useSession();
-  setAccessToken(isSignedIn(data) ? data.accessToken : undefined);
+  setAccessToken(isBackofficeSession(data) ? data.accessToken : undefined);
   return null;
 }
 

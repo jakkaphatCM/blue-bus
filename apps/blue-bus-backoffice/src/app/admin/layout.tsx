@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { AppNav } from "@/components/nav/app-nav";
-import { isSignedIn, LogoutButton } from "@/features/auth";
+import { isBackofficeSession, LogoutButton } from "@/features/auth";
 import { AbilityProvider, defineRulesFor } from "@/lib/casl";
 import { getServerAbility } from "@/lib/casl/server";
 import { currentSession } from "@/lib/session";
@@ -16,7 +16,7 @@ export async function AdminLayout({ children }: { children: ReactNode }) {
   const ability = await getServerAbility();
   if (ability.cannot("read", "AdminArea")) redirect("/");
   const session = await currentSession();
-  if (!isSignedIn(session)) redirect("/login");
+  if (!isBackofficeSession(session)) redirect("/login");
   const { name, role } = session.user;
   return (
     <AbilityProvider rules={defineRulesFor({ role })}>

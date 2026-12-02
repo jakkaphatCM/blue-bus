@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { isSignedIn, loginRedirectPath } from "@/features/auth/server";
-
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password"];
-const GUEST_ONLY_PATHS = ["/login"];
+import { proxyDecision } from "@/features/auth/server";
 
 /**
  * Route guard (first layer; the /admin and /staff layouts check the role
@@ -21,17 +18,9 @@ const GUEST_ONLY_PATHS = ["/login"];
  */
 export const proxy = auth((req) => {
   const { pathname, search } = req.nextUrl;
-  const signedIn = isSignedIn(req.auth);
-
-  if (!signedIn && !PUBLIC_PATHS.includes(pathname)) {
-    // A session whose refresh was refused still has its cookie: tell the
-    // visitor it expired instead of showing a bare sign-in form.
-    const expired = req.auth?.error === "RefreshFailed";
-    const target = loginRedirectPath(`${pathname}${search}`, expired);
-    return NextResponse.redirect(new URL(target, req.nextUrl.origin));
-  }
-  if (signedIn && GUEST_ONLY_PATHS.includes(pathname)) {
-    return NextResponse.redirect(new URL("/", req.nextUrl.origin));
+  const decision = proxyDecision(pathname, search, req.auth);
+  if (decision.action === "redirect") {
+    return NextResponse.redirect(new URL(decision.to, req.nextUrl.origin));
   }
   return NextResponse.next();
 });
