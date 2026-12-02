@@ -454,3 +454,189 @@ func TestStationRepo_ListActiveAndFindActive(t *testing.T) {
 		}
 	}
 }
+
+func seatNos(rows []models.TripSeat) []string {
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.SeatNo)
+	}
+	return out
+}
+
+func TestLockForHold_OrderAndUnion(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	t1 := cat.Trip(t, cat.RouteAB, at(8))
+	t2 := cat.Trip(t, cat.RouteBA, at(18))
+	u := newUser(t, db, "u@example.com")
+	hold, err := newHold(t, db, u.ID, enums.HoldStatusActive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, db, "UPDATE trip_seats SET hold_id = ?, held_until = ? WHERE trip_id = ? AND seat_no = '9D'", hold.ID, hold.ExpiresAt, t1.ID)
+
+	seats := repository.NewTripSeatRepository(db)
+	keys := []repository.SeatKey{
+		{TripID: t2.ID, SeatNo: "3B"}, {TripID: t1.ID, SeatNo: "5A"}, {TripID: t2.ID, SeatNo: "1A"}, {TripID: t1.ID, SeatNo: "2C"},
+	}
+	var got []models.TripSeat
+	if err := db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		got, err = seats.LockForHold(ctx, keys, &hold.ID)
+		return err
+	}); err != nil {
+		t.Fatalf("LockForHold: %v", err)
+	}
+	if len(got) != 5 {
+		t.Fatalf("rows = %v, want 5", seatNos(got))
+	}
+	for i := 1; i < len(got); i++ {
+		a, b := got[i-1], got[i]
+		if a.TripID > b.TripID || (a.TripID == b.TripID && a.BusSeatID >= b.BusSeatID) {
+			t.Errorf("rows not ordered by (trip_id, bus_seat_id) at %d: %+v then %+v", i, a, b)
+		}
+	}
+	found := map[string]bool{}
+	for _, r := range got {
+		found[r.SeatNo+"@"+map[uint]string{t1.ID: "t1", t2.ID: "t2"}[r.TripID]] = true
+	}
+	for _, w := range []string{"3B@t2", "5A@t1", "1A@t2", "2C@t1", "9D@t1"} {
+		if !found[w] {
+			t.Errorf("missing %s in %v", w, found)
+		}
+	}
+
+	// only alsoHoldID, and neither
+	if err := db.InTx(ctx, func(ctx context.Context) error {
+		rows, err := seats.LockForHold(ctx, nil, &hold.ID)
+		if err != nil || len(rows) != 1 || rows[0].SeatNo != "9D" {
+			t.Errorf("hold only: rows = %v, err = %v", seatNos(rows), err)
+		}
+		rows, err = seats.LockForHold(ctx, nil, nil)
+		if err != nil || len(rows) != 0 {
+			t.Errorf("empty: rows = %v, err = %v", seatNos(rows), err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLockForHold_UnknownSeatAbsent(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, at(8))
+	trip21 := cat.Trip(t, cat.RouteBA, at(8), func(tr *models.Trip) { tr.BusID = cat.Buses[3].ID })
+
+	var got []models.TripSeat
+	if err := db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		got, err = repository.NewTripSeatRepository(db).LockForHold(ctx, []repository.SeatKey{
+			{TripID: trip21.ID, SeatNo: "15D"}, {TripID: trip.ID, SeatNo: "1A"},
+		}, nil)
+		return err
+	}); err != nil {
+		t.Fatalf("LockForHold: %v", err)
+	}
+	if len(got) != 1 || got[0].SeatNo != "1A" {
+		t.Errorf("rows = %v, want only 1A", seatNos(got))
+	}
+}
+
+func TestReleaseByHold_OnlyThatHold(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, at(8))
+	u1, u2 := newUser(t, db, "u1@example.com"), newUser(t, db, "u2@example.com")
+	h1, _ := newHold(t, db, u1.ID, enums.HoldStatusActive)
+	h2, _ := newHold(t, db, u2.ID, enums.HoldStatusActive)
+	for seat, h := range map[string]*models.Hold{"1A": h1, "1B": h1, "2A": h2} {
+		mustExec(t, db, "UPDATE trip_seats SET hold_id = ?, held_until = ? WHERE trip_id = ? AND seat_no = ?", h.ID, h.ExpiresAt, trip.ID, seat)
+	}
+	seats := repository.NewTripSeatRepository(db)
+
+	n, err := seats.ReleaseByHold(ctx, h1.ID)
+	if err != nil || n != 2 {
+		t.Fatalf("ReleaseByHold = %d, %v, want 2", n, err)
+	}
+	if c := countRows(t, db, "SELECT count(*) FROM trip_seats WHERE hold_id = ? AND seat_no = '2A' AND held_until IS NOT NULL", h2.ID); c != 1 {
+		t.Errorf("other hold's seat touched")
+	}
+	if c := countRows(t, db, "SELECT count(*) FROM trip_seats WHERE hold_id = ?", h1.ID); c != 0 {
+		t.Errorf("released hold still owns %d seats", c)
+	}
+	if rows, err := seats.SeatsOfHold(ctx, h2.ID); err != nil || len(rows) != 1 || rows[0].SeatNo != "2A" {
+		t.Errorf("SeatsOfHold = %v, %v", seatNos(rows), err)
+	}
+}
+
+func TestClaimAndLockByHold(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, at(8))
+	u := newUser(t, db, "u@example.com")
+	h, _ := newHold(t, db, u.ID, enums.HoldStatusActive)
+	seats := repository.NewTripSeatRepository(db)
+
+	var ids []uint
+	if err := db.Raw("SELECT id FROM trip_seats WHERE trip_id = ? AND seat_no IN ('1A','3C')", trip.ID).Scan(&ids).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := seats.Claim(ctx, ids, h.ID, h.ExpiresAt); err != nil {
+		t.Fatalf("Claim: %v", err)
+	}
+	if c := countRows(t, db, "SELECT count(*) FROM trip_seats WHERE hold_id = ?", h.ID); c != 2 {
+		t.Errorf("claimed = %d, want 2", c)
+	}
+	var locked []models.TripSeat
+	if err := db.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		locked, err = seats.LockByHold(ctx, h.ID)
+		return err
+	}); err != nil || len(locked) != 2 || locked[0].SeatNo != "1A" {
+		t.Errorf("LockByHold = %v, %v", seatNos(locked), err)
+	}
+	if err := seats.Claim(ctx, nil, h.ID, h.ExpiresAt); err != nil {
+		t.Errorf("Claim(empty): %v", err)
+	}
+}
+
+func TestHoldRepo_FindLiveByUser(t *testing.T) {
+	db, ctx := setup(t)
+	holds := repository.NewHoldRepository(db)
+	now := at(12)
+	u := newUser(t, db, "u@example.com")
+
+	if _, err := holds.FindLiveByUser(ctx, u.ID, now); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("no hold: err = %v", err)
+	}
+	h := &models.Hold{PublicID: id.New(), UserID: u.ID, ExpiresAt: now.Add(time.Minute), Status: enums.HoldStatusActive}
+	if err := holds.Create(ctx, h); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if got, err := holds.FindLiveByUser(ctx, u.ID, now); err != nil || got.ID != h.ID {
+		t.Fatalf("active+future: %+v, %v", got, err)
+	}
+	if _, err := holds.FindLiveByUser(ctx, u.ID, now.Add(time.Minute)); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("deadline == now: err = %v, want ErrNotFound", err)
+	}
+	// expired but still active: found by the locking lookups
+	if got, err := holds.FindActiveByUserForUpdate(ctx, u.ID); err != nil || got.ID != h.ID {
+		t.Errorf("FindActiveByUserForUpdate: %+v, %v", got, err)
+	}
+	if got, err := holds.FindByPublicIDForUpdate(ctx, h.PublicID); err != nil || got.ID != h.ID {
+		t.Errorf("FindByPublicIDForUpdate: %+v, %v", got, err)
+	}
+	if err := holds.SetStatus(ctx, h.ID, enums.HoldStatusReleased); err != nil {
+		t.Fatalf("SetStatus: %v", err)
+	}
+	if _, err := holds.FindLiveByUser(ctx, u.ID, now); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("released: err = %v, want ErrNotFound", err)
+	}
+	if _, err := holds.FindActiveByUserForUpdate(ctx, u.ID); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("released active lookup: err = %v", err)
+	}
+	if _, err := holds.FindByPublicIDForUpdate(ctx, id.New()); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("unknown public id: err = %v", err)
+	}
+}
