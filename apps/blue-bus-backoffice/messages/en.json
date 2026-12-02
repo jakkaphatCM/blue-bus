@@ -22,10 +22,12 @@
       "staff": "STAFF"
     },
     "admin": {
+      "title": "Admin home",
       "subtitle": "Pick a menu on the left to manage data",
       "placeholder": "Admin dashboard area"
     },
     "staff": {
+      "title": "Staff home",
       "subtitle": "See today's trips and check passengers in",
       "placeholder": "Staff dashboard area"
     }
@@ -44,7 +46,8 @@
     "shell": {
       "brand": "Blue Bus Backoffice",
       "headline": "Manage trips, bookings and passenger check-in",
-      "audience": "For administrators and staff only. Customers book tickets on the Blue Bus website"
+      "audience": "For administrators and staff only. Customers book tickets on the Blue Bus website",
+      "copyright": "© Blue Bus"
     },
     "forgot": {
       "backToLogin": "Back to sign in",

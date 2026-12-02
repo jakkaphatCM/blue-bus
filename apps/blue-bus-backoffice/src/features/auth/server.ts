@@ -10,3 +10,4 @@ export { nextToken, shouldEndSession, type NextTokenInput } from "./utils/next-t
 export { createKeyedSingleFlight, type SingleFlightEntry } from "./utils/single-flight";
 export { isSignedIn } from "./utils/session-state";
 export { safeCallbackUrl } from "./utils/callback-url";
+export { loginRedirectPath } from "./utils/login-redirect";

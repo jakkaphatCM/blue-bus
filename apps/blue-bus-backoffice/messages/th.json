@@ -22,10 +22,12 @@
       "staff": "STAFF"
     },
     "admin": {
+      "title": "หน้าหลัก Admin",
       "subtitle": "เลือกเมนูทางซ้ายเพื่อจัดการข้อมูล",
       "placeholder": "พื้นที่ Dashboard ของ Admin"
     },
     "staff": {
+      "title": "หน้าหลัก Staff",
       "subtitle": "ดูเที่ยวรถของวันนี้และเช็กอินผู้โดยสาร",
       "placeholder": "พื้นที่ Dashboard ของ Staff"
     }
@@ -44,7 +46,8 @@
     "shell": {
       "brand": "Blue Bus Backoffice",
       "headline": "จัดการเที่ยวรถ การจอง และเช็กอินผู้โดยสาร",
-      "audience": "สำหรับผู้ดูแลระบบและพนักงานเท่านั้น ลูกค้าจองตั๋วได้ที่เว็บไซต์ Blue Bus"
+      "audience": "สำหรับผู้ดูแลระบบและพนักงานเท่านั้น ลูกค้าจองตั๋วได้ที่เว็บไซต์ Blue Bus",
+      "copyright": "© Blue Bus"
     },
     "forgot": {
       "backToLogin": "กลับไปหน้าเข้าสู่ระบบ",
