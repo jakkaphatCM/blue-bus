@@ -210,3 +210,37 @@ func TestTripSeat_StateAt(t *testing.T) {
 		}
 	}
 }
+
+func TestTripSeats_HoldDeleteClearsSeat(t *testing.T) {
+	for _, viaUser := range []bool{false, true} {
+		name := "hold delete"
+		if viaUser {
+			name = "user delete cascades to hold"
+		}
+		t.Run(name, func(t *testing.T) {
+			db, _ := setup(t)
+			cat := testsupport.NewCatalogue(t, db)
+			trip := cat.Trip(t, cat.RouteAB, at(8))
+			u := newUser(t, db, "u@example.com")
+			hold, err := newHold(t, db, u.ID, enums.HoldStatusActive)
+			if err != nil {
+				t.Fatalf("create hold: %v", err)
+			}
+			if err := db.Exec("UPDATE trip_seats SET hold_id = ?, held_until = ? WHERE trip_id = ? AND seat_no = '1A'",
+				hold.ID, hold.ExpiresAt, trip.ID).Error; err != nil {
+				t.Fatalf("hold seat: %v", err)
+			}
+			if viaUser {
+				err = db.Exec("DELETE FROM users WHERE id = ?", u.ID).Error
+			} else {
+				err = db.Exec("DELETE FROM holds WHERE id = ?", hold.ID).Error
+			}
+			if err != nil {
+				t.Fatalf("delete: %v", err)
+			}
+			if n := countRows(t, db, "SELECT count(*) FROM trip_seats WHERE trip_id = ? AND seat_no = '1A' AND hold_id IS NULL AND held_until IS NULL", trip.ID); n != 1 {
+				t.Errorf("seat 1A not cleared (matching rows = %d)", n)
+			}
+		})
+	}
+}

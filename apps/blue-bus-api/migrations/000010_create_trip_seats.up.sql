@@ -28,6 +28,10 @@ CREATE FUNCTION trip_seats_bump_version() RETURNS trigger AS $$
 BEGIN
   NEW.version := OLD.version + 1;
   NEW.updated_at := now();
+  -- ON DELETE SET NULL on hold_id must also clear the paired deadline.
+  IF NEW.hold_id IS NULL THEN
+    NEW.held_until := NULL;
+  END IF;
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
