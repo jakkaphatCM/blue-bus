@@ -10,8 +10,6 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   /** Already translated error text. */
   error?: string;
   hint?: ReactNode;
-  /** Rendered at the end of the label row (e.g. a "forgot password" link). */
-  labelAside?: ReactNode;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -22,7 +20,6 @@ export function TextField({
   field,
   error,
   hint,
-  labelAside,
   className,
   ...inputProps
 }: TextFieldProps) {
@@ -33,12 +30,9 @@ export function TextField({
     .join(" ");
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium">
-          {label}
-        </label>
-        {labelAside}
-      </div>
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
       <input
         id={id}
         data-testid={id}

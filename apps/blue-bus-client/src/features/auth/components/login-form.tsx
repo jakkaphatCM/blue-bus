@@ -75,20 +75,20 @@ export function LoginForm({ callbackUrl, notice }: LoginFormProps) {
           error={fieldError("email", errors.email)}
           {...register("email")}
         />
-        <TextField
-          id="login-password"
-          field="password"
-          type="password"
-          autoComplete="current-password"
-          label={t("password")}
-          labelAside={
-            <Link href="/forgot-password" className="text-sm">
-              {t("forgotPassword")}
-            </Link>
-          }
-          error={fieldError("password", errors.password)}
-          {...register("password")}
-        />
+        <div className="flex flex-col gap-2">
+          <TextField
+            id="login-password"
+            field="password"
+            type="password"
+            autoComplete="current-password"
+            label={t("password")}
+            error={fieldError("password", errors.password)}
+            {...register("password")}
+          />
+          <Link href="/forgot-password" className="self-end text-sm">
+            {t("forgotPassword")}
+          </Link>
+        </div>
         <Button
           type="submit"
           size="lg"
