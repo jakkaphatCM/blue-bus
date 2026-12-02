@@ -62,6 +62,16 @@ tasks:
       - task: migrate:test
       - TEST_DATABASE_URL=postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_test?sslmode=$DB_SSLMODE go test -tags integration -p 1 ./...
 
+  db:e2e:create:
+    desc: Create the bluebus_e2e database used by the Playwright E2E runs
+    cmds:
+      - docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" bluebus_e2e || true'
+
+  migrate:e2e:
+    desc: Apply all pending migrations to bluebus_e2e
+    cmds:
+      - migrate -path migrations -database "postgres://$DB_USERNAME:$DB_PASSWORD@$DB_HOST:$DB_PORT/bluebus_e2e?sslmode=$DB_SSLMODE" up
+
   user:create:
     desc: "Create a user (usage: task user:create -- --role admin --email a@b.c --name Admin [--password-stdin])"
     cmds:

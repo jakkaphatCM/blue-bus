@@ -1,14 +1,14 @@
 # 01 — Authentication
 
 Spec: [features/01-authentication.md](../features/01-authentication.md)
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | done | AUTH-01..07 endpoints under `/api/v1/auth`, session middleware, role guard, `create-user` command. |
-| Client | not started | Phase B, branch `feat/auth-client`. |
+| Client | done (manual Google check pending — run by user) | Login, register, forgot/reset, `/account`, header user menu, Google via Auth.js, `proxy.ts` guard; unit tests plus Playwright E2E (`pnpm e2e`). |
 | Backoffice | not started | Phase C, branch `feat/auth-backoffice`. |
 
 ## Decisions
@@ -38,6 +38,7 @@ Agreed 2026-11-30:
 - D21: API paths under `/api/v1/auth`; `/health` stays put.
 - D22: Email trimmed and lowercased before storage and lookup; name trimmed, 1–100 chars.
 - D23: Correct password on an inactive account returns `ACCOUNT_DISABLED`; the middleware answers 401 for inactive users.
+- D24 (2026-12-02): Client auth pages live in the `(auth)` route group under `AuthShell` (split layout from `lg`: navy brand panel left, header actions and form right; mobile unchanged); home and `/account` sit in `(site)` with the plain `SiteHeader`. The root layout has no header, so a new page must go in one of the two groups.
 - D24: Logout revokes only the current session.
 
 Made during implementation:
@@ -50,6 +51,14 @@ Made during implementation:
 - Auth middleware answers 500, not 401, on DB errors — frontends must not sign users out on a blip.
 - Register hashes the password outside the DB transaction — no connection held during argon2.
 - Dependency pins to keep `go 1.25.0`: `golang.org/x/crypto` (v0.55 via api), `google.golang.org/api` v0.296.0, `golang.org/x/term` v0.45.0.
+- Client: `src/features/auth/server.ts` is a second, server-safe barrel (no `"use client"` components) for `src/auth.ts`, `src/next-auth.d.ts` and `src/proxy.ts`. ESLint allows exactly `@/features/*/server` besides the main barrel — keeps the Auth.js route and proxy graph free of client code.
+- Client: `proxy.ts` runs `auth()` on every page route on purpose. A refresh inside a server component cannot write the rotated cookie; in the proxy it can. The refresh single-flight (10 s reuse, one process only) lets the same-request render reuse the result.
+- Client: a session with `error: "RefreshFailed"` counts as signed out everywhere (`isSignedIn`).
+- Client: only a refused refresh ends the session — a 4xx response (401 `REFRESH_TOKEN_INVALID`, 403) sets `RefreshFailed`; a 5xx, 408, 429 or network error keeps the token so the next request retries (`nextToken`/`shouldEndSession` in the auth server barrel). Matches the API's "500 not 401 on a blip" rule.
+- Client: a password reset while signed in signs the visitor out to `/login?reset=1`. The reset revokes every API session, but the cookie still looks signed in, so a plain redirect got bounced by the proxy to `/` with a dead session and no notice.
+- Client: `safeCallbackUrl` returns the normalized path and rejects any that normalizes to `//…` (dot segments such as `/.//evil.com`, `/%2e//evil.com`).
+- Client: form-error alerts carry `data-error-code`; E2E asserts the code, not just a visible error.
+- Client E2E runs its own stack: API on `:8081` against `bluebus_e2e`, `next dev` on `:3100`, fixed test-only secrets (`e2e/env.ts`). It never touches the dev DB or the dev servers. Specs that change a password use their own account, so specs run in parallel.
 
 ## Open items / next steps
 
@@ -59,7 +68,10 @@ Made during implementation:
 - [ ] An in-flight reset mail is lost on shutdown (async send).
 - [ ] PROF-02 and STF-04/07 must call `SessionRepository.RevokeAllForUser`.
 - [ ] L10N: language switcher and persistence.
-- [ ] Phase B (client) and Phase C (backoffice).
+- [ ] Phase C (backoffice), including its own E2E (same pattern as the client's).
+- [ ] Client never validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401.
+- [ ] Transient refresh failures can still sign the user out. (1) Client axios path: the jwt callback keeps the expired access token, `getSession()` returns it, the retry gets 401 again and `endSession` runs. Do NOT fix this by skipping sign-out when the refreshed token equals the rejected one: that is also the shape of a session revoked elsewhere (reset on another device, logout-all; token not expired, `needsRefresh` false, API 401), where signing out is correct. A real fix needs a signal that tells the two apart, e.g. the access-token expiry or a "refresh pending" flag on the session (`accessTokenExpiresAt` is not exposed to the session today). (2) Server path, narrow race: the proxy's refresh gets a 5xx and keeps the cookie; the same request's server-component `auth()` retries (the single-flight does not cache rejections); if the API has recovered it rotates the refresh token, but an RSC cannot write cookies, so the next request presents the rotated-out token, gets 401 and signs out. Not a regression.
+- [ ] Manual Google sign-in check on the client (D17), run by the user.
 
 ## Gotchas
 
@@ -75,6 +87,12 @@ Made during implementation:
 - `config.Load` refuses a `JWT_ACCESS_SECRET` under 32 bytes or equal to the `.env.example` placeholder, and an unparsable or non-positive TTL/cooldown. A fresh `.env` copied from `.env.example` will not boot until the secret is generated.
 - Request bodies are capped at 1 MiB (`httpserver`); an oversized JSON body surfaces as 400 `BAD_REQUEST` from binding, not 413. Login skips the lookup for a password over 128 runes (dummy verify, `INVALID_CREDENTIALS`).
 - The auth middleware also requires the token's `sub` to equal the session owner's public ID.
+- Denied Google consent arrives as `/login?error=OAuthCallbackError` (Auth.js beta.31), not `AccessDenied`; `AccessDenied` only comes from a refusing `signIn` callback. The login page maps both to the "Google cancelled" notice.
+- `next start` needs `AUTH_TRUST_HOST=true` (or `AUTH_URL`), otherwise Auth.js throws `UntrustedHost`; `next dev` does not. The E2E config sets both.
+- Playwright starts its `webServer`s **before** `globalSetup`, and the API pings the DB on start, so the E2E API command creates and migrates `bluebus_e2e` itself (`task db:up db:e2e:create migrate:e2e && go run …`). `e2e/global-setup.ts` then truncates the auth tables, creates the seeded accounts with `create-user`, and deletes only Mailpit mail to `*e2e.bluebus.local` (developer mail stays).
+- Reset mail is sent async, so `latestResetLink` polls Mailpit (`toPass`, 15 s). Two specs on one account inside 60 s would hit the reset-mail cooldown (D16) — another reason each reset spec has its own account.
+- `next dev` does not pick up new keys in `messages/*.json` (loaded by a dynamic import in `src/i18n/request.ts`): restart it after adding keys, or it throws `MISSING_MESSAGE`.
+- Next 16 allows one `next dev` per app directory, so stop `pnpm dev` in the client before `pnpm e2e`. Running `next dev` rewrites `next-env.d.ts` to the `.next/dev/types` paths; don't commit that change.
 
 ## Key files
 
@@ -83,3 +101,5 @@ Made during implementation:
 - `apps/blue-bus-api/shared/response/error.go`
 - `apps/blue-bus-api/internal/repository/{user,session,password_reset}.implem.go`
 - `apps/blue-bus-api/internal/engine/jwt.go`
+- `apps/blue-bus-client/src/auth.ts`, `src/proxy.ts`, `src/features/auth/`
+- `apps/blue-bus-client/playwright.config.ts`, `e2e/`

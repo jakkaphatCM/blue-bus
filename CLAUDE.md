@@ -46,12 +46,15 @@ Same scripts in each app directory:
 
 ```bash
 pnpm dev                          # client :3000, backoffice :3001
-pnpm test                         # vitest run (only src/**/*.test.ts)
+pnpm test                         # vitest run: client src/**/*.test.{ts,tsx} + messages/**/*.test.ts; backoffice src/**/*.test.ts
 pnpm vitest run src/lib/format-currency.test.ts   # single file; add -t "name" for one test
 pnpm typecheck                    # tsc --noEmit
 pnpm lint                         # eslint (type-aware strict, jsx-a11y strict)
 pnpm format
+pnpm e2e                          # client only: Playwright against its own stack
 ```
+
+`pnpm e2e` (client) starts its own API on `:8081` against the `bluebus_e2e` DB (created if missing, migrated, auth tables truncated and test accounts seeded on each run) and `next dev` on `:3100`, so ports 3100 and 8081 must be free. Prerequisites: docker running (the API's compose Postgres and Mailpit), `task`, the `migrate` CLI, `go`, and `apps/blue-bus-api/.env`. Stop that app's `pnpm dev` first (Next 16 allows one `next dev` per app directory). `next start` needs `AUTH_TRUST_HOST=true` (or `AUTH_URL`); `next dev` does not.
 
 `.env.local` per app: `AUTH_SECRET` and `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8080`). The API's `CORS_ALLOW_ORIGINS` must list both frontend origins (`http://localhost:3000,http://localhost:3001`).
 
@@ -92,7 +95,8 @@ Spaced single colon, then a double colon. Standard `type(scope): subject` is rej
 Applies identically to both `apps/blue-bus-client` and `apps/blue-bus-backoffice`.
 
 - Feature-folder layout per the `frontend-module` skill: `src/app/` is the routing layer (thin route files that compose features; **never** create `src/pages/`), `src/features/{x}/` holds `api/ components/ hooks/ types/ utils/ store/` behind an `index.ts` barrel, and ESLint blocks cross-feature imports and deep imports. Shared code goes in `components/` (cva), `lib/`, `types/`.
+- A feature may add a second entry point, `src/features/{x}/server.ts`: a server-safe barrel (types, transport, pure helpers, no `"use client"` components) for modules that `src/auth.ts`, `src/proxy.ts` and `src/next-auth.d.ts` import, so the Auth.js route and the proxy never pull client components into their graph. `index.ts` re-exports it (`export * from "./server"`). ESLint allows exactly `@/features/*/server` besides the main barrel; every other deep import stays blocked. The client's `auth` feature uses it; copy the pattern and the ESLint allowance in the backoffice.
 - Named exports only. Default exports are allowed solely in Next framework files (`page.tsx`, `layout.tsx`, `next.config.ts`, etc.).
 - `src/service/api.ts` holds the axios singleton, the only path to the network. Feature data calls plus their TanStack Query hooks live in that feature's `api/`.
-- Auth flow: `src/auth.ts` (Auth.js, JWT strategy) stores the backend access token on the session. `AccessTokenSync` in `app/providers.tsx` copies it into an in-memory store (`service/token-store.ts`) during render. The axios request interceptor reads it on the client, or calls `auth()` on the server. On a 401 the client does one single-flight session refresh and retries once, then signs out to `/login`. Open seams still marked `SEAM:`: the credentials `authorize()` login call, token refresh in the `jwt` callback, and the login route.
+- Auth flow: `src/auth.ts` (Auth.js, JWT strategy) stores the backend access token on the session. `AccessTokenSync` in `app/providers.tsx` copies it into an in-memory store (`service/token-store.ts`) during render. The axios request interceptor reads it on the client, or calls `auth()` on the server. On a 401 the client does one single-flight session refresh and retries once, then signs out to `/login`. In the client the seams are closed (credentials `authorize()` calls the API login, the `jwt` callback refreshes, and the login route exists; a 4xx refresh response ends the session; a 5xx/network error keeps the token, though a transient failure can still end it through the client's retry-401 path or a narrow server race, see the auth progress file). The backoffice still has them marked `SEAM:` until Phase C.
 - The `frontend-testing` and `frontend-review` skills define test conventions and pre-merge review.

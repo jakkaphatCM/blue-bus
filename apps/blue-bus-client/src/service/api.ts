@@ -17,10 +17,24 @@ export const api = axios.create({
   timeout: 10_000,
 });
 
+// Re-exported so code outside the service layer can inspect errors thrown by
+// `api` without importing axios (eslint import seam).
+export { isAxiosError } from "axios";
+
 // Track our one-time retry on the request config without leaking `any`.
 declare module "axios" {
   interface InternalAxiosRequestConfig {
     _retry?: boolean;
+  }
+
+  interface AxiosRequestConfig {
+    /**
+     * Leave the request's auth to the caller: no session token is injected
+     * and a 401 is not treated as an expired session. Used by the Auth.js
+     * server calls in src/auth.ts (login, register, google, refresh, logout),
+     * which run inside auth() and must not call auth() again.
+     */
+    skipAuth?: boolean;
   }
 }
 
@@ -38,6 +52,7 @@ async function getSessionAccessToken(): Promise<string | undefined> {
 }
 
 api.interceptors.request.use(async (config) => {
+  if (config.skipAuth) return config;
   const token = await getSessionAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -67,7 +82,9 @@ async function refreshSession(): Promise<string | undefined> {
 async function endSession(): Promise<void> {
   setAccessToken(undefined);
   const { signOut } = await import("next-auth/react");
-  await signOut({ redirectTo: "/login" }); // SEAM: the app's login route
+  // D12: back to the current page after signing in again.
+  const callbackUrl = encodeURIComponent(location.pathname + location.search);
+  await signOut({ redirectTo: `/login?callbackUrl=${callbackUrl}` });
 }
 
 api.interceptors.response.use(
@@ -79,7 +96,8 @@ api.interceptors.response.use(
       !axios.isAxiosError(error) ||
       error.response?.status !== 401 ||
       typeof window === "undefined" ||
-      !error.config
+      !error.config ||
+      error.config.skipAuth
     ) {
       throw error;
     }

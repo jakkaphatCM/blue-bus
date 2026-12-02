@@ -1,20 +1,33 @@
-import type { DefaultSession } from "next-auth";
+import type { AuthUser, BackendSession } from "@/features/auth/server";
 
-// Session/JWT augmentation: the backend access token rides on the Auth.js
-// session (see src/auth.ts). Extend here when the app adds roles/permissions.
+// Session/JWT augmentation for the backend session (see src/auth.ts). The
+// refresh token stays in the encrypted JWT cookie and is never put on the
+// Session, which reaches the browser.
 declare module "next-auth" {
   interface Session {
     accessToken?: string;
-    user: DefaultSession["user"];
+    error?: "RefreshFailed";
+    user: Pick<AuthUser, "id" | "name" | "email" | "role">;
   }
 
   interface User {
-    accessToken?: string;
+    /** Set by the credentials authorize() for the jwt callback to copy. */
+    backendSession?: BackendSession;
+  }
+
+  interface Account {
+    /** Set by the signIn callback after the Google exchange. */
+    backendSession?: BackendSession;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
     accessToken?: string;
+    accessTokenExpiresAt?: string;
+    refreshToken?: string;
+    refreshTokenExpiresAt?: string;
+    user?: AuthUser;
+    error?: "RefreshFailed";
   }
 }
