@@ -1,0 +1,42 @@
+# 20 — Trip management
+
+Spec: [features/20-trip-management.md](../features/20-trip-management.md)
+Last updated: 2026-12-02
+
+## Status
+
+| App | State | Notes |
+| --- | --- | --- |
+| API | in progress | Schema (`trips`), model, repository, `BookableTrips` scope, schedule planner and seed done (branch `feat/catalogue-api`). No handlers or routes yet. |
+| Client | n/a | |
+| Backoffice | not started | |
+
+## Decisions
+
+- 2026-12-02 (C7): A trip has `route_id`, `bus_id`, `departure_at`, `arrival_at` (> departure), one `price`, `status` (`scheduled`/`departed`/`completed`/`cancelled`, changed only by people, never by a job) and `booking_open` (default true). Bookable = `scheduled` AND `booking_open` AND `departure_at > now`, written once as `repository.BookableTrips(now)`. Seats left is computed later (feature 08), never stored.
+- 2026-12-02 (C9): No overlapping trips per bus, as an exclusion constraint on `(bus_id, tstzrange(departure_at, arrival_at, '[)'))` where `status <> 'cancelled'`; needs `btree_gist` (migration 000008). No turnaround buffer. "Bus must be active" is a usecase rule for this feature, not a DB rule.
+- 2026-12-02 (C10): Seed is a cobra `seed` command plus `task seed`, `--days` (default 14, today..today+14 in Asia/Bangkok). Idempotent: stations, routes and buses are skipped by natural key and never overwritten; a trip is skipped when the bus already has a trip at that departure; departures at or before `now` are not created. No users, no deletes, no `--reset`, no production guard. The whole seed runs in one transaction; `now` is a parameter of the usecase.
+- 2026-12-02 (C11): Fixtures are 8 stations, 7 route pairs (14 routes), 27 buses (26 serve a service, 1 inactive), 34 trips per full day.
+- 2026-12-02 (27-bus change): Each bus runs one trip per day, or one same-day round trip on short routes, so no bus is double-booked. That needs about 27 buses for 34 trips a day, not the 16–18 estimated at first. Long routes alternate two buses by `DayNumber` parity.
+- 2026-12-02: Service 7 (Bangkok to Pattaya 06:00, standard) is created with `booking_open=false` on every date whose `DayNumber % 7 == 0`, so any 14-day window contains closed trips for the "not bookable" paths.
+
+## Open items / next steps
+
+- [ ] ATR-01: usecase checks (departure in the future, bus and route active) on create.
+- [ ] ATR-03..07: edit, cancel, close/open booking, status changes, list filters.
+- [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
+- [ ] Handlers, routes and OpenAPI.
+
+## Gotchas
+
+- `models.Trip.BookingOpen` deliberately has no GORM `default` tag, otherwise GORM would turn `false` into the DB default (true) on insert. The flip side: the Go zero value is `false`, so every create path must set `BookingOpen: true` explicitly. `TestTripRepo_BookingOpenFalsePersists` pins the first half.
+- `decimal.Decimal.String()` drops trailing zeros (`"650"`). Use `StringFixed(2)` on the wire and in assertions. Round-trip tests compare with `Equal`, not strings.
+- A departure exactly at `now` counts as past, for both the seed and `BookableTrips`.
+- At 18:30 UTC the Bangkok date is already tomorrow; the planner takes "today" from `now.In(clock.Bangkok)`. Step days with `AddDate` on midnight, never `+24h`.
+
+## Key files
+
+- `apps/blue-bus-api/migrations/000008_create_trips.up.sql`
+- `apps/blue-bus-api/internal/repository/trip.repository.go` (`BookableTrips`)
+- `apps/blue-bus-api/internal/seed/` (`fixtures.go`, `plan.go`)
+- `apps/blue-bus-api/cmd/app/seed.go`
