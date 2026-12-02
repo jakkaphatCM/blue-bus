@@ -122,9 +122,9 @@ export function TripCard({ trip, pax }: TripCardProps) {
           <Link
             href={`/trips/${trip.id}/seats?pax=${String(pax)}`}
             aria-label={t("selectSeatsFor", { time: dep })}
-            className="after:absolute after:inset-0 after:content-[''] max-lg:sr-only lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-brand lg:text-lead lg:font-semibold lg:text-brand-foreground lg:no-underline lg:hover:bg-brand-hover lg:hover:text-brand-foreground lg:hover:no-underline"
+            className="after:absolute after:inset-0 after:content-[''] max-lg:absolute max-lg:inset-0 max-lg:rounded-card lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-brand lg:text-lead lg:font-semibold lg:text-brand-foreground lg:no-underline lg:hover:bg-brand-hover lg:hover:text-brand-foreground lg:hover:no-underline"
           >
-            {t("selectSeats")}
+            <span className="max-lg:sr-only">{t("selectSeats")}</span>
           </Link>
         ) : null}
       </div>
