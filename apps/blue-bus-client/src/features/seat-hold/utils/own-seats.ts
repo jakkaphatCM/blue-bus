@@ -5,8 +5,9 @@ import type { SeatMap } from "../types";
 
 /**
  * How long an expired reservation's seats may still count as the user's own,
- * and when the client refetches it after the deadline: the sweeper's 10 s
- * interval plus a margin.
+ * and when the client refetches it after the deadline: the hold sweeper's
+ * interval (SEAT_HOLD_SWEEP_INTERVAL, default 2 s, assumed at most ~10 s)
+ * plus a margin.
  */
 export const EXPIRED_HOLD_GRACE_MS = 15_000;
 
