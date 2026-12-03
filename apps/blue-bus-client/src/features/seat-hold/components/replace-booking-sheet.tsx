@@ -155,7 +155,9 @@ export function ReplaceBookingSheet({
               data-testid="replace-booking-cancel"
               className={cn(
                 buttonVariants({ intent: "outline", size: "lg" }),
-                "font-semibold lg:px-4.5 lg:whitespace-nowrap",
+                // The mobile sheet opens under the pointer that pressed the
+                // bottom bar's button: no hover tint there, it stays white (M5).
+                "font-semibold hover:bg-surface lg:px-4.5 lg:whitespace-nowrap lg:hover:bg-page",
               )}
             >
               {t("gotoPending")}
