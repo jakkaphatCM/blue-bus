@@ -66,3 +66,24 @@ export function unavailableSeatsFrom(error: ApiError): string[] {
   }
   return out;
 }
+
+/** The live pending booking that blocks a new hold (B6). */
+export interface PendingBookingRef {
+  bookingId: string;
+  reference: string;
+}
+
+/**
+ * The booking a `PENDING_BOOKING_EXISTS` answer names
+ * (`fields[0].params.bookingId` and `.reference`), or null for any other
+ * error or a malformed answer.
+ */
+export function pendingBookingFrom(error: ApiError): PendingBookingRef | null {
+  if (error.code !== "PENDING_BOOKING_EXISTS") return null;
+  const params = error.fields[0]?.params;
+  const bookingId = params?.bookingId;
+  const reference = params?.reference;
+  if (typeof bookingId !== "string" || bookingId === "") return null;
+  if (typeof reference !== "string" || reference === "") return null;
+  return { bookingId, reference };
+}

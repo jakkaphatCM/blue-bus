@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import type { Deadline } from "@/lib/countdown";
 import { createHold, fetchCurrentHold } from "@/service/reservations";
 import type { HoldSnapshot } from "@/types/hold";
+import { bookingKeys, writeCurrentBooking } from "./use-current-booking";
 
 export const holdKeys = {
   all: ["holds"] as const,
@@ -35,6 +36,24 @@ export async function writeCurrentHold(
   queryClient.setQueryData(holdKeys.current(), snapshot);
 }
 
+/**
+ * After a successful POST /holds: the new hold is current, and there is no
+ * live pending booking any more (one would have been refused with 409 unless
+ * named, and then it was cancelled in the same transaction). The replaced
+ * booking's details are marked stale so its page shows it cancelled.
+ */
+export async function writeCreatedHold(
+  queryClient: QueryClient,
+  snapshot: HoldSnapshot,
+  replacedBookingId?: string,
+): Promise<void> {
+  await writeCurrentHold(queryClient, snapshot);
+  await writeCurrentBooking(queryClient, { booking: null, receivedAt: snapshot.receivedAt });
+  if (replacedBookingId) {
+    await queryClient.invalidateQueries({ queryKey: bookingKeys.detail(replacedBookingId) });
+  }
+}
+
 export interface UseCurrentHoldOptions {
   /** Only for a signed-in user: the endpoint needs a session. */
   enabled: boolean;
@@ -56,12 +75,19 @@ export function useCurrentHold({ enabled }: UseCurrentHoldOptions) {
   });
 }
 
+export interface CreateHoldVariables {
+  tripId: string;
+  seatNos: string[];
+  /** The caller's pending booking to cancel for this hold (B6), after consent. */
+  replaceBookingId?: string;
+}
+
 /** Holds seats on one trip; the new hold becomes the current one. */
 export function useCreateHold() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ tripId, seatNos }: { tripId: string; seatNos: string[] }) => {
-      const hold = await createHold(tripId, seatNos);
+    mutationFn: async ({ tripId, seatNos, replaceBookingId }: CreateHoldVariables) => {
+      const hold = await createHold(tripId, seatNos, replaceBookingId);
       const snapshot: HoldSnapshot = {
         hold,
         receivedAt: Date.now(),
@@ -69,7 +95,8 @@ export function useCreateHold() {
       };
       return snapshot;
     },
-    onSuccess: (snapshot) => writeCurrentHold(queryClient, snapshot),
+    onSuccess: (snapshot, { replaceBookingId }) =>
+      writeCreatedHold(queryClient, snapshot, replaceBookingId),
   });
 }
 

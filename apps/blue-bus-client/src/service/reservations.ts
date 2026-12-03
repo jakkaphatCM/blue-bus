@@ -3,11 +3,21 @@ import type { ItemEnvelope } from "@/types/api";
 import type { Booking } from "@/types/booking";
 import type { Hold } from "@/types/hold";
 
-/** Holds `seatNos` on one trip, replacing the caller's previous hold. */
-export async function createHold(tripId: string, seatNos: string[]): Promise<Hold> {
-  const res = await api.post<ItemEnvelope<Hold>>("/api/v1/holds", {
-    legs: [{ tripId, seatNos }],
-  });
+/**
+ * Holds `seatNos` on one trip, replacing the caller's previous hold. A live
+ * pending booking blocks it (409 `PENDING_BOOKING_EXISTS`) unless named in
+ * `replaceBookingId`, which cancels that booking in the same transaction (B6).
+ */
+export async function createHold(
+  tripId: string,
+  seatNos: string[],
+  replaceBookingId?: string,
+): Promise<Hold> {
+  const legs = [{ tripId, seatNos }];
+  const res = await api.post<ItemEnvelope<Hold>>(
+    "/api/v1/holds",
+    replaceBookingId ? { legs, replaceBookingId } : { legs },
+  );
   return res.data.data.item;
 }
 

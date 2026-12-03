@@ -45,6 +45,15 @@ describe("reservations api", () => {
     });
   });
 
+  it("names the pending booking to replace when asked", async () => {
+    post.mockResolvedValue(envelope("hold", HOLD));
+    await createHold("T1", ["6A"], "B1");
+    expect(post).toHaveBeenCalledWith("/api/v1/holds", {
+      legs: [{ tripId: "T1", seatNos: ["6A"] }],
+      replaceBookingId: "B1",
+    });
+  });
+
   it("returns the current hold", async () => {
     get.mockResolvedValue(envelope("hold.current", { hold: HOLD }));
     await expect(fetchCurrentHold()).resolves.toEqual(HOLD);

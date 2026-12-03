@@ -2,7 +2,9 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import type { Hold, HoldSnapshot } from "@/types/hold";
 import type { TripSummary } from "@/types/trip";
-import { holdKeys, holdDeadline, writeCurrentHold } from "./use-current-hold";
+import type { BookingSnapshot } from "@/types/booking";
+import { bookingKeys } from "./use-current-booking";
+import { holdKeys, holdDeadline, writeCreatedHold, writeCurrentHold } from "./use-current-hold";
 
 vi.mock("@/service/api", () => ({ api: {} }));
 
@@ -47,6 +49,33 @@ describe("writeCurrentHold", () => {
     await stale;
 
     expect(queryClient.getQueryData(holdKeys.current())).toEqual(created);
+  });
+});
+
+describe("writeCreatedHold", () => {
+  const created: HoldSnapshot = { hold: HOLD, receivedAt: 1, totalMs: 600_000 };
+
+  it("makes the new hold current and leaves no current booking (a new hold replaces it)", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData<BookingSnapshot>(bookingKeys.current(), {
+      booking: null,
+      receivedAt: 0,
+    });
+    await writeCreatedHold(queryClient, created);
+    expect(queryClient.getQueryData(holdKeys.current())).toEqual(created);
+    expect(queryClient.getQueryData(bookingKeys.current())).toEqual({
+      booking: null,
+      receivedAt: 1,
+    });
+  });
+
+  it("marks the replaced booking's details stale", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(bookingKeys.detail("B1"), { id: "B1" });
+    queryClient.setQueryData(bookingKeys.detail("B2"), { id: "B2" });
+    await writeCreatedHold(queryClient, created, "B1");
+    expect(queryClient.getQueryState(bookingKeys.detail("B1"))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(bookingKeys.detail("B2"))?.isInvalidated).toBe(false);
   });
 });
 

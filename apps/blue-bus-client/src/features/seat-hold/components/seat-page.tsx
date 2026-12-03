@@ -19,6 +19,7 @@ import { useSeatSelection } from "../hooks/use-seat-selection";
 import type { Seat, SeatMap as SeatMapData } from "../types";
 import { MAX_SEATS_PER_BOOKING, type Selection } from "../utils/selection";
 import { HoldNotices, type HoldNoticesProps } from "./hold-notices";
+import { ReplaceBookingSheet } from "./replace-booking-sheet";
 import { SeatLegend } from "./seat-legend";
 import { SeatMap } from "./seat-map";
 import { StreamBanner } from "./stream-banner";
@@ -425,7 +426,8 @@ export interface SeatPageProps {
  * States: loading (skeleton), not found (404 with a way back), error (retry),
  * empty (no seats laid out), default (the board). Continue holds the seats
  * and moves on to `/hold` (success), or signs the visitor in first; a
- * failed hold shows its alert on the board.
+ * failed hold shows its alert on the board. With a pending booking, a new
+ * pick asks first in the M5 sheet (B6).
  */
 export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
   const t = useTranslations("seats");
@@ -503,6 +505,15 @@ export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
           {body}
         </div>
       </PageMain>
+      <ReplaceBookingSheet
+        ask={flow.ask}
+        bookingSeats={flow.askBookingSeats}
+        busy={flow.replacing}
+        onConfirm={() => {
+          flow.confirmReplace(clear);
+        }}
+        onClose={flow.closeAsk}
+      />
     </>
   );
 }
