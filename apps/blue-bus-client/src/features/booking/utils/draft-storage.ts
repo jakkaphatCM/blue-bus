@@ -1,8 +1,8 @@
 import { z } from "zod";
+import { CHECKOUT_DRAFT_KEY, clearCheckoutDraft } from "@/lib/checkout-draft-key";
 import type { Hold } from "@/types/hold";
 import type { CheckoutValues } from "./passenger-schema";
 
-const KEY = "bluebus.checkout-draft";
 const MAX_AGE_MS = 60 * 60 * 1000;
 
 /**
@@ -30,7 +30,7 @@ export function saveDraft(
   if (!tripId || !userId) return;
   const draft: CheckoutDraft = { userId, tripId, hold, values, savedAt: now };
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(draft));
+    sessionStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
   } catch {
     // Storage full or blocked: the draft is a convenience only.
   }
@@ -100,32 +100,48 @@ export interface LoadDraftOptions {
   now?: number;
 }
 
+/**
+ * The stored draft for this user (and trip, when given). A draft that is
+ * malformed, older than 60 minutes or saved by another user is removed: it
+ * can never be shown again and may hold someone's identity numbers. A valid
+ * draft for another trip of the same user stays; it is only not returned.
+ */
 export function loadDraft({
   userId,
   tripId,
   now = Date.now(),
 }: LoadDraftOptions): CheckoutDraft | null {
+  let raw: string | null;
   try {
-    const raw = sessionStorage.getItem(KEY);
-    if (!raw) return null;
-    const parsed = draftShape.safeParse(JSON.parse(raw));
-    if (!parsed.success) return null;
-    const draft = parsed.data;
-    if (!userId || draft.userId !== userId) return null;
-    if (tripId !== undefined && draft.tripId !== tripId) return null;
-    if (now - draft.savedAt > MAX_AGE_MS) return null;
-    return draft;
+    raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY);
   } catch {
     return null;
   }
+  if (!raw) return null;
+  let draft: CheckoutDraft;
+  try {
+    const parsed = draftShape.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      clearDraft();
+      return null;
+    }
+    draft = parsed.data;
+  } catch {
+    clearDraft();
+    return null;
+  }
+  // No session user yet: nothing to compare with, so leave the draft alone.
+  if (!userId) return null;
+  if (draft.userId !== userId || now - draft.savedAt > MAX_AGE_MS) {
+    clearDraft();
+    return null;
+  }
+  if (tripId !== undefined && draft.tripId !== tripId) return null;
+  return draft;
 }
 
 export function clearDraft(): void {
-  try {
-    sessionStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
+  clearCheckoutDraft();
 }
 
 /** Keeps passengers by position, drops extras, pads with empty ones; contact is kept. */

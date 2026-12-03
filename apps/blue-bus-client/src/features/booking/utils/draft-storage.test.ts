@@ -6,6 +6,7 @@ import {
   reholdVariables,
   saveDraft,
 } from "./draft-storage";
+import { CHECKOUT_DRAFT_KEY } from "@/lib/checkout-draft-key";
 import { holdFixture, valuesFixture } from "./test-fixtures";
 
 const store = new Map<string, string>();
@@ -20,7 +21,7 @@ beforeEach(() => {
   Object.defineProperty(globalThis, "sessionStorage", { value: stub, configurable: true });
 });
 
-const KEY = "bluebus.checkout-draft";
+const KEY = CHECKOUT_DRAFT_KEY;
 const T0 = 1_000_000;
 const HOUR = 60 * 60 * 1000;
 const U1 = "U1";
@@ -38,9 +39,11 @@ describe("draft storage", () => {
     expect(draft?.tripId).toBe("T1");
   });
 
-  it("ignores a draft for another trip", () => {
+  it("ignores a draft for another trip but keeps it stored", () => {
     saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
     expect(loadDraft({ userId: U1, tripId: "T2", now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(true);
+    expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })?.tripId).toBe("T1");
   });
 
   it("loads the draft of any trip when no trip is given", () => {
@@ -48,29 +51,51 @@ describe("draft storage", () => {
     expect(loadDraft({ userId: U1, now: T0 })?.tripId).toBe("T1");
   });
 
-  it("ignores a draft saved by another user", () => {
+  it("removes a draft saved by another user", () => {
     saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
     expect(loadDraft({ userId: "U2", tripId: "T1", now: T0 })).toBeNull();
-    expect(loadDraft({ userId: "U2", now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
   });
 
-  it("ignores a draft without a user", () => {
+  it("removes another user's draft even when asked for a different trip", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    expect(loadDraft({ userId: "U2", tripId: "T2", now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
+  });
+
+  it("keeps the draft while the session user is not known yet", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    expect(loadDraft({ userId: "", tripId: "T1", now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(true);
+  });
+
+  it("removes a draft without a user", () => {
     saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
     const draft = storedDraft();
     delete draft.userId;
     store.set(KEY, JSON.stringify(draft));
     expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
   });
 
-  it("ignores a draft older than 60 minutes", () => {
+  it("removes a draft older than 60 minutes", () => {
     saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
     expect(loadDraft({ userId: U1, tripId: "T1", now: T0 + HOUR })).not.toBeNull();
+    expect(store.has(KEY)).toBe(true);
     expect(loadDraft({ userId: U1, tripId: "T1", now: T0 + HOUR + 1 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
   });
 
-  it("ignores invalid JSON", () => {
+  it("removes a stale draft even when asked for a different trip", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    expect(loadDraft({ userId: U1, tripId: "T2", now: T0 + HOUR + 1 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
+  });
+
+  it("removes invalid JSON", () => {
     store.set(KEY, "{nope");
     expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
   });
 
   it("ignores a draft whose hold legs are not a list", () => {
@@ -136,8 +161,27 @@ describe("draft storage", () => {
     expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
   });
 
-  it("ignores a stored value that is not an object", () => {
+  it("removes a stored value that is not an object", () => {
     store.set(KEY, "42");
+    expect(loadDraft({ userId: U1, now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
+  });
+
+  it("removes a malformed draft", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    const draft = storedDraft();
+    store.set(KEY, JSON.stringify({ ...draft, savedAt: "yesterday" }));
+    expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
+    expect(store.has(KEY)).toBe(false);
+  });
+
+  it("returns null without throwing when storage is blocked", () => {
+    Object.defineProperty(globalThis, "sessionStorage", {
+      get() {
+        throw new Error("blocked");
+      },
+      configurable: true,
+    });
     expect(loadDraft({ userId: U1, now: T0 })).toBeNull();
   });
 

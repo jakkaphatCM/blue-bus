@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
+import { clearCheckoutDraft } from "@/lib/checkout-draft-key";
 import { isSignedIn } from "@/lib/session-state";
 
 function initial(name: string): string {
@@ -134,7 +135,11 @@ export function UserMenu() {
           <button
             type="button"
             data-testid="logout-button"
-            onClick={() => signOut({ redirectTo: "/" })}
+            onClick={() => {
+              // The checkout draft holds full ID numbers: never past sign-out.
+              clearCheckoutDraft();
+              void signOut({ redirectTo: "/" });
+            }}
             className="flex min-h-touch items-center gap-2 rounded-lg px-3 text-left text-sm text-danger hover:bg-danger-subtle"
           >
             <svg

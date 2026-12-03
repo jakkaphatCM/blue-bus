@@ -9,6 +9,7 @@ import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { parseApiError } from "@/lib/api-error";
+import { clearCheckoutDraft } from "@/lib/checkout-draft-key";
 import { useResetPassword } from "../api/password-reset";
 import { useErrorText } from "@/hooks/use-error-text";
 import { FIELD_LIMITS, resetSchema, type ResetInput } from "../utils/schemas";
@@ -92,6 +93,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         // "loading" right after the reset link opens. For a visitor who is
         // not signed in, signOut only clears cookies and redirects.
         onSuccess: () => {
+          clearCheckoutDraft();
           void signOut({ redirectTo: RESET_NOTICE_URL });
         },
         onError: (error) => {
