@@ -4,7 +4,7 @@ Role key: U = User, A = Admin, S = Staff. Priority: P0 critical, P1 important, P
 
 | ID | Feature and description | Role | Priority | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| BKG-01 | **Passenger information.** Full name per seat, plus one contact phone and email for the booking. | U | P0 | Every seat has a passenger name. Thai and Latin characters are accepted. Invalid contact details are rejected. | HOLD-01 |
+| BKG-01 | **Passenger information.** Full name and an identity document (Thai national ID card or passport, with its number) per passenger, plus one contact phone and email for the booking. | U | P0 | Every seat has a passenger name and an identity document. Thai and Latin characters are accepted in names. A national ID number has 13 digits and a valid check digit; a passport number has 6–9 Latin letters or digits. Invalid contact details are rejected. After entry, the customer sees only the last 4 characters of a document number. | HOLD-01 |
 | BKG-02 | **Booking review.** Trip legs, seats, passengers, price breakdown and total before payment. | U | P0 | Total equals seats times price per leg. User can go back to edit passengers without losing the hold. | BKG-01 |
 | BKG-03 | **Create booking.** Convert a live hold into a booking awaiting payment. | U | P0 | Requires a live hold owned by the user. A booking on an expired hold is refused. Submitting twice creates one booking. | BKG-02, HOLD-04 |
 | BKG-04 | **Booking reference.** Short unique code for each booking. | U, A, S | P0 | Reference is unique and avoids look-alike characters. It appears on the confirmation, tickets and My Booking. | BKG-03 |
