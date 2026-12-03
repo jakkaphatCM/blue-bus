@@ -62,6 +62,14 @@ func (u *seedUsecase) seedStations(ctx context.Context, res *SeedResult) (map[st
 		s, current, err := u.findStation(ctx, f.Province, append([]string{f.NameTH}, f.FormerTH...))
 		switch {
 		case err == nil && current:
+			// A matched row keeps its other fields, but a changed name_en is
+			// refreshed (only when the row already has one).
+			if s.NameEN != nil && nameEN != nil && *s.NameEN != *nameEN {
+				if err := u.stations.Rename(ctx, s, f.NameTH, nameEN); err != nil {
+					return nil, fmt.Errorf("seed station %q: update name_en: %w", f.Key, err)
+				}
+				res.StationsRenamed++
+			}
 		case err == nil:
 			if err := u.stations.Rename(ctx, s, f.NameTH, nameEN); err != nil {
 				return nil, fmt.Errorf("seed station %q: rename %q: %w", f.Key, s.NameTH, err)

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { TimeLocale } from "@/lib/bangkok-time";
-import { stationName } from "@/lib/station-name";
+import { stationLabel, stationName } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { Station } from "@/types/trip";
 import { filterStations, sortStations } from "../utils/station-filter";
@@ -154,6 +154,9 @@ export function StationPicker({
               onClick={() => {
                 if (!taken) onSelect(s.id);
               }}
+              aria-label={
+                taken ? `${stationLabel(s, locale)}, ${takenLabel}` : stationLabel(s, locale)
+              }
               className={cn(
                 "flex min-h-13 items-center gap-3 rounded-field px-3 py-2",
                 taken ? "cursor-not-allowed" : "cursor-pointer",

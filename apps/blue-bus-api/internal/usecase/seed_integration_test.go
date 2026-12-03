@@ -227,6 +227,30 @@ func TestSeed_UpgradeFromEarlierFixtures_RenamesInPlaceAndAddsNewRows(t *testing
 	}
 }
 
+// A row already under its current name_th gets a changed name_en refreshed.
+func TestSeed_SecondRun_RefreshesChangedNameEN(t *testing.T) {
+	e := newSeedEnv(t)
+	in := SeedInput{Now: bangkok(2, 0, 0), Days: 14}
+	if _, err := e.uc.SeedCatalogue(t.Context(), in); err != nil {
+		t.Fatalf("first seed: %v", err)
+	}
+	if err := e.db.Exec("UPDATE stations SET name_en = 'Southern Bus Terminal (Sai Tai Mai)' WHERE name_th = 'สายใต้ใหม่'").Error; err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.uc.SeedCatalogue(t.Context(), in)
+	if err != nil {
+		t.Fatalf("second seed: %v", err)
+	}
+	if want := (SeedResult{StationsRenamed: 1, TripsSkipped: 690}); got != want {
+		t.Fatalf("result = %+v, want %+v", got, want)
+	}
+	var en string
+	e.db.Raw("SELECT name_en FROM stations WHERE name_th = 'สายใต้ใหม่'").Scan(&en)
+	if en != "Sai Tai Mai" {
+		t.Fatalf("name_en = %q, want Sai Tai Mai", en)
+	}
+}
+
 func TestSeed_NextDay_TopsUp(t *testing.T) {
 	e := newSeedEnv(t)
 	if _, err := e.uc.SeedCatalogue(t.Context(), SeedInput{Now: bangkok(2, 0, 0), Days: 14}); err != nil {

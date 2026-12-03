@@ -14,7 +14,7 @@ import (
 var Stations = []StationFixture{
 	{Key: "bkk-mochit2", NameTH: "หมอชิต 2", NameEN: "Mo Chit 2", Province: "กรุงเทพมหานคร",
 		Address: "999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร", Active: true, FormerTH: []string{"กรุงเทพฯ (หมอชิต 2)"}},
-	{Key: "bkk-saitaimai", NameTH: "สายใต้ใหม่", NameEN: "Southern Bus Terminal (Sai Tai Mai)", Province: "กรุงเทพมหานคร",
+	{Key: "bkk-saitaimai", NameTH: "สายใต้ใหม่", NameEN: "Sai Tai Mai", Province: "กรุงเทพมหานคร",
 		Address: "ถนนบรมราชชนนี แขวงฉิมพลี เขตตลิ่งชัน", Active: true},
 	{Key: "bkk-ekkamai", NameTH: "เอกมัย", NameEN: "Ekkamai", Province: "กรุงเทพมหานคร",
 		Address: "ถนนสุขุมวิท แขวงพระโขนงเหนือ เขตวัฒนา", Active: true},
@@ -30,8 +30,8 @@ var Stations = []StationFixture{
 		Address: "ถนนสุขุมวิท ตำบลหนองปรือ อำเภอบางละมุง", Active: true},
 	{Key: "cei-t2", NameTH: "บขส. 2", NameEN: "Terminal 2", Province: "เชียงราย",
 		Address: "ถนนพหลโยธิน ตำบลรอบเวียง อำเภอเมืองเชียงราย", Active: true, FormerTH: []string{"เชียงราย (บขส. 2)"}},
-	{Key: "phayao", NameTH: "บขส. พะเยา", NameEN: "Phayao Bus Terminal", Province: "พะเยา",
-		Address: "ถนนพหลโยธิน ตำบลเวียง อำเภอเมืองพะเยา", Active: true, FormerTH: []string{"พะเยา"}},
+	{Key: "phayao", NameTH: "บขส. 1", NameEN: "Terminal 1", Province: "พะเยา",
+		Address: "ถนนพหลโยธิน ตำบลเวียง อำเภอเมืองพะเยา", Active: true, FormerTH: []string{"พะเยา", "บขส. พะเยา"}},
 	{Key: "kor-t2", NameTH: "บขส. 2", NameEN: "Terminal 2", Province: "นครราชสีมา",
 		Address: "ถนนมิตรภาพ ตำบลในเมือง อำเภอเมืองนครราชสีมา", Active: false, FormerTH: []string{"นครราชสีมา (บขส. 2)"}},
 }

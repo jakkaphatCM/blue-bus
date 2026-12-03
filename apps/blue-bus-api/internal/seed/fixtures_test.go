@@ -33,6 +33,9 @@ func TestFixtures_Consistent(t *testing.T) {
 		if strings.HasPrefix(s.NameTH, s.Province) {
 			t.Fatalf("station %q repeats its province in its name", s.Key)
 		}
+		if strings.Contains(s.NameTH, s.Province) {
+			t.Fatalf("station %q: name %q contains its province %q", s.Key, s.NameTH, s.Province)
+		}
 		if !s.Active {
 			inactive++
 			if s.Province != "นครราชสีมา" {
