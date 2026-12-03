@@ -30,7 +30,6 @@ func (u *bookingUsecase) CreateBooking(ctx context.Context, in CreateBookingInpu
 	if len(fields) > 0 {
 		return nil, false, apperror.Validation(fields...)
 	}
-	now := u.now()
 
 	var view *BookingView
 	created := false
@@ -41,6 +40,9 @@ func (u *bookingUsecase) CreateBooking(ctx context.Context, in CreateBookingInpu
 			}
 			return apperror.Internal(err)
 		}
+		// Read the clock only once the users lock is held: a submit that
+		// waited behind another must judge the hold at the time it runs.
+		now := u.now()
 		h, err := u.holds.FindOwnedByPublicIDForUpdate(ctx, in.HoldPublicID, in.UserID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
