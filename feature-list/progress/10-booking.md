@@ -7,8 +7,8 @@ Last updated: 2026-12-03
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, on `feat/booking-create` | `POST /bookings`, booking reads, replacement through `POST /holds`, expiry in the hold sweeper. Unit and integration tests written. |
-| Client | done, on `feat/booking-create` | `/booking` (form, review, expired states), `/bookings/{id}`, resume banner, replace-booking sheet. UI browser check at 390px and 1280px and the E2E run were pending when this was written. |
+| API | done, on `feat/booking-create` | `POST /bookings`, booking reads, replacement through `POST /holds`, expiry in the hold sweeper. Unit and integration tests pass. |
+| Client | done, on `feat/booking-create` | `/booking` (form, review, expired states), `/bookings/{id}`, resume banner, replace-booking sheet. Checked in a browser at 390px and 1280px against the mockup (all frames except M1d, which needs a second user); `pnpm e2e` passes (12 specs). |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -32,11 +32,12 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 
 ## Open items / next steps
 
-- [ ] Run `pnpm e2e` once and the UI browser check (390px, 1280px) of `/booking` and `/bookings/{id}`; both pending.
 - [ ] Push and open the PR (screenshots attached).
-- [ ] Minor, client (deferred from reviews): `TRIP_NOT_BOOKABLE` reselect link goes to a closed trip's seat page; desktop name input lacks "ชื่อ-นามสกุล" in its accessible name; the redirect trusts a cached pending booking without a deadline check; `checkout-page.tsx` is 445 lines / 5 components; the replace sheet keeps its cancel link active while replacing, flattens seats of all legs and duplicates `PopoverSheet` dialog wiring; `useSeatHoldFlow` decisions are untested (could be a pure function); a test seeds `booking: null` in `writeCreatedHold`.
+- [ ] Minor, client (deferred from reviews): `TRIP_NOT_BOOKABLE` reselect link goes to a closed trip's seat page; the redirect trusts a cached pending booking without a deadline check; `checkout-page.tsx` is 445 lines / 5 components; the replace sheet keeps its cancel link active while replacing, flattens seats of all legs and duplicates `PopoverSheet` dialog wiring; `useSeatHoldFlow` decisions are untested (could be a pure function); a test seeds `booking: null` in `writeCreatedHold`.
 - [ ] Minor, validation: whitespace/ß drift between client and server normalization; gaps in `passenger-schema` tests; `toBookingRequest` duplicates email normalization.
-- [ ] Minor, API tests and docs: worker test lacks an error-log assertion; a bare `{}` block in the concurrency test; no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline; doc comment says `heldBooking` but the func is `hold`; CLAUDE.md sweeper bullet is dense and B5/B6 labels are not glossed there.
+- [ ] Minor, API tests and docs: worker test lacks an error-log assertion; a bare `{}` block in the concurrency test; no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline; doc comment says `heldBooking` but the func is `hold`.
+- [ ] `cn()` (tailwind-merge) treats the custom text sizes (`text-caption`, `text-lead`) as colours and drops them when a colour class follows; the booking badge avoids `cn`, but the step circles, `hold-timer`, `station-picker` and the trips `trip-card` likely lose their size too (both apps). Fix with `extendTailwindMerge` in `src/lib/utils.ts`.
+- [ ] M1d (re-hold refused because another customer took a seat) has not been checked in a browser.
 - [ ] Payment (feature 11) takes over the pay button, `confirmed`, and must follow the lock order and check `IsOpenForBooking` under the seat lock.
 
 ## Gotchas
