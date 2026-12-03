@@ -35,12 +35,17 @@ func validateName(name string) []apperror.FieldError {
 // validateEmail checks an already normalized email. It must parse as a bare
 // address: display names and angle brackets are rejected.
 func validateEmail(email string) []apperror.FieldError {
+	return validateEmailField("email", email)
+}
+
+// validateEmailField is validateEmail for a named request field.
+func validateEmailField(field, email string) []apperror.FieldError {
 	if email == "" {
-		return []apperror.FieldError{apperror.Required("email")}
+		return []apperror.FieldError{apperror.Required(field)}
 	}
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Address != email {
-		return []apperror.FieldError{apperror.InvalidEmail("email")}
+		return []apperror.FieldError{apperror.InvalidEmail(field)}
 	}
 	return nil
 }
