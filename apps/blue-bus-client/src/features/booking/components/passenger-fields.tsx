@@ -92,6 +92,8 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
                   </span>
                 ),
               })}
+              {/* The visible desktop label names the seat; this names the field. */}
+              <span className="sr-only"> · {t("fullName")}</span>
             </span>
           </>
         }
