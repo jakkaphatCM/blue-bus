@@ -102,6 +102,7 @@ export function TripCard({ trip, pax }: TripCardProps) {
                 {chunks}
               </span>
             ),
+            left: trip.seatsLeft,
             cap: trip.capacity,
           })}
         </span>
