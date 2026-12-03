@@ -63,14 +63,16 @@ func newHoldEnv(t *testing.T) *holdEnv {
 	trips := repository.NewTripRepository(db)
 	seats := repository.NewTripSeatRepository(db)
 	holds := repository.NewHoldRepository(db)
+	bookings := repository.NewBookingRepository(db)
 	uc := NewHoldUsecase(HoldDeps{
-		Tx:    db,
-		Users: users,
-		Trips: trips,
-		Seats: seats,
-		Holds: holds,
-		Clock: clk.Now,
-		TTL:   holdTTL,
+		Tx:       db,
+		Users:    users,
+		Trips:    trips,
+		Seats:    seats,
+		Holds:    holds,
+		Bookings: bookings,
+		Clock:    clk.Now,
+		TTL:      holdTTL,
 	})
 	bk := NewBookingUsecase(BookingDeps{
 		Tx:       db,
@@ -78,7 +80,7 @@ func newHoldEnv(t *testing.T) *holdEnv {
 		Trips:    trips,
 		Seats:    seats,
 		Holds:    holds,
-		Bookings: repository.NewBookingRepository(db),
+		Bookings: bookings,
 		Clock:    clk.Now,
 	})
 	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc, bk: bk}

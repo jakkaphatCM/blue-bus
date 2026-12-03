@@ -5,10 +5,14 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
@@ -125,7 +129,11 @@ func TestCreateBooking_Success(t *testing.T) {
 	if !slices.Equal(stored, []string{sampleNationalID, "AA1234567"}) {
 		t.Errorf("stored id numbers = %v, want normalized", stored)
 	}
-	for seat, st := range e.seatStates(t, trip, e.clk.Now(), "1A", "1B") {
+	states := e.seatStates(t, trip, e.clk.Now(), "1A", "1B")
+	if len(states) != 2 {
+		t.Fatalf("seat states = %v, want 1A and 1B", states)
+	}
+	for seat, st := range states {
 		if st != enums.SeatStateHeld {
 			t.Errorf("seat %s = %s, want held", seat, st)
 		}
@@ -448,4 +456,260 @@ func TestCurrentBooking_LiveOnly(t *testing.T) {
 	if v, err := e.bk.CurrentBooking(t.Context(), u.ID); err != nil || v != nil {
 		t.Fatalf("past deadline: %v, %v; want nil, nil", v, err)
 	}
+}
+
+// listenSeatChanges opens a connection that LISTENs on trip_seat_changes.
+func listenSeatChanges(t *testing.T) *pgx.Conn {
+	t.Helper()
+	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect listener: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	return conn
+}
+
+func (e *holdEnv) holdWith(ctx context.Context, u *models.User, replaceBookingID string, legs ...HoldLegInput) (*HoldView, error) {
+	return e.uc.CreateHold(ctx, CreateHoldInput{UserID: u.ID, Legs: legs, ReplaceBookingID: replaceBookingID})
+}
+
+// requirePendingBookingExists checks err is the 409 naming booking b.
+func requirePendingBookingExists(t *testing.T, err error, b *BookingView) {
+	t.Helper()
+	if !errors.Is(err, apperror.ErrPendingBookingExists) || asAppError(t, err).Status != 409 {
+		t.Fatalf("err = %v, want 409 PENDING_BOOKING_EXISTS", err)
+	}
+	f := requireField(t, asAppError(t, err), "replaceBookingId", "PENDING_BOOKING_EXISTS")
+	if f.Params["bookingId"] != b.PublicID || f.Params["reference"] != b.Reference {
+		t.Errorf("params = %+v, want bookingId %s reference %s", f.Params, b.PublicID, b.Reference)
+	}
+}
+
+// requireBookingUntouched checks the booking is still pending_payment, its
+// hold converted and still owning seats.
+func requireBookingUntouched(t *testing.T, e *holdEnv, trip *models.Trip, b *BookingView, hold *HoldView, seats ...string) {
+	t.Helper()
+	if s := e.bookingRow(t, b.PublicID).Status; s != enums.BookingStatusPendingPayment {
+		t.Errorf("booking status = %s, want pending_payment", s)
+	}
+	h := e.holdRow(t, hold.PublicID)
+	if h.Status != enums.HoldStatusConverted {
+		t.Errorf("booking's hold status = %s, want converted", h.Status)
+	}
+	if got := e.seatsOf(t, trip, h.ID); !slices.Equal(got, seats) {
+		t.Errorf("booking's hold seats = %v, want %v", got, seats)
+	}
+}
+
+func TestCreateHold_PendingBookingNeedsConsent(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	hold := e.mustHold(t, u, leg(trip, "1A", "1B"))
+	b := e.mustBook(t, u, hold)
+
+	_, err := e.hold(t.Context(), u, leg(trip, "3A"))
+	requirePendingBookingExists(t, err, b)
+	requireBookingUntouched(t, e, trip, b, hold, "1A", "1B")
+	if got := e.seatHolder(t, trip, "3A"); got != 0 {
+		t.Errorf("3A hold_id = %d, want none", got)
+	}
+	if v, err := e.uc.CurrentHold(t.Context(), u.ID); err != nil || v != nil {
+		t.Errorf("current hold = %+v, %v; want none", v, err)
+	}
+}
+
+func TestCreateHold_WrongReplaceID(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	hold := e.mustHold(t, u, leg(trip, "1A"))
+	b := e.mustBook(t, u, hold)
+
+	_, err := e.holdWith(t.Context(), u, id.New(), leg(trip, "3A"))
+	requirePendingBookingExists(t, err, b)
+	requireBookingUntouched(t, e, trip, b, hold, "1A")
+}
+
+func TestCreateHold_ReplacesPendingBooking(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	conn := listenSeatChanges(t)
+	hold := e.mustHold(t, u, leg(trip, "1A", "1B"))
+	b := e.mustBook(t, u, hold)
+	drainNotifications(t, conn)
+
+	// 1B is picked again, 1A is dropped, 2A is new.
+	nh, err := e.holdWith(t.Context(), u, b.PublicID, leg(trip, "1B", "2A"))
+	if err != nil {
+		t.Fatalf("CreateHold with consent: %v", err)
+	}
+	changes := drainNotifications(t, conn)
+
+	if s := e.bookingRow(t, b.PublicID).Status; s != enums.BookingStatusCancelled {
+		t.Errorf("booking status = %s, want cancelled", s)
+	}
+	old := e.holdRow(t, hold.PublicID)
+	if old.Status != enums.HoldStatusConverted {
+		t.Errorf("old hold status = %s, want converted", old.Status)
+	}
+	if got := e.seatsOf(t, trip, old.ID); len(got) != 0 {
+		t.Errorf("old hold still owns %v", got)
+	}
+	if got := e.seatsOf(t, trip, e.holdRow(t, nh.PublicID).ID); !slices.Equal(got, []string{"1B", "2A"}) {
+		t.Errorf("new hold seats = %v, want [1B 2A]", got)
+	}
+	if st := e.seatStates(t, trip, e.clk.Now(), "1A"); st["1A"] != enums.SeatStateAvailable {
+		t.Errorf("1A = %s, want available", st["1A"])
+	}
+
+	want := map[string]string{"1A": "available", "1B": "held", "2A": "held"}
+	got := map[string][]string{}
+	for _, c := range changes {
+		got[c.SeatNo] = append(got[c.SeatNo], c.Status)
+	}
+	if len(changes) != len(want) {
+		t.Errorf("notifications = %+v, want one each for %v", changes, want)
+	}
+	for seat, status := range want {
+		if !slices.Equal(got[seat], []string{status}) {
+			t.Errorf("notifications for %s = %v, want exactly one %s", seat, got[seat], status)
+		}
+	}
+
+	// The booking is gone, so a stale replaceBookingId no longer matters.
+	if _, err := e.holdWith(t.Context(), u, b.PublicID, leg(trip, "3A")); err != nil {
+		t.Errorf("CreateHold with a stale replaceBookingId and no pending booking: %v", err)
+	}
+}
+
+func TestCreateHold_ReplaceFailsKeepsBooking(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a, other := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	hold := e.mustHold(t, a, leg(trip, "1A", "1B"))
+	b := e.mustBook(t, a, hold)
+	e.mustHold(t, other, leg(trip, "2A"))
+
+	_, err := e.holdWith(t.Context(), a, b.PublicID, leg(trip, "1A", "2A"))
+	f := requireField(t, requireSeatsUnavailable(t, err), "legs[0].seatNos", "SEAT_UNAVAILABLE")
+	if !slices.Equal(paramSeats(t, f), []string{"2A"}) {
+		t.Errorf("unavailable = %v, want [2A] (1A is the caller's own)", paramSeats(t, f))
+	}
+	requireBookingUntouched(t, e, trip, b, hold, "1A", "1B")
+}
+
+func TestCreateHold_ExpiredBookingNoConsent(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	hold := e.mustHold(t, u, leg(trip, "1A", "1B"))
+	b := e.mustBook(t, u, hold)
+
+	e.clk.Advance(holdTTL) // now == expires_at, no sweep
+	nh, err := e.hold(t.Context(), u, leg(trip, "1A"))
+	if err != nil {
+		t.Fatalf("CreateHold past the booking's deadline: %v", err)
+	}
+	if s := e.bookingRow(t, b.PublicID).Status; s != enums.BookingStatusExpired {
+		t.Errorf("booking status = %s, want expired", s)
+	}
+	old := e.holdRow(t, hold.PublicID)
+	if old.Status != enums.HoldStatusConverted {
+		t.Errorf("old hold status = %s, want converted", old.Status)
+	}
+	if got := e.seatsOf(t, trip, old.ID); len(got) != 0 {
+		t.Errorf("old hold still owns %v", got)
+	}
+	if got := e.seatsOf(t, trip, e.holdRow(t, nh.PublicID).ID); !slices.Equal(got, []string{"1A"}) {
+		t.Errorf("new hold seats = %v, want [1A]", got)
+	}
+}
+
+// CreateBooking on hold H races a new hold for the same user. The new hold
+// retries with consent when it meets the booking. Every round must end with
+// no deadlock and one consistent state.
+func TestCreateHold_ConcurrentWithCreateBooking(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	var seats []string
+	for row := 1; row <= 15; row++ {
+		for _, col := range "ABCD" {
+			seats = append(seats, fmt.Sprintf("%d%c", row, col))
+		}
+	}
+
+	const rounds = 20
+	bookedFirst := 0
+	for r := range rounds {
+		u := e.customer(t, fmt.Sprintf("r%d@example.com", r))
+		// The new hold picks H's seat again plus one more.
+		mine, extra := seats[2*r], seats[2*r+1]
+		hold := e.mustHold(t, u, leg(trip, mine))
+
+		var bookErr, holdErr error
+		var newHold *HoldView
+		startTogether(2, func(i int) {
+			ctx := context.Background()
+			if i == 0 {
+				_, _, bookErr = e.bk.CreateBooking(ctx, bookingInput(u, hold))
+				return
+			}
+			newHold, holdErr = e.hold(ctx, u, leg(trip, mine, extra))
+			if errors.Is(holdErr, apperror.ErrPendingBookingExists) {
+				var ae *apperror.AppError
+				errors.As(holdErr, &ae)
+				replace, _ := ae.Fields[0].Params["bookingId"].(string)
+				newHold, holdErr = e.holdWith(ctx, u, replace, leg(trip, mine, extra))
+			}
+		})
+		for name, err := range map[string]error{"CreateBooking": bookErr, "CreateHold": holdErr} {
+			if isDeadlock(err) {
+				t.Fatalf("round %d: %s deadlocked: %v", r, name, err)
+			}
+		}
+		if bookErr != nil && !errors.Is(bookErr, apperror.ErrHoldExpired) {
+			t.Fatalf("round %d: CreateBooking: %v", r, bookErr)
+		}
+
+		var bookings []models.Booking
+		if err := e.db.Where("user_id = ?", u.ID).Find(&bookings).Error; err != nil {
+			t.Fatal(err)
+		}
+		if len(bookings) > 1 {
+			t.Fatalf("round %d: %d bookings, want at most 1", r, len(bookings))
+		}
+		if len(bookings) == 1 {
+			bookedFirst++
+		}
+		oldRow := e.holdRow(t, hold.PublicID)
+		switch {
+		case holdErr == nil:
+			// The new hold won: it owns both seats, the booking (if any) is cancelled.
+			if got := e.seatsOf(t, trip, e.holdRow(t, newHold.PublicID).ID); len(got) != 2 {
+				t.Errorf("round %d: new hold seats = %v, want 2", r, got)
+			}
+			if len(bookings) == 1 && bookings[0].Status != enums.BookingStatusCancelled {
+				t.Errorf("round %d: booking status = %s, want cancelled", r, bookings[0].Status)
+			}
+			if got := e.seatsOf(t, trip, oldRow.ID); len(got) != 0 {
+				t.Errorf("round %d: old hold still owns %v", r, got)
+			}
+		default:
+			// The booking won and the new hold failed: the booking is untouched.
+			if len(bookings) != 1 || bookings[0].Status != enums.BookingStatusPendingPayment ||
+				oldRow.Status != enums.HoldStatusConverted {
+				t.Errorf("round %d: hold err %v, bookings %+v, H %s; want a pending booking on a converted H",
+					r, holdErr, bookings, oldRow.Status)
+			}
+			if got := e.seatsOf(t, trip, oldRow.ID); !slices.Equal(got, []string{mine}) {
+				t.Errorf("round %d: H seats = %v, want [%s]", r, got, mine)
+			}
+		}
+	}
+	t.Logf("booking committed first in %d of %d rounds", bookedFirst, rounds)
 }
