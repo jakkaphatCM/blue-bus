@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * The mockup's 32px pill. The ::before extends the hit area to 44px tall
- * without changing the drawn size. Below 390px the padding tightens so the
- * toggle and the pax pill still share one line at 360px.
+ * without changing the drawn size. Below 390px the padding tightens to fit
+ * 360px screens.
  */
 const PILL =
   "relative flex h-8 items-center gap-1 rounded-full px-2.5 text-sm whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] min-[390px]:gap-1.5 min-[390px]:px-3 lg:px-3.5";

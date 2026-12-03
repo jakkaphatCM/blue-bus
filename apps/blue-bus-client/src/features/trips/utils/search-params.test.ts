@@ -4,25 +4,18 @@ import { parseSearchParams, searchFormSchema, toSearchUrl } from "./search-param
 const TODAY = "2026-12-03";
 
 describe("parseSearchParams", () => {
-  it("parses complete criteria and clamps pax to 1..6", () => {
-    const params = new URLSearchParams("from=S1&to=S2&date=2026-12-03&pax=9");
+  it("parses complete criteria", () => {
+    const params = new URLSearchParams("from=S1&to=S2&date=2026-12-03");
     const { criteria, complete } = parseSearchParams(params, TODAY);
-    expect(criteria).toEqual({ from: "S1", to: "S2", date: "2026-12-03", pax: 6 });
-    expect(complete).toEqual({ from: "S1", to: "S2", date: "2026-12-03", pax: 6 });
-    expect(
-      parseSearchParams(new URLSearchParams("from=S1&to=S2&date=2026-12-03&pax=0"), TODAY).complete
-        ?.pax,
-    ).toBe(1);
+    expect(criteria).toEqual({ from: "S1", to: "S2", date: "2026-12-03" });
+    expect(complete).toEqual({ from: "S1", to: "S2", date: "2026-12-03" });
   });
 
-  it("defaults pax to 1 when it is missing or not a number", () => {
-    expect(
-      parseSearchParams(new URLSearchParams("from=S1&to=S2&date=2026-12-03"), TODAY).complete?.pax,
-    ).toBe(1);
-    expect(
-      parseSearchParams(new URLSearchParams("from=S1&to=S2&date=2026-12-03&pax=abc"), TODAY)
-        .complete?.pax,
-    ).toBe(1);
+  it("ignores a legacy pax param, so old links still work", () => {
+    const params = new URLSearchParams("from=S1&to=S2&date=2026-12-03&pax=3");
+    const { criteria, complete } = parseSearchParams(params, TODAY);
+    expect(criteria).toEqual({ from: "S1", to: "S2", date: "2026-12-03" });
+    expect(complete).toEqual({ from: "S1", to: "S2", date: "2026-12-03" });
   });
 
   it("is incomplete when a field is missing, equal or in the past", () => {
@@ -51,7 +44,7 @@ describe("parseSearchParams", () => {
 });
 
 describe("searchFormSchema", () => {
-  const base = { from: "S1", to: "S2", date: TODAY, pax: 1 };
+  const base = { from: "S1", to: "S2", date: TODAY };
 
   it("rejects the same origin and destination on the destination field", () => {
     const result = searchFormSchema(TODAY).safeParse({ ...base, to: "S1" });
@@ -74,7 +67,7 @@ describe("searchFormSchema", () => {
   });
 
   it("requires from, to and date", () => {
-    const result = searchFormSchema(TODAY).safeParse({ from: "", to: "", date: "", pax: 1 });
+    const result = searchFormSchema(TODAY).safeParse({ from: "", to: "", date: "" });
     const issues = result.error?.issues.map((i) => [i.path[0], i.message]);
     expect(issues).toEqual([
       ["from", "REQUIRED"],
@@ -90,8 +83,8 @@ describe("searchFormSchema", () => {
 
 describe("toSearchUrl", () => {
   it("builds the results url from criteria", () => {
-    expect(toSearchUrl({ from: "S1", to: "S2", date: "2026-12-03", pax: 2 })).toBe(
-      "/trips?from=S1&to=S2&date=2026-12-03&pax=2",
+    expect(toSearchUrl({ from: "S1", to: "S2", date: "2026-12-03" })).toBe(
+      "/trips?from=S1&to=S2&date=2026-12-03",
     );
   });
 });

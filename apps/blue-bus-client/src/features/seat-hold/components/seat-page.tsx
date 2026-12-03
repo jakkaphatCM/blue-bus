@@ -17,7 +17,7 @@ import { useLiveSeatMap } from "../hooks/use-live-seat-map";
 import { useSeatHoldFlow } from "../hooks/use-seat-hold-flow";
 import { useSeatSelection } from "../hooks/use-seat-selection";
 import type { Seat, SeatMap as SeatMapData } from "../types";
-import type { Selection } from "../utils/selection";
+import { MAX_SEATS_PER_BOOKING, type Selection } from "../utils/selection";
 import { HoldNotices, type HoldNoticesProps } from "./hold-notices";
 import { SeatLegend } from "./seat-legend";
 import { SeatMap } from "./seat-map";
@@ -28,13 +28,12 @@ function money(amount: string): string {
 }
 
 /** Back to the search this trip came from, or to the blank search. */
-function backHref(map: SeatMapData | undefined, pax: number): string {
+function backHref(map: SeatMapData | undefined): string {
   if (!map) return "/trips";
   const q = new URLSearchParams({
     from: map.trip.origin.id,
     to: map.trip.destination.id,
     date: bangkokDateKey(new Date(map.trip.departureAt)),
-    pax: String(pax),
   });
   return `/trips?${q.toString()}`;
 }
@@ -58,7 +57,7 @@ function ChevronLeft({ size }: { size: number }) {
 }
 
 /** Mobile: the page's own title bar under the site header. */
-function MobileTitleBar({ pax, href }: { pax: number; href: string }) {
+function MobileTitleBar({ href }: { href: string }) {
   const t = useTranslations("seats");
   return (
     <div className="flex h-header flex-none items-center gap-1 border-b border-line bg-surface pr-3 pl-1 lg:hidden">
@@ -70,13 +69,15 @@ function MobileTitleBar({ pax, href }: { pax: number; href: string }) {
         <ChevronLeft size={22} />
       </Link>
       <h1 className="text-lg font-bold">{t("title")}</h1>
-      <span className="ml-auto text-caption text-muted">{t("passengers", { pax })}</span>
+      <span className="ml-auto text-caption text-muted">
+        {t("maxHint", { max: MAX_SEATS_PER_BOOKING })}
+      </span>
     </div>
   );
 }
 
-/** Desktop: back button and title above the board. */
-function DesktopHeading({ pax, href }: { pax: number; href: string }) {
+/** Desktop: back button, title and the per-booking cap above the board. */
+function DesktopHeading({ href }: { href: string }) {
   const t = useTranslations("seats");
   return (
     <div className="hidden items-center gap-3 lg:flex">
@@ -87,7 +88,10 @@ function DesktopHeading({ pax, href }: { pax: number; href: string }) {
       >
         <ChevronLeft size={20} />
       </Link>
-      <h1 className="text-2xl font-bold">{t("titleCount", { pax })}</h1>
+      <div className="flex flex-col">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <span className="text-sm text-muted">{t("maxHint", { max: MAX_SEATS_PER_BOOKING })}</span>
+      </div>
     </div>
   );
 }
@@ -194,12 +198,10 @@ function TripDetails({ map }: { map: SeatMapData }) {
 /** Desktop summary card: picked seats as chips, the line item and the total. */
 function SelectionSummary({
   map,
-  pax,
   selection,
   total,
 }: {
   map: SeatMapData;
-  pax: number;
   selection: Selection;
   total: string;
 }) {
@@ -211,7 +213,7 @@ function SelectionSummary({
       className="hidden flex-col gap-2.5 rounded-card border border-line bg-surface px-5 py-4 lg:flex"
     >
       <div className="flex min-h-7.5 items-center justify-between gap-3">
-        <span className="text-sm text-muted">{t("summaryTitle", { count, pax })}</span>
+        <span className="text-sm text-muted">{t("summaryTitle", { count })}</span>
         <span className="flex flex-wrap justify-end gap-1.5">
           {count === 0 ? (
             <span className="text-sm text-muted">{t("noneSelected")}</span>
@@ -269,11 +271,9 @@ function ClosedNotice() {
 
 interface SeatBoardProps {
   map: SeatMapData;
-  pax: number;
   own: ReadonlySet<string>;
   selection: Selection;
   lost: string[];
-  fullHint: boolean;
   notices: HoldNoticesProps;
   /** Continue is waiting (session, hold call, navigation). */
   busy: boolean;
@@ -288,11 +288,9 @@ interface SeatBoardProps {
  */
 function SeatBoard({
   map,
-  pax,
   own,
   selection,
   lost,
-  fullHint,
   notices,
   busy,
   onToggle,
@@ -301,7 +299,9 @@ function SeatBoard({
   const t = useTranslations("seats");
   const tHold = useTranslations("hold");
   const count = selection.seatNos.length;
-  const canContinue = map.bookable && count === pax && !busy;
+  // The number of seats picked is the passenger count: 1 to 6.
+  const canContinue = map.bookable && count >= 1 && !busy;
+  const full = count >= MAX_SEATS_PER_BOOKING;
   let ctaLabel = t("continue");
   if (!map.bookable) ctaLabel = t("closedCta");
   else if (notices.mine) ctaLabel = tHold("useSeats");
@@ -320,22 +320,25 @@ function SeatBoard({
             {t.rich("conflict", {
               b: (chunks: ReactNode) => <strong>{chunks}</strong>,
               seats: lost.join(", "),
-              count: pax - count,
             })}
           </Alert>
         ) : null}
         {map.bookable ? null : <ClosedNotice />}
         <HoldNotices {...notices} />
         <TripDetails map={map} />
-        <SelectionSummary map={map} pax={pax} selection={selection} total={total} />
+        <SelectionSummary map={map} selection={selection} total={total} />
         <SeatLegend />
       </aside>
 
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <SeatMap map={map} selected={selection.seatNos} own={own} onToggle={onToggle} />
-        {fullHint ? (
-          <p role="status" className="text-center text-caption text-muted lg:hidden">
-            {t("fullHint", { pax })}
+        {full ? (
+          <p
+            role="status"
+            data-testid="seat-full-hint"
+            className="text-center text-caption text-muted"
+          >
+            {t("fullHint", { max: MAX_SEATS_PER_BOOKING })}
           </p>
         ) : null}
       </div>
@@ -343,7 +346,7 @@ function SeatBoard({
       <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-bar lg:static lg:z-auto lg:col-start-2 lg:row-start-2 lg:flex-col lg:items-stretch lg:gap-3.5 lg:border-0 lg:bg-transparent lg:p-0 lg:pb-0 lg:shadow-none">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 lg:hidden">
           <span className="truncate text-caption text-muted">
-            {t("selectedCount", { count, pax })}{" "}
+            {t("summaryTitle", { count })}{" "}
             <span className="font-semibold text-ink">{selection.seatNos.join(", ")}</span>
           </span>
           <span className="text-lg font-bold tabular-nums">{total}</span>
@@ -403,8 +406,6 @@ function NotFoundState() {
 
 export interface SeatPageProps {
   tripId: string;
-  /** Passenger count, already clamped to 1–6. */
-  pax: number;
   /** `?seats=` to preselect once (after sign-in), already parsed. */
   initialSeats: string[];
 }
@@ -416,19 +417,14 @@ export interface SeatPageProps {
  * and moves on to `/hold` (success), or signs the visitor in first; a
  * failed hold shows its alert on the board.
  */
-export function SeatPage({ tripId, pax, initialSeats }: SeatPageProps) {
+export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
   const t = useTranslations("seats");
   const { query, streamState, notFound } = useLiveSeatMap(tripId);
   const map = query.data;
-  const flow = useSeatHoldFlow(tripId, pax, map);
+  const flow = useSeatHoldFlow(tripId, map);
   const { own, dismiss, submit } = flow;
-  const { selection, lost, fullHint, toggle, clear } = useSeatSelection({
-    map,
-    pax,
-    initialSeats,
-    own,
-  });
-  const href = backHref(map, pax);
+  const { selection, lost, toggle, clear } = useSeatSelection({ map, initialSeats, own });
+  const href = backHref(map);
 
   let body: ReactNode;
   if (notFound) {
@@ -445,11 +441,9 @@ export function SeatPage({ tripId, pax, initialSeats }: SeatPageProps) {
       ) : (
         <SeatBoard
           map={map}
-          pax={pax}
           own={own}
           selection={selection}
           lost={lost}
-          fullHint={fullHint}
           notices={{ mine: flow.mine, failedSeats: flow.failedSeats, errorCode: flow.errorCode }}
           busy={flow.busy}
           onToggle={(seat) => {
@@ -483,7 +477,7 @@ export function SeatPage({ tripId, pax, initialSeats }: SeatPageProps) {
 
   return (
     <>
-      <MobileTitleBar pax={pax} href={href} />
+      <MobileTitleBar href={href} />
       {map && !notFound ? (
         <StreamBanner
           state={streamState}
@@ -494,7 +488,7 @@ export function SeatPage({ tripId, pax, initialSeats }: SeatPageProps) {
       ) : null}
       <PageMain className="max-w-none gap-3 px-5 pt-3.5 pb-28 lg:max-w-none lg:items-center lg:gap-4 lg:px-10 lg:py-6">
         <div className="flex w-full flex-col gap-3 lg:w-fit lg:min-w-195 lg:gap-4">
-          <DesktopHeading pax={pax} href={href} />
+          <DesktopHeading href={href} />
           {body}
         </div>
       </PageMain>

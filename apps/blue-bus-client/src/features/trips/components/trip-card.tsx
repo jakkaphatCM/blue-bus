@@ -13,19 +13,18 @@ const FEW_SEATS = 5;
 
 export interface TripCardProps {
   trip: TripSummary;
-  pax: number;
 }
 
 /**
  * One result. A card on mobile (the whole card is the link, through a
  * stretched pseudo-element); a grid row from lg with a "select seats" button.
- * Too few seats for the party: a dashed, non-interactive card with the reason.
+ * A full trip (no free seats): a dashed, non-interactive card with the reason.
  */
-export function TripCard({ trip, pax }: TripCardProps) {
+export function TripCard({ trip }: TripCardProps) {
   const t = useTranslations("trips");
   const tType = useTranslations("common.busType");
   const locale = useTimeLocale();
-  const enough = trip.seatsLeft >= pax;
+  const open = trip.seatsLeft > 0;
   const dep = formatClock(trip.departureAt, locale);
   const arr = formatClock(trip.arrivalAt, locale);
   const days = dayOffset(trip.departureAt, trip.arrivalAt);
@@ -44,10 +43,10 @@ export function TripCard({ trip, pax }: TripCardProps) {
     <li
       data-testid="trip-card"
       data-trip-id={trip.id}
-      aria-disabled={enough ? undefined : true}
+      aria-disabled={open ? undefined : true}
       className={cn(
         "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5 lg:grid lg:grid-cols-[minmax(0,380px)_1fr_120px_140px_150px] lg:items-center lg:gap-7 lg:px-6 lg:py-4",
-        enough
+        open
           ? "border-line bg-surface text-ink"
           : "border-dashed border-line-strong bg-page text-muted lg:bg-subtle",
       )}
@@ -65,7 +64,7 @@ export function TripCard({ trip, pax }: TripCardProps) {
           <span className="text-xs">{t("arrive")}</span>
           <span className="text-[22px] leading-snug font-bold tabular-nums lg:text-2xl">{arr}</span>
           {days > 0 ? (
-            <span className={cn("text-xs font-semibold", enough && "text-warn-foreground")}>
+            <span className={cn("text-xs font-semibold", open && "text-warn-foreground")}>
               {t("nextDay", { days })}
             </span>
           ) : null}
@@ -75,13 +74,13 @@ export function TripCard({ trip, pax }: TripCardProps) {
       <div
         className={cn(
           "flex items-center justify-between gap-2 border-t pt-2.5 text-caption lg:contents",
-          enough ? "border-line" : "border-dashed border-divider",
+          open ? "border-line" : "border-dashed border-divider",
         )}
       >
         <span
           className={cn(
             "w-fit rounded-full px-2 py-0.5 text-xs font-semibold",
-            !enough && "max-lg:hidden",
+            !open && "max-lg:hidden",
             trip.busType === "vip"
               ? "bg-navy text-navy-foreground"
               : "bg-brand-subtle text-brand-subtle-foreground",
@@ -110,19 +109,19 @@ export function TripCard({ trip, pax }: TripCardProps) {
         <span
           className={cn(
             "text-[17px] font-bold text-brand-subtle-foreground tabular-nums lg:text-right lg:text-xl lg:text-inherit",
-            !enough && "max-lg:hidden",
+            !open && "max-lg:hidden",
           )}
         >
           {formatCurrency(Number(trip.price))}
         </span>
-        {enough ? null : (
+        {open ? null : (
           <span className="font-semibold text-warn-foreground lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-line lg:text-sm lg:text-muted">
-            {trip.seatsLeft === 0 ? t("full") : t("notEnough", { pax })}
+            {t("full")}
           </span>
         )}
-        {enough ? (
+        {open ? (
           <Link
-            href={`/trips/${trip.id}/seats?pax=${String(pax)}`}
+            href={`/trips/${encodeURIComponent(trip.id)}/seats`}
             aria-label={t("selectSeatsFor", { time: dep })}
             className="after:absolute after:inset-0 after:content-[''] max-lg:absolute max-lg:inset-0 max-lg:rounded-card lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-brand lg:text-lead lg:font-semibold lg:text-brand-foreground lg:no-underline lg:hover:bg-brand-hover lg:hover:text-brand-foreground lg:hover:no-underline"
           >

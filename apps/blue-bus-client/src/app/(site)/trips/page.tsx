@@ -17,7 +17,7 @@ export async function generateMetadata() {
 export async function TripsPage({ searchParams }: TripsPageProps) {
   const query = await searchParams;
   const params = new URLSearchParams();
-  for (const key of ["from", "to", "date", "pax"]) {
+  for (const key of ["from", "to", "date"]) {
     const value = firstParam(query[key]);
     if (value !== undefined) params.set(key, value);
   }

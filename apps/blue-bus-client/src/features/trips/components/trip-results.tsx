@@ -95,7 +95,7 @@ export function TripResults({ criteria }: TripResultsProps) {
       ) : (
         <ul aria-label={t("listLabel")} className="flex flex-col gap-2.5">
           {trips?.map((trip) => (
-            <TripCard key={trip.id} trip={trip} pax={criteria.pax} />
+            <TripCard key={trip.id} trip={trip} />
           ))}
         </ul>
       )}

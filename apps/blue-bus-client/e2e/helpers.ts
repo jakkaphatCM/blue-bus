@@ -198,25 +198,18 @@ export async function pickDate(page: Page, dateKey: string) {
 }
 
 /**
- * Searches SEED_ROUTE for tomorrow (Bangkok) for `pax` passengers from the
- * home page and opens the seat map of result number `cardIndex`. The seed
- * runs three trips a day on this route, ordered by departure.
+ * Searches SEED_ROUTE for tomorrow (Bangkok) from the home page and opens the
+ * seat map of result number `cardIndex`. The seed runs three trips a day on
+ * this route, ordered by departure. The passenger count is the number of
+ * seats the test then picks.
  */
-export async function openSeatMap(
-  page: Page,
-  { pax, cardIndex }: { pax: number; cardIndex: number },
-) {
+export async function openSeatMap(page: Page, { cardIndex }: { cardIndex: number }) {
   await page.goto("/");
   await pickStation(page, "from", SEED_ROUTE.from);
   await pickStation(page, "to", SEED_ROUTE.to);
   await pickDate(page, bangkokDateKey(1));
-  await page.getByTestId("search-pax-open").click();
-  for (let added = 1; added < pax; added += 1) {
-    await page.getByTestId("pax-increase").click();
-  }
-  await page.getByTestId("pax-confirm").click();
   await page.getByTestId("search-submit").click();
   await page.getByTestId("trip-card").nth(cardIndex).click();
-  await expect(page).toHaveURL(new RegExp(`/trips/[^/]+/seats\\?pax=${String(pax)}$`));
+  await expect(page).toHaveURL(/\/trips\/[^/]+\/seats$/);
   await expect(page.getByTestId("seat-map")).toBeVisible();
 }

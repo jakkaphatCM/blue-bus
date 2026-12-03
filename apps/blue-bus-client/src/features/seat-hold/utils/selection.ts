@@ -1,5 +1,11 @@
 import type { Seat, SeatMap } from "../types";
 
+/**
+ * The most seats one booking can take (README A4). The number of seats picked
+ * is the passenger count; the API enforces the same cap per leg.
+ */
+export const MAX_SEATS_PER_BOOKING = 6;
+
 /** The seats the visitor picked, in the order picked. Not held until Continue. */
 export interface Selection {
   seatNos: string[];
@@ -17,18 +23,20 @@ export function isSelectable(seat: Seat, own: ReadonlySet<string>): boolean {
   return seat.status === "available" || own.has(seat.seatNo);
 }
 
-/** Picks or drops a seat. Dropping always works; picking needs a free seat and room. */
+/**
+ * Picks or drops a seat. Dropping always works; picking needs a free seat and
+ * room under the per-booking cap.
+ */
 export function toggleSeat(
   sel: Selection,
   seat: Seat,
-  pax: number,
   own: ReadonlySet<string>,
 ): { selection: Selection; rejected?: ToggleRejection } {
   if (sel.seatNos.includes(seat.seatNo)) {
     return { selection: { seatNos: sel.seatNos.filter((n) => n !== seat.seatNo) } };
   }
   if (!isSelectable(seat, own)) return { selection: sel, rejected: "unavailable" };
-  if (sel.seatNos.length >= pax) return { selection: sel, rejected: "full" };
+  if (sel.seatNos.length >= MAX_SEATS_PER_BOOKING) return { selection: sel, rejected: "full" };
   return { selection: { seatNos: [...sel.seatNos, seat.seatNo] } };
 }
 
@@ -52,18 +60,14 @@ export function reconcile(
 
 /**
  * The selection to start from when the page opens with `?seats=` (after
- * sign-in): seats still selectable, without repeats, capped at `pax`.
+ * sign-in) or with the user's own held seats: seats still selectable, without
+ * repeats, capped at the per-booking maximum.
  */
-export function preselect(
-  seatNos: string[],
-  map: SeatMap,
-  pax: number,
-  own: ReadonlySet<string>,
-): Selection {
+export function preselect(seatNos: string[], map: SeatMap, own: ReadonlySet<string>): Selection {
   const bySeat = new Map(map.seats.map((s) => [s.seatNo, s]));
   const picked: string[] = [];
   for (const n of seatNos) {
-    if (picked.length >= pax) break;
+    if (picked.length >= MAX_SEATS_PER_BOOKING) break;
     const s = bySeat.get(n);
     if (s && isSelectable(s, own) && !picked.includes(n)) picked.push(n);
   }

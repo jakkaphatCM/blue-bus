@@ -33,7 +33,7 @@ export interface MineHold {
  * moves on to `/hold`. Also derives the user's own seats on this trip from
  * their current hold, which stay selectable and preselected.
  */
-export function useSeatHoldFlow(tripId: string, pax: number, map: SeatMap | undefined) {
+export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { known, signedIn } = useSignedIn();
@@ -71,7 +71,7 @@ export function useSeatHoldFlow(tripId: string, pax: number, map: SeatMap | unde
     (seatNos: string[], clearSelection: () => void) => {
       if (!known || create.isPending) return;
       if (!signedIn) {
-        router.push(signInForSeatsHref(tripId, pax, seatNos));
+        router.push(signInForSeatsHref(tripId, seatNos));
         return;
       }
       // Same seats as the live hold: nothing to hold again.
@@ -103,7 +103,7 @@ export function useSeatHoldFlow(tripId: string, pax: number, map: SeatMap | unde
         },
       );
     },
-    [known, signedIn, create, router, tripId, pax, mine, own, dismiss, queryClient],
+    [known, signedIn, create, router, tripId, mine, own, dismiss, queryClient],
   );
 
   return {

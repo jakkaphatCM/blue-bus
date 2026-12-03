@@ -7,18 +7,11 @@ export interface TripQuery {
   date: string;
 }
 
-export interface SearchCriteria extends TripQuery {
-  pax: number;
-}
-
-export const MIN_PAX = 1;
-export const MAX_PAX = 6;
-
-function clampPax(raw: string | null): number {
-  const n = Number.parseInt(raw ?? "", 10);
-  if (Number.isNaN(n)) return MIN_PAX;
-  return Math.min(MAX_PAX, Math.max(MIN_PAX, n));
-}
+/**
+ * What the search form submits. The passenger count is not part of it: it is
+ * the number of seats picked on the seat map.
+ */
+export type SearchCriteria = TripQuery;
 
 /**
  * Validation for the search form. Every message is a field error code,
@@ -30,7 +23,6 @@ export function searchFormSchema(today: string) {
       from: z.string(),
       to: z.string(),
       date: z.string(),
-      pax: z.number().int().min(MIN_PAX).max(MAX_PAX),
     })
     .superRefine((value, ctx) => {
       if (value.from === "") ctx.addIssue({ code: "custom", path: ["from"], message: "REQUIRED" });
@@ -50,12 +42,13 @@ export function searchFormSchema(today: string) {
 /**
  * Reads the results url. `criteria` is whatever the url carries (to prefill
  * the form); `complete` is set only when it would pass the form's own rules.
+ * A legacy `pax` param is ignored, so old links still work.
  */
 export function parseSearchParams(
   params: URLSearchParams,
   today: string,
 ): { criteria: Partial<SearchCriteria>; complete: SearchCriteria | null } {
-  const criteria: Partial<SearchCriteria> = { pax: clampPax(params.get("pax")) };
+  const criteria: Partial<SearchCriteria> = {};
   for (const key of ["from", "to", "date"] as const) {
     const value = params.get(key);
     if (value) criteria[key] = value;
@@ -64,13 +57,12 @@ export function parseSearchParams(
     from: criteria.from ?? "",
     to: criteria.to ?? "",
     date: criteria.date ?? "",
-    pax: criteria.pax ?? MIN_PAX,
   };
   const complete = searchFormSchema(today).safeParse(candidate).success ? candidate : null;
   return { criteria, complete };
 }
 
 export function toSearchUrl(c: SearchCriteria): string {
-  const params = new URLSearchParams({ from: c.from, to: c.to, date: c.date, pax: String(c.pax) });
+  const params = new URLSearchParams({ from: c.from, to: c.to, date: c.date });
   return `/trips?${params.toString()}`;
 }

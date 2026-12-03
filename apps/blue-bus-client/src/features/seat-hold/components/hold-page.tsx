@@ -191,7 +191,7 @@ function HoldActions({ hold, expired, releasing, releaseError, onCancel }: HoldA
   const t = useTranslations("hold");
   const helperId = useId();
   const first = hold.legs[0];
-  const seatsLink = first ? seatsHref(first.trip.id, first.seatNos.length) : "/";
+  const seatsLink = first ? seatsHref(first.trip.id) : "/";
 
   if (expired) {
     return (

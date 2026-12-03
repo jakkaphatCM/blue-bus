@@ -13,19 +13,13 @@ import { parseApiError } from "@/lib/api-error";
 import { bangkokDateKey } from "@/lib/bangkok-time";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
-import {
-  MIN_PAX,
-  searchFormSchema,
-  toSearchUrl,
-  type SearchCriteria,
-} from "../utils/search-params";
+import { searchFormSchema, toSearchUrl, type SearchCriteria } from "../utils/search-params";
 import { DateField } from "./date-field";
-import { PassengerDialog } from "./passenger-dialog";
 import { StationField } from "./station-field";
 import { TripTypeToggle } from "./trip-type-toggle";
 
 export interface SearchFormProps {
-  /** Prefill, e.g. from the results url. Date defaults to today, pax to 1. */
+  /** Prefill, e.g. from the results url. Date defaults to today. */
   initial?: Partial<SearchCriteria>;
 }
 
@@ -39,7 +33,6 @@ export function SearchForm({ initial }: SearchFormProps) {
   // Fixed for this mount; Bangkok "today" is also the earliest selectable day.
   const [today] = useState(() => bangkokDateKey(new Date()));
   const schema = useMemo(() => searchFormSchema(today), [today]);
-  const [paxOpen, setPaxOpen] = useState(false);
 
   const stations = useStations();
   const {
@@ -48,7 +41,6 @@ export function SearchForm({ initial }: SearchFormProps) {
     setError,
     clearErrors,
     setValue,
-    watch,
     getValues,
     formState: { errors, isSubmitting },
   } = useForm<SearchCriteria>({
@@ -57,13 +49,11 @@ export function SearchForm({ initial }: SearchFormProps) {
       from: initial?.from ?? "",
       to: initial?.to ?? "",
       date: initial?.date ?? today,
-      pax: initial?.pax ?? MIN_PAX,
     },
   });
   const { field: fromField } = useController({ control, name: "from" });
   const { field: toField } = useController({ control, name: "to" });
   const { field: dateField } = useController({ control, name: "date" });
-  const pax = watch("pax");
 
   // The results url's search shares its cache entry with TripResults. If the
   // API rejects it, show the field errors under the matching fields.
@@ -111,32 +101,8 @@ export function SearchForm({ initial }: SearchFormProps) {
       }}
       className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3 min-[390px]:p-3.5 lg:gap-3.5 lg:rounded-2xl lg:px-6 lg:pt-5 lg:pb-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-1.5 min-[390px]:gap-2 lg:justify-start lg:gap-2.5">
+      <div className="flex items-center">
         <TripTypeToggle />
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          data-testid="search-pax-open"
-          onClick={() => {
-            setPaxOpen(true);
-          }}
-          className="relative flex h-9.5 shrink-0 items-center gap-1 rounded-full border border-divider bg-surface pr-2 pl-2.5 text-sm whitespace-nowrap text-ink before:absolute before:inset-x-0 before:-inset-y-0.75 before:content-[''] min-[390px]:gap-1.5 min-[390px]:pr-2.5 min-[390px]:pl-3.5"
-        >
-          {t("pax", { count: pax })}
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            className="text-brand"
-            aria-hidden="true"
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
       </div>
 
       {stations.isError ? (
@@ -245,17 +211,6 @@ export function SearchForm({ initial }: SearchFormProps) {
           {formError(errors.root.message)}
         </Alert>
       ) : null}
-
-      <PassengerDialog
-        open={paxOpen}
-        pax={pax}
-        onChange={(next) => {
-          setValue("pax", next, { shouldDirty: true });
-        }}
-        onClose={() => {
-          setPaxOpen(false);
-        }}
-      />
     </form>
   );
 }

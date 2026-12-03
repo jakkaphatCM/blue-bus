@@ -6,6 +6,6 @@ export { seatMapKeys, useSeatMap } from "./api/use-seat-map";
 export { createHold, fetchCurrentHold, releaseHold } from "./api/holds-api";
 export { holdKeys, useCreateHold, useCurrentHold, useReleaseHold } from "./api/use-holds";
 export { useSeatStream } from "./hooks/use-seat-stream";
-export { parsePax, parseSeatList } from "./utils/seat-params";
+export { parseSeatList } from "./utils/seat-params";
 export type { Hold, HoldLeg, HoldSnapshot, Seat, SeatEvent, SeatMap, SeatStatus } from "./types";
 export type { StreamState } from "./utils/stream-state";

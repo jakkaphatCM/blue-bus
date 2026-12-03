@@ -12,12 +12,12 @@ test.describe("live seat map", () => {
     const rival = await theirs.newPage();
 
     await login(me, ACCOUNTS.customer);
-    await openSeatMap(me, { pax: 1, cardIndex: 0 });
+    await openSeatMap(me, { cardIndex: 0 });
     await me.getByTestId("seat-1A").click();
     await expect(me.getByTestId("seat-1A")).toHaveAttribute("data-status", "selected");
 
     await login(rival, ACCOUNTS.rivalCustomer);
-    await openSeatMap(rival, { pax: 2, cardIndex: 0 });
+    await openSeatMap(rival, { cardIndex: 0 });
     await rival.getByTestId("seat-1A").click();
     await rival.getByTestId("seat-1B").click();
     await rival.getByTestId("seat-continue").click();
@@ -37,7 +37,7 @@ test.describe("live seat map", () => {
 test.describe("hold page", () => {
   test("a customer holds two seats, sees the countdown and cancels the hold", async ({ page }) => {
     await login(page, ACCOUNTS.customer);
-    await openSeatMap(page, { pax: 2, cardIndex: 1 });
+    await openSeatMap(page, { cardIndex: 1 });
     await page.getByTestId("seat-2A").click();
     await page.getByTestId("seat-2B").click();
     await page.getByTestId("seat-continue").click();
