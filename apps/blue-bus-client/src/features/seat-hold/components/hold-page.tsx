@@ -7,6 +7,8 @@ import { useId, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
+import { useCountdown } from "@/hooks/use-countdown";
+import { holdDeadline, useCurrentHold } from "@/hooks/use-current-hold";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
@@ -14,10 +16,9 @@ import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/ba
 import { formatCurrency } from "@/lib/format-currency";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
-import { useCurrentHold, useReleaseHold } from "../api/use-holds";
-import { useCountdown } from "../hooks/use-countdown";
+import type { Hold, HoldLeg } from "@/types/hold";
+import { useReleaseHold } from "../api/use-holds";
 import { useSignedIn } from "../hooks/use-signed-in";
-import type { Hold, HoldLeg } from "../types";
 import { homeHref } from "../utils/home-href";
 import { seatsHref } from "../utils/seat-params";
 import { HoldTimer } from "./hold-timer";
@@ -290,7 +291,7 @@ export function HoldPage() {
   const { formError } = useErrorText();
   const { known, signedIn } = useSignedIn();
   const query = useCurrentHold({ enabled: signedIn });
-  const countdown = useCountdown(query.data);
+  const countdown = useCountdown(holdDeadline(query.data));
   const release = useReleaseHold();
   const hold = query.data?.hold;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Hold } from "../types";
+import type { Hold } from "@/types/hold";
 import { EXPIRED_HOLD_GRACE_MS, ownSeatsFor } from "./own-seats";
 import { seat, seatMap } from "./test-fixtures";
 

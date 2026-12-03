@@ -3,8 +3,9 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
 import { Alert } from "@/components/alert";
+import { useCountdown } from "@/hooks/use-countdown";
+import { holdDeadline } from "@/hooks/use-current-hold";
 import { useErrorText } from "@/hooks/use-error-text";
-import { useCountdown } from "../hooks/use-countdown";
 import type { MineHold } from "../hooks/use-seat-hold-flow";
 import { ClockIcon } from "./clock-icon";
 
@@ -15,7 +16,7 @@ import { ClockIcon } from "./clock-icon";
 function MineBanner({ mine }: { mine: MineHold }) {
   const t = useTranslations("hold");
   // The countdown ticks here only, not on the whole seat board.
-  const countdown = useCountdown(mine.snapshot);
+  const countdown = useCountdown(holdDeadline(mine.snapshot));
   if (!countdown || countdown.tone === "expired") return null;
   return (
     <div

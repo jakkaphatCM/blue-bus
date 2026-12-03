@@ -1,4 +1,5 @@
-import type { Hold, SeatMap } from "../types";
+import type { Hold } from "@/types/hold";
+import type { SeatMap } from "../types";
 
 /**
  * How long an expired hold's seats may still count as the user's own, and

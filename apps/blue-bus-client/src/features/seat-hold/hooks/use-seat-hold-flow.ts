@@ -3,15 +3,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { parseApiError } from "@/lib/api-error";
-import { holdKeys, useCreateHold, useCurrentHold } from "../api/use-holds";
+import { holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
+import { parseApiError, unavailableSeatsFrom } from "@/lib/api-error";
+import { clockOffsetMs, remainingMs } from "@/lib/countdown";
+import type { HoldSnapshot } from "@/types/hold";
 import { seatMapKeys } from "../api/use-seat-map";
-import { unavailableSeatsFrom } from "../utils/hold-errors";
 import { signInForSeatsHref } from "../utils/seat-params";
-import type { HoldSnapshot, SeatMap } from "../types";
-import { clockOffsetMs, remainingMs } from "../utils/countdown";
+import type { SeatMap } from "../types";
 import { EXPIRED_HOLD_GRACE_MS, ownSeatsFor } from "../utils/own-seats";
-import { useHoldCheckpoints } from "./use-countdown";
+import { useHoldCheckpoints } from "./use-hold-checkpoints";
 import { useSignedIn } from "./use-signed-in";
 
 const NO_SEATS: ReadonlySet<string> = new Set();

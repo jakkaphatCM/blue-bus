@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
+import { holdDeadline, useCurrentHold } from "@/hooks/use-current-hold";
+import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
-import { useCurrentHold } from "../api/use-holds";
-import { useCountdown } from "../hooks/use-countdown";
 import { useSignedIn } from "../hooks/use-signed-in";
 import { ClockIcon } from "./clock-icon";
 
@@ -22,7 +22,7 @@ export function HoldResumeBanner() {
   const { signedIn } = useSignedIn();
   const query = useCurrentHold({ enabled: signedIn });
   const snapshot = signedIn ? query.data : undefined;
-  const countdown = useCountdown(snapshot);
+  const countdown = useCountdown(holdDeadline(snapshot));
   const hold = snapshot?.hold;
   const first = hold?.legs[0];
   if (!hold || !first || !countdown || countdown.tone === "expired") return null;

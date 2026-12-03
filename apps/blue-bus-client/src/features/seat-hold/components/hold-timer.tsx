@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock } from "@/lib/bangkok-time";
 import { cn } from "@/lib/utils";
-import type { Countdown } from "../hooks/use-countdown";
+import type { Countdown } from "@/hooks/use-countdown";
 
 const card = cva(
   "grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2.5 rounded-card border p-4 lg:gap-y-3.5 lg:px-6 lg:py-5",
