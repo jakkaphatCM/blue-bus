@@ -7,8 +7,8 @@ Last updated: 2026-12-03
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, on `feat/booking-create` | `POST /bookings`, booking reads, replacement through `POST /holds`, expiry in the hold sweeper. Unit and integration tests pass. |
-| Client | done, on `feat/booking-create` | `/booking` (form, review, expired states), `/bookings/{id}`, resume banner, replace-booking sheet. Checked in a browser at 390px and 1280px against the mockup (all frames except M1d, which needs a second user); `pnpm e2e` passes (12 specs). |
+| API | done, merged (PR #8) | `POST /bookings`, booking reads, replacement through `POST /holds`, expiry in the hold sweeper. Unit and integration tests pass. |
+| Client | done, merged (PR #8) | `/booking` (form, review, expired states), `/bookings/{id}`, resume banner, replace-booking sheet. Checked in a browser at 390px and 1280px against the mockup (all frames except M1d, which needs a second user); `pnpm e2e` passes (12 specs). |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -28,11 +28,12 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 - 2026-12-03 (ruling): `replaceBookingId` is ignored when there is no live pending booking (none, or already past its deadline: that one is expired and replaced without consent); there is nothing to protect.
 - 2026-12-03 (ruling): per user at most one active hold or one pending booking, kept under the `users` row lock; the unique index is a backstop that should never fire.
 - 2026-12-03 (ruling): the checkout draft stores the signed-in user id and is shape-validated on load; a draft from another user or with a wrong shape is ignored (it holds full ID numbers).
+- 2026-12-03 (user): the ID and phone inputs stop at their valid length (13 national-ID digits, 9 passport alphanumerics, 10 phone digits); separators are accepted before the cap and dropped after it (`utils/input-filters.ts`). The schema stays the authority for too-short values.
+- 2026-12-03 (user): the whole client scales on wide screens (root `clamp(100%, 0.8333vw, 137.5%)`, sizes in rem); see CLAUDE.md.
 - 2026-12-03 (ruling): a booking's seats are ordered by the bus's row/column order (as the hold view does), not by `seat_no` text (`10A` would sort before `2A`).
 
 ## Open items / next steps
 
-- [ ] Push and open the PR (screenshots attached).
 - [ ] Minor, client (deferred from reviews): `TRIP_NOT_BOOKABLE` reselect link goes to a closed trip's seat page; the redirect trusts a cached pending booking without a deadline check; `checkout-page.tsx` is 445 lines / 5 components; the replace sheet keeps its cancel link active while replacing, flattens seats of all legs and duplicates `PopoverSheet` dialog wiring; `useSeatHoldFlow` decisions are untested (could be a pure function); a test seeds `booking: null` in `writeCreatedHold`.
 - [ ] Minor, validation: whitespace/ß drift between client and server normalization; gaps in `passenger-schema` tests; `toBookingRequest` duplicates email normalization.
 - [ ] Minor, API tests and docs: worker test lacks an error-log assertion; a bare `{}` block in the concurrency test; no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline; doc comment says `heldBooking` but the func is `hold`.
