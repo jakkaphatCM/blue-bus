@@ -79,10 +79,9 @@ function ReferenceCard({ booking, status }: { booking: Booking; status: BookingS
       <span
         data-testid="booking-status"
         data-status={status}
-        className={cn(
-          "col-start-2 row-start-1 justify-self-end rounded-full border px-2.5 py-1 text-caption font-semibold lg:row-span-3",
-          BADGE[status],
-        )}
+        // Not cn(): tailwind-merge reads `text-caption` as a colour and would
+        // drop it for the badge's text colour, leaving the badge at 16px.
+        className={`col-start-2 row-start-1 justify-self-end rounded-full border px-2.5 py-1 text-caption font-semibold lg:row-span-3 ${BADGE[status]}`}
       >
         {t(`status.${status}`)}
       </span>
