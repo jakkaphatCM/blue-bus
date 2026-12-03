@@ -7,10 +7,10 @@ import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
 import { formatTripDate } from "@/lib/bangkok-time";
+import { stationLabel } from "@/lib/station-name";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
 import type { SearchCriteria } from "../utils/search-params";
-import { stationName } from "../utils/station-name";
 import { TripCard } from "./trip-card";
 
 function SkeletonCard() {
@@ -53,8 +53,8 @@ export function TripResults({ criteria }: TripResultsProps) {
         <div className="hidden items-center justify-between rounded-card border border-line bg-surface px-5 py-4 lg:flex">
           <span className="text-[17px] font-semibold text-brand-subtle-foreground">
             {t("route", {
-              from: stationName(origin, locale),
-              to: stationName(destination, locale),
+              from: stationLabel(origin, locale),
+              to: stationLabel(destination, locale),
             })}
           </span>
           <span className="text-sm text-muted">{countText}</span>

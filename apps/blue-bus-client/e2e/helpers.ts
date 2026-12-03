@@ -164,22 +164,28 @@ export function bangkokDateKey(offsetDays: number): string {
 
 /**
  * A seeded route (seed fixtures, both stations active): `search` is typed
- * into the station picker's search box, `name` is the option's Thai name.
+ * into the station picker's search box (the station's name, not the province:
+ * กรุงเทพมหานคร and เชียงใหม่ have several stations), and the option must show
+ * both `province` and the Thai station `name`.
  */
 export const SEED_ROUTE = {
-  from: { search: "หมอชิต", name: "กรุงเทพฯ (หมอชิต 2)" },
-  to: { search: "อาเขต", name: "เชียงใหม่ (อาเขต)" },
+  from: { search: "หมอชิต", province: "กรุงเทพมหานคร", name: "หมอชิต 2" },
+  to: { search: "อาเขต", province: "เชียงใหม่", name: "อาเขต" },
 } as const;
 
 /** Opens the `kind` station picker, filters it and clicks the station. */
 export async function pickStation(
   page: Page,
   kind: "from" | "to",
-  station: { search: string; name: string },
+  station: { search: string; province: string; name: string },
 ) {
   await page.getByTestId(`search-${kind}`).click();
   await page.getByTestId("station-search").fill(station.search);
-  await page.locator('[data-testid^="station-option-"]').filter({ hasText: station.name }).click();
+  await page
+    .locator('[data-testid^="station-option-"]')
+    .filter({ hasText: station.province })
+    .filter({ hasText: station.name })
+    .click();
 }
 
 /** Opens the date picker, steps to the month of `dateKey` and clicks the day. */

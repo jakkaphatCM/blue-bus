@@ -5,10 +5,10 @@ import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock } from "@/lib/bangkok-time";
+import { stationLabel } from "@/lib/station-name";
 import { useCurrentHold } from "../api/use-holds";
 import { useCountdown } from "../hooks/use-countdown";
 import { useSignedIn } from "../hooks/use-signed-in";
-import { stationName } from "../utils/station-name";
 import { ClockIcon } from "./clock-icon";
 
 /**
@@ -29,8 +29,8 @@ export function HoldResumeBanner() {
 
   const count = hold.legs.reduce((n, leg) => n + leg.seatNos.length, 0);
   const route = t("route", {
-    from: stationName(first.trip.origin, locale),
-    to: stationName(first.trip.destination, locale),
+    from: stationLabel(first.trip.origin, locale),
+    to: stationLabel(first.trip.destination, locale),
   });
   return (
     <div className="border-b border-brand-subtle-border bg-brand-subtle">

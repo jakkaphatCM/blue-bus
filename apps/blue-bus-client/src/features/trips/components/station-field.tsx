@@ -4,9 +4,9 @@ import { useTranslations } from "next-intl";
 import { useId, useRef, useState, type Ref } from "react";
 import { PopoverSheet } from "@/components/popover-sheet";
 import type { TimeLocale } from "@/lib/bangkok-time";
+import { stationName } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { Station } from "@/types/trip";
-import { stationName } from "../utils/station-name";
 import { StationPicker } from "./station-picker";
 
 export interface StationFieldProps {
@@ -29,8 +29,9 @@ export interface StationFieldProps {
 }
 
 /**
- * The mockup's field face (label, name, province) as a button that opens
- * the station picker: a popover from lg, a bottom sheet below.
+ * The mockup's field face (label, province, station) as a button that opens
+ * the station picker: a popover from lg, a bottom sheet below. The province
+ * is the title because station names do not repeat the city.
  */
 export function StationField({
   kind,
@@ -53,12 +54,13 @@ export function StationField({
   const selected = stations.find((s) => s.id === value);
   const label = kind === "from" ? t("from") : t("to");
   const placeholder = kind === "from" ? t("pickFrom") : t("pickTo");
-  const display = selected ? stationName(selected, locale) : undefined;
+  const station = selected ? stationName(selected, locale) : undefined;
   const errorId = `search-${kind}-error`;
-  const aria = display
-    ? kind === "from"
-      ? t("fromAria", { name: display })
-      : t("toAria", { name: display })
+  const aria = selected
+    ? t(kind === "from" ? "fromAria" : "toAria", {
+        province: selected.province,
+        station: stationName(selected, locale),
+      })
     : placeholder;
 
   return (
@@ -90,9 +92,9 @@ export function StationField({
         >
           <span className="text-xs text-muted">{label}</span>
           <span className="truncate text-[17px] font-bold text-brand-subtle-foreground lg:text-xl">
-            {display ?? (loading ? t("loadingStations") : placeholder)}
+            {selected?.province ?? (loading ? t("loadingStations") : placeholder)}
           </span>
-          <span className="truncate text-caption text-muted">{selected?.province ?? " "}</span>
+          <span className="truncate text-caption text-muted">{station ?? " "}</span>
         </button>
         <PopoverSheet
           id={pickerId}

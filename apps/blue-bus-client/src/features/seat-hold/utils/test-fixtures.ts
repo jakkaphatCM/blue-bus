@@ -8,8 +8,8 @@ const TRIP: TripSummary = {
   price: "550.00",
   busType: "standard",
   layout: "2-2",
-  origin: { id: "S1", nameTh: "กรุงเทพฯ (หมอชิต 2)", nameEn: null },
-  destination: { id: "S2", nameTh: "เชียงใหม่ (อาเขต)", nameEn: null },
+  origin: { id: "S1", nameTh: "หมอชิต 2", nameEn: null, province: "กรุงเทพมหานคร" },
+  destination: { id: "S2", nameTh: "อาเขต", nameEn: null, province: "เชียงใหม่" },
   seatsLeft: 4,
   capacity: 4,
 };

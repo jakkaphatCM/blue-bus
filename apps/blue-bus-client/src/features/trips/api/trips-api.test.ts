@@ -8,7 +8,7 @@ vi.mock("@/service/api", () => ({ api: { get } }));
 
 const STATION: Station = {
   id: "S1",
-  nameTh: "กรุงเทพฯ (หมอชิต 2)",
+  nameTh: "หมอชิต 2",
   nameEn: null,
   province: "กรุงเทพมหานคร",
 };

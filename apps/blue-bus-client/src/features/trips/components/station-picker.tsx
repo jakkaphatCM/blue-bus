@@ -3,10 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { TimeLocale } from "@/lib/bangkok-time";
+import { stationName } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { Station } from "@/types/trip";
-import { filterStations } from "../utils/station-filter";
-import { stationName } from "../utils/station-name";
+import { filterStations, sortStations } from "../utils/station-filter";
 
 export interface StationPickerProps {
   kind: "from" | "to";
@@ -22,7 +22,10 @@ export interface StationPickerProps {
   inputRef: RefObject<HTMLInputElement | null>;
 }
 
-/** Search box plus station list, as an ARIA combobox and listbox. */
+/**
+ * Search box plus station list, as an ARIA combobox and listbox. Rows are
+ * sorted by province; each shows the province over the station's own name.
+ */
 export function StationPicker({
   kind,
   stations,
@@ -36,7 +39,8 @@ export function StationPicker({
   const t = useTranslations("search");
   const listId = useId();
   const [query, setQuery] = useState("");
-  const results = useMemo(() => filterStations(stations, query), [stations, query]);
+  const sorted = useMemo(() => sortStations(stations, locale), [stations, locale]);
+  const results = useMemo(() => filterStations(sorted, query), [sorted, query]);
   const enabled = useMemo(() => results.filter((s) => s.id !== otherValue), [results, otherValue]);
   const [active, setActive] = useState<string | null>(
     () => (enabled.find((s) => s.id === value) ?? enabled[0])?.id ?? null,
@@ -109,7 +113,7 @@ export function StationPicker({
             onChange={(e) => {
               const next = e.target.value;
               setQuery(next);
-              const first = filterStations(stations, next).find((s) => s.id !== otherValue);
+              const first = filterStations(sorted, next).find((s) => s.id !== otherValue);
               setActive(first?.id ?? null);
             }}
             onKeyDown={onKeyDown}
@@ -188,16 +192,14 @@ export function StationPicker({
                 </svg>
               </span>
               <span className={cn("flex min-w-0 flex-1 flex-col", taken && "opacity-55")}>
-                <span className="truncate text-base leading-snug font-semibold">
-                  {stationName(s, locale)}
-                </span>
+                <span className="truncate text-base leading-snug font-semibold">{s.province}</span>
                 <span
                   className={cn(
                     "truncate text-caption leading-snug",
                     selected ? "text-brand-subtle-foreground/80" : "text-muted",
                   )}
                 >
-                  {s.province}
+                  {stationName(s, locale)}
                 </span>
               </span>
               {taken ? (

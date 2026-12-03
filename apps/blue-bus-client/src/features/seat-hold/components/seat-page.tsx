@@ -11,13 +11,13 @@ import { useTimeLocale } from "@/hooks/use-time-locale";
 import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
 import { multiplyMoney } from "@/lib/money";
+import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import { useLiveSeatMap } from "../hooks/use-live-seat-map";
 import { useSeatHoldFlow } from "../hooks/use-seat-hold-flow";
 import { useSeatSelection } from "../hooks/use-seat-selection";
 import type { Seat, SeatMap as SeatMapData } from "../types";
 import type { Selection } from "../utils/selection";
-import { stationName } from "../utils/station-name";
 import { HoldNotices, type HoldNoticesProps } from "./hold-notices";
 import { SeatLegend } from "./seat-legend";
 import { SeatMap } from "./seat-map";
@@ -132,7 +132,7 @@ function TripInfoCard({ map }: { map: SeatMapData }) {
         </span>
       </div>
       <span className="text-sm">
-        {stationName(trip.origin, locale)} → {stationName(trip.destination, locale)}
+        {stationLabel(trip.origin, locale)} → {stationLabel(trip.destination, locale)}
       </span>
       <span className="text-caption text-muted">
         {formatTripDate(trip.departureAt, locale)} ·{" "}
@@ -173,7 +173,7 @@ function TripDetails({ map }: { map: SeatMapData }) {
           <circle cx="16" cy="20" r="1.5" />
         </svg>
         <span className="text-[17px] leading-snug font-semibold">
-          {stationName(trip.origin, locale)} → {stationName(trip.destination, locale)}
+          {stationLabel(trip.origin, locale)} → {stationLabel(trip.destination, locale)}
         </span>
       </div>
       <div className="h-px bg-line" />

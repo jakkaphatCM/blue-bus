@@ -19,6 +19,7 @@ Last updated: 2026-12-03
 
 - 2026-12-03 (H11, H21, H22, proposed in the plan; need the user's sign-off, see 09): flow `/` → `/trips` → `/trips/[tripId]/seats` → `/hold`. Station picker is a native `<select>` and the date a native `<input type="date" min=today>` laid over the mockup faces; pax is a native `<dialog>` (bottom sheet on mobile, modal from `lg`); round-trip is shown but disabled (06). Code lives in client feature `trips`; shared helpers in `src/lib/{bangkok-time,money,error-messages}.ts`.
 - 2026-12-03: An invalid `?date=` (e.g. `2026-13-45`) is rejected by `isDateKey` (round-trip check) instead of crashing Intl.
+- 2026-12-03: The station field face and picker rows show the province as the title and the station name as the sub-line; picker rows are sorted by province, then station (`sortStations`, Thai collation). Search still matches nameTh, nameEn and province. Results header, seat and hold pages show `stationLabel` ("กรุงเทพมหานคร (หมอชิต 2)"); in English only the station part is English because the API has no English province.
 
 ## Open items / next steps
 

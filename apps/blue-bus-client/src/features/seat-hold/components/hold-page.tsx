@@ -12,13 +12,13 @@ import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
 import { dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
+import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import { useCurrentHold, useReleaseHold } from "../api/use-holds";
 import { useCountdown } from "../hooks/use-countdown";
 import { useSignedIn } from "../hooks/use-signed-in";
 import type { Hold, HoldLeg } from "../types";
 import { seatsHref } from "../utils/seat-params";
-import { stationName } from "../utils/station-name";
 import { HoldTimer } from "./hold-timer";
 
 function money(amount: string): string {
@@ -105,7 +105,8 @@ function MobileSummary({ hold }: { hold: Hold }) {
                 ) : null}
               </span>
               <span className="text-sm">
-                {stationName(leg.trip.origin, locale)} → {stationName(leg.trip.destination, locale)}
+                {stationLabel(leg.trip.origin, locale)} →{" "}
+                {stationLabel(leg.trip.destination, locale)}
               </span>
               <span className="text-caption text-muted">{tType(leg.trip.busType)}</span>
             </div>
@@ -152,7 +153,7 @@ function DesktopLeg({ leg, index }: { leg: HoldLeg; index: number }) {
         <div className="flex flex-col gap-0.5">
           <span className="text-caption text-muted">{legName(index)}</span>
           <span className="text-lg leading-snug font-semibold">
-            {stationName(leg.trip.origin, locale)} → {stationName(leg.trip.destination, locale)}
+            {stationLabel(leg.trip.origin, locale)} → {stationLabel(leg.trip.destination, locale)}
           </span>
         </div>
       </div>
