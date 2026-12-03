@@ -110,6 +110,29 @@ export function formatWeekday(dateKey: string, locale: TimeLocale): string {
   }).format(keyToDate(dateKey));
 }
 
+/** A `YYYY-MM` month key. th: "ธันวาคม 2569" (Buddhist year); en: "December 2026". */
+export function formatMonthYear(monthKey: string, locale: TimeLocale): string {
+  return new Intl.DateTimeFormat(BCP47[locale], {
+    timeZone: TIME_ZONE,
+    month: "long",
+    year: "numeric",
+  }).format(keyToDate(`${monthKey}-15`));
+}
+
+/** Calendar day label. th: "พฤหัสบดี 3 ธันวาคม 2569"; en: "Thursday 3 December 2026". */
+export function formatLongDate(dateKey: string, locale: TimeLocale): string {
+  const date = keyToDate(dateKey);
+  // Intl's Thai weekday reads "วันพฤหัสบดี"; the calendar label drops "วัน".
+  const weekday = formatWeekday(dateKey, locale).replace(/^วัน/, "");
+  const rest = new Intl.DateTimeFormat(BCP47[locale], {
+    timeZone: TIME_ZONE,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+  return `${weekday} ${rest}`;
+}
+
 /** Bangkok calendar days between departure and arrival (0 = same day). */
 export function dayOffset(departureIso: string, arrivalIso: string): number {
   const from = keyToDate(bangkokDateKey(new Date(departureIso))).getTime();

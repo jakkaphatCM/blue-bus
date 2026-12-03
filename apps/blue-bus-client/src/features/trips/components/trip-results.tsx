@@ -10,7 +10,7 @@ import { formatTripDate } from "@/lib/bangkok-time";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
 import type { SearchCriteria } from "../utils/search-params";
-import { stationName } from "./station-field";
+import { stationName } from "../utils/station-name";
 import { TripCard } from "./trip-card";
 
 function SkeletonCard() {

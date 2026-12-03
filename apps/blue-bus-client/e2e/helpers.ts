@@ -163,13 +163,33 @@ export function bangkokDateKey(offsetDays: number): string {
 }
 
 /**
- * A seeded route (seed fixtures, both stations active), as the station
- * `<select>` options read in Thai: name, then province.
+ * A seeded route (seed fixtures, both stations active): `search` is typed
+ * into the station picker's search box, `name` is the option's Thai name.
  */
 export const SEED_ROUTE = {
-  from: "กรุงเทพฯ (หมอชิต 2) · กรุงเทพมหานคร",
-  to: "เชียงใหม่ (อาเขต) · เชียงใหม่",
+  from: { search: "หมอชิต", name: "กรุงเทพฯ (หมอชิต 2)" },
+  to: { search: "อาเขต", name: "เชียงใหม่ (อาเขต)" },
 } as const;
+
+/** Opens the `kind` station picker, filters it and clicks the station. */
+export async function pickStation(
+  page: Page,
+  kind: "from" | "to",
+  station: { search: string; name: string },
+) {
+  await page.getByTestId(`search-${kind}`).click();
+  await page.getByTestId("station-search").fill(station.search);
+  await page.locator('[data-testid^="station-option-"]').filter({ hasText: station.name }).click();
+}
+
+/** Opens the date picker, steps to the month of `dateKey` and clicks the day. */
+export async function pickDate(page: Page, dateKey: string) {
+  await page.getByTestId("search-date").click();
+  if (dateKey.slice(0, 7) !== bangkokDateKey(0).slice(0, 7)) {
+    await page.getByTestId("calendar-next").click();
+  }
+  await page.getByTestId(`calendar-day-${dateKey}`).click();
+}
 
 /**
  * Searches SEED_ROUTE for tomorrow (Bangkok) for `pax` passengers from the
@@ -181,9 +201,9 @@ export async function openSeatMap(
   { pax, cardIndex }: { pax: number; cardIndex: number },
 ) {
   await page.goto("/");
-  await page.getByTestId("search-from").selectOption({ label: SEED_ROUTE.from });
-  await page.getByTestId("search-to").selectOption({ label: SEED_ROUTE.to });
-  await page.getByTestId("search-date").fill(bangkokDateKey(1));
+  await pickStation(page, "from", SEED_ROUTE.from);
+  await pickStation(page, "to", SEED_ROUTE.to);
+  await pickDate(page, bangkokDateKey(1));
   await page.getByTestId("search-pax-open").click();
   for (let added = 1; added < pax; added += 1) {
     await page.getByTestId("pax-increase").click();

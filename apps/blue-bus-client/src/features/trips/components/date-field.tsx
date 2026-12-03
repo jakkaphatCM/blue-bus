@@ -1,7 +1,11 @@
+"use client";
+
 import { useTranslations } from "next-intl";
-import { type ChangeEventHandler, type FocusEventHandler, type Ref } from "react";
+import { useId, useRef, useState, type Ref } from "react";
+import { PopoverSheet } from "@/components/popover-sheet";
 import { formatDate, formatWeekday, isDateKey, type TimeLocale } from "@/lib/bangkok-time";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "./date-picker";
 
 export interface DateFieldProps {
   /** `YYYY-MM-DD`, "" when none. */
@@ -10,63 +14,84 @@ export interface DateFieldProps {
   min: string;
   locale: TimeLocale;
   error?: string;
-  name: string;
-  onChange: ChangeEventHandler<HTMLInputElement>;
-  onBlur: FocusEventHandler<HTMLInputElement>;
-  ref?: Ref<HTMLInputElement>;
+  onSelect: (dateKey: string) => void;
+  onBlur: () => void;
+  /** react-hook-form's ref, so a failed submit can focus the field. */
+  ref?: Ref<HTMLButtonElement>;
 }
 
-/** The mockup's date face over a native `<input type="date">` (H21). */
-export function DateField({
-  value,
-  min,
-  locale,
-  error,
-  name,
-  onChange,
-  onBlur,
-  ref,
-}: DateFieldProps) {
+/**
+ * The mockup's date face as a button that opens the calendar: a popover
+ * from lg, a bottom sheet below.
+ */
+export function DateField({ value, min, locale, error, onSelect, onBlur, ref }: DateFieldProps) {
   const t = useTranslations("search");
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const dayRef = useRef<HTMLButtonElement | null>(null);
+  const pickerId = useId();
   // A hand-edited url can carry "2026-13-45": show nothing rather than crash.
   const valid = isDateKey(value);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <div
-        className={cn(
-          "relative flex flex-col rounded-field bg-page px-3 py-2 focus-within:outline-2 focus-within:outline-brand lg:flex-1 lg:px-3.5 lg:py-2.5",
-          error && "outline-2 outline-danger-strong",
-        )}
-      >
-        <span className="text-xs text-muted">{t("date")}</span>
-        <span className="text-[17px] font-bold text-brand-subtle-foreground lg:text-xl">
-          {valid ? formatDate(value, locale) : "\u00a0"}
-        </span>
-        <span className="text-caption text-muted">
-          {valid ? formatWeekday(value, locale) : "\u00a0"}
-        </span>
-        <input
-          ref={ref}
-          type="date"
-          name={name}
-          value={value}
-          min={min}
-          onChange={onChange}
-          onBlur={onBlur}
-          onClick={(e) => {
-            // Chrome opens its calendar only from the icon; open it on any click.
-            try {
-              e.currentTarget.showPicker();
-            } catch {
-              // Not supported or not allowed: the field stays typeable.
-            }
+      <div className="relative flex flex-col lg:flex-1">
+        <button
+          ref={(node) => {
+            triggerRef.current = node;
+            if (typeof ref === "function") ref(node);
+            else if (ref) ref.current = node;
           }}
-          aria-label={t("dateAria")}
-          aria-invalid={error ? true : undefined}
+          type="button"
+          onClick={() => {
+            setOpen((o) => !o);
+          }}
+          onBlur={onBlur}
+          aria-label={
+            valid ? t("dateAriaValue", { date: formatDate(value, locale) }) : t("dateAria")
+          }
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls={pickerId}
           aria-describedby={error ? "search-date-error" : undefined}
           data-testid="search-date"
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-        />
+          className={cn(
+            "flex min-w-0 flex-col rounded-field bg-page px-3 py-2 text-left transition-colors hover:bg-neutral-subtle focus-visible:outline-2 focus-visible:outline-brand lg:flex-1 lg:px-3.5 lg:py-2.5",
+            open && "outline-2 outline-brand",
+            error && "outline-2 outline-danger-strong",
+          )}
+        >
+          <span className="text-xs text-muted">{t("date")}</span>
+          <span className="text-[17px] font-bold text-brand-subtle-foreground lg:text-xl">
+            {valid ? formatDate(value, locale) : " "}
+          </span>
+          <span className="text-caption text-muted">
+            {valid ? formatWeekday(value, locale) : " "}
+          </span>
+        </button>
+        <PopoverSheet
+          id={pickerId}
+          open={open}
+          onClose={() => {
+            setOpen(false);
+          }}
+          triggerRef={triggerRef}
+          initialFocusRef={dayRef}
+          title={t("datePicker.title")}
+          closeLabel={t("datePicker.close")}
+          data-testid="date-picker"
+          className="lg:w-85"
+        >
+          <DatePicker
+            value={valid ? value : null}
+            today={min}
+            locale={locale}
+            focusRef={dayRef}
+            onSelect={(key) => {
+              onSelect(key);
+              setOpen(false);
+            }}
+          />
+        </PopoverSheet>
       </div>
       {error ? (
         <p

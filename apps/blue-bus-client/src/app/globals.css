@@ -68,6 +68,8 @@
   --container-auth: 420px; /* single-column auth pages */
 
   --shadow-bar: 0 -4px 16px rgb(15 23 42 / 0.06); /* fixed bottom bars */
+  /* Pickers anchored under a field (station, date) from lg. */
+  --shadow-popover: 0 16px 40px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.06);
 }
 
 /* Blocked (not for sale) seats and their legend swatch. */

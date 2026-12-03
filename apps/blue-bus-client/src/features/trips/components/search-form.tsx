@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useController, useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { useErrorText } from "@/hooks/use-error-text";
@@ -43,9 +43,10 @@ export function SearchForm({ initial }: SearchFormProps) {
 
   const stations = useStations();
   const {
-    register,
+    control,
     handleSubmit,
     setError,
+    clearErrors,
     setValue,
     watch,
     getValues,
@@ -59,9 +60,9 @@ export function SearchForm({ initial }: SearchFormProps) {
       pax: initial?.pax ?? MIN_PAX,
     },
   });
-  const from = watch("from");
-  const to = watch("to");
-  const date = watch("date");
+  const { field: fromField } = useController({ control, name: "from" });
+  const { field: toField } = useController({ control, name: "to" });
+  const { field: dateField } = useController({ control, name: "date" });
   const pax = watch("pax");
 
   // The results url's search shares its cache entry with TripResults. If the
@@ -90,10 +91,14 @@ export function SearchForm({ initial }: SearchFormProps) {
   };
 
   const stationList = stations.data ?? [];
-  const fromProps = register("from");
-  const toProps = register("to");
-  // register() also returns min/max, which DateField sets itself.
-  const { name: dateName, onChange: dateChange, onBlur: dateBlur, ref: dateRef } = register("date");
+  // A choice clears that field's error (also a server one from the url's
+  // search); once the form was submitted, onChange re-validates it.
+  const choose = (field: (typeof FORM_FIELDS)[number], onChange: (v: string) => void) => {
+    return (next: string) => {
+      clearErrors(field);
+      onChange(next);
+    };
+  };
 
   return (
     <form
@@ -156,10 +161,14 @@ export function SearchForm({ initial }: SearchFormProps) {
             kind="from"
             stations={stationList}
             loading={stations.isPending}
+            failed={stations.isError}
             locale={locale}
-            value={from}
+            value={fromField.value}
+            otherValue={toField.value}
             error={fieldError("from", errors.from)}
-            {...fromProps}
+            onSelect={choose("from", fromField.onChange)}
+            onBlur={fromField.onBlur}
+            ref={fromField.ref}
           />
           <button
             type="button"
@@ -201,21 +210,24 @@ export function SearchForm({ initial }: SearchFormProps) {
             kind="to"
             stations={stationList}
             loading={stations.isPending}
+            failed={stations.isError}
             locale={locale}
-            value={to}
+            value={toField.value}
+            otherValue={fromField.value}
             error={fieldError("to", errors.to)}
-            {...toProps}
+            onSelect={choose("to", toField.onChange)}
+            onBlur={toField.onBlur}
+            ref={toField.ref}
           />
         </div>
         <DateField
-          value={date}
+          value={dateField.value}
           min={today}
           locale={locale}
           error={fieldError("date", errors.date)}
-          name={dateName}
-          onChange={dateChange}
-          onBlur={dateBlur}
-          ref={dateRef}
+          onSelect={choose("date", dateField.onChange)}
+          onBlur={dateField.onBlur}
+          ref={dateField.ref}
         />
         <Button
           type="submit"

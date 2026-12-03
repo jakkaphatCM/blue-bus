@@ -131,6 +131,7 @@
     "swap": "Swap origin and destination",
     "date": "Departure",
     "dateAria": "Departure date",
+    "dateAriaValue": "Departure date {date}",
     "submit": "Search",
     "stationsError": "Could not load the station list",
     "retry": "Try again",
@@ -142,6 +143,32 @@
       "decrease": "Fewer passengers",
       "increase": "More passengers",
       "confirm": "OK"
+    },
+    "stationPicker": {
+      "titleFrom": "Choose origin",
+      "titleTo": "Choose destination",
+      "close": "Close",
+      "search": "Search by station or province",
+      "listLabel": "Stations",
+      "takenAsFrom": "Chosen as origin",
+      "takenAsTo": "Chosen as destination",
+      "empty": "No station matches your search"
+    },
+    "datePicker": {
+      "title": "Choose travel date",
+      "close": "Close",
+      "prev": "Previous month",
+      "next": "Next month",
+      "today": "Today",
+      "weekdays": {
+        "sun": "Su",
+        "mon": "Mo",
+        "tue": "Tu",
+        "wed": "We",
+        "thu": "Th",
+        "fri": "Fr",
+        "sat": "Sa"
+      }
     }
   },
   "trips": {
