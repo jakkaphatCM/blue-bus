@@ -38,7 +38,7 @@ Last updated: 2026-12-03
 - Deleting a hold or a user (CASCADE) frees seats and does emit NOTIFY (the trigger clears `held_until` when `hold_id` becomes NULL).
 - The notify payload `status` is already the public state (`held`/`available`/`blocked`/`booked`); `version` is per seat, so clients drop events with a version not newer than the one they have.
 
-- E2E global setup: the `TRUNCATE` cascade reaches more than the auth tables (users-linked rows such as holds); run it only against the dedicated E2E DBs, with no customer traffic.
+- E2E global setup must not `TRUNCATE users … CASCADE`: the cascade follows `holds` → `trip_seats` (FK `hold_id`) and empties every trip's seat rows. It uses `DELETE FROM users` instead (sessions, reset tokens and holds cascade; `trip_seats.hold_id` is set to NULL), which is safe only against the dedicated E2E DBs with no customer traffic.
 - EventSource cannot send the Bearer token, so the stream is public and carries no user data (no `tripId` in `seat` events either); never add user data to it.
 - A seat expiring by deadline is silent until the sweeper runs, so the release broadcast lags by up to `SEAT_HOLD_SWEEP_INTERVAL`; the client's 15s grace (`EXPIRED_HOLD_GRACE_MS`) assumes it is ≤ ~10s.
 - Go's TCP keepalive (~2.5 min) is what bounds a half-open LISTEN connection (no app-level liveness check).
