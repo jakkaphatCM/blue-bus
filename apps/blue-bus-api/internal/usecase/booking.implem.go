@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -246,8 +247,102 @@ func (u *bookingUsecase) CurrentBooking(ctx context.Context, userID uint) (*Book
 	return u.view(ctx, b, now)
 }
 
-// ExpireDueBookings is implemented with the sweeper (Task 6).
-func (u *bookingUsecase) ExpireDueBookings(ctx context.Context) (int, error) { return 0, nil }
+// ExpireDueBookings judges every booking against one now. ListDue takes no
+// lock, so each booking is re-checked under the seat lock order: the users
+// row, the hold row, the booking row, then the hold's trip_seats rows. A
+// booking a new hold cancelled or expired in the meantime is no longer
+// pending and is skipped, so the new hold's seats are never touched.
+//
+// A failing booking does not stop the sweep: it is skipped for the rest of
+// it, its error is collected, and the count of bookings that did expire
+// comes back with the joined errors. The hold stays converted.
+func (u *bookingUsecase) ExpireDueBookings(ctx context.Context) (int, error) {
+	now := u.now()
+	total := 0
+	failed := map[uint]struct{}{}
+	var errs []error
+	for {
+		due, err := u.bookings.ListDue(ctx, now, sweepBatchSize)
+		if err != nil {
+			errs = append(errs, err)
+			return total, apperror.Internal(errors.Join(errs...))
+		}
+		expired := 0
+		for i := range due {
+			if _, ok := failed[due[i].ID]; ok {
+				continue
+			}
+			if ctx.Err() != nil {
+				errs = append(errs, ctx.Err())
+				return total, apperror.Internal(errors.Join(errs...))
+			}
+			ok, err := u.expireBooking(ctx, &due[i], now)
+			if err != nil {
+				failed[due[i].ID] = struct{}{}
+				errs = append(errs, fmt.Errorf("expire booking %d: %w", due[i].ID, err))
+				continue
+			}
+			if ok {
+				expired++
+			}
+		}
+		total += expired
+		// A full batch that expired nothing would be listed again forever.
+		if len(due) < sweepBatchSize || expired == 0 {
+			if len(errs) > 0 {
+				return total, apperror.Internal(errors.Join(errs...))
+			}
+			return total, nil
+		}
+	}
+}
+
+// expireBooking expires one due booking in its own transaction and reports
+// whether it did. A booking whose user, hold or row is gone, or that is no
+// longer pending and due, is skipped.
+func (u *bookingUsecase) expireBooking(ctx context.Context, due *models.Booking, now time.Time) (bool, error) {
+	expired := false
+	err := u.tx.InTx(ctx, func(ctx context.Context) error {
+		if _, err := u.users.FindByIDForUpdate(ctx, due.UserID); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil
+			}
+			return err
+		}
+		h, err := u.holds.FindByIDForUpdate(ctx, due.HoldID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return nil
+		case err != nil:
+			return err
+		}
+		b, err := u.bookings.FindByIDForUpdate(ctx, due.ID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return nil
+		case err != nil:
+			return err
+		}
+		if b.Status != enums.BookingStatusPendingPayment || b.ExpiresAt.After(now) {
+			return nil
+		}
+		if _, err := u.seats.LockByHold(ctx, h.ID); err != nil {
+			return err
+		}
+		if _, err := u.seats.ReleaseByHold(ctx, h.ID); err != nil {
+			return err
+		}
+		if err := u.bookings.SetStatus(ctx, b.ID, enums.BookingStatusExpired); err != nil {
+			return err
+		}
+		expired = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return expired, nil
+}
 
 // view loads the booking's passengers, items and trips and builds its view
 // at now.

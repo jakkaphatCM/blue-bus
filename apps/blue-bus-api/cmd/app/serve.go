@@ -86,6 +86,7 @@ func coreProviders() fx.Option {
 		newTxRunner,
 		newTokenIssuer,
 		newHoldDeps,
+		newBookingDeps,
 
 		// third-party
 		mailer.NewSMTPMailer,
@@ -108,6 +109,7 @@ func coreProviders() fx.Option {
 		usecase.NewSeedUsecase,
 		usecase.NewCatalogueUsecase,
 		usecase.NewHoldUsecase,
+		usecase.NewBookingUsecase,
 		usecase.NewSeatStreamUsecase,
 	)
 }
@@ -143,5 +145,14 @@ func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips rep
 	return usecase.HoldDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
 		Clock: c, TTL: cfg.SeatHoldTTL,
+	}
+}
+
+// newBookingDeps builds the booking usecase's dependencies.
+func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
+	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
+	c clock.Clock) usecase.BookingDeps {
+	return usecase.BookingDeps{
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings, Clock: c,
 	}
 }

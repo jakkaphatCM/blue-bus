@@ -458,6 +458,20 @@ type seatChange struct {
 	Version int64  `json:"version"`
 }
 
+// listenSeatChanges opens a connection that LISTENs on trip_seat_changes.
+func listenSeatChanges(t *testing.T) *pgx.Conn {
+	t.Helper()
+	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect listener: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	return conn
+}
+
 // drainNotifications collects trip_seat_changes payloads until none arrives
 // for a short while.
 func drainNotifications(t *testing.T, conn *pgx.Conn) []seatChange {
@@ -486,14 +500,7 @@ func TestCreateHold_ReplaceOverlapping(t *testing.T) {
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
 	a := e.customer(t, "a@example.com")
 
-	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
-	if err != nil {
-		t.Fatalf("connect listener: %v", err)
-	}
-	t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	conn := listenSeatChanges(t)
 
 	h1 := e.mustHold(t, a, leg(trip, "3A"))
 	drainNotifications(t, conn)
@@ -854,14 +861,7 @@ func TestExpireDueHolds_ReleasesSeatsAndMarksExpired(t *testing.T) {
 	v := e.mustHold(t, a, leg(trip, "1A", "1B"))
 	h := e.holdRow(t, v.PublicID)
 
-	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
-	if err != nil {
-		t.Fatalf("connect listener: %v", err)
-	}
-	t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	conn := listenSeatChanges(t)
 
 	e.clk.Advance(holdTTL)
 	n, err := e.uc.ExpireDueHolds(t.Context())
