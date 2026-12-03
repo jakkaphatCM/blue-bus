@@ -104,9 +104,9 @@ export function SearchForm({ initial }: SearchFormProps) {
       onSubmit={(e) => {
         void handleSubmit(onValid)(e);
       }}
-      className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3.5 lg:gap-3.5 lg:rounded-2xl lg:px-6 lg:pt-5 lg:pb-6"
+      className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3 min-[390px]:p-3.5 lg:gap-3.5 lg:rounded-2xl lg:px-6 lg:pt-5 lg:pb-6"
     >
-      <div className="flex items-center justify-between gap-2 lg:justify-start lg:gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 min-[390px]:gap-2 lg:justify-start lg:gap-2.5">
         <TripTypeToggle />
         <button
           type="button"
@@ -115,7 +115,7 @@ export function SearchForm({ initial }: SearchFormProps) {
           onClick={() => {
             setPaxOpen(true);
           }}
-          className="flex min-h-touch items-center gap-1.5 rounded-full border border-divider bg-surface pr-2.5 pl-3.5 text-sm text-ink lg:min-h-9.5"
+          className="relative flex h-9.5 shrink-0 items-center gap-1 rounded-full border border-divider bg-surface pr-2 pl-2.5 text-sm whitespace-nowrap text-ink before:absolute before:inset-x-0 before:-inset-y-0.75 before:content-[''] min-[390px]:gap-1.5 min-[390px]:pr-2.5 min-[390px]:pl-3.5"
         >
           {t("pax", { count: pax })}
           <svg
@@ -150,7 +150,7 @@ export function SearchForm({ initial }: SearchFormProps) {
         </Alert>
       ) : null}
 
-      <div className="grid gap-2.5 lg:grid-cols-[1fr_auto_1fr_190px_150px] lg:items-start">
+      <div className="grid gap-2.5 lg:grid-cols-[1fr_auto_1fr_190px_150px] lg:items-stretch">
         <div className="relative flex flex-col gap-1.5 lg:contents">
           <StationField
             kind="from"
@@ -166,7 +166,7 @@ export function SearchForm({ initial }: SearchFormProps) {
             aria-label={t("swap")}
             data-testid="search-swap"
             onClick={swap}
-            className="absolute top-1/2 right-3 z-10 flex size-touch -translate-y-1/2 items-center justify-center rounded-full border border-divider bg-surface text-brand lg:static lg:translate-y-0 lg:self-center lg:mt-1.5"
+            className="absolute top-1/2 right-3 z-10 flex size-touch -translate-y-1/2 items-center justify-center rounded-full border border-divider bg-surface text-brand lg:static lg:translate-y-0 lg:self-center"
           >
             <svg
               width="20"
@@ -222,7 +222,7 @@ export function SearchForm({ initial }: SearchFormProps) {
           size="lg"
           data-testid="search-submit"
           disabled={isSubmitting}
-          className="text-base lg:h-auto lg:self-stretch lg:text-xl"
+          className="text-base lg:h-auto lg:text-xl"
         >
           {t("submit")}
         </Button>

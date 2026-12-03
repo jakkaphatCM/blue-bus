@@ -26,8 +26,8 @@ export function SiteHeader({ actions, split = false }: SiteHeaderProps) {
     >
       <div
         className={cn(
-          "mx-auto flex h-header max-w-5xl items-center justify-between px-5",
-          split && "lg:max-w-none lg:justify-end lg:px-10",
+          "flex h-header items-center justify-between px-5 lg:px-10",
+          split && "lg:justify-end",
         )}
       >
         <Link

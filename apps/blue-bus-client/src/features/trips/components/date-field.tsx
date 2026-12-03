@@ -34,16 +34,16 @@ export function DateField({
     <div className="flex min-w-0 flex-col gap-1">
       <div
         className={cn(
-          "relative flex flex-col rounded-field bg-page px-3 py-2 focus-within:outline-2 focus-within:outline-brand lg:px-3.5 lg:py-2.5",
+          "relative flex flex-col rounded-field bg-page px-3 py-2 focus-within:outline-2 focus-within:outline-brand lg:flex-1 lg:px-3.5 lg:py-2.5",
           error && "outline-2 outline-danger-strong",
         )}
       >
         <span className="text-xs text-muted">{t("date")}</span>
         <span className="text-[17px] font-bold text-brand-subtle-foreground lg:text-xl">
-          {valid ? formatDate(value, locale) : " "}
+          {valid ? formatDate(value, locale) : "\u00a0"}
         </span>
         <span className="text-caption text-muted">
-          {valid ? formatWeekday(value, locale) : " "}
+          {valid ? formatWeekday(value, locale) : "\u00a0"}
         </span>
         <input
           ref={ref}

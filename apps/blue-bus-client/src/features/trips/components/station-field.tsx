@@ -55,7 +55,7 @@ export function StationField({
     <div className="flex min-w-0 flex-col gap-1">
       <div
         className={cn(
-          "relative flex flex-col rounded-field bg-page py-2 pr-14 pl-3 focus-within:outline-2 focus-within:outline-brand lg:px-3.5 lg:py-2.5",
+          "relative flex flex-col rounded-field bg-page py-2 pr-14 pl-3 focus-within:outline-2 focus-within:outline-brand lg:flex-1 lg:px-3.5 lg:py-2.5",
           error && "outline-2 outline-danger-strong",
         )}
       >
@@ -64,7 +64,7 @@ export function StationField({
           {display ??
             (loading ? t("loadingStations") : kind === "from" ? t("pickFrom") : t("pickTo"))}
         </span>
-        <span className="truncate text-caption text-muted">{selected?.province ?? " "}</span>
+        <span className="truncate text-caption text-muted">{selected?.province ?? "\u00a0"}</span>
         <select
           ref={ref}
           name={name}

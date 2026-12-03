@@ -46,10 +46,10 @@ export function TripCard({ trip, pax }: TripCardProps) {
       data-trip-id={trip.id}
       aria-disabled={enough ? undefined : true}
       className={cn(
-        "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5 lg:grid lg:grid-cols-[minmax(0,1fr)_110px_120px_130px_150px] lg:items-center lg:gap-7 lg:px-6 lg:py-4",
+        "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5 lg:grid lg:grid-cols-[minmax(0,380px)_1fr_120px_140px_150px] lg:items-center lg:gap-7 lg:px-6 lg:py-4",
         enough
           ? "border-line bg-surface text-ink"
-          : "border-dashed border-line-strong bg-page text-muted",
+          : "border-dashed border-line-strong bg-page text-muted lg:bg-subtle",
       )}
     >
       <div className="flex items-start gap-2.5 lg:gap-3.5">
@@ -89,13 +89,14 @@ export function TripCard({ trip, pax }: TripCardProps) {
         >
           {tType(trip.busType)}
         </span>
-        <span className="lg:text-lead">
+        <span className="lg:text-lg lg:text-ink lg:tabular-nums">
           {t.rich("seats", {
+            l: (chunks) => <span className="lg:block lg:text-xs lg:text-muted">{chunks}</span>,
             n: (chunks) => (
               <span
                 data-testid="trip-seats-left"
                 className={cn(
-                  "font-semibold",
+                  "font-semibold lg:font-bold",
                   few ? "text-warn-foreground" : "text-success-foreground",
                 )}
               >
@@ -108,14 +109,14 @@ export function TripCard({ trip, pax }: TripCardProps) {
         </span>
         <span
           className={cn(
-            "text-[17px] font-bold text-brand-subtle-foreground tabular-nums lg:text-right lg:text-xl lg:text-ink",
+            "text-[17px] font-bold text-brand-subtle-foreground tabular-nums lg:text-right lg:text-xl lg:text-inherit",
             !enough && "max-lg:hidden",
           )}
         >
           {formatCurrency(Number(trip.price))}
         </span>
         {enough ? null : (
-          <span className="font-semibold text-warn-foreground lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-line lg:text-muted">
+          <span className="font-semibold text-warn-foreground lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-line lg:text-sm lg:text-muted">
             {trip.seatsLeft === 0 ? t("full") : t("notEnough", { pax })}
           </span>
         )}

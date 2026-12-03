@@ -155,7 +155,7 @@
     "durationHours": "{hours} ชม.",
     "durationHoursMinutes": "{hours} ชม. {minutes} นาที",
     "durationMinutes": "{minutes} นาที",
-    "seats": "ที่ว่าง <n>{left}</n>/{cap}",
+    "seats": "<l>ที่ว่าง</l> <n>{left}</n>/{cap}",
     "selectSeats": "เลือกที่นั่ง",
     "selectSeatsFor": "เลือกที่นั่ง เที่ยว {time}",
     "notEnough": "ไม่พอสำหรับ {pax} คน",

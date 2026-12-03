@@ -155,7 +155,7 @@
     "durationHours": "{hours} h",
     "durationHoursMinutes": "{hours} h {minutes} min",
     "durationMinutes": "{minutes} min",
-    "seats": "Seats <n>{left}</n>/{cap}",
+    "seats": "<l>Seats</l> <n>{left}</n>/{cap}",
     "selectSeats": "Select seats",
     "selectSeatsFor": "Select seats for the {time} trip",
     "notEnough": "Not enough for {pax}",
