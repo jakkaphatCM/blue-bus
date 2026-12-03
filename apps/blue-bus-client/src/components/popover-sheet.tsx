@@ -107,16 +107,27 @@ export function PopoverSheet({
       }
       dismiss(true);
     };
+    // Sheet: dismiss on the backdrop's click, not its pointerdown. Closing on
+    // pointerdown would let the tap's later click land on whatever was under
+    // the backdrop (a field, a trip card's link).
+    let downOnBackdrop = false;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (dialog.matches(":modal")) {
         // The backdrop belongs to the dialog element itself.
-        if (target === dialog) dismiss(true);
+        downOnBackdrop = target === dialog;
         return;
       }
       if (dialog.contains(target) || triggerRef.current?.contains(target)) return;
       dismiss(false);
     };
+    const onClick = (event: MouseEvent) => {
+      const fromBackdrop = downOnBackdrop;
+      downOnBackdrop = false;
+      if (dialog.matches(":modal") && event.target === dialog && fromBackdrop) dismiss(true);
+    };
+    // Popover: focus leaving both the panel and its trigger (Tab, Shift+Tab
+    // past the trigger) closes it. Moving between the two keeps it open.
     const onFocusOut = (event: FocusEvent) => {
       if (dialog.matches(":modal")) return;
       const next = event.relatedTarget as Node | null;
@@ -124,16 +135,29 @@ export function PopoverSheet({
       if (!next || dialog.contains(next) || triggerRef.current?.contains(next)) return;
       dismiss(false);
     };
+    // Shift+Tab can put focus back on the trigger with the popover open.
+    const onTriggerKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      dismiss(true);
+    };
+    const trigger = triggerRef.current;
     dialog.addEventListener("keydown", onKeyDown);
     dialog.addEventListener("cancel", onCancel);
     dialog.addEventListener("close", onNativeClose);
     dialog.addEventListener("focusout", onFocusOut);
+    dialog.addEventListener("click", onClick);
+    trigger?.addEventListener("focusout", onFocusOut);
+    trigger?.addEventListener("keydown", onTriggerKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
     return () => {
       dialog.removeEventListener("keydown", onKeyDown);
       dialog.removeEventListener("cancel", onCancel);
       dialog.removeEventListener("close", onNativeClose);
       dialog.removeEventListener("focusout", onFocusOut);
+      dialog.removeEventListener("click", onClick);
+      trigger?.removeEventListener("focusout", onFocusOut);
+      trigger?.removeEventListener("keydown", onTriggerKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [open, triggerRef]);

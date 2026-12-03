@@ -50,6 +50,9 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
 
   const moveTo = (key: string) => {
     const next = clamp(key);
+    // Clamped onto the same day (ArrowLeft on today): focus stays put, and a
+    // leftover flag would pull focus off the next month-button click.
+    if (next === focusKey) return;
     keyboardMove.current = true;
     setFocusKey(next);
     setMonth(monthOf(next));
@@ -57,6 +60,7 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
 
   const showMonth = (n: 1 | -1) => {
     const next = addMonths(month, n);
+    keyboardMove.current = false;
     setMonth(next);
     // Keep a tabbable day in view without moving focus off the button.
     setFocusKey(clamp(shiftMonth(focusKey, n)));
