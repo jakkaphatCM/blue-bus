@@ -104,7 +104,12 @@ func (r *bookingRepository) Details(ctx context.Context, bookingID uint) ([]mode
 		return nil, nil, mapErr(err)
 	}
 	var items []models.BookingItem
-	if err := r.db.Conn(ctx).Where("booking_id = ?", bookingID).Order("leg_index, seat_no").Find(&items).Error; err != nil {
+	err := r.db.Conn(ctx).Select("booking_items.*").
+		Joins("JOIN trip_seats ON trip_seats.id = booking_items.trip_seat_id").
+		Where("booking_items.booking_id = ?", bookingID).
+		Order("booking_items.leg_index, trip_seats.row_no, trip_seats.col_no").
+		Find(&items).Error
+	if err != nil {
 		return nil, nil, mapErr(err)
 	}
 	return ps, items, nil

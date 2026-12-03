@@ -51,6 +51,7 @@ type holdEnv struct {
 	cat *testsupport.Catalogue
 	clk *testClock
 	uc  HoldUsecase
+	bk  BookingUsecase
 }
 
 func newHoldEnv(t *testing.T) *holdEnv {
@@ -58,16 +59,29 @@ func newHoldEnv(t *testing.T) *holdEnv {
 	db := testsupport.OpenDB(t)
 	testsupport.Reset(t, db)
 	clk := newTestClock(holdNow)
+	users := repository.NewUserRepository(db)
+	trips := repository.NewTripRepository(db)
+	seats := repository.NewTripSeatRepository(db)
+	holds := repository.NewHoldRepository(db)
 	uc := NewHoldUsecase(HoldDeps{
 		Tx:    db,
-		Users: repository.NewUserRepository(db),
-		Trips: repository.NewTripRepository(db),
-		Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db),
+		Users: users,
+		Trips: trips,
+		Seats: seats,
+		Holds: holds,
 		Clock: clk.Now,
 		TTL:   holdTTL,
 	})
-	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc}
+	bk := NewBookingUsecase(BookingDeps{
+		Tx:       db,
+		Users:    users,
+		Trips:    trips,
+		Seats:    seats,
+		Holds:    holds,
+		Bookings: repository.NewBookingRepository(db),
+		Clock:    clk.Now,
+	})
+	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc, bk: bk}
 }
 
 func (e *holdEnv) customer(t *testing.T, email string) *models.User {
@@ -104,6 +118,41 @@ func (e *holdEnv) mustHold(t *testing.T, u *models.User, legs ...HoldLegInput) *
 	v, err := e.hold(t.Context(), u, legs...)
 	if err != nil {
 		t.Fatalf("CreateHold: %v", err)
+	}
+	return v
+}
+
+// sampleNationalID has a valid check digit; its IDLast4 is 4521.
+const sampleNationalID = "1103701234521"
+
+// bookingInput books hold for u with one passenger per seat of the first
+// leg: passenger i takes seat i of every leg (seats in the view's order).
+// names default to "Passenger A", "Passenger B", ...
+func bookingInput(u *models.User, hold *HoldView, names ...string) CreateBookingInput {
+	n := len(hold.Legs[0].SeatNos)
+	ps := make([]BookingPassengerInput, n)
+	for i := range ps {
+		name := "Passenger " + string(rune('A'+i))
+		if i < len(names) {
+			name = names[i]
+		}
+		ps[i] = BookingPassengerInput{FullName: name, IDType: enums.IDDocNationalID, IDNumber: sampleNationalID}
+		for _, l := range hold.Legs {
+			ps[i].Seats = append(ps[i].Seats, BookingSeatInput{TripPublicID: l.Trip.PublicID, SeatNo: l.SeatNos[i]})
+		}
+	}
+	return CreateBookingInput{
+		UserID: u.ID, HoldPublicID: hold.PublicID,
+		Phone: "0812345678", Email: "customer@example.com",
+		Passengers: ps,
+	}
+}
+
+func (e *holdEnv) mustBook(t *testing.T, u *models.User, hold *HoldView) *BookingView {
+	t.Helper()
+	v, created, err := e.bk.CreateBooking(t.Context(), bookingInput(u, hold))
+	if err != nil || !created {
+		t.Fatalf("CreateBooking: created=%v err=%v", created, err)
 	}
 	return v
 }

@@ -13,10 +13,10 @@ const bookingReferenceLen = 6
 // newBookingReference draws a 6 character reference, each character from
 // crypto/rand. Uniqueness is enforced by the database; callers retry.
 func newBookingReference() string {
-	max := big.NewInt(int64(len(bookingReferenceAlphabet)))
+	alphabetLen := big.NewInt(int64(len(bookingReferenceAlphabet)))
 	b := make([]byte, bookingReferenceLen)
 	for i := range b {
-		n, err := rand.Int(rand.Reader, max)
+		n, err := rand.Int(rand.Reader, alphabetLen)
 		if err != nil {
 			panic(err) // crypto/rand failure is unrecoverable
 		}

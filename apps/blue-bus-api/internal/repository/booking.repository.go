@@ -35,6 +35,7 @@ type BookingRepository interface {
 	ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error)
 	SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error
 	// Details returns the booking's passengers by position and its items by
-	// leg then seat.
+	// leg, then bus order (row, then column, like a hold's seats), so 2A comes
+	// before 10A.
 	Details(ctx context.Context, bookingID uint) ([]models.BookingPassenger, []models.BookingItem, error)
 }

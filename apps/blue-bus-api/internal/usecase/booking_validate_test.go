@@ -63,7 +63,7 @@ func TestNormalizeIDNumber(t *testing.T) {
 	}
 }
 
-func fieldCodes(fs []apperror.FieldError) map[string]string {
+func fieldCodeMap(fs []apperror.FieldError) map[string]string {
 	m := map[string]string{}
 	for _, f := range fs {
 		m[f.Field] = f.Code
@@ -73,7 +73,7 @@ func fieldCodes(fs []apperror.FieldError) map[string]string {
 
 func TestValidateBookingRequest_Fields(t *testing.T) {
 	_, fs := ValidateBookingRequest(CreateBookingInput{})
-	m := fieldCodes(fs)
+	m := fieldCodeMap(fs)
 	for _, f := range []string{"holdId", "contact.phone", "contact.email", "passengers"} {
 		if m[f] != "REQUIRED" {
 			t.Errorf("%s = %q", f, m[f])
@@ -82,7 +82,7 @@ func TestValidateBookingRequest_Fields(t *testing.T) {
 
 	_, fs = ValidateBookingRequest(CreateBookingInput{HoldPublicID: "h", Phone: "0812345678", Email: "a@b.co",
 		Passengers: make([]BookingPassengerInput, 7)})
-	if fieldCodes(fs)["passengers"] != "TOO_LONG" {
+	if fieldCodeMap(fs)["passengers"] != "TOO_LONG" {
 		t.Errorf("got %v", fs)
 	}
 
@@ -93,7 +93,7 @@ func TestValidateBookingRequest_Fields(t *testing.T) {
 			{FullName: "A", IDType: enums.IDDocNationalID, IDNumber: "1103701234529"},
 			{FullName: "Jane Doe", IDType: enums.IDDocPassport, IDNumber: "aa 1234567", Seats: seat},
 		}})
-	m = fieldCodes(fs)
+	m = fieldCodeMap(fs)
 	want := map[string]string{
 		"passengers[0].idType":   "INVALID_VALUE",
 		"passengers[1].fullName": "INVALID_NAME",

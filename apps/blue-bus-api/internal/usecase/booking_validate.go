@@ -100,7 +100,8 @@ func ValidateBookingRequest(in CreateBookingInput) (CreateBookingInput, []apperr
 func normalizeName(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // validName accepts a normalized name of 2..100 runes made of Thai letters and
-// marks, Latin letters, space, '.', '-' and '\”. Digits (Thai included) fail.
+// marks, Latin letters, space, '.', '-' and the apostrophe ('). Digits (Thai
+// included) fail.
 func validName(s string) bool {
 	if n := utf8.RuneCountInString(s); n < nameMinRunes || n > nameMaxRunes {
 		return false

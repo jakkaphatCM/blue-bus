@@ -1,0 +1,307 @@
+package usecase
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
+)
+
+// bookingReferenceAttempts is how many references CreateBooking draws before
+// giving up on collisions.
+const bookingReferenceAttempts = 5
+
+// CreateBooking runs one READ COMMITTED transaction in the seat lock order:
+// the users row, the hold row, then the hold's trip_seats rows. Parallel
+// submits of one hold serialize on the users row; the later ones find the
+// hold converted and return its booking. Any error rolls back, so the hold
+// stays active (TECH-05).
+func (u *bookingUsecase) CreateBooking(ctx context.Context, in CreateBookingInput) (*BookingView, bool, error) {
+	in, fields := ValidateBookingRequest(in)
+	if len(fields) > 0 {
+		return nil, false, apperror.Validation(fields...)
+	}
+	now := u.now()
+
+	var view *BookingView
+	created := false
+	err := u.tx.InTx(ctx, func(ctx context.Context) error {
+		if _, err := u.users.FindByIDForUpdate(ctx, in.UserID); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return apperror.ErrUnauthorized
+			}
+			return apperror.Internal(err)
+		}
+		h, err := u.holds.FindOwnedByPublicIDForUpdate(ctx, in.HoldPublicID, in.UserID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrHoldNotFound
+		case err != nil:
+			return apperror.Internal(err)
+		}
+
+		if h.Status == enums.HoldStatusConverted {
+			b, err := u.bookings.FindByHoldID(ctx, h.ID)
+			switch {
+			case errors.Is(err, repository.ErrNotFound):
+				return apperror.ErrHoldExpired
+			case err != nil:
+				return apperror.Internal(err)
+			}
+			view, err = u.view(ctx, b, now)
+			return err
+		}
+		// expires_at == now counts as expired, like held_until == now.
+		if h.Status != enums.HoldStatusActive || !h.ExpiresAt.After(now) {
+			return apperror.ErrHoldExpired
+		}
+
+		// Lock the seats before judging the trips: a later trip cancel or
+		// close-booking feature locks these rows too, so it cannot slip in
+		// between the check and the insert.
+		rows, err := u.seats.LockByHold(ctx, h.ID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if len(rows) == 0 {
+			return apperror.ErrHoldExpired
+		}
+		legs, err := u.bookingLegs(ctx, rows, now)
+		if err != nil {
+			return err
+		}
+		for i := range rows {
+			if rows[i].StateAt(now) != enums.SeatStateHeld || rows[i].HoldID == nil || *rows[i].HoldID != h.ID {
+				return apperror.ErrHoldExpired
+			}
+		}
+
+		seatsOf, ok := matchPassengerSeats(in.Passengers, legs)
+		if !ok {
+			return apperror.Validation(apperror.SeatsMismatch("passengers"))
+		}
+
+		total := decimal.Zero
+		for _, l := range legs {
+			total = total.Add(l.trip.Price.Mul(decimal.NewFromInt(int64(len(l.rows)))))
+		}
+		b := &models.Booking{
+			PublicID:     id.New(),
+			UserID:       in.UserID,
+			HoldID:       h.ID,
+			Status:       enums.BookingStatusPendingPayment,
+			ContactPhone: in.Phone,
+			ContactEmail: in.Email,
+			ExpiresAt:    h.ExpiresAt,
+			Total:        total,
+		}
+		if err := u.bookings.CreateWithReference(ctx, b, newBookingReference, bookingReferenceAttempts); err != nil {
+			return apperror.Internal(err)
+		}
+
+		ps := make([]*models.BookingPassenger, len(in.Passengers))
+		for i, p := range in.Passengers {
+			ps[i] = &models.BookingPassenger{
+				BookingID: b.ID, Position: i + 1, FullName: p.FullName, IDType: p.IDType, IDNumber: p.IDNumber,
+			}
+		}
+		if err := u.bookings.AddPassengers(ctx, ps); err != nil {
+			return apperror.Internal(err)
+		}
+		items := make([]models.BookingItem, 0, len(rows))
+		for i, seats := range seatsOf {
+			for legIdx, r := range seats {
+				items = append(items, models.BookingItem{
+					BookingID: b.ID, PassengerID: ps[i].ID, TripID: r.TripID, TripSeatID: r.ID,
+					SeatNo: r.SeatNo, LegIndex: legIdx, Price: legs[legIdx].trip.Price,
+				})
+			}
+		}
+		if err := u.bookings.AddItems(ctx, items); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := u.holds.SetStatus(ctx, h.ID, enums.HoldStatusConverted); err != nil {
+			return apperror.Internal(err)
+		}
+
+		view, err = u.view(ctx, b, now)
+		if err != nil {
+			return err
+		}
+		created = true
+		return nil
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return nil, false, err
+		}
+		return nil, false, apperror.Internal(err)
+	}
+	return view, created, nil
+}
+
+// bookingLeg is one trip of a hold with its locked seat rows.
+type bookingLeg struct {
+	trip *repository.TripSummaryRow
+	rows []*models.TripSeat
+}
+
+// bookingLegs groups the locked rows (ordered by trip_id) into legs ordered
+// by departure, so a leg's index is its leg_index, and checks that every
+// trip is still open for booking (B5: no 15-minute cutoff here).
+func (u *bookingUsecase) bookingLegs(ctx context.Context, rows []models.TripSeat, now time.Time) ([]bookingLeg, error) {
+	var legs []bookingLeg
+	for i := range rows {
+		r := &rows[i]
+		if n := len(legs); n == 0 || legs[n-1].trip.TripID != r.TripID {
+			open, err := u.trips.IsOpenForBooking(ctx, r.TripID)
+			if err != nil {
+				return nil, apperror.Internal(err)
+			}
+			if !open {
+				return nil, apperror.ErrTripNotBookable
+			}
+			t, err := u.trips.FindSummaryByID(ctx, r.TripID, now)
+			if err != nil {
+				return nil, apperror.Internal(err)
+			}
+			legs = append(legs, bookingLeg{trip: t})
+		}
+		legs[len(legs)-1].rows = append(legs[len(legs)-1].rows, r)
+	}
+	slices.SortStableFunc(legs, func(a, b bookingLeg) int {
+		return a.trip.DepartureAt.Compare(b.trip.DepartureAt)
+	})
+	return legs, nil
+}
+
+// matchPassengerSeats maps every passenger to one locked row per leg
+// (indexed by leg). It fails unless each passenger names exactly one seat on
+// every leg and the passengers together name every seat of the hold once.
+func matchPassengerSeats(ps []BookingPassengerInput, legs []bookingLeg) ([][]*models.TripSeat, bool) {
+	type key struct{ trip, seat string }
+	legOf := map[key]int{}
+	rowOf := map[key]*models.TripSeat{}
+	nSeats := 0
+	for i, l := range legs {
+		for _, r := range l.rows {
+			k := key{l.trip.PublicID, r.SeatNo}
+			legOf[k], rowOf[k] = i, r
+			nSeats++
+		}
+	}
+
+	used := map[key]bool{}
+	out := make([][]*models.TripSeat, len(ps))
+	for i, p := range ps {
+		if len(p.Seats) != len(legs) {
+			return nil, false
+		}
+		out[i] = make([]*models.TripSeat, len(legs))
+		for _, s := range p.Seats {
+			k := key{s.TripPublicID, s.SeatNo}
+			r, ok := rowOf[k]
+			if !ok || used[k] || out[i][legOf[k]] != nil {
+				return nil, false
+			}
+			used[k] = true
+			out[i][legOf[k]] = r
+		}
+	}
+	return out, len(used) == nSeats
+}
+
+// GetBooking reads without locks.
+func (u *bookingUsecase) GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error) {
+	now := u.now()
+	b, err := u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return nil, apperror.ErrBookingNotFound
+	case err != nil:
+		return nil, apperror.Internal(err)
+	}
+	return u.view(ctx, b, now)
+}
+
+// CurrentBooking reads without locks: the deadline is judged against now.
+func (u *bookingUsecase) CurrentBooking(ctx context.Context, userID uint) (*BookingView, error) {
+	now := u.now()
+	b, err := u.bookings.FindLivePendingByUser(ctx, userID, now)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, apperror.Internal(err)
+	}
+	return u.view(ctx, b, now)
+}
+
+// ExpireDueBookings is implemented with the sweeper (Task 6).
+func (u *bookingUsecase) ExpireDueBookings(ctx context.Context) (int, error) { return 0, nil }
+
+// view loads the booking's passengers, items and trips and builds its view
+// at now.
+func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.Time) (*BookingView, error) {
+	ps, items, err := u.bookings.Details(ctx, b.ID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	trips := map[uint]*repository.TripSummaryRow{}
+	for _, it := range items {
+		if _, ok := trips[it.TripID]; ok {
+			continue
+		}
+		t, err := u.trips.FindSummaryByID(ctx, it.TripID, now)
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
+		trips[it.TripID] = t
+	}
+	return bookingView(b, ps, items, trips, now), nil
+}
+
+// bookingView builds the view from Details (items ordered by leg, then bus
+// order). Each leg's trip shows the price stored on its items, not the
+// trip's current price (BKG-08).
+func bookingView(b *models.Booking, ps []models.BookingPassenger, items []models.BookingItem,
+	trips map[uint]*repository.TripSummaryRow, now time.Time) *BookingView {
+	v := &BookingView{
+		PublicID:   b.PublicID,
+		Reference:  b.Reference,
+		Status:     b.StatusAt(now),
+		ExpiresAt:  b.ExpiresAt,
+		ServerTime: now,
+		Phone:      b.ContactPhone,
+		Email:      b.ContactEmail,
+		Passengers: make([]BookingPassengerView, len(ps)),
+		Total:      b.Total,
+	}
+	position := make(map[uint]int, len(ps))
+	for i, p := range ps {
+		position[p.ID] = p.Position
+		v.Passengers[i] = BookingPassengerView{
+			Position: p.Position, FullName: p.FullName, IDType: p.IDType, IDLast4: IDLast4(p.IDNumber),
+		}
+	}
+	for i, it := range items {
+		if i == 0 || it.LegIndex != items[i-1].LegIndex {
+			trip := tripSummary(trips[it.TripID])
+			trip.Price = it.Price
+			v.Legs = append(v.Legs, BookingLegView{Trip: trip, Subtotal: decimal.Zero})
+		}
+		l := &v.Legs[len(v.Legs)-1]
+		l.Seats = append(l.Seats, BookingSeatView{SeatNo: it.SeatNo, PassengerPosition: position[it.PassengerID], Price: it.Price})
+		l.Subtotal = l.Subtotal.Add(it.Price)
+	}
+	return v
+}
