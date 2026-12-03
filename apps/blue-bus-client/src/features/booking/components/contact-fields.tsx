@@ -5,6 +5,7 @@ import { useId } from "react";
 import { useFormContext } from "react-hook-form";
 import { TextField } from "@/components/text-field";
 import { useErrorText } from "@/hooks/use-error-text";
+import { filterPhone } from "../utils/input-filters";
 import type { CheckoutParsed, CheckoutValues } from "../utils/passenger-schema";
 
 /** One phone and one email for the booking (M1: stacked; D1: side by side). */
@@ -16,6 +17,7 @@ export function ContactFields() {
     register,
     formState: { errors },
   } = useFormContext<CheckoutValues, unknown, CheckoutParsed>();
+  const phoneRegistration = register("contact.phone");
   return (
     <section
       aria-labelledby={headingId}
@@ -34,13 +36,19 @@ export function ContactFields() {
           autoComplete="tel"
           label={t("phone")}
           error={fieldError("phone", errors.contact?.phone)}
-          {...register("contact.phone")}
+          {...phoneRegistration}
+          onChange={(e) => {
+            const filtered = filterPhone(e.target.value);
+            if (filtered !== e.target.value) e.target.value = filtered;
+            return phoneRegistration.onChange(e);
+          }}
         />
         <TextField
           id="checkout-email"
           field="contact.email"
           type="email"
           autoComplete="email"
+          maxLength={254}
           label={t("email")}
           error={fieldError("email", errors.contact?.email)}
           {...register("contact.email")}

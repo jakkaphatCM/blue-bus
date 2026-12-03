@@ -8,6 +8,7 @@ import { useErrorText } from "@/hooks/use-error-text";
 import { DESKTOP_MEDIA, useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { passengerPath } from "../utils/checkout-state";
+import { filterIdNumber } from "../utils/input-filters";
 import type { CheckoutParsed, CheckoutValues } from "../utils/passenger-schema";
 import { IdDocToggle } from "./id-doc-toggle";
 import { SeatChip } from "./seat-chip";
@@ -32,6 +33,8 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
     register,
     control,
     trigger,
+    getValues,
+    setValue,
     getFieldState,
     formState: { errors },
   } = useFormContext<CheckoutValues, unknown, CheckoutParsed>();
@@ -49,6 +52,7 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
     nameError?.message === "REQUIRED"
       ? t("fieldErrors.nameRequired")
       : fieldError("fullName", nameError);
+  const numberRegistration = register(numberPath);
   const numberText =
     numberError?.message === "INVALID_ID_NUMBER"
       ? t(passport ? "fieldErrors.passportInvalid" : "fieldErrors.nationalIdInvalid")
@@ -78,6 +82,7 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
         field={`passengers.${String(index)}.fullName`}
         type="text"
         autoComplete={index === 0 ? "name" : "off"}
+        maxLength={100}
         placeholder={t("fullNamePlaceholder")}
         label={
           <>
@@ -110,9 +115,13 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
             labelledBy={docLabelId}
             testIdPrefix={`checkout-idtype-${String(index)}`}
             registration={register(passengerPath(index, "idType"), {
-              // The number's rule depends on the type: re-check a number
-              // already marked wrong.
-              onChange: () => {
+              // The number's rule depends on the type: re-apply the new type's
+              // filter to what is typed, then re-check a number marked wrong.
+              onChange: (e: { target: { value: unknown } }) => {
+                const type = e.target.value === "passport" ? "passport" : "national_id";
+                const current = getValues(numberPath);
+                const filtered = filterIdNumber(type, current);
+                if (filtered !== current) setValue(numberPath, filtered);
                 if (getFieldState(numberPath).invalid) void trigger(numberPath);
               },
             })}
@@ -130,7 +139,13 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
           labelClassName="max-lg:sr-only"
           placeholder={numberPlaceholder}
           error={numberText}
-          {...register(numberPath)}
+          {...numberRegistration}
+          onChange={(e) => {
+            const type = passport ? "passport" : "national_id";
+            const filtered = filterIdNumber(type, e.target.value);
+            if (filtered !== e.target.value) e.target.value = filtered;
+            return numberRegistration.onChange(e);
+          }}
         />
       </div>
     </div>
