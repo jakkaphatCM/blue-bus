@@ -31,7 +31,7 @@ Last updated: 2026-12-03
 - [ ] HOLD-07 round-trip UI comes with feature 06; the API already accepts two legs.
 - [ ] ATR-07 block endpoints (out of scope for both PRs).
 - [ ] Trip cancel / close-booking (feature 20) must lock `trip_seats` in `ORDER BY trip_id, bus_seat_id`, or `CreateHold` must re-check `IsBookable` after `LockForHold`: it checks bookability before locking seats and trips are not in the lock order, so a hold can otherwise slip in.
-- [ ] Booking (feature 10) and payment must follow the same lock order and mark the hold `converted`.
+- [x] Booking (feature 10) follows the same lock order and marks the hold `converted` (done, see 10). Payment (feature 11) must do the same.
 
 ## Gotchas
 
@@ -41,6 +41,8 @@ Last updated: 2026-12-03
 - The `trip_seats_bump_version()` BEFORE UPDATE trigger also nulls `held_until` when `hold_id` becomes NULL; without that, `hold_id ON DELETE SET NULL` would break `trip_seats_hold_pair_check`. So deleting a hold, or a user (users → holds CASCADE), frees their seats and emits NOTIFY.
 - Times are UTC RFC 3339 to the second here, but the auth endpoints marshal `time.Time` raw.
 - Money is a string: `price`, `subtotal`, `total` use `StringFixed(2)`.
+
+- A `converted` hold keeps its seats (`hold_id` and `held_until` stay set) until payment, so seat state stays "held" and no one else can take them. It stays `converted` even when its booking expires; the sweeper then releases the seats. `POST /holds` can replace it only through the pending booking (`replaceBookingId`, see 10).
 
 ## Key files
 

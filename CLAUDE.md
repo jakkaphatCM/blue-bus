@@ -96,7 +96,7 @@ Spaced single colon, then a double colon. Standard `type(scope): subject` is rej
 - **Trip creation** must go through `TripRepository.Create`, which materializes the trip's `trip_seats` in the same transaction.
 - `trips_bus_no_overlap` (exclusion constraint, no overlapping non-cancelled trips per bus) needs the `btree_gist` extension, created by migration 000008.
 - Time zone is Asia/Bangkok through `clock.Bangkok` / `clock.DayNumber` (`shared/utils/clock`), never `time.Local`.
-- **Server config coupled to client constants:** `EXPIRED_HOLD_GRACE_MS` (15s, own-seat grace before refetch) assumes `SEAT_HOLD_SWEEP_INTERVAL` ≤ ~10s. The countdown progress fallback (`600_000`), the "10 minutes" copy and the E2E `/^(09|10):\d\d$/` regex assume `SEAT_HOLD_TTL` = 10m. Change those env values and these together.
+- **Server config coupled to client constants:** `EXPIRED_HOLD_GRACE_MS` (15s, own-seat grace before refetch, for a held seat and for a pending booking's seats alike: the same sweeper loop expires both) assumes `SEAT_HOLD_SWEEP_INTERVAL` ≤ ~10s. The countdown progress fallback (`600_000`), the "10 minutes" copy and the E2E `/^(09|10):\d\d$/` regex assume `SEAT_HOLD_TTL` = 10m. Change those env values and these together.
 
 ### Auth and sessions (all features follow this)
 
