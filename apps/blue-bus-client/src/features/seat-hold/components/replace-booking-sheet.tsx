@@ -105,19 +105,20 @@ export function ReplaceBookingSheet({
       aria-describedby={bodyId}
       data-testid="replace-booking-sheet"
       className={cn(
-        // Bottom sheet.
-        "m-0 mt-auto w-full max-w-none gap-3.5 rounded-t-2xl bg-surface px-5 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] text-ink backdrop:bg-ink/45 open:flex open:flex-col",
+        // Bottom sheet. No padding here: a click on the dialog element itself
+        // is a backdrop click, so the content wrapper below fills it.
+        "m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/45",
         // Centred modal.
-        "lg:m-auto lg:w-140 lg:max-w-[calc(100vw-4rem)] lg:rounded-2xl lg:p-6 lg:shadow-popover",
+        "lg:m-auto lg:w-140 lg:max-w-[calc(100vw-4rem)] lg:rounded-2xl lg:shadow-popover",
       )}
     >
       {ask ? (
-        <>
+        <div className="flex flex-col gap-3.5 px-5 pt-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:p-6">
           <span
             aria-hidden="true"
             className="h-1 w-10 flex-none self-center rounded-full bg-divider lg:hidden"
           />
-          <h2 id={titleId} className="pt-1 text-lg font-semibold lg:pt-0">
+          <h2 id={titleId} className="text-lg font-semibold">
             {t("pendingTitle")}
           </h2>
           <p id={bodyId} className="text-sm leading-relaxed">
@@ -160,7 +161,7 @@ export function ReplaceBookingSheet({
               {t("gotoPending")}
             </Link>
           </div>
-        </>
+        </div>
       ) : null}
     </dialog>
   );
