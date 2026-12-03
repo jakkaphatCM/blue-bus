@@ -44,8 +44,8 @@ func (r *tripRepository) tripSummaryQuery(ctx context.Context, now time.Time) *g
 	return r.db.Conn(ctx).Table("trips").
 		Select(`trips.id AS trip_id, trips.public_id, trips.departure_at, trips.arrival_at, trips.price,
 			buses.bus_type, buses.layout_template AS layout, buses.row_count, buses.capacity,
-			o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en,
-			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en,
+			o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en, o.province AS origin_province,
+			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en, d.province AS destination_province,
 			routes.origin_station_id AS route_origin_id, routes.destination_station_id AS route_destination_id,
 			seats.seats_left`).
 		Joins("JOIN routes ON routes.id = trips.route_id").

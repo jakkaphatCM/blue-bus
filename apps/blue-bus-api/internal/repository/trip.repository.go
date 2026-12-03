@@ -57,9 +57,11 @@ type TripSummaryRow struct {
 	OriginPublicID      string  `gorm:"column:origin_public_id"`
 	OriginNameTH        string  `gorm:"column:origin_name_th"`
 	OriginNameEN        *string `gorm:"column:origin_name_en"`
+	OriginProvince      string  `gorm:"column:origin_province"`
 	DestinationPublicID string  `gorm:"column:destination_public_id"`
 	DestinationNameTH   string  `gorm:"column:destination_name_th"`
 	DestinationNameEN   *string `gorm:"column:destination_name_en"`
+	DestinationProvince string  `gorm:"column:destination_province"`
 	RouteOriginID       uint    `gorm:"column:route_origin_id"`
 	RouteDestinationID  uint    `gorm:"column:route_destination_id"`
 	SeatsLeft           int     `gorm:"column:seats_left"`

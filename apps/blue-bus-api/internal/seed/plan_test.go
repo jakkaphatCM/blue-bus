@@ -44,8 +44,8 @@ func serviceTrips(trips []PlannedTrip, svc int, date string) []PlannedTrip {
 
 func TestPlan_FullDayCount(t *testing.T) {
 	trips := mustPlan(t, day0, 0)
-	if len(trips) != 34 {
-		t.Fatalf("got %d trips, want 34", len(trips))
+	if len(trips) != 46 {
+		t.Fatalf("got %d trips, want 46", len(trips))
 	}
 	for _, tr := range trips {
 		if ymd(tr.DepartureAt) != "2026-12-02" {
@@ -56,8 +56,8 @@ func TestPlan_FullDayCount(t *testing.T) {
 
 func TestPlan_DayCountAndRange(t *testing.T) {
 	trips := mustPlan(t, day0, 14)
-	if len(trips) != 15*34 {
-		t.Fatalf("got %d trips, want %d", len(trips), 15*34)
+	if len(trips) != 15*46 {
+		t.Fatalf("got %d trips, want %d", len(trips), 15*46)
 	}
 	if ymd(trips[0].DepartureAt) != "2026-12-02" || ymd(trips[len(trips)-1].DepartureAt) != "2026-12-16" {
 		t.Fatalf("range %v .. %v", trips[0].DepartureAt, trips[len(trips)-1].DepartureAt)

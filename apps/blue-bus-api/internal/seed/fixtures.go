@@ -9,16 +9,31 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
-// Addresses are approximate demo data.
+// Addresses are approximate demo data. Bangkok and Chiang Mai have several
+// stations each, so the picker shows provinces with more than one station.
 var Stations = []StationFixture{
-	{"กรุงเทพฯ (หมอชิต 2)", "Bangkok (Mo Chit 2)", "กรุงเทพมหานคร", "999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร", true},
-	{"เชียงใหม่ (อาเขต)", "Chiang Mai (Arcade)", "เชียงใหม่", "ถนนมหิดล ตำบลช้างคลาน อำเภอเมืองเชียงใหม่", true},
-	{"ขอนแก่น (บขส. 3)", "Khon Kaen (Terminal 3)", "ขอนแก่น", "ถนนมิตรภาพ ตำบลในเมือง อำเภอเมืองขอนแก่น", true},
-	{"ภูเก็ต (บขส. 2)", "Phuket (Terminal 2)", "ภูเก็ต", "ถนนเยาวราช ตำบลตลาดใหญ่ อำเภอเมืองภูเก็ต", true},
-	{"พัทยา", "Pattaya", "ชลบุรี", "ถนนสุขุมวิท ตำบลหนองปรือ อำเภอบางละมุง", true},
-	{"เชียงราย (บขส. 2)", "Chiang Rai (Terminal 2)", "เชียงราย", "ถนนพหลโยธิน ตำบลรอบเวียง อำเภอเมืองเชียงราย", true},
-	{"พะเยา", "Phayao", "พะเยา", "ถนนพหลโยธิน ตำบลเวียง อำเภอเมืองพะเยา", true},
-	{"นครราชสีมา (บขส. 2)", "Nakhon Ratchasima (Terminal 2)", "นครราชสีมา", "ถนนมิตรภาพ ตำบลในเมือง อำเภอเมืองนครราชสีมา", false},
+	{Key: "bkk-mochit2", NameTH: "หมอชิต 2", NameEN: "Mo Chit 2", Province: "กรุงเทพมหานคร",
+		Address: "999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร", Active: true, FormerTH: []string{"กรุงเทพฯ (หมอชิต 2)"}},
+	{Key: "bkk-saitaimai", NameTH: "สายใต้ใหม่", NameEN: "Southern Bus Terminal (Sai Tai Mai)", Province: "กรุงเทพมหานคร",
+		Address: "ถนนบรมราชชนนี แขวงฉิมพลี เขตตลิ่งชัน", Active: true},
+	{Key: "bkk-ekkamai", NameTH: "เอกมัย", NameEN: "Ekkamai", Province: "กรุงเทพมหานคร",
+		Address: "ถนนสุขุมวิท แขวงพระโขนงเหนือ เขตวัฒนา", Active: true},
+	{Key: "cnx-arcade", NameTH: "อาเขต", NameEN: "Arcade", Province: "เชียงใหม่",
+		Address: "ถนนมหิดล ตำบลช้างคลาน อำเภอเมืองเชียงใหม่", Active: true, FormerTH: []string{"เชียงใหม่ (อาเขต)"}},
+	{Key: "cnx-changphueak", NameTH: "ช้างเผือก", NameEN: "Chang Phueak", Province: "เชียงใหม่",
+		Address: "ถนนโชตนา ตำบลช้างเผือก อำเภอเมืองเชียงใหม่", Active: true},
+	{Key: "kkc-t3", NameTH: "บขส. 3", NameEN: "Terminal 3", Province: "ขอนแก่น",
+		Address: "ถนนมิตรภาพ ตำบลในเมือง อำเภอเมืองขอนแก่น", Active: true, FormerTH: []string{"ขอนแก่น (บขส. 3)"}},
+	{Key: "hkt-t2", NameTH: "บขส. 2", NameEN: "Terminal 2", Province: "ภูเก็ต",
+		Address: "ถนนเยาวราช ตำบลตลาดใหญ่ อำเภอเมืองภูเก็ต", Active: true, FormerTH: []string{"ภูเก็ต (บขส. 2)"}},
+	{Key: "pattaya", NameTH: "พัทยา", NameEN: "Pattaya", Province: "ชลบุรี",
+		Address: "ถนนสุขุมวิท ตำบลหนองปรือ อำเภอบางละมุง", Active: true},
+	{Key: "cei-t2", NameTH: "บขส. 2", NameEN: "Terminal 2", Province: "เชียงราย",
+		Address: "ถนนพหลโยธิน ตำบลรอบเวียง อำเภอเมืองเชียงราย", Active: true, FormerTH: []string{"เชียงราย (บขส. 2)"}},
+	{Key: "phayao", NameTH: "บขส. พะเยา", NameEN: "Phayao Bus Terminal", Province: "พะเยา",
+		Address: "ถนนพหลโยธิน ตำบลเวียง อำเภอเมืองพะเยา", Active: true, FormerTH: []string{"พะเยา"}},
+	{Key: "kor-t2", NameTH: "บขส. 2", NameEN: "Terminal 2", Province: "นครราชสีมา",
+		Address: "ถนนมิตรภาพ ตำบลในเมือง อำเภอเมืองนครราชสีมา", Active: false, FormerTH: []string{"นครราชสีมา (บขส. 2)"}},
 }
 
 func std(n int) string { return fmt.Sprintf("10-%d กรุงเทพมหานคร", 1000+n) }
@@ -32,13 +47,14 @@ func vipBus(n int) BusFixture {
 	return BusFixture{vip(n), enums.BusTypeVIP, enums.Layout21, 8, true}
 }
 
-// 15 standard (the last one inactive and unused) and 12 VIP buses.
+// 20 standard (std(15) inactive and unused) and 15 VIP buses. Buses added
+// later continue the numbering, so existing plates never change meaning.
 var Buses = func() []BusFixture {
 	var out []BusFixture
-	for n := 1; n <= 15; n++ {
+	for n := 1; n <= 20; n++ {
 		out = append(out, stdBus(n, n != 15))
 	}
-	for n := 1; n <= 12; n++ {
+	for n := 1; n <= 15; n++ {
 		out = append(out, vipBus(n))
 	}
 	return out
@@ -49,13 +65,16 @@ func fare(std, vip string) Fare {
 }
 
 var RoutePairs = []RoutePair{
-	{"กรุงเทพฯ (หมอชิต 2)", "เชียงใหม่ (อาเขต)", fare("550.00", "850.00")},
-	{"กรุงเทพฯ (หมอชิต 2)", "ขอนแก่น (บขส. 3)", fare("380.00", "560.00")},
-	{"กรุงเทพฯ (หมอชิต 2)", "ภูเก็ต (บขส. 2)", fare("750.00", "1050.00")},
-	{"กรุงเทพฯ (หมอชิต 2)", "พัทยา", fare("130.00", "180.00")},
-	{"กรุงเทพฯ (หมอชิต 2)", "เชียงราย (บขส. 2)", fare("620.00", "950.00")},
-	{"กรุงเทพฯ (หมอชิต 2)", "พะเยา", fare("580.00", "880.00")},
-	{"เชียงใหม่ (อาเขต)", "เชียงราย (บขส. 2)", fare("170.00", "250.00")},
+	{"bkk-mochit2", "cnx-arcade", fare("550.00", "850.00")},
+	{"bkk-mochit2", "kkc-t3", fare("380.00", "560.00")},
+	{"bkk-mochit2", "hkt-t2", fare("750.00", "1050.00")},
+	{"bkk-mochit2", "pattaya", fare("130.00", "180.00")},
+	{"bkk-mochit2", "cei-t2", fare("620.00", "950.00")},
+	{"bkk-mochit2", "phayao", fare("580.00", "880.00")},
+	{"cnx-arcade", "cei-t2", fare("170.00", "250.00")},
+	{"bkk-saitaimai", "hkt-t2", fare("720.00", "1000.00")},
+	{"bkk-ekkamai", "pattaya", fare("120.00", "170.00")},
+	{"cnx-changphueak", "cei-t2", fare("160.00", "240.00")},
 }
 
 // ClosedService indexes the service whose A→B trip is created with
@@ -89,4 +108,10 @@ var Services = []Service{
 	{6, enums.BusTypeStandard, at(7, 0), at(11, 0), 3 * h, []string{std(13)}},
 	{6, enums.BusTypeStandard, at(10, 30), at(15, 0), 3 * h, []string{std(14)}},
 	{6, enums.BusTypeVIP, at(13, 0), at(17, 0), 3 * h, []string{vip(12)}},
+	{7, enums.BusTypeStandard, at(18, 30), at(18, 30), 12 * h, []string{std(16), std(17)}},
+	{7, enums.BusTypeVIP, at(20, 0), at(20, 0), 12 * h, []string{vip(13), vip(14)}},
+	{8, enums.BusTypeStandard, at(7, 0), at(11, 0), 2*h + hm, []string{std(18)}},
+	{8, enums.BusTypeStandard, at(13, 0), at(17, 0), 2*h + hm, []string{std(19)}},
+	{9, enums.BusTypeStandard, at(8, 0), at(12, 30), 3 * h, []string{std(20)}},
+	{9, enums.BusTypeVIP, at(14, 0), at(18, 0), 3 * h, []string{vip(15)}},
 }

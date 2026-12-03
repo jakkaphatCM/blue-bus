@@ -16,6 +16,7 @@ type StationRef struct {
 	PublicID string
 	NameTH   string
 	NameEN   *string
+	Province string
 }
 
 // StationView is an active station as the search form lists it.

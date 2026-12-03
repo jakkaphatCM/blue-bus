@@ -23,11 +23,20 @@ func (r *stationRepository) Create(ctx context.Context, s *models.Station) error
 	return mapErr(r.stations.Create(ctx, s))
 }
 
-func (r *stationRepository) FindByNameTH(ctx context.Context, name string) (*models.Station, error) {
+func (r *stationRepository) FindByName(ctx context.Context, province, nameTH string) (*models.Station, error) {
 	s, err := r.stations.First(ctx, func(q *gorm.DB) *gorm.DB {
-		return q.Where("lower(btrim(name_th)) = lower(btrim(?))", name)
+		return q.Where("lower(btrim(province)) = lower(btrim(?)) AND lower(btrim(name_th)) = lower(btrim(?))", province, nameTH)
 	})
 	return s, mapErr(err)
+}
+
+func (r *stationRepository) Rename(ctx context.Context, s *models.Station, nameTH string, nameEN *string) error {
+	err := r.stations.Updates(ctx, s, map[string]any{"name_th": nameTH, "name_en": nameEN})
+	if err != nil {
+		return mapErr(err)
+	}
+	s.NameTH, s.NameEN = nameTH, nameEN
+	return nil
 }
 
 func (r *stationRepository) ListActive(ctx context.Context) ([]models.Station, error) {
