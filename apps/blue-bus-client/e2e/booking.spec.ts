@@ -31,8 +31,16 @@ test.describe("booking", () => {
     await expect(page.getByTestId("booking-status")).toHaveText("รอชำระเงิน");
     await expect(page.getByTestId("booking-pay")).toBeDisabled();
 
-    // Back from the booking must not leave an empty form that could resubmit.
+    const bookingUrl = page.url();
+
+    // Confirm replaces /booking in the history, so Back lands on /hold, whose
+    // redirect must return to the pending booking.
     await page.goBack();
-    await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
+    await expect(page).toHaveURL(bookingUrl);
+
+    // /booking itself must also redirect, not show an empty form to resubmit.
+    await page.goto("/booking");
+    await expect(page).toHaveURL(bookingUrl);
+    await expect(page.getByTestId("checkout-page")).toHaveCount(0);
   });
 });
