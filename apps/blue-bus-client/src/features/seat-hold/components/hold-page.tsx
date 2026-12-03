@@ -10,7 +10,7 @@ import { PageMain } from "@/components/page-main";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
-import { dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
+import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import { useCurrentHold, useReleaseHold } from "../api/use-holds";
 import { useCountdown } from "../hooks/use-countdown";
 import { useSignedIn } from "../hooks/use-signed-in";
 import type { Hold, HoldLeg } from "../types";
+import { homeHref } from "../utils/home-href";
 import { seatsHref } from "../utils/seat-params";
 import { HoldTimer } from "./hold-timer";
 
@@ -343,7 +344,7 @@ export function HoldPage() {
             onCancel={() => {
               release.mutate(hold.id, {
                 onSuccess: () => {
-                  router.push("/");
+                  router.push(homeHref(hold.legs[0]?.trip, bangkokDateKey(new Date())));
                 },
               });
             }}

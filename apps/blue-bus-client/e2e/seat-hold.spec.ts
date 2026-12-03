@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ACCOUNTS, login, openSeatMap } from "./helpers";
+import { ACCOUNTS, login, openSeatMap, SEED_ROUTE } from "./helpers";
 
 // Seat changes made by one customer reach another customer's open seat map live.
 test.describe("live seat map", () => {
@@ -45,7 +45,12 @@ test.describe("hold page", () => {
     await expect(page.getByTestId("hold-timer")).toHaveText(/^(09|10):\d\d$/);
 
     await page.getByTestId("hold-cancel").click();
-    await expect(page).toHaveURL("/");
+    // Back home with the cancelled trip's filters in the url and the form.
+    await expect(page).toHaveURL(
+      /^[^?]*\/\?(?=.*\bfrom=[^&]+)(?=.*\bto=[^&]+)(?=.*\bdate=\d{4}-\d{2}-\d{2})/,
+    );
+    await expect(page.getByTestId("search-from")).toContainText(SEED_ROUTE.from.name);
+    await expect(page.getByTestId("search-to")).toContainText(SEED_ROUTE.to.name);
     await expect(page.getByTestId("hold-resume-banner")).toHaveCount(0);
   });
 });
