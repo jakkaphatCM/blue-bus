@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 /* design tokens — colors/spacing come from tokens, no hardcoded hex in components.
-   Values follow the approved auth mockup (.context/mockups/auth). */
+   Values follow the approved auth mockup (.context/mockups/auth).
+   Sizes are rem (px comments are the mockup value at a 16px root) so the whole
+   UI scales with the root font size, which grows on wide screens (see base). */
 @theme {
   --font-sans: var(--font-plex-thai), system-ui, sans-serif;
 
@@ -50,22 +52,22 @@
   --color-navy-faint: #9db0dd;
   --color-navy-accent: #9db8ff;
 
-  --text-caption: 13px;
-  --text-lead: 15px;
-  --text-heading: 22px;
-  --text-title: 26px;
+  --text-caption: 0.8125rem; /* 13px */
+  --text-lead: 0.9375rem; /* 15px */
+  --text-heading: 1.375rem; /* 22px */
+  --text-title: 1.625rem; /* 26px */
   --text-title--line-height: 1.3;
-  --text-display: 32px;
+  --text-display: 2rem; /* 32px */
   --text-display--line-height: 1.35;
 
-  --radius-field: 10px;
-  --radius-card: 14px;
+  --radius-field: 0.625rem; /* 10px */
+  --radius-card: 0.875rem; /* 14px */
 
-  --spacing-touch: 44px; /* WCAG 2.5.5 minimum touch target */
-  --spacing-field: 48px; /* inputs and primary buttons */
-  --spacing-header: 56px;
+  --spacing-touch: 2.75rem; /* 44px, WCAG 2.5.5 minimum touch target */
+  --spacing-field: 3rem; /* 48px, inputs and primary buttons */
+  --spacing-header: 3.5rem; /* 56px */
 
-  --container-auth: 420px; /* single-column auth pages */
+  --container-auth: 26.25rem; /* 420px, single-column auth pages */
 
   --shadow-bar: 0 -4px 16px rgb(15 23 42 / 0.06); /* fixed bottom bars */
   /* Pickers anchored under a field (station, date) from lg. */
@@ -82,6 +84,15 @@
 }
 
 @layer base {
+  /* Scale the whole UI like a browser zoom on wide screens, so the mockup's
+     proportions hold: 100% up to 1920px wide, then 0.8333vw (16px at 1920),
+     capped at 137.5% (22px at 2640). Percentages keep the user's browser
+     font-size preference. Breakpoints are unaffected: rem in media queries
+     resolves against the initial font size, not this one. */
+  html {
+    font-size: clamp(100%, 0.8333vw, 137.5%);
+  }
+
   a {
     @apply font-medium text-brand hover:text-brand-hover hover:underline;
   }

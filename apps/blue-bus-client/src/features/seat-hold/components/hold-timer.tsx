@@ -52,7 +52,7 @@ export function HoldTimer({ countdown, expiresAt }: { countdown: Countdown; expi
       <span
         role="timer"
         data-testid="hold-timer"
-        className="col-start-2 row-start-1 text-display leading-[1.2] font-bold tabular-nums lg:row-span-2 lg:text-[44px] lg:leading-[1.1]"
+        className="col-start-2 row-start-1 text-display leading-[1.2] font-bold tabular-nums lg:row-span-2 lg:text-[2.75rem] lg:leading-[1.1]"
       >
         {countdown.text}
       </span>

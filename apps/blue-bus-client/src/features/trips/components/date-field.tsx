@@ -61,7 +61,7 @@ export function DateField({ value, min, locale, error, onSelect, onBlur, ref }: 
           )}
         >
           <span className="text-xs text-muted">{t("date")}</span>
-          <span className="text-[17px] font-bold text-brand-subtle-foreground lg:text-xl">
+          <span className="text-[1.0625rem] font-bold text-brand-subtle-foreground lg:text-xl">
             {valid ? formatDate(value, locale) : " "}
           </span>
           <span className="text-caption text-muted">

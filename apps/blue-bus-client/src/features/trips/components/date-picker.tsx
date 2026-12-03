@@ -99,8 +99,6 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
           className={NAV}
         >
           <svg
-            width="20"
-            height="20"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -108,6 +106,7 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
+            className="size-5"
           >
             <path d="M15 6l-6 6 6 6" />
           </svg>
@@ -125,8 +124,6 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
           className={NAV}
         >
           <svg
-            width="20"
-            height="20"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -134,6 +131,7 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
+            className="size-5"
           >
             <path d="M9 6l6 6-6 6" />
           </svg>
@@ -181,7 +179,7 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
                         onSelect(key);
                       }}
                       className={cn(
-                        "relative mx-auto flex size-11 items-center justify-center rounded-full text-[15px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+                        "relative mx-auto flex size-11 items-center justify-center rounded-full text-[0.9375rem] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
                         "disabled:cursor-not-allowed disabled:text-line-strong",
                         selected
                           ? "bg-brand font-semibold text-brand-foreground"

@@ -70,12 +70,15 @@ export function DeadlineStrip({
         <span
           role="timer"
           data-testid={timerTestId}
-          className={cn("text-xl leading-tight font-bold tabular-nums", large && "lg:text-[28px]")}
+          className={cn(
+            "text-xl leading-tight font-bold tabular-nums",
+            large && "lg:text-[1.75rem]",
+          )}
         >
           {face.text}
         </span>
       </div>
-      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-[3px] bg-ink/8">
+      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-[0.1875rem] bg-ink/8">
         <div className={bar({ tone })} style={{ width: `${String(face.progress * 100)}%` }} />
       </div>
       {note ? <span className="text-caption leading-normal">{note}</span> : null}

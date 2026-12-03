@@ -99,7 +99,7 @@ export function TripCard({
             <span className="text-caption text-muted">
               {text.legName(legIndex)} · {text.date(trip.departureAt)}
             </span>
-            <span className="text-[17px] font-bold tabular-nums">
+            <span className="text-[1.0625rem] font-bold tabular-nums">
               <Times trip={trip} nextDayClassName="text-xs font-medium text-muted" />
             </span>
           </>

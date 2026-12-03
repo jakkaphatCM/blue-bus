@@ -6,8 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { UserMenu } from "./user-menu";
 
 const ICON_PROPS = {
-  width: 22,
-  height: 22,
+  className: "size-5.5",
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",

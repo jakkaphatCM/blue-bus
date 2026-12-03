@@ -20,8 +20,6 @@ import { StatusCard } from "./status-card";
 function BrokenLinkIcon() {
   return (
     <svg
-      width="28"
-      height="28"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -29,6 +27,7 @@ function BrokenLinkIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      className="size-7"
     >
       <path d="M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-.5.5" />
       <path d="M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l.5-.5" />

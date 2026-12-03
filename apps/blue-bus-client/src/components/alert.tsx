@@ -24,8 +24,6 @@ export type AlertProps = HTMLAttributes<HTMLDivElement> & VariantProps<typeof al
 function AlertIcon({ tone }: { tone: AlertTone }) {
   return (
     <svg
-      width="20"
-      height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -33,7 +31,7 @@ function AlertIcon({ tone }: { tone: AlertTone }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="mt-px flex-none"
+      className="size-5 mt-px flex-none"
     >
       <circle cx="12" cy="12" r="9" />
       {tone === "success" ? (

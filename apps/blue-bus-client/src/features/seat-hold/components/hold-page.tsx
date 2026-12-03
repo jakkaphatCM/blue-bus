@@ -99,7 +99,7 @@ function MobileSummary({ hold }: { hold: Hold }) {
                   date: formatTripDate(leg.trip.departureAt, locale),
                 })}
               </span>
-              <span className="text-[17px] font-bold tabular-nums">
+              <span className="text-[1.0625rem] font-bold tabular-nums">
                 {formatClock(leg.trip.departureAt, locale)} →{" "}
                 {formatClock(leg.trip.arrivalAt, locale)}
                 {days > 0 ? (
@@ -138,8 +138,6 @@ function DesktopLeg({ leg, index }: { leg: HoldLeg; index: number }) {
     >
       <div className="flex items-start gap-2.5">
         <svg
-          width="22"
-          height="22"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -147,7 +145,7 @@ function DesktopLeg({ leg, index }: { leg: HoldLeg; index: number }) {
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="mt-0.5 flex-none text-brand"
+          className="size-5.5 mt-0.5 flex-none text-brand"
         >
           <rect x="4" y="3" width="16" height="14" rx="3" />
           <path d="M4 11h16" />

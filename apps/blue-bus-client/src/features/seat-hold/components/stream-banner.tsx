@@ -31,15 +31,13 @@ export function StreamBanner({ state, updatedAt, refreshing, onRefresh }: Stream
         className="flex items-center gap-2.5 border-b border-warn-border bg-warn-subtle px-5 py-2.5 text-sm leading-snug text-warn-foreground lg:justify-center lg:px-10"
       >
         <svg
-          width="18"
-          height="18"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
           aria-hidden="true"
-          className="flex-none"
+          className="size-4.5 flex-none"
         >
           <path d="M21 12a9 9 0 1 1-3-6.7" />
           <path d="M21 4v5h-5" />

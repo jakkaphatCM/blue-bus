@@ -172,7 +172,7 @@ export function PopoverSheet({
         // Bottom sheet.
         "m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/45 open:flex open:flex-col",
         // Popover under the trigger.
-        "lg:absolute lg:top-[calc(100%+8px)] lg:right-auto lg:left-0 lg:z-30 lg:max-h-105 lg:rounded-card lg:border lg:border-line lg:shadow-popover",
+        "lg:absolute lg:top-[calc(100%+0.5rem)] lg:right-auto lg:left-0 lg:z-30 lg:max-h-105 lg:rounded-card lg:border lg:border-line lg:shadow-popover",
         className,
       )}
     >
@@ -192,14 +192,13 @@ export function PopoverSheet({
             className="-mr-2.5 flex min-h-touch min-w-touch items-center justify-center rounded-full text-muted hover:bg-page focus-visible:outline-2 focus-visible:outline-brand"
           >
             <svg
-              width="20"
-              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="2.5"
               strokeLinecap="round"
               aria-hidden="true"
+              className="size-5"
             >
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>

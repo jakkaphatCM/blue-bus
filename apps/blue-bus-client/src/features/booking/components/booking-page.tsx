@@ -88,7 +88,7 @@ function ReferenceCard({ booking, status }: { booking: Booking; status: BookingS
       <span
         data-testid="booking-reference"
         className={cn(
-          "col-span-2 row-start-2 text-[30px] leading-tight font-bold tracking-[0.12em] tabular-nums lg:col-span-1",
+          "col-span-2 row-start-2 text-[1.875rem] leading-tight font-bold tracking-[0.12em] tabular-nums lg:col-span-1",
           status === "expired" && "text-faint",
         )}
       >
@@ -163,7 +163,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
             <>
               <div className="h-px bg-line lg:hidden" />
               <div className="flex items-baseline justify-between gap-3 lg:hidden">
-                <span className="text-[15px] font-semibold">{t("amountDue")}</span>
+                <span className="text-[0.9375rem] font-semibold">{t("amountDue")}</span>
                 <span className="text-xl font-bold tabular-nums">{money(booking.total)}</span>
               </div>
               <div className="hidden h-px bg-line lg:block" />
@@ -233,7 +233,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
         <Link
           href="/"
           className={cn(
-            "flex min-h-touch items-center justify-center text-[15px] font-semibold",
+            "flex min-h-touch items-center justify-center text-[0.9375rem] font-semibold",
             pending ? "text-brand" : "text-ink hover:text-ink",
           )}
         >
