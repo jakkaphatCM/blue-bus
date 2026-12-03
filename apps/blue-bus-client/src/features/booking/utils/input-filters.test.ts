@@ -12,7 +12,11 @@ describe("filterNationalId", () => {
     expect(filterNationalId("1a2.3,4/5")).toBe("12345");
   });
   it("stops at 13 digits but keeps earlier separators", () => {
-    expect(filterNationalId("1 1037 01234 52 1 99")).toBe("1 1037 01234 52 1 ");
+    expect(filterNationalId("1 1037 01234 52 1 99")).toBe("1 1037 01234 52 1");
+  });
+  it("drops separators typed past the 13th digit", () => {
+    expect(filterNationalId("1234535351231231231231 3abc")).toBe("1234535351231");
+    expect(filterNationalId("1234567890123   ---")).toBe("1234567890123");
   });
   it("leaves an empty or short value alone", () => {
     expect(filterNationalId("")).toBe("");
@@ -27,6 +31,9 @@ describe("filterPassport", () => {
   it("stops at 9 alphanumerics", () => {
     expect(filterPassport("AB1234567890")).toBe("AB1234567");
   });
+  it("drops spaces typed past the 9th character", () => {
+    expect(filterPassport("AB1234567   ")).toBe("AB1234567");
+  });
   it("drops dashes, symbols and non-Latin letters", () => {
     expect(filterPassport("A-B_1ก2")).toBe("AB12");
   });
@@ -38,6 +45,9 @@ describe("filterPhone", () => {
   });
   it("stops at 10 digits", () => {
     expect(filterPhone("0812345678901234567890")).toBe("0812345678");
+  });
+  it("drops separators typed past the 10th digit", () => {
+    expect(filterPhone("0812345678 - -  ")).toBe("0812345678");
   });
   it("drops a plus sign and letters", () => {
     expect(filterPhone("+66 8x1")).toBe("66 81");

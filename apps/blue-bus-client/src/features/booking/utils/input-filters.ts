@@ -8,17 +8,17 @@ export const NATIONAL_ID_DIGITS = 13;
 export const PASSPORT_MAX = 9;
 export const PHONE_DIGITS = 10;
 
-/** Keeps `allowed` characters, cutting off at the first one past `max` counted. */
+/** Keeps `allowed` characters and ends the value at the `max`th counted one. */
 function capped(raw: string, allowed: RegExp, counted: RegExp, max: number): string {
   let out = "";
   let count = 0;
   for (const ch of raw) {
     if (!allowed.test(ch)) continue;
     if (counted.test(ch)) {
-      if (count === max) continue;
       count++;
     }
     out += ch;
+    if (count === max) break;
   }
   return out;
 }

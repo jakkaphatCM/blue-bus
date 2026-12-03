@@ -134,6 +134,7 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
           inputMode={passport ? "text" : "numeric"}
           autoCapitalize={passport ? "characters" : "off"}
           autoComplete="off"
+          maxLength={passport ? 12 : 17}
           spellCheck={false}
           label={numberLabel}
           labelClassName="max-lg:sr-only"

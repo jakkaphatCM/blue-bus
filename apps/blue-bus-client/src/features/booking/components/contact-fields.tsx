@@ -34,6 +34,7 @@ export function ContactFields() {
           type="tel"
           inputMode="tel"
           autoComplete="tel"
+          maxLength={12}
           label={t("phone")}
           error={fieldError("phone", errors.contact?.phone)}
           {...phoneRegistration}
