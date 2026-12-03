@@ -20,7 +20,7 @@ Edge cases: consent denied or window closed returns to login with a message; ema
 
 ## 3. Search One-way Trip
 
-1. User picks origin, destination, date and passenger count, with one-way selected.
+1. User picks origin, destination and date, with one-way selected.
 2. System lists bookable trips for that route and date.
 3. User applies filters and sorting.
 4. User opens a trip's details and chooses "Select seats".
@@ -39,7 +39,7 @@ Edge cases: return date before departure date is blocked; return trips departing
 ## 5. Select Seats
 
 1. System loads the seat map with a fresh snapshot and opens the live stream.
-2. User selects seats equal to the passenger count; for round trips, per leg.
+2. User selects 1 to 6 seats; the number selected is the passenger count. For round trips, the return leg takes the same number of seats.
 3. Seats taken by others change on the map as it happens.
 4. User selects Continue.
 
