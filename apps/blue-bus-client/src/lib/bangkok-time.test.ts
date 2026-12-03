@@ -9,6 +9,7 @@ import {
   formatDate,
   formatTripDate,
   formatWeekday,
+  isDateKey,
 } from "./bangkok-time";
 
 describe("bangkok-time", () => {
@@ -22,6 +23,15 @@ describe("bangkok-time", () => {
 
   it("formats a trip date in English", () => {
     expect(formatTripDate("2026-12-02T13:00:00Z", "en")).toBe("Wed, 2 Dec 2026");
+  });
+
+  it("accepts only real calendar days as date keys", () => {
+    expect(isDateKey("2026-12-03")).toBe(true);
+    expect(isDateKey("2028-02-29")).toBe(true);
+    expect(isDateKey("2026-13-45")).toBe(false);
+    expect(isDateKey("2026-02-30")).toBe(false);
+    expect(isDateKey("2026-12-3")).toBe(false);
+    expect(isDateKey("")).toBe(false);
   });
 
   it("formats a date key without the weekday", () => {

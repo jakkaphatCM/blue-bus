@@ -39,6 +39,15 @@ describe("parseSearchParams", () => {
       parseSearchParams(new URLSearchParams("from=S1&to=S2&date=soon"), TODAY).complete,
     ).toBeNull();
   });
+
+  it("is incomplete when the date matches the pattern but is not a real day", () => {
+    expect(
+      parseSearchParams(new URLSearchParams("from=S1&to=S2&date=2026-13-45"), TODAY).complete,
+    ).toBeNull();
+    expect(
+      parseSearchParams(new URLSearchParams("from=S1&to=S2&date=2027-02-30"), TODAY).complete,
+    ).toBeNull();
+  });
 });
 
 describe("searchFormSchema", () => {
@@ -56,6 +65,12 @@ describe("searchFormSchema", () => {
     const result = searchFormSchema(TODAY).safeParse({ ...base, date: "2026-12-02" });
     expect(result.error?.issues[0]?.path).toEqual(["date"]);
     expect(result.error?.issues[0]?.message).toBe("DATE_IN_PAST");
+  });
+
+  it("rejects a date key that is not a real day as an invalid value", () => {
+    const result = searchFormSchema(TODAY).safeParse({ ...base, date: "2026-13-45" });
+    expect(result.error?.issues[0]?.path).toEqual(["date"]);
+    expect(result.error?.issues[0]?.message).toBe("INVALID_VALUE");
   });
 
   it("requires from, to and date", () => {

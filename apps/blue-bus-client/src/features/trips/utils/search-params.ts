@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDateKey } from "@/lib/bangkok-time";
 
 export interface TripQuery {
   from: string;
@@ -12,8 +13,6 @@ export interface SearchCriteria extends TripQuery {
 
 export const MIN_PAX = 1;
 export const MAX_PAX = 6;
-
-const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 function clampPax(raw: string | null): number {
   const n = Number.parseInt(raw ?? "", 10);
@@ -40,7 +39,7 @@ export function searchFormSchema(today: string) {
         ctx.addIssue({ code: "custom", path: ["to"], message: "SAME_AS_ORIGIN" });
       }
       if (value.date === "") ctx.addIssue({ code: "custom", path: ["date"], message: "REQUIRED" });
-      else if (!DATE_KEY.test(value.date)) {
+      else if (!isDateKey(value.date)) {
         ctx.addIssue({ code: "custom", path: ["date"], message: "INVALID_VALUE" });
       } else if (value.date < today) {
         ctx.addIssue({ code: "custom", path: ["date"], message: "DATE_IN_PAST" });

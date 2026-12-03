@@ -20,6 +20,19 @@ function currentHoldQueryFn(queryClient: QueryClient) {
   };
 }
 
+/**
+ * Writes the current hold after a create or release. An in-flight
+ * GET /holds/current (refetchOnMount) is cancelled first: landing after this
+ * write, it would put back the hold as it was before the mutation.
+ */
+export async function writeCurrentHold(
+  queryClient: QueryClient,
+  snapshot: HoldSnapshot,
+): Promise<void> {
+  await queryClient.cancelQueries({ queryKey: holdKeys.current() });
+  queryClient.setQueryData(holdKeys.current(), snapshot);
+}
+
 export interface UseCurrentHoldOptions {
   /** Only for a signed-in user: the endpoint needs a session. */
   enabled: boolean;
@@ -54,9 +67,7 @@ export function useCreateHold() {
       };
       return snapshot;
     },
-    onSuccess: (snapshot) => {
-      queryClient.setQueryData(holdKeys.current(), snapshot);
-    },
+    onSuccess: (snapshot) => writeCurrentHold(queryClient, snapshot),
   });
 }
 
@@ -72,9 +83,6 @@ export function useReleaseHold() {
         if (parseApiError(error).code !== "HOLD_NOT_FOUND") throw error;
       }
     },
-    onSuccess: () => {
-      const none: HoldSnapshot = { hold: null, receivedAt: Date.now() };
-      queryClient.setQueryData(holdKeys.current(), none);
-    },
+    onSuccess: () => writeCurrentHold(queryClient, { hold: null, receivedAt: Date.now() }),
   });
 }

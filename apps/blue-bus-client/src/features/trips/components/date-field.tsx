@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { type ChangeEventHandler, type FocusEventHandler, type Ref } from "react";
-import { formatDate, formatWeekday, type TimeLocale } from "@/lib/bangkok-time";
+import { formatDate, formatWeekday, isDateKey, type TimeLocale } from "@/lib/bangkok-time";
 import { cn } from "@/lib/utils";
 
 export interface DateFieldProps {
@@ -16,8 +16,6 @@ export interface DateFieldProps {
   ref?: Ref<HTMLInputElement>;
 }
 
-const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
-
 /** The mockup's date face over a native `<input type="date">` (H21). */
 export function DateField({
   value,
@@ -30,7 +28,8 @@ export function DateField({
   ref,
 }: DateFieldProps) {
   const t = useTranslations("search");
-  const valid = DATE_KEY.test(value);
+  // A hand-edited url can carry "2026-13-45": show nothing rather than crash.
+  const valid = isDateKey(value);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div

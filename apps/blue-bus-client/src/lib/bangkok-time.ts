@@ -25,6 +25,17 @@ function keyToDate(dateKey: string): Date {
   return new Date(`${dateKey}T12:00:00+07:00`);
 }
 
+/**
+ * Whether `s` is a real `YYYY-MM-DD` calendar day: the pattern alone lets
+ * "2026-13-45" or "2026-02-30" through, and those must never reach Intl
+ * (an Invalid Date makes `format` throw a RangeError).
+ */
+export function isDateKey(s: string): boolean {
+  if (!DATE_KEY.test(s)) return false;
+  const date = keyToDate(s);
+  return !Number.isNaN(date.getTime()) && bangkokDateKey(date) === s;
+}
+
 function toDate(isoOrDateKey: string): Date {
   return DATE_KEY.test(isoOrDateKey) ? keyToDate(isoOrDateKey) : new Date(isoOrDateKey);
 }
