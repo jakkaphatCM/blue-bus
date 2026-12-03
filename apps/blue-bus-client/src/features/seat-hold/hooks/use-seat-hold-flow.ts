@@ -4,12 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { parseApiError } from "@/lib/api-error";
-import { useCreateHold, useCurrentHold } from "../api/use-holds";
+import { holdKeys, useCreateHold, useCurrentHold } from "../api/use-holds";
 import { seatMapKeys } from "../api/use-seat-map";
 import { unavailableSeatsFrom } from "../utils/hold-errors";
 import { signInForSeatsHref } from "../utils/seat-params";
-import type { HoldSnapshot } from "../types";
-import { useHoldLive } from "./use-countdown";
+import type { HoldSnapshot, SeatMap } from "../types";
+import { clockOffsetMs, remainingMs } from "../utils/countdown";
+import { EXPIRED_HOLD_GRACE_MS, ownSeatsFor } from "../utils/own-seats";
+import { useHoldCheckpoints } from "./use-countdown";
 import { useSignedIn } from "./use-signed-in";
 
 const NO_SEATS: ReadonlySet<string> = new Set();
@@ -31,16 +33,28 @@ export interface MineHold {
  * moves on to `/hold`. Also derives the user's own seats on this trip from
  * their current hold, which stay selectable and preselected.
  */
-export function useSeatHoldFlow(tripId: string, pax: number) {
+export function useSeatHoldFlow(tripId: string, pax: number, map: SeatMap | undefined) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { known, signedIn } = useSignedIn();
   const current = useCurrentHold({ enabled: signedIn });
-  const live = useHoldLive(current.data);
-  const leg = current.data?.hold?.legs.find((l) => l.trip.id === tripId);
-  // Kept after the hold runs out: until the sweeper frees them, the map still
-  // shows these seats held, and they are the user's to pick again.
-  const own = useMemo(() => (leg ? new Set(leg.seatNos) : NO_SEATS), [leg]);
+  // Once the hold is past its deadline plus the grace, ask the API again so
+  // the cache stops carrying a hold that no longer exists.
+  const refreshHold = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: holdKeys.current() });
+  }, [queryClient]);
+  const checkedAt = useHoldCheckpoints(current.data, EXPIRED_HOLD_GRACE_MS, refreshHold);
+  const hold = current.data?.hold;
+  const offset = hold && current.data ? clockOffsetMs(hold.serverTime, current.data.receivedAt) : 0;
+  const live =
+    hold && checkedAt !== null ? remainingMs(hold.expiresAt, offset, checkedAt) > 0 : false;
+  const leg = hold?.legs.find((l) => l.trip.id === tripId);
+  // Own while the hold is live; just after it runs out, only seats the map
+  // still shows held (not yet swept). Keyed by content so the Set keeps its
+  // identity across renders (the selection hook re-syncs on a new one).
+  const ownKey =
+    checkedAt === null ? "" : ownSeatsFor(hold, tripId, map, checkedAt, offset).join(",");
+  const own = useMemo(() => (ownKey ? new Set(ownKey.split(",")) : NO_SEATS), [ownKey]);
   const mine: MineHold | null =
     leg && live && current.data ? { seatNos: leg.seatNos, snapshot: current.data } : null;
 

@@ -78,12 +78,17 @@ export function useCountdown(snapshot: HoldSnapshot | undefined): Countdown | nu
 }
 
 /**
- * Whether the hold is still running, without ticking: checked when the hold
- * changes and once more when it runs out. For screens that only need to
- * know that much (the seat page), so they do not re-render every second.
- * False until checked on the client.
+ * A device time that moves only at the hold's checkpoints, not every second:
+ * when the hold changes, at its deadline, and when `graceMs` past the
+ * deadline is over (which also calls `onGraceOver`, once). For screens that
+ * only need the hold's phase (the seat page), so they do not re-render every
+ * second. Null until checked on the client. Timers are cleared on cleanup.
  */
-export function useHoldLive(snapshot: HoldSnapshot | undefined): boolean {
+export function useHoldCheckpoints(
+  snapshot: HoldSnapshot | undefined,
+  graceMs: number,
+  onGraceOver: () => void,
+): number | null {
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const hold = snapshot?.hold ?? null;
   const receivedAt = snapshot?.receivedAt;
@@ -95,14 +100,25 @@ export function useHoldLive(snapshot: HoldSnapshot | undefined): boolean {
       setCheckedAt(Date.now());
     };
     check();
-    const left = remainingMs(hold.expiresAt, offset, Date.now());
-    if (left <= 0) return;
-    const timer = setTimeout(check, left + 50);
+    const untilDeadline = Date.parse(hold.expiresAt) - (Date.now() + offset);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (untilDeadline > 0) timers.push(setTimeout(check, untilDeadline + 50));
+    // Already past the grace: the mount refetch has the answer; do not loop.
+    if (untilDeadline + graceMs > 0) {
+      timers.push(
+        setTimeout(
+          () => {
+            check();
+            onGraceOver();
+          },
+          untilDeadline + graceMs + 50,
+        ),
+      );
+    }
     return () => {
-      clearTimeout(timer);
+      for (const timer of timers) clearTimeout(timer);
     };
-  }, [hold, receivedAt]);
+  }, [hold, receivedAt, graceMs, onGraceOver]);
 
-  if (!hold || receivedAt === undefined || checkedAt === null) return false;
-  return remainingMs(hold.expiresAt, clockOffsetMs(hold.serverTime, receivedAt), checkedAt) > 0;
+  return hold ? checkedAt : null;
 }

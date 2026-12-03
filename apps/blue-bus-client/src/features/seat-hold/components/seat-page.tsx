@@ -420,7 +420,7 @@ export function SeatPage({ tripId, pax, initialSeats }: SeatPageProps) {
   const t = useTranslations("seats");
   const { query, streamState, notFound } = useLiveSeatMap(tripId);
   const map = query.data;
-  const flow = useSeatHoldFlow(tripId, pax);
+  const flow = useSeatHoldFlow(tripId, pax, map);
   const { own, dismiss, submit } = flow;
   const { selection, lost, fullHint, toggle, clear } = useSeatSelection({
     map,
