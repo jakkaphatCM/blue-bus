@@ -7,19 +7,27 @@ const MAX_AGE_MS = 60 * 60 * 1000;
 /**
  * The checkout form kept in sessionStorage so it survives a reload, the hold
  * running out and re-picking seats. `hold` is the last hold seen (no personal
- * data): the expired state needs its trip card and seats.
+ * data): the expired state needs its trip card and seats. `userId` is the
+ * signed-in user who typed it: the values carry full identity numbers, so a
+ * draft left in the tab by someone else is never shown.
  */
 export interface CheckoutDraft {
+  userId: string;
   tripId: string;
   hold: Hold;
   values: CheckoutValues;
   savedAt: number;
 }
 
-export function saveDraft(hold: Hold, values: CheckoutValues, now = Date.now()): void {
+export function saveDraft(
+  hold: Hold,
+  values: CheckoutValues,
+  userId: string,
+  now = Date.now(),
+): void {
   const tripId = hold.legs[0]?.trip.id;
-  if (!tripId) return;
-  const draft: CheckoutDraft = { tripId, hold, values, savedAt: now };
+  if (!tripId || !userId) return;
+  const draft: CheckoutDraft = { userId, tripId, hold, values, savedAt: now };
   try {
     sessionStorage.setItem(KEY, JSON.stringify(draft));
   } catch {
@@ -27,15 +35,49 @@ export function saveDraft(hold: Hold, values: CheckoutValues, now = Date.now()):
   }
 }
 
-export function loadDraft(tripId: string, now = Date.now()): CheckoutDraft | null {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Enough of the shape that the pages can read it without crashing. */
+function isDraftShape(value: unknown): value is CheckoutDraft {
+  if (!isRecord(value)) return false;
+  const { userId, tripId, savedAt, hold, values } = value;
+  if (typeof userId !== "string" || typeof tripId !== "string") return false;
+  if (typeof savedAt !== "number") return false;
+  if (!isRecord(hold) || typeof hold.id !== "string" || !Array.isArray(hold.legs)) return false;
+  const legsOk = hold.legs.every(
+    (leg) => isRecord(leg) && isRecord(leg.trip) && Array.isArray(leg.seatNos),
+  );
+  if (!legsOk) return false;
+  if (!isRecord(values) || !Array.isArray(values.passengers) || !isRecord(values.contact)) {
+    return false;
+  }
+  return values.passengers.every(isRecord);
+}
+
+export interface LoadDraftOptions {
+  /** The signed-in user; a draft saved by anyone else is ignored. */
+  userId: string;
+  /** Only a draft for this trip; any trip when left out. */
+  tripId?: string;
+  now?: number;
+}
+
+export function loadDraft({
+  userId,
+  tripId,
+  now = Date.now(),
+}: LoadDraftOptions): CheckoutDraft | null {
   try {
     const raw = sessionStorage.getItem(KEY);
     if (!raw) return null;
-    const draft = JSON.parse(raw) as Partial<CheckoutDraft> | null;
-    if (draft?.tripId !== tripId) return null;
-    if (typeof draft.savedAt !== "number" || now - draft.savedAt > MAX_AGE_MS) return null;
-    if (!draft.hold || !draft.values) return null;
-    return draft as CheckoutDraft;
+    const draft: unknown = JSON.parse(raw);
+    if (!isDraftShape(draft)) return null;
+    if (!userId || draft.userId !== userId) return null;
+    if (tripId !== undefined && draft.tripId !== tripId) return null;
+    if (now - draft.savedAt > MAX_AGE_MS) return null;
+    return draft;
   } catch {
     return null;
   }

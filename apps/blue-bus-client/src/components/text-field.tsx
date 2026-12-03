@@ -10,6 +10,8 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   /** Already translated error text. */
   error?: string;
   hint?: ReactNode;
+  /** Extra label classes, e.g. a label that is visible only from lg. */
+  labelClassName?: string;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -20,6 +22,7 @@ export function TextField({
   field,
   error,
   hint,
+  labelClassName,
   className,
   ...inputProps
 }: TextFieldProps) {
@@ -30,7 +33,7 @@ export function TextField({
     .join(" ");
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className={cn("text-sm font-medium", labelClassName)}>
         {label}
       </label>
       <input

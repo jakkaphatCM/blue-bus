@@ -1,3 +1,5 @@
+export { CheckoutPage } from "./components/checkout-page";
+export { BookingPage } from "./components/booking-page";
 export { createBooking, fetchBooking } from "./api/bookings-api";
 export { useBooking, useCreateBooking } from "./api/use-bookings";
 export {
@@ -16,5 +18,6 @@ export {
   reholdVariables,
   saveDraft,
   type CheckoutDraft,
+  type LoadDraftOptions,
 } from "./utils/draft-storage";
 export { toBookingRequest, type CreateBookingBody } from "./utils/to-booking-request";

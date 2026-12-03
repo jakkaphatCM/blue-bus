@@ -20,6 +20,9 @@ const API_ERROR_CODES = new Set([
   "TRIP_NOT_BOOKABLE",
   "SEATS_UNAVAILABLE",
   "HOLD_NOT_FOUND",
+  "HOLD_EXPIRED",
+  "BOOKING_NOT_FOUND",
+  "PENDING_BOOKING_EXISTS",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -35,6 +38,10 @@ const FIELD_ERROR_CODES = new Set([
   "SEAT_NOT_FOUND",
   "SEAT_COUNT_MISMATCH",
   "INVALID_RETURN_TRIP",
+  "INVALID_NAME",
+  "INVALID_PHONE",
+  "INVALID_ID_NUMBER",
+  "SEATS_MISMATCH",
 ]);
 
 // Auth.js error types that mean the visitor backed out of Google: denied
