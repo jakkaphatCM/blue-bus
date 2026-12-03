@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
@@ -274,6 +274,8 @@ interface SeatBoardProps {
   own: ReadonlySet<string>;
   selection: Selection;
   lost: string[];
+  /** Taps refused at the seat cap; each one re-announces the hint. */
+  fullTaps: number;
   notices: HoldNoticesProps;
   /** Continue is waiting (session, hold call, navigation). */
   busy: boolean;
@@ -291,6 +293,7 @@ function SeatBoard({
   own,
   selection,
   lost,
+  fullTaps,
   notices,
   busy,
   onToggle,
@@ -302,6 +305,10 @@ function SeatBoard({
   // The number of seats picked is the passenger count: 1 to 6.
   const canContinue = map.bookable && count >= 1 && !busy;
   const full = count >= MAX_SEATS_PER_BOOKING;
+  const hintRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (fullTaps > 0) hintRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [fullTaps]);
   let ctaLabel = t("continue");
   if (!map.bookable) ctaLabel = t("closedCta");
   else if (notices.mine) ctaLabel = tHold("useSeats");
@@ -332,15 +339,18 @@ function SeatBoard({
 
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <SeatMap map={map} selected={selection.seatNos} own={own} onToggle={onToggle} />
-        {full ? (
-          <p
-            role="status"
-            data-testid="seat-full-hint"
-            className="text-center text-caption text-muted"
-          >
-            {t("fullHint", { max: MAX_SEATS_PER_BOOKING })}
-          </p>
-        ) : null}
+        <p
+          ref={hintRef}
+          role="status"
+          data-testid="seat-full-hint"
+          className="min-h-5 text-center text-caption text-muted"
+        >
+          {full ? (
+            <span key={fullTaps} className={cn(fullTaps > 0 && "font-semibold text-ink")}>
+              {t("fullHint", { max: MAX_SEATS_PER_BOOKING })}
+            </span>
+          ) : null}
+        </p>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-bar lg:static lg:z-auto lg:col-start-2 lg:row-start-2 lg:flex-col lg:items-stretch lg:gap-3.5 lg:border-0 lg:bg-transparent lg:p-0 lg:pb-0 lg:shadow-none">
@@ -423,7 +433,7 @@ export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
   const map = query.data;
   const flow = useSeatHoldFlow(tripId, map);
   const { own, dismiss, submit } = flow;
-  const { selection, lost, toggle, clear } = useSeatSelection({ map, initialSeats, own });
+  const { selection, lost, fullTaps, toggle, clear } = useSeatSelection({ map, initialSeats, own });
   const href = backHref(map);
 
   let body: ReactNode;
@@ -444,6 +454,7 @@ export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
           own={own}
           selection={selection}
           lost={lost}
+          fullTaps={fullTaps}
           notices={{ mine: flow.mine, failedSeats: flow.failedSeats, errorCode: flow.errorCode }}
           busy={flow.busy}
           onToggle={(seat) => {

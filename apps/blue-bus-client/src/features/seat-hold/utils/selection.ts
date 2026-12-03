@@ -24,6 +24,18 @@ export function isSelectable(seat: Seat, own: ReadonlySet<string>): boolean {
 }
 
 /**
+ * True when the seat is free to pick but the selection is at the per-booking
+ * cap, so the seat is shown as not selectable (a tap answers "full").
+ */
+export function isLimitBlocked(sel: Selection, seat: Seat, own: ReadonlySet<string>): boolean {
+  return (
+    sel.seatNos.length >= MAX_SEATS_PER_BOOKING &&
+    !sel.seatNos.includes(seat.seatNo) &&
+    isSelectable(seat, own)
+  );
+}
+
+/**
  * Picks or drops a seat. Dropping always works; picking needs a free seat and
  * room under the per-booking cap.
  */

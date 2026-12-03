@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { Seat, SeatMap as SeatMapData } from "../types";
+import { isLimitBlocked } from "../utils/selection";
 import { seatRows } from "../utils/seat-grid";
 import { SEAT_SWATCH, SEAT_TEXT, seatLook } from "./seat-look";
 
@@ -28,6 +29,7 @@ export function SeatMap({ map, selected, own, onToggle }: SeatMapProps) {
     if (!seat) return <span key={key} aria-hidden="true" className={SEAT_SIZE} />;
     const isSelected = selected.includes(seat.seatNo);
     const look = seatLook(seat, isSelected, own, map.bookable);
+    const limited = isLimitBlocked({ seatNos: [...selected] }, seat, own) && map.bookable;
     const dataStatus = isSelected ? "selected" : own.has(seat.seatNo) ? "available" : seat.status;
     return (
       <button
@@ -37,6 +39,7 @@ export function SeatMap({ map, selected, own, onToggle }: SeatMapProps) {
         data-status={dataStatus}
         aria-label={t("seatLabel", { seatNo: seat.seatNo, state: t(`seatState.${look}`) })}
         aria-pressed={look === "selected"}
+        aria-disabled={limited ? "true" : undefined}
         disabled={look !== "available" && look !== "selected"}
         onClick={() => {
           onToggle(seat);
@@ -46,6 +49,7 @@ export function SeatMap({ map, selected, own, onToggle }: SeatMapProps) {
           "flex items-center justify-center rounded-field border text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:text-lead",
           SEAT_SWATCH[look],
           SEAT_TEXT[look],
+          limited && "cursor-not-allowed border-divider bg-subtle text-faint hover:border-divider",
         )}
       >
         {seat.seatNo}

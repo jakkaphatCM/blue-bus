@@ -3,12 +3,28 @@ import {
   MAX_SEATS_PER_BOOKING,
   preselect,
   reconcile,
+  isLimitBlocked,
   startingSeats,
   toggleSeat,
 } from "./selection";
 import { seat, seatMap } from "./test-fixtures";
 
 const NONE = new Set<string>();
+
+describe("isLimitBlocked", () => {
+  const six = { seatNos: ["1A", "1B", "1C", "1D", "2A", "2B"] };
+
+  it("blocks free, unpicked seats only once 6 are picked", () => {
+    expect(isLimitBlocked(six, seat("3A"), NONE)).toBe(true);
+    expect(isLimitBlocked({ seatNos: six.seatNos.slice(1) }, seat("3A"), NONE)).toBe(false);
+  });
+
+  it("never blocks a picked seat (it can be dropped) or an unselectable one", () => {
+    expect(isLimitBlocked(six, seat("1A"), NONE)).toBe(false);
+    expect(isLimitBlocked(six, seat("3A", "booked"), NONE)).toBe(false);
+    expect(isLimitBlocked(six, seat("3A", "held"), new Set(["3A"]))).toBe(true);
+  });
+});
 
 describe("toggleSeat", () => {
   it("selects up to 6 seats (the booking maximum) and rejects a 7th as full", () => {

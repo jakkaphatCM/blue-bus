@@ -22,11 +22,13 @@ export interface UseSeatSelectionArgs {
 /**
  * The visitor's picked seats, kept in step with the live map: seats that get
  * taken are dropped and reported in `lost` until the next pick (SSE-03); a
- * map that is no longer bookable clears the selection.
+ * map that is no longer bookable clears the selection. `fullTaps` counts taps
+ * refused because the cap was reached, so the page can answer each one.
  */
 export function useSeatSelection({ map, initialSeats, own }: UseSeatSelectionArgs) {
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   const [lost, setLost] = useState<string[]>([]);
+  const [fullTaps, setFullTaps] = useState(0);
   const [synced, setSynced] = useState<{ map: SeatMap; own: ReadonlySet<string> } | null>(null);
 
   // Adjust state while rendering when the map (or own) changes, so a taken
@@ -59,6 +61,7 @@ export function useSeatSelection({ map, initialSeats, own }: UseSeatSelectionArg
     (seat: Seat) => {
       if (!map?.bookable) return;
       const r = toggleSeat(selection, seat, own);
+      if (r.rejected === "full") setFullTaps((n) => n + 1);
       if (r.selection !== selection) {
         setSelection(r.selection);
         setLost([]);
@@ -73,5 +76,5 @@ export function useSeatSelection({ map, initialSeats, own }: UseSeatSelectionArg
     setLost([]);
   }, []);
 
-  return { selection, lost, toggle, clear };
+  return { selection, lost, fullTaps, toggle, clear };
 }
