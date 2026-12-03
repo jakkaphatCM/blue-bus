@@ -1,14 +1,14 @@
 # 03 — Bus search
 
 Spec: [features/03-bus-search.md](../features/03-bus-search.md)
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | done (SRCH-01/02) | `GET /api/v1/stations` and `GET /api/v1/trips` on branch `feat/seat-hold-api`. |
-| Client | not started | Search form, results page, SRCH-03 and SRCH-04 come with PR2 (`feat/seat-realtime`). |
+| Client | done (SRCH-01..04) on `feat/seat-realtime` | `/` search form, `/trips?from=&to=&date=&pax=` prefilled form + results, empty/error states, shareable URL. Visual (screenshot) pass pending. |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -17,9 +17,13 @@ Last updated: 2026-12-02
 - 2026-12-02 (H14): `GET /api/v1/stations` returns active stations only, ordered by `name_th`. One passenger count 1–6, no adult/child/senior types. The round-trip toggle is drawn in the mockup but PR2 enables one-way only.
 - 2026-12-02 (RTE-02): Search also requires `routes.status = active` (`TripRepository.SearchBookable`) so trips on an inactive route leave results. `BookableTrips` and `IsBookable` are unchanged, so such a trip can still be held by someone who has its ID.
 
+- 2026-12-03 (H11, H21, H22, proposed in the plan; need the user's sign-off, see 09): flow `/` → `/trips` → `/trips/[tripId]/seats` → `/hold`. Station picker is a native `<select>` and the date a native `<input type="date" min=today>` laid over the mockup faces; pax is a native `<dialog>` (bottom sheet on mobile, modal from `lg`); round-trip is shown but disabled (06). Code lives in client feature `trips`; shared helpers in `src/lib/{bangkok-time,money,error-messages}.ts`.
+- 2026-12-03: An invalid `?date=` (e.g. `2026-13-45`) is rejected by `isDateKey` (round-trip check) instead of crashing Intl.
+
 ## Open items / next steps
 
-- [ ] PR2: search form, results page, SRCH-03 empty/error states, SRCH-04 shareable state (`/trips?from=&to=&date=&pax=`).
+- [ ] Screenshot pass at 390px and 1280px (Task 9 step 1) and user feedback; mobile tap on the trip card is only covered by E2E.
+- [ ] Minor deferred: `useTripSearch` fires on raw invalid URL criteria; swap leaves stale field errors; no `h1` on `/` and `/trips` (`home.tagline` unused); round-trip hint is tooltip/sr-only; generic 400 in results; backdrop click does not close the pax dialog; "today" is computed separately on server and client (midnight hydration mismatch); `multiplyMoney` does not guard non-integer n; self-authored Thai copy where the mockup has gaps (flag in PR).
 - [ ] Round-trip search comes with feature 06; it must check the reverse route exists (see 18).
 
 ## Gotchas

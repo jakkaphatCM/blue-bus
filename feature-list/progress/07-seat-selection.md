@@ -1,14 +1,14 @@
 # 07 — Seat selection
 
 Spec: [features/07-seat-selection.md](../features/07-seat-selection.md)
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | done (SEAT-01/03 data) | `GET /api/v1/trips/{tripId}/seats` on branch `feat/seat-hold-api`. |
-| Client | not started | Seat map UI (SEAT-01, 02, 04) is PR2; mockup in `.context/mockups/seat-hold/`. |
+| Client | done (SEAT-01..04) on `feat/seat-realtime` | Seat map, selection capped at `pax`, mobile layout (seats tappable at 360px), live updates and conflict notice (see 09). Visual pass pending. Mockup in `.context/mockups/seat-hold/`. |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -17,11 +17,15 @@ Last updated: 2026-12-02
 - 2026-12-02 (H5): The seat map is public, carries no user data and is `Cache-Control: no-store`. It returns the trip summary, layout, `seats[]` (`seatNo,row,col,status,version`), `seatsLeft`, `bookable` and `serverTime`. A trip that exists but is not bookable is 200 with `bookable:false`; an unknown trip is 404 `TRIP_NOT_FOUND`.
 - 2026-12-02: A seat held by the caller shows as `held` like anyone else's (no user data); the client knows its own seats from `GET /holds/current`.
 
+- 2026-12-03 (H20, H24, proposed in the plan; need sign-off): signed-out Continue goes to `/login?callbackUrl=…seats=6A,6B`; the page preselects `seats` once, keeping only still-available or own seats, capped at `pax` (dropped seats are not announced). "Mine" is derived from `GET /holds/current` (the leg for this trip): own seats render selected, stay selectable and are pre-selected; the API seat map stays user-free.
+- 2026-12-03 (ruling): the seat query uses `staleTime: 0`, `refetchOnMount: "always"`, `gcTime: 0` (SEAT-03). Own seats of an expired hold stay `own` only for a 15s grace (`ownSeatsFor`), then the hold query is refetched, so a real conflict is not hidden. A seat held by another customer can count as own within that grace; the API still rejects it.
+- 2026-12-03 (ruling): a failing seat-map fetch for an unknown trip (404) stops stream reconnects (`useSeatStream {enabled}`).
+
 ## Open items / next steps
 
-- [ ] PR2: seat map page, selection up to `pax`, mobile layout (SEAT-02, SEAT-04).
+- [ ] Screenshot pass of the seat map states (normal, mine, conflict, closed, reconnecting) at 390px/1280px; the mobile double header bar and 44px buttons differ from the mockup's 40/36, judge on screenshots.
+- [ ] Minor deferred: live regions mount pre-filled; duplicate "สรุป" accessible name; hooks/components untested (logic is unit-tested, screens by E2E); arbitrary text/radius sizes; `own` empty on first render until the effect runs.
 - [ ] ATR-07 block endpoints (schema supports `blocked`) are out of scope for both PRs.
-- [ ] Live updates through SSE (feature 09, PR2); use each seat's `version` to ignore stale events.
 
 ## Gotchas
 
