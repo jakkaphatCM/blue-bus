@@ -59,6 +59,12 @@ export const ACCOUNTS = {
     newPassword: "signed-in-new-pass-456",
     role: "customer",
   },
+  rivalCustomer: {
+    name: "Rawee Rival",
+    email: "rival@e2e.bluebus.local",
+    password: "rival-pass-123",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -68,6 +74,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.resetCustomer,
   ACCOUNTS.usedLinkCustomer,
   ACCOUNTS.signedInResetCustomer,
+  ACCOUNTS.rivalCustomer,
 ];
 
 /** A password no E2E account has. */
@@ -141,4 +148,49 @@ export async function latestResetLink(email: string): Promise<string> {
     link = await findResetLink(email);
   }).toPass({ timeout: 15_000 });
   return link;
+}
+
+const bangkokDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** The Bangkok calendar day `offsetDays` from today, as `YYYY-MM-DD`. */
+export function bangkokDateKey(offsetDays: number): string {
+  return bangkokDay.format(new Date(Date.now() + offsetDays * 86_400_000));
+}
+
+/**
+ * A seeded route (seed fixtures, both stations active), as the station
+ * `<select>` options read in Thai: name, then province.
+ */
+export const SEED_ROUTE = {
+  from: "กรุงเทพฯ (หมอชิต 2) · กรุงเทพมหานคร",
+  to: "เชียงใหม่ (อาเขต) · เชียงใหม่",
+} as const;
+
+/**
+ * Searches SEED_ROUTE for tomorrow (Bangkok) for `pax` passengers from the
+ * home page and opens the seat map of result number `cardIndex`. The seed
+ * runs three trips a day on this route, ordered by departure.
+ */
+export async function openSeatMap(
+  page: Page,
+  { pax, cardIndex }: { pax: number; cardIndex: number },
+) {
+  await page.goto("/");
+  await page.getByTestId("search-from").selectOption({ label: SEED_ROUTE.from });
+  await page.getByTestId("search-to").selectOption({ label: SEED_ROUTE.to });
+  await page.getByTestId("search-date").fill(bangkokDateKey(1));
+  await page.getByTestId("search-pax-open").click();
+  for (let added = 1; added < pax; added += 1) {
+    await page.getByTestId("pax-increase").click();
+  }
+  await page.getByTestId("pax-confirm").click();
+  await page.getByTestId("search-submit").click();
+  await page.getByTestId("trip-card").nth(cardIndex).click();
+  await expect(page).toHaveURL(new RegExp(`/trips/[^/]+/seats\\?pax=${String(pax)}$`));
+  await expect(page.getByTestId("seat-map")).toBeVisible();
 }

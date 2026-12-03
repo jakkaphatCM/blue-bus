@@ -2,7 +2,10 @@ import { execFileSync } from "node:child_process";
 import { API_DIR, API_ENV, MAILPIT_URL } from "./env";
 import { E2E_MAIL_QUERY, INACTIVE_ACCOUNTS, SEEDED_ACCOUNTS } from "./helpers";
 
-const TRUNCATE = "TRUNCATE users, sessions, password_reset_tokens RESTART IDENTITY CASCADE";
+// Deleting users cascades to sessions, reset tokens and holds, and freeing a
+// hold clears its seats (trip_seats.hold_id is ON DELETE SET NULL). TRUNCATE
+// ... CASCADE would reach trip_seats through holds and wipe every seat map.
+const DELETE_USERS = "DELETE FROM users";
 
 function psql(sql: string) {
   execFileSync(
@@ -22,12 +25,12 @@ function psql(sql: string) {
 
 /**
  * Runs after the webServers are up (the API command already created and
- * migrated the E2E database): empties the auth tables, creates the seeded
- * accounts, deactivates the inactive ones and drops earlier backoffice E2E
- * mail, so every run starts from the same state.
+ * migrated the E2E database): removes every user with their sessions and
+ * holds, creates the seeded accounts, deactivates the inactive ones and drops
+ * earlier backoffice E2E mail, so every run starts from the same state.
  */
 async function globalSetup() {
-  psql(TRUNCATE);
+  psql(DELETE_USERS);
 
   for (const account of SEEDED_ACCOUNTS) {
     execFileSync(
