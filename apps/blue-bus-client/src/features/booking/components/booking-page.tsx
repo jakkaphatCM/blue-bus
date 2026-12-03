@@ -10,6 +10,7 @@ import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
 import { formatClock } from "@/lib/bangkok-time";
+import { formatPhone } from "@/lib/format-phone";
 import { cn } from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types/booking";
 import { useBooking } from "../api/use-bookings";
@@ -168,7 +169,10 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
               </div>
               <div className="hidden h-px bg-line lg:block" />
               <span className="hidden text-sm text-muted tabular-nums lg:block">
-                {t("contactLine", { phone: booking.contact.phone, email: booking.contact.email })}
+                {t("contactLine", {
+                  phone: formatPhone(booking.contact.phone),
+                  email: booking.contact.email,
+                })}
               </span>
             </>
           ) : null}

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
+import { formatPhone } from "@/lib/format-phone";
 import { cn } from "@/lib/utils";
 import type { Hold } from "@/types/hold";
 import { seatsHref } from "../utils/booking-display";
@@ -75,7 +76,7 @@ export function CheckoutReview({
     name: p.fullName,
     detail: t("idMasked", { type: docName(p.idType), last4: p.last4 }),
   }));
-  const phone = values.contact.phone.trim();
+  const phone = formatPhone(values.contact.phone.trim());
   const email = values.contact.email.trim().toLowerCase();
   const firstTrip = hold.legs[0]?.trip;
 
