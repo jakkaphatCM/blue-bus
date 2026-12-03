@@ -192,8 +192,14 @@ func newHoldHarness(t *testing.T) *holdHarness {
 		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db),
 		Clock: now, TTL: 10 * time.Minute,
 	})
+	bookings := usecase.NewBookingUsecase(usecase.BookingDeps{
+		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
+		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Clock: now,
+	})
 	e := httpserver.NewEngine(cfg, log)
-	routers.RegisterHoldRoutes(e, handler.NewHoldHandler(holds), middlewares.NewAuthenticator(jwt, auth))
+	authn := middlewares.NewAuthenticator(jwt, auth)
+	routers.RegisterHoldRoutes(e, handler.NewHoldHandler(holds), authn)
+	routers.RegisterBookingRoutes(e, handler.NewBookingHandler(bookings), authn)
 	return &holdHarness{
 		seatHarness: &seatHarness{t: t, db: db, h: e, cat: testsupport.NewCatalogue(t, db)},
 		auth:        auth,
