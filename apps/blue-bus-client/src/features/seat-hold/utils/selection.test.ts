@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { preselect, reconcile, toggleSeat } from "./selection";
+import { preselect, reconcile, startingSeats, toggleSeat } from "./selection";
 import { seat, seatMap } from "./test-fixtures";
 
 const NONE = new Set<string>();
@@ -55,5 +55,11 @@ describe("preselect", () => {
     expect(preselect(["1B", "1A", "1C", "1D"], map, 3, new Set(["1C"]))).toEqual({
       seatNos: ["1A", "1C", "1D"],
     });
+  });
+
+  it("starts from the url seats, else from the user's own held seats", () => {
+    expect(startingSeats(["6A"], new Set(["1A", "1B"]))).toEqual(["6A"]);
+    expect(startingSeats([], new Set(["1A", "1B"]))).toEqual(["1A", "1B"]);
+    expect(startingSeats([], NONE)).toEqual([]);
   });
 });

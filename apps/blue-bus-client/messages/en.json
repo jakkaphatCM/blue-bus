@@ -220,5 +220,53 @@
     "empty": "This trip has no seat map yet.",
     "notFoundHint": "The trip may have been cancelled, or the link is wrong. Search for another trip.",
     "backToSearch": "Search trips"
+  },
+  "hold": {
+    "title": "Confirm seats",
+    "timerLabel": "Time left",
+    "tone": {
+      "active": "Your seats are held",
+      "lastMinute": "Almost out of time",
+      "expired": "Time's up"
+    },
+    "note": {
+      "active": "Held until {time}. Enter passenger details and pay within this time.",
+      "lastMinute": "Held until {time}. When time runs out, the seats are released to others.",
+      "expired": "Ran out at {time}."
+    },
+    "expired": "Your hold ran out. Seats {seats} were released for others to book. Choose seats again to continue.",
+    "summaryLabel": "Booking summary",
+    "tripLabel": "Your trip",
+    "priceLabel": "Price summary",
+    "leg": {
+      "outbound": "Outbound",
+      "return": "Return"
+    },
+    "legDate": "{leg} · {date}",
+    "nextDay": "+{days, plural, one {# day} other {# days}}",
+    "depart": "Departs",
+    "arrive": "Arrives",
+    "bus": "Bus",
+    "busLayout": "{type}, {layout} layout",
+    "seats": "Seats",
+    "lineItem": "{count} × {price}",
+    "total": "Total",
+    "continue": "Enter passenger details",
+    "continueSoon": "Passenger details and payment arrive with the Booking feature",
+    "changeSeats": "Change seats",
+    "cancel": "Cancel seat hold",
+    "reselect": "Choose seats again",
+    "loading": "Loading your held seats",
+    "error": "Could not load your held seats",
+    "retry": "Try again",
+    "emptyTitle": "No seats held yet",
+    "emptyHint": "Search for a trip and pick seats; we hold them for you for 10 minutes.",
+    "emptyCta": "Search trips",
+    "mine": "You already hold seats {seats}, <timer>{time}</timer> left. You can change seats; the new set replaces the old one.",
+    "useSeats": "Use these seats",
+    "failed": "Hold failed: seats <b>{seats}</b> were taken first. The map is up to date; pick new seats.",
+    "resume": "You have {count, plural, one {# seat} other {# seats}} on hold<trip> ({route} {departure})</trip> · <b>{time}</b> left",
+    "resumeCta": "Continue →",
+    "route": "{from} → {to}"
   }
 }

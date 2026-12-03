@@ -19,3 +19,17 @@ export function parseSeatList(value: string | undefined): string[] {
   }
   return out;
 }
+
+/** The seat map of a trip for `pax` passengers. */
+export function seatsHref(tripId: string, pax: number): string {
+  return `/trips/${encodeURIComponent(tripId)}/seats?pax=${String(pax)}`;
+}
+
+/**
+ * Sign-in for a visitor who pressed Continue while signed out (H20): back to
+ * the same seat map afterwards, with the picked seats to preselect.
+ */
+export function signInForSeatsHref(tripId: string, pax: number, seatNos: string[]): string {
+  const back = `${seatsHref(tripId, pax)}&seats=${seatNos.join(",")}`;
+  return `/login?callbackUrl=${encodeURIComponent(back)}`;
+}

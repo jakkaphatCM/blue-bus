@@ -69,3 +69,11 @@ export function preselect(
   }
   return { seatNos: picked };
 }
+
+/**
+ * The seats to preselect when the map opens: `?seats=` from the url (after
+ * sign-in) wins; otherwise the user's own held seats on this trip (H24).
+ */
+export function startingSeats(initialSeats: string[], own: ReadonlySet<string>): string[] {
+  return initialSeats.length > 0 ? initialSeats : [...own];
+}

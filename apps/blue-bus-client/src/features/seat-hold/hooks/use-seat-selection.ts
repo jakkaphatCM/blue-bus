@@ -6,6 +6,7 @@ import {
   EMPTY_SELECTION,
   preselect,
   reconcile,
+  startingSeats,
   toggleSeat,
   type Selection,
 } from "../utils/selection";
@@ -15,7 +16,7 @@ export interface UseSeatSelectionArgs {
   pax: number;
   /** `?seats=` from the url, applied once when the first map arrives. */
   initialSeats: string[];
-  /** The user's own held seats on this trip (Task 7); selectable like free ones. */
+  /** The user's own held seats on this trip; selectable like free ones (H24). */
   own: ReadonlySet<string>;
 }
 
@@ -38,7 +39,15 @@ export function useSeatSelection({ map, pax, initialSeats, own }: UseSeatSelecti
       if (selection.seatNos.length > 0) setSelection(EMPTY_SELECTION);
       if (lost.length > 0) setLost([]);
     } else if (synced === null) {
-      setSelection(preselect(initialSeats, map, pax, own));
+      setSelection(preselect(startingSeats(initialSeats, own), map, pax, own));
+    } else if (
+      synced.own.size === 0 &&
+      own.size > 0 &&
+      selection.seatNos.length === 0 &&
+      initialSeats.length === 0
+    ) {
+      // The user's hold arrived after the first map: preselect its seats.
+      setSelection(preselect([...own], map, pax, own));
     } else {
       const r = reconcile(selection, map, own);
       if (r.lost.length > 0) {
@@ -62,5 +71,12 @@ export function useSeatSelection({ map, pax, initialSeats, own }: UseSeatSelecti
     [map, selection, pax, own],
   );
 
-  return { selection, lost, fullHint, toggle };
+  /** Drops every pick and notice (e.g. the seats were taken at hold time). */
+  const clear = useCallback(() => {
+    setSelection(EMPTY_SELECTION);
+    setLost([]);
+    setFullHint(false);
+  }, []);
+
+  return { selection, lost, fullHint, toggle, clear };
 }

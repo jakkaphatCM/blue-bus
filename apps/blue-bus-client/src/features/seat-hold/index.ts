@@ -1,7 +1,11 @@
 export { SeatPage, type SeatPageProps } from "./components/seat-page";
+export { HoldPage } from "./components/hold-page";
+export { HoldResumeBanner } from "./components/hold-resume-banner";
 export { fetchSeatMap } from "./api/seat-map-api";
 export { seatMapKeys, useSeatMap } from "./api/use-seat-map";
+export { createHold, fetchCurrentHold, releaseHold } from "./api/holds-api";
+export { holdKeys, useCreateHold, useCurrentHold, useReleaseHold } from "./api/use-holds";
 export { useSeatStream } from "./hooks/use-seat-stream";
 export { parsePax, parseSeatList } from "./utils/seat-params";
-export type { Seat, SeatEvent, SeatMap, SeatStatus } from "./types";
+export type { Hold, HoldLeg, HoldSnapshot, Seat, SeatEvent, SeatMap, SeatStatus } from "./types";
 export type { StreamState } from "./utils/stream-state";

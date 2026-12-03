@@ -1,10 +1,11 @@
 import { PageMain } from "@/components/page-main";
+import { HoldResumeBanner } from "@/features/seat-hold";
 import { SearchForm } from "@/features/trips";
 
 export function HomePage() {
   return (
     <>
-      {/* Task 7: the resume-hold banner goes here (full width, under the header). */}
+      <HoldResumeBanner />
       <PageMain className="gap-3.5 pt-4 pb-8 lg:max-w-6xl lg:py-6">
         <SearchForm />
       </PageMain>

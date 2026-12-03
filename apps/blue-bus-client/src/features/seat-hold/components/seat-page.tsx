@@ -8,31 +8,20 @@ import { Button, buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
-import {
-  bangkokDateKey,
-  dayOffset,
-  formatClock,
-  formatTripDate,
-  type TimeLocale,
-} from "@/lib/bangkok-time";
+import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
 import { multiplyMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import type { StationRef } from "@/types/trip";
 import { useLiveSeatMap } from "../hooks/use-live-seat-map";
+import { useSeatHoldFlow } from "../hooks/use-seat-hold-flow";
 import { useSeatSelection } from "../hooks/use-seat-selection";
 import type { Seat, SeatMap as SeatMapData } from "../types";
 import type { Selection } from "../utils/selection";
+import { stationName } from "../utils/station-name";
+import { HoldNotices, type HoldNoticesProps } from "./hold-notices";
 import { SeatLegend } from "./seat-legend";
 import { SeatMap } from "./seat-map";
 import { StreamBanner } from "./stream-banner";
-
-const NO_SEATS: ReadonlySet<string> = new Set();
-const noop = () => undefined;
-
-function stationName(s: StationRef, locale: TimeLocale): string {
-  return locale === "en" && s.nameEn ? s.nameEn : s.nameTh;
-}
 
 function money(amount: string): string {
   return formatCurrency(Number(amount));
@@ -285,6 +274,9 @@ interface SeatBoardProps {
   selection: Selection;
   lost: string[];
   fullHint: boolean;
+  notices: HoldNoticesProps;
+  /** Continue is waiting (session, hold call, navigation). */
+  busy: boolean;
   onToggle: (seat: Seat) => void;
   onContinue: (seatNos: string[]) => void;
 }
@@ -301,12 +293,18 @@ function SeatBoard({
   selection,
   lost,
   fullHint,
+  notices,
+  busy,
   onToggle,
   onContinue,
 }: SeatBoardProps) {
   const t = useTranslations("seats");
+  const tHold = useTranslations("hold");
   const count = selection.seatNos.length;
-  const canContinue = map.bookable && count === pax;
+  const canContinue = map.bookable && count === pax && !busy;
+  let ctaLabel = t("continue");
+  if (!map.bookable) ctaLabel = t("closedCta");
+  else if (notices.mine) ctaLabel = tHold("useSeats");
   const total = money(multiplyMoney(map.trip.price, count));
 
   return (
@@ -327,7 +325,7 @@ function SeatBoard({
           </Alert>
         ) : null}
         {map.bookable ? null : <ClosedNotice />}
-        {/* Task 7: the hold-failed alert and the "mine" banner go here. */}
+        <HoldNotices {...notices} />
         <TripDetails map={map} />
         <SelectionSummary map={map} pax={pax} selection={selection} total={total} />
         <SeatLegend />
@@ -354,12 +352,13 @@ function SeatBoard({
           size="lg"
           data-testid="seat-continue"
           disabled={!canContinue}
+          aria-busy={busy}
           onClick={() => {
             onContinue(selection.seatNos);
           }}
           className="flex-none px-5.5 font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100"
         >
-          {map.bookable ? t("continue") : t("closedCta")}
+          {ctaLabel}
         </Button>
         <p className="hidden text-center text-caption leading-relaxed text-muted lg:block">
           {map.bookable ? t("holdNote") : t("closedNote")}
@@ -408,29 +407,22 @@ export interface SeatPageProps {
   pax: number;
   /** `?seats=` to preselect once (after sign-in), already parsed. */
   initialSeats: string[];
-  /** Continue with the picked seats. Task 7 wires sign-in and the hold. */
-  onContinue?: (seatNos: string[]) => void;
-  /** The user's own held seats on this trip (Task 7). */
-  own?: ReadonlySet<string>;
 }
 
 /**
  * `/trips/[tripId]/seats`: the live seat map.
  * States: loading (skeleton), not found (404 with a way back), error (retry),
- * empty (no seats laid out), default (the board). Success is N/A here: the
- * screen has no mutation of its own; Continue hands off to the hold flow.
+ * empty (no seats laid out), default (the board). Continue holds the seats
+ * and moves on to `/hold` (success), or signs the visitor in first; a
+ * failed hold shows its alert on the board.
  */
-export function SeatPage({
-  tripId,
-  pax,
-  initialSeats,
-  onContinue = noop,
-  own = NO_SEATS,
-}: SeatPageProps) {
+export function SeatPage({ tripId, pax, initialSeats }: SeatPageProps) {
   const t = useTranslations("seats");
   const { query, streamState, notFound } = useLiveSeatMap(tripId);
   const map = query.data;
-  const { selection, lost, fullHint, toggle } = useSeatSelection({
+  const flow = useSeatHoldFlow(tripId, pax);
+  const { own, dismiss, submit } = flow;
+  const { selection, lost, fullHint, toggle, clear } = useSeatSelection({
     map,
     pax,
     initialSeats,
@@ -458,8 +450,15 @@ export function SeatPage({
           selection={selection}
           lost={lost}
           fullHint={fullHint}
-          onToggle={toggle}
-          onContinue={onContinue}
+          notices={{ mine: flow.mine, failedSeats: flow.failedSeats, errorCode: flow.errorCode }}
+          busy={flow.busy}
+          onToggle={(seat) => {
+            dismiss();
+            toggle(seat);
+          }}
+          onContinue={(seatNos) => {
+            submit(seatNos, clear);
+          }}
         />
       );
   } else if (query.isError) {

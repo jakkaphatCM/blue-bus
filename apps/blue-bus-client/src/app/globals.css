@@ -10,6 +10,9 @@
   --color-brand-foreground: #ffffff;
   --color-brand-subtle: #e8eefc;
   --color-brand-subtle-foreground: #1e3a8a;
+  /* Blue notices with an edge (mockup seat-hold): hold timer, "mine" and
+     resume banners. */
+  --color-brand-subtle-border: #c7d5f8;
 
   --color-page: #f4f6fa;
   --color-surface: #ffffff;
@@ -30,6 +33,8 @@
   --color-warn-subtle: #fff7ed;
   --color-warn-border: #fdba74;
   --color-warn-foreground: #9a3412;
+  /* Hold timer bar in its last minute (mockup seat-hold). */
+  --color-warn-strong: #c2410c;
 
   /* Slate notices and seat states (mockup seat-hold): degraded and closed
      banners, booked and blocked seats, seats of a closed trip. */
