@@ -301,6 +301,9 @@ func TestSeatStream_OutlivesWriteTimeout(t *testing.T) {
 // through the trigger, the listener and the broker.
 func TestSeatStream_EndToEndFromDatabase(t *testing.T) {
 	s := newStreamHarness(t)
+	// The listener resyncs every subscriber after its first LISTEN; wait for
+	// that on a sentinel so it cannot reach the stream opened below.
+	sentinel := s.broker.Subscribe("first-connect-sentinel")
 	l := realtime.NewListener(testsupport.Config(t), s.broker, zap.NewNop()).WithBackoff(20*time.Millisecond, 100*time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -316,6 +319,15 @@ func TestSeatStream_EndToEndFromDatabase(t *testing.T) {
 			t.Error("listener Run did not return after cancel")
 		}
 	})
+	select {
+	case sig := <-sentinel.C():
+		if !sig.Resync {
+			t.Fatalf("first-connect signal = %+v, want resync", sig)
+		}
+	case <-time.After(frameWait):
+		t.Fatalf("no first-connect resync within %s", frameWait)
+	}
+	sentinel.Close()
 	testsupport.SeatListenerPID(t, s.db, frameWait)
 
 	srv := s.serve(nil)

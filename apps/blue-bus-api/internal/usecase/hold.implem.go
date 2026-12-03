@@ -334,27 +334,47 @@ const sweepBatchSize = 100
 // row, the hold row, then the hold's trip_seats rows. A hold the user
 // replaced or released in the meantime is no longer active and is skipped,
 // so the new hold's seats are never touched.
+//
+// A hold that fails to expire does not stop the sweep: it is skipped for
+// the rest of this sweep, its error is collected, and the count of holds
+// that did expire comes back with the joined errors.
 func (u *holdUsecase) ExpireDueHolds(ctx context.Context) (int, error) {
 	now := u.now()
 	total := 0
+	failed := map[uint]struct{}{}
+	var errs []error
 	for {
 		due, err := u.holds.ListDue(ctx, now, sweepBatchSize)
 		if err != nil {
-			return total, apperror.Internal(err)
+			errs = append(errs, err)
+			return total, apperror.Internal(errors.Join(errs...))
 		}
 		expired := 0
 		for i := range due {
+			if _, ok := failed[due[i].ID]; ok {
+				continue
+			}
+			if ctx.Err() != nil {
+				errs = append(errs, ctx.Err())
+				return total, apperror.Internal(errors.Join(errs...))
+			}
 			ok, err := u.expireHold(ctx, &due[i], now)
 			if err != nil {
-				return total, err
+				failed[due[i].ID] = struct{}{}
+				errs = append(errs, fmt.Errorf("expire hold %d: %w", due[i].ID, err))
+				continue
 			}
 			if ok {
 				expired++
 			}
 		}
 		total += expired
-		// A full batch that expired nothing would be listed again forever.
+		// A full batch that expired nothing (every hold skipped, already
+		// failed or failing now) would be listed again forever.
 		if len(due) < sweepBatchSize || expired == 0 {
+			if len(errs) > 0 {
+				return total, apperror.Internal(errors.Join(errs...))
+			}
 			return total, nil
 		}
 	}
@@ -395,7 +415,7 @@ func (u *holdUsecase) expireHold(ctx context.Context, due *models.Hold, now time
 		return nil
 	})
 	if err != nil {
-		return false, apperror.Internal(err)
+		return false, err
 	}
 	return expired, nil
 }

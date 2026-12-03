@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -915,5 +916,61 @@ func TestExpireDueHolds_ConcurrentReplace(t *testing.T) {
 		if got := e.seatHolder(t, trip, "1A"); got != 0 {
 			t.Fatalf("iteration %d: 1A hold_id = %d, want none", iter, got)
 		}
+	}
+}
+
+// poisonHolds fails FindByIDForUpdate for one hold id, as a hold that can
+// never be expired would.
+type poisonHolds struct {
+	repository.HoldRepository
+	poison uint
+}
+
+func (p poisonHolds) FindByIDForUpdate(ctx context.Context, id uint) (*models.Hold, error) {
+	if id == p.poison {
+		return nil, errors.New("poisoned hold")
+	}
+	return p.HoldRepository.FindByIDForUpdate(ctx, id)
+}
+
+// A hold that keeps failing does not block the expiry of the holds after it.
+func TestExpireDueHolds_KeepsGoingPastAFailingHold(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+	b := e.customer(t, "b@example.com")
+	first := e.holdRow(t, e.mustHold(t, a, leg(trip, "1A")).PublicID)
+	e.clk.Advance(time.Second)
+	second := e.holdRow(t, e.mustHold(t, b, leg(trip, "1B")).PublicID)
+
+	uc := NewHoldUsecase(HoldDeps{
+		Tx:    e.db,
+		Users: repository.NewUserRepository(e.db),
+		Trips: repository.NewTripRepository(e.db),
+		Seats: repository.NewTripSeatRepository(e.db),
+		Holds: poisonHolds{HoldRepository: repository.NewHoldRepository(e.db), poison: first.ID},
+		Clock: e.clk.Now,
+		TTL:   holdTTL,
+	})
+	e.clk.Advance(holdTTL)
+	n, err := uc.ExpireDueHolds(t.Context())
+	if n != 1 {
+		t.Errorf("expired = %d, want 1", n)
+	}
+	var appErr *apperror.AppError
+	if !errors.As(err, &appErr) || appErr.Code != "INTERNAL_SERVER_ERROR" {
+		t.Fatalf("err = %v, want an internal apperror", err)
+	}
+	if !strings.Contains(err.Error(), "poisoned hold") {
+		t.Errorf("err = %v, want it to carry the poisoned hold's failure", err)
+	}
+	if s := e.holdRow(t, first.PublicID).Status; s != enums.HoldStatusActive {
+		t.Errorf("poisoned hold status = %s, want active", s)
+	}
+	if s := e.holdRow(t, second.PublicID).Status; s != enums.HoldStatusExpired {
+		t.Errorf("later hold status = %s, want expired", s)
+	}
+	if got := e.seatHolder(t, trip, "1B"); got != 0 {
+		t.Errorf("1B hold_id = %d, want none", got)
 	}
 }

@@ -57,7 +57,7 @@ func sweepLoop(ctx context.Context, holds usecase.HoldUsecase, interval time.Dur
 			// Stopping: a sweep cut short is not a failure.
 			return
 		case err != nil:
-			log.Error("sweep expired holds", zap.Error(err))
+			log.Error("sweep expired holds", zap.Int("expired", n), zap.Error(err))
 		case n > 0:
 			log.Info("expired holds", zap.Int("expired", n))
 		}

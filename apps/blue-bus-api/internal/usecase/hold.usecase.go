@@ -59,7 +59,9 @@ type HoldUsecase interface {
 	// ExpireDueHolds marks every active hold whose deadline is at or before
 	// now as expired and frees its seats, one transaction per hold, and
 	// returns how many it expired. It is status hygiene and the broadcast of
-	// the freed seats: availability already reads only the deadline.
+	// the freed seats: availability already reads only the deadline. A hold
+	// that fails does not stop the others: the error joins every failure and
+	// comes back with the count of holds that did expire.
 	ExpireDueHolds(ctx context.Context) (int, error)
 }
 

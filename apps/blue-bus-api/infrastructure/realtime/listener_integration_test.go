@@ -31,7 +31,8 @@ type listenerEnv struct {
 
 // newListenerEnv resets bluebus_test, builds two trips and an active hold,
 // and runs a listener (fast backoff) until the test ends. It returns once
-// the listener is LISTENing.
+// the listener is LISTENing and has sent its first-connect resync, so
+// subscriptions made afterwards see only later signals.
 func newListenerEnv(t *testing.T) *listenerEnv {
 	t.Helper()
 	db := testsupport.OpenDB(t)
@@ -60,6 +61,10 @@ func newListenerEnv(t *testing.T) *listenerEnv {
 		t.Fatalf("create hold: %v", err)
 	}
 
+	// Every successful LISTEN, the first included, resyncs every subscriber.
+	// A subscription taken before Run must get that resync; waiting for it
+	// also keeps it away from the subscriptions the tests make afterwards.
+	sentinel := env.broker.Subscribe("first-connect-sentinel")
 	l := realtime.NewListener(testsupport.Config(t), env.broker, zap.NewNop()).WithBackoff(20*time.Millisecond, 100*time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -76,6 +81,10 @@ func newListenerEnv(t *testing.T) *listenerEnv {
 		}
 		env.broker.Close()
 	})
+	if got := recv(t, sentinel); !got.Resync {
+		t.Fatalf("first-connect signal = %+v, want resync", got)
+	}
+	sentinel.Close()
 	env.listenerPID(t)
 	return env
 }
@@ -137,6 +146,13 @@ func TestListener_PublishesSeatChanges(t *testing.T) {
 	if got, want := recv(t, s2), seatSignal("2A", enums.SeatStateHeld, 1); got != want {
 		t.Fatalf("trip2 got %+v, want only its own %+v", got, want)
 	}
+}
+
+// A stream can subscribe after the HTTP server starts serving but before the
+// first LISTEN lands, so the first connect resyncs too. newListenerEnv fails
+// the test unless a subscription taken before Run gets that resync.
+func TestListener_FirstConnectSendsResync(t *testing.T) {
+	newListenerEnv(t)
 }
 
 // Review Focus 2: a dropped listener connection resyncs every subscriber and

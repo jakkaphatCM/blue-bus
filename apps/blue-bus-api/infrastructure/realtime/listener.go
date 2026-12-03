@@ -31,8 +31,11 @@ const (
 
 // Listener holds one LISTEN connection per API instance and publishes every
 // seat notification to the Broker. It reconnects with exponential backoff
-// and, after a reconnect, tells every subscriber to resync, because
-// notifications sent while it was disconnected are lost.
+// and, after every successful LISTEN (the first one included), tells every
+// subscriber to resync, because notifications sent while it was not
+// listening are lost. A stream that subscribed before the first LISTEN
+// landed (the HTTP server may already be serving) would otherwise miss a
+// change; at a true cold start the resync reaches no one.
 type Listener struct {
 	dsn        string
 	broker     *Broker
@@ -63,19 +66,15 @@ func (l *Listener) WithBackoff(minDelay, maxDelay time.Duration) *Listener {
 // successful connect.
 func (l *Listener) Run(ctx context.Context) {
 	delay := l.minBackoff
-	firstAttempt := true
 	for {
 		conn, err := l.connect(ctx)
 		if err == nil {
 			delay = l.minBackoff
-			if !firstAttempt {
-				// Anything committed while we were not listening was missed.
-				l.broker.ResyncAll()
-			}
+			// Anything committed while we were not listening was missed.
+			l.broker.ResyncAll()
 			err = l.receive(ctx, conn)
 			closeConn(conn)
 		}
-		firstAttempt = false
 		if ctx.Err() != nil {
 			return
 		}
