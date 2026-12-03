@@ -325,6 +325,7 @@
     "busLayout": "{type} layout {layout}",
     "passengers": "Passengers",
     "idMasked": "{type} •••• {last4}",
+    "notFilled": "Not filled in",
     "seatsTimesPrice": "{count} seats × {price}",
     "total": "Total",
     "confirmNote": "After confirming, pay before the time runs out.",

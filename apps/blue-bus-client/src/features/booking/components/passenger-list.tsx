@@ -4,7 +4,7 @@ import { SeatChip } from "./seat-chip";
 export interface PassengerListItem {
   key: string;
   seatNos: string[];
-  name: string;
+  name: ReactNode;
   /** The masked document line ("บัตรประชาชน •••• 4521"); left out on M4. */
   detail?: ReactNode;
 }

@@ -33,3 +33,8 @@ export function bookingSeatNos(booking: Booking): string[] {
 export function seatsHref(tripId: string): string {
   return `/trips/${encodeURIComponent(tripId)}/seats`;
 }
+
+/** The filled-in parts joined with " · "; empty when none is filled in. */
+export function joinFilled(parts: string[]): string {
+  return parts.filter((part) => part !== "").join(" · ");
+}

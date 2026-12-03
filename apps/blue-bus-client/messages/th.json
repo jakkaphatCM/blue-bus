@@ -325,6 +325,7 @@
     "busLayout": "{type} ผัง {layout}",
     "passengers": "ผู้โดยสาร",
     "idMasked": "{type} •••• {last4}",
+    "notFilled": "ยังไม่ได้กรอก",
     "seatsTimesPrice": "{count} ที่ × {price}",
     "total": "รวม",
     "confirmNote": "กดยืนยันแล้วชำระเงินให้เสร็จภายในเวลาที่เหลือ",

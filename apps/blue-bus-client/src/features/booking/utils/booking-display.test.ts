@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { bookingSeatNos, passengerSeats, seatsHref, shownBookingStatus } from "./booking-display";
+import {
+  bookingSeatNos,
+  joinFilled,
+  passengerSeats,
+  seatsHref,
+  shownBookingStatus,
+} from "./booking-display";
 import { bookingFixture } from "./test-fixtures";
 
 describe("shownBookingStatus", () => {
@@ -33,5 +39,22 @@ describe("bookingSeatNos", () => {
 describe("seatsHref", () => {
   it("links to the trip's seat map", () => {
     expect(seatsHref("01 X")).toBe("/trips/01%20X/seats");
+  });
+});
+
+describe("joinFilled", () => {
+  it("joins the filled-in parts with a dot", () => {
+    expect(joinFilled(["สมชาย ใจดี", "บัตรประชาชน •••• 4521"])).toBe(
+      "สมชาย ใจดี · บัตรประชาชน •••• 4521",
+    );
+  });
+
+  it("leaves out empty parts and their dot", () => {
+    expect(joinFilled(["", "บัตรประชาชน •••• 4521"])).toBe("บัตรประชาชน •••• 4521");
+    expect(joinFilled(["สมชาย ใจดี", ""])).toBe("สมชาย ใจดี");
+  });
+
+  it("is empty when nothing is filled in", () => {
+    expect(joinFilled(["", ""])).toBe("");
   });
 });

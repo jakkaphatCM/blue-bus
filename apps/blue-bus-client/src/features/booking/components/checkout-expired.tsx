@@ -6,10 +6,11 @@ import { useId, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { useErrorText } from "@/hooks/use-error-text";
+import { formatPhone } from "@/lib/format-phone";
 import { cn } from "@/lib/utils";
 import type { CheckoutDraft } from "../utils/draft-storage";
 import { reviewPassengers } from "../utils/checkout-state";
-import { seatsHref } from "../utils/booking-display";
+import { joinFilled, seatsHref } from "../utils/booking-display";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { PassengerList } from "./passenger-list";
 import { PriceLines } from "./price-lines";
@@ -68,9 +69,14 @@ export function CheckoutExpired({ draft, reholding, failure, onRehold }: Checkou
     key: String(i),
     seatNos: p.seatNos,
     name: p.fullName,
-    masked: t("idMasked", { type: docName(p.idType), last4: p.last4 }),
+    // No number typed: no mask, rather than "บัตรประชาชน ••••" with nothing after it.
+    masked: p.last4 ? t("idMasked", { type: docName(p.idType), last4: p.last4 }) : "",
   }));
-  const contactLine = `${values.contact.phone.trim()} · ${values.contact.email.trim().toLowerCase()}`;
+  const contactLine = joinFilled([
+    formatPhone(values.contact.phone.trim()),
+    values.contact.email.trim().toLowerCase(),
+  ]);
+  const notFilled = <span className="text-muted">{t("notFilled")}</span>;
 
   let alert: ReactNode;
   if (failure?.kind === "taken") {
@@ -119,10 +125,17 @@ export function CheckoutExpired({ draft, reholding, failure, onRehold }: Checkou
           <h2 id={paxHeadingId} className="text-base font-semibold">
             {t("passengers")}
           </h2>
-          <PassengerList items={passengers.map((p) => ({ ...p, detail: p.masked }))} />
+          <PassengerList
+            items={passengers.map((p) => ({
+              key: p.key,
+              seatNos: p.seatNos,
+              name: p.name || notFilled,
+              detail: p.masked || undefined,
+            }))}
+          />
           <div className="h-px bg-line" />
           <h2 className="text-base font-semibold">{t("contact")}</h2>
-          <span className="text-sm tabular-nums">{contactLine}</span>
+          <span className="text-sm tabular-nums">{contactLine || notFilled}</span>
         </section>
         {/* M1c: one faded card per passenger, then the contact. */}
         {passengers.map((p, i) => (
@@ -134,14 +147,12 @@ export function CheckoutExpired({ draft, reholding, failure, onRehold }: Checkou
               <h2 className="text-base font-semibold">{t("passengerN", { n: i + 1 })}</h2>
               <SeatChip seatNo={p.seatNos.join(", ")} />
             </div>
-            <span className="text-sm">
-              {p.name} · {p.masked}
-            </span>
+            <span className="text-sm">{joinFilled([p.name, p.masked]) || notFilled}</span>
           </section>
         ))}
         <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 opacity-75 lg:hidden">
           <h2 className="text-base font-semibold">{t("contact")}</h2>
-          <span className="text-sm tabular-nums">{contactLine}</span>
+          <span className="text-sm tabular-nums">{contactLine || notFilled}</span>
         </section>
         {failure === null ? (
           <p className="text-center text-caption text-muted lg:text-left">{t("editAfterRehold")}</p>
