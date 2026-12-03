@@ -139,7 +139,7 @@ func Load() (*Config, error) {
 		{"PASSWORD_RESET_TTL", 30 * time.Minute, &cfg.PasswordResetTTL},
 		{"PASSWORD_RESET_COOLDOWN", time.Minute, &cfg.PasswordResetCooldown},
 		{"SEAT_HOLD_TTL", 10 * time.Minute, &cfg.SeatHoldTTL},
-		{"SEAT_HOLD_SWEEP_INTERVAL", 10 * time.Second, &cfg.SeatHoldSweepInterval},
+		{"SEAT_HOLD_SWEEP_INTERVAL", 2 * time.Second, &cfg.SeatHoldSweepInterval},
 	} {
 		v, err := envDuration(d.key, d.def)
 		if err != nil {

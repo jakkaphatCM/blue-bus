@@ -177,8 +177,8 @@ func TestLoad_SeatHoldSweepInterval(t *testing.T) {
 		want    time.Duration
 		wantErr bool
 	}{
-		{"unset", "", 10 * time.Second, false},
-		{"valid", "2s", 2 * time.Second, false},
+		{"unset", "", 2 * time.Second, false},
+		{"valid", "5s", 5 * time.Second, false},
 		{"too short", "500ms", 0, true},
 		{"too long", "2m", 0, true},
 		{"not a duration", "x", 0, true},

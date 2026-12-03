@@ -7,7 +7,7 @@ Last updated: 2026-12-03
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done on `feat/seat-realtime` (SSE-01, 02, 04, 05) | Listener, broker, stream endpoint, sweeper. Expiry broadcast is up to the sweep interval (default 10s), not TECH-01's 2s; see Open items. |
+| API | done on `feat/seat-realtime` (SSE-01, 02, 04, 05) | Listener, broker, stream endpoint, sweeper. Expiry broadcast is up to the sweep interval (default 2s, TECH-01). |
 | Client | done (SSE-03, 04) on `feat/seat-realtime` | `src/service/event-stream.ts`, live seat map, conflict notice, reconnecting/degraded banners. |
 | Backoffice | n/a | |
 
@@ -16,9 +16,9 @@ Last updated: 2026-12-03
 - 2026-12-02 (H10): `BEFORE UPDATE` bumps `trip_seats.version`; `AFTER UPDATE`, when `status` or `hold_id` changed, calls `pg_notify` on channel `trip_seat_changes` with `{"tripId","seatNo","status","version"}` (`status` is `held` when available with a `hold_id`). Writers emit events without application code, so Go never publishes seat events.
 - 2026-12-02 (H1): PR2 (`feat/seat-realtime`) adds the SSE stream, an in-process broker, the `LISTEN` listener and the expiry sweeper.
 
-- 2026-12-03 (H11, H12, H15–H24): H11 client flow and H12 light E2E (one spec, two tests: rival hold seen within 2s; hold → countdown → cancel). H15–H24 (stream contract, broker/listener, long-lived responses, sweeper, client stream, sign-in before hold, mockup gaps, code placement, pure-logic tests, "mine") were proposed in the plan, built as written except for the rulings below, and **still need the user's sign-off** (executed on "read and execute the plan"). Decision text lives in the plan, not here; the durable rules are in CLAUDE.md.
+- 2026-12-03 (H11, H12, H15–H24): H11 client flow and H12 light E2E (one spec, two tests: rival hold seen within 2s; hold → countdown → cancel). H15–H24 (stream contract, broker/listener, long-lived responses, sweeper, client stream, sign-in before hold, mockup gaps, code placement, pure-logic tests, "mine") were proposed in the plan, built as written except for the rulings below. The user signed off on all of them, rulings included, on 2026-12-03. Decision text lives in the plan, not here; the durable rules are in CLAUDE.md.
 - 2026-12-03: passenger count moved to seat selection (user decision); H11 pax param dropped. H11 now reads `/trips?from=&to=&date=` → `/trips/[tripId]/seats` (no `pax`), and H20's callback is `/trips/{id}/seats?seats=…` capped at 6. E2E: `openSeatMap` no longer sets a passenger count; test (a) the watcher picks 1A and the rival 1A+1B, test (b) the customer picks 2A+2B.
-- 2026-12-03 (ruling): the sweeper and client constants are coupled to server config; `SEAT_HOLD_SWEEP_INTERVAL` default stays 10s pending the user's call (a 2s default is a one-line change).
+- 2026-12-03 (ruling): the sweeper and client constants are coupled to server config; `SEAT_HOLD_SWEEP_INTERVAL` defaults to 2s (user decision 2026-12-03, was 10s), so an expiry is broadcast within TECH-01's 2s.
 - 2026-12-03 (ruling, rolling write deadline): the plan's "clear the write deadline once" lets a stalled reader block forever and defeats fast shutdown. Each frame now extends a 10s deadline (`frameWriteWindow`); the stream still outlives the server `WriteTimeout`.
 - 2026-12-03 (ruling, resync on every LISTEN): resync goes to all subscribers after every successful connect including the first (closes the startup gap; with zero subscribers it is harmless).
 - 2026-12-03 (ruling, fetch-then-merge): the plan's `queryFn` read the cache before awaiting and dropped live events during the fetch. It now fetches, then merges. `mergeSnapshot` on an equal version lets the snapshot win (deadline-based state the trigger never announces); only a strictly newer live version is kept.
@@ -27,7 +27,6 @@ Last updated: 2026-12-03
 
 ## Open items / next steps
 
-- [ ] User sign-off on H15–H24 and the 10s sweep default (expiry latency ≤10s vs TECH-01's 2s).
 - [ ] Pending: screenshots (390px/1280px), dev check with two browsers (needs the user's API restarted), PR body; backoffice E2E was not run (same one-line global-setup change).
 - [ ] Deferred minors, API: `Heartbeat <= 0` panics (`time.NewTicker`); the per-connect existence check uses the heavy `FindSummaryByPublicID`; `Out[any](200)` documents JSON for an SSE response; no test for a stalled reader or the handler's Draining branch; no liveness check on the LISTEN connection; no fxtest for `RunListener`; the sweeper does not reach later holds if 100+ persistently failing holds sit at the head of the order (status/broadcast only).
 - [ ] Deferred minors, client: cancelled first fetch is not aborted (no `AbortSignal`); pending buffer is cleared on the next event, not when data lands; E2E contexts close only on the success path and do not wait for SSE `ready` before the rival holds.
