@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Hold } from "@/types/hold";
 import type { CheckoutValues } from "./passenger-schema";
 
@@ -35,26 +36,61 @@ export function saveDraft(
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+// What a stored draft must look like before the pages read it: every field
+// the form and the expired view use, with its type. sessionStorage can hold
+// anything (an older build's draft, a hand edit), and a missing string would
+// throw while rendering.
+const stationShape = z.object({
+  id: z.string(),
+  nameTh: z.string(),
+  nameEn: z.string().nullable(),
+  province: z.string(),
+});
 
-/** Enough of the shape that the pages can read it without crashing. */
-function isDraftShape(value: unknown): value is CheckoutDraft {
-  if (!isRecord(value)) return false;
-  const { userId, tripId, savedAt, hold, values } = value;
-  if (typeof userId !== "string" || typeof tripId !== "string") return false;
-  if (typeof savedAt !== "number") return false;
-  if (!isRecord(hold) || typeof hold.id !== "string" || !Array.isArray(hold.legs)) return false;
-  const legsOk = hold.legs.every(
-    (leg) => isRecord(leg) && isRecord(leg.trip) && Array.isArray(leg.seatNos),
-  );
-  if (!legsOk) return false;
-  if (!isRecord(values) || !Array.isArray(values.passengers) || !isRecord(values.contact)) {
-    return false;
-  }
-  return values.passengers.every(isRecord);
-}
+const holdShape = z.object({
+  id: z.string(),
+  expiresAt: z.string(),
+  serverTime: z.string(),
+  total: z.string(),
+  legs: z
+    .array(
+      z.object({
+        trip: z.object({
+          id: z.string(),
+          departureAt: z.string(),
+          arrivalAt: z.string(),
+          price: z.string(),
+          busType: z.enum(["standard", "vip"]),
+          layout: z.enum(["2-2", "2-1"]),
+          origin: stationShape,
+          destination: stationShape,
+          seatsLeft: z.number(),
+          capacity: z.number(),
+        }),
+        seatNos: z.array(z.string()),
+        price: z.string(),
+        subtotal: z.string(),
+      }),
+    )
+    .min(1),
+});
+
+const draftShape = z.object({
+  userId: z.string(),
+  tripId: z.string(),
+  savedAt: z.number(),
+  hold: holdShape,
+  values: z.object({
+    passengers: z.array(
+      z.object({
+        fullName: z.string(),
+        idType: z.enum(["national_id", "passport"]),
+        idNumber: z.string(),
+      }),
+    ),
+    contact: z.object({ phone: z.string(), email: z.string() }),
+  }),
+}) satisfies z.ZodType<CheckoutDraft>;
 
 export interface LoadDraftOptions {
   /** The signed-in user; a draft saved by anyone else is ignored. */
@@ -72,8 +108,9 @@ export function loadDraft({
   try {
     const raw = sessionStorage.getItem(KEY);
     if (!raw) return null;
-    const draft: unknown = JSON.parse(raw);
-    if (!isDraftShape(draft)) return null;
+    const parsed = draftShape.safeParse(JSON.parse(raw));
+    if (!parsed.success) return null;
+    const draft = parsed.data;
     if (!userId || draft.userId !== userId) return null;
     if (tripId !== undefined && draft.tripId !== tripId) return null;
     if (now - draft.savedAt > MAX_AGE_MS) return null;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkoutView,
   countFieldErrors,
+  focusAfterStepChange,
   formFieldPath,
   idLast4,
   initialCheckoutValues,
@@ -138,5 +139,19 @@ describe("reviewPassengers", () => {
 describe("passengerPath", () => {
   it("builds the form path of a passenger field", () => {
     expect(passengerPath(2, "idNumber")).toBe("passengers.2.idNumber");
+  });
+});
+
+describe("focusAfterStepChange", () => {
+  it("focuses the first refused field when returning to step 1", () => {
+    expect(focusAfterStepChange(1, "passengers.0.idNumber")).toEqual({
+      kind: "field",
+      path: "passengers.0.idNumber",
+    });
+  });
+
+  it("focuses the heading otherwise", () => {
+    expect(focusAfterStepChange(1, null)).toEqual({ kind: "heading" });
+    expect(focusAfterStepChange(2, "contact.phone")).toEqual({ kind: "heading" });
   });
 });

@@ -96,6 +96,46 @@ describe("draft storage", () => {
     expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
   });
 
+  it("ignores a draft with an empty passenger", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    const draft = storedDraft();
+    store.set(
+      KEY,
+      JSON.stringify({ ...draft, values: { ...(draft.values as object), passengers: [{}] } }),
+    );
+    expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
+  });
+
+  it("ignores a draft with an empty contact", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    const draft = storedDraft();
+    store.set(
+      KEY,
+      JSON.stringify({ ...draft, values: { ...(draft.values as object), contact: {} } }),
+    );
+    expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
+  });
+
+  it("ignores a draft whose trip lacks what the expired view reads", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    const draft = storedDraft() as { hold: { legs: { trip: Record<string, unknown> }[] } };
+    const trip = draft.hold.legs[0]?.trip;
+    if (!trip) throw new Error("fixture has no leg");
+    delete trip.origin;
+    store.set(KEY, JSON.stringify(draft));
+    expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
+  });
+
+  it("ignores a draft with an unknown document type", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    const draft = storedDraft() as { values: { passengers: Record<string, unknown>[] } };
+    const first = draft.values.passengers[0];
+    if (!first) throw new Error("fixture has no passenger");
+    first.idType = "driving_licence";
+    store.set(KEY, JSON.stringify(draft));
+    expect(loadDraft({ userId: U1, tripId: "T1", now: T0 })).toBeNull();
+  });
+
   it("ignores a stored value that is not an object", () => {
     store.set(KEY, "42");
     expect(loadDraft({ userId: U1, now: T0 })).toBeNull();

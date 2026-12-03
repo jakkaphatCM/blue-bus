@@ -27,6 +27,7 @@ import { useSessionUser } from "../hooks/use-session-user";
 import {
   checkoutView,
   countFieldErrors,
+  focusAfterStepChange,
   formFieldPath,
   initialCheckoutValues,
 } from "../utils/checkout-state";
@@ -150,7 +151,7 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
   const [showFix, setShowFix] = useState(false);
   const [unmappedCodes, setUnmappedCodes] = useState<string[]>([]);
   const [confirmError, setConfirmError] = useState<ConfirmError | null>(null);
-  const [focusPath, setFocusPath] = useState<FieldPath<CheckoutValues> | null>(null);
+  const pendingFocus = useRef<FieldPath<CheckoutValues> | null>(null);
   const stepChanged = useRef(false);
   const createBooking = useCreateBooking();
 
@@ -165,16 +166,17 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
     };
   }, [hold, userId, watch, getValues]);
 
-  // A new step starts at its heading (also scrolls the top into view).
+  // Runs only when the step changes. The pending field lives in a ref, so
+  // clearing it does not re-run this effect and pull focus to the heading.
   useEffect(() => {
     if (!stepChanged.current) return;
-    if (step === 1 && focusPath) {
-      setFocus(focusPath);
-      setFocusPath(null);
-      return;
-    }
-    headingRef.current?.focus();
-  }, [step, focusPath, setFocus]);
+    stepChanged.current = false;
+    const target = focusAfterStepChange(step, pendingFocus.current);
+    pendingFocus.current = null;
+    if (target.kind === "field") setFocus(target.path);
+    // The heading also scrolls the top of the new step into view.
+    else headingRef.current?.focus();
+  }, [step, setFocus]);
 
   const goTo = (next: Step) => {
     stepChanged.current = true;
@@ -218,7 +220,7 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
         }
         setUnmappedCodes(unmapped);
         setShowFix(first !== null);
-        setFocusPath(first);
+        pendingFocus.current = first;
         goTo(1);
         return;
       }

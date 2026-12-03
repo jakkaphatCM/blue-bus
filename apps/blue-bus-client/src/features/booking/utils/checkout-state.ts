@@ -124,3 +124,16 @@ export function reviewPassengers(hold: Hold, values: CheckoutValues): ReviewPass
     }),
   }));
 }
+
+export type StepFocus = { kind: "field"; path: FieldPath<CheckoutValues> } | { kind: "heading" };
+
+/**
+ * Where focus goes after the step changes: back on step 1 with fields the
+ * server refused, the first of them; otherwise the new step's heading.
+ */
+export function focusAfterStepChange(
+  step: 1 | 2,
+  pendingField: FieldPath<CheckoutValues> | null,
+): StepFocus {
+  return step === 1 && pendingField ? { kind: "field", path: pendingField } : { kind: "heading" };
+}
