@@ -32,14 +32,17 @@ func Config(t *testing.T) *config.Config {
 }
 
 // SeatListenerPID waits up to wait until exactly one seat listener backend
-// has run LISTEN and is idle, and returns its pid.
+// of the test database has run LISTEN and is idle, and returns its pid.
+// pg_stat_activity is cluster-wide, so a dev API listening on another
+// database of the same server must not count.
 func SeatListenerPID(t *testing.T, db *repo.DB, wait time.Duration) int {
 	t.Helper()
 	deadline := time.Now().Add(wait)
 	for {
 		var pids []int
 		err := db.Raw(`SELECT pid FROM pg_stat_activity
-			WHERE application_name = 'bluebus-seat-listener' AND state = 'idle' AND query = 'LISTEN trip_seat_changes'`).
+			WHERE datname = current_database() AND application_name = 'bluebus-seat-listener'
+				AND state = 'idle' AND query = 'LISTEN trip_seat_changes'`).
 			Scan(&pids).Error
 		if err != nil {
 			t.Fatalf("query pg_stat_activity: %v", err)
