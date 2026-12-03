@@ -12,12 +12,7 @@ import { Button } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useCountdown, type Countdown } from "@/hooks/use-countdown";
 import { useCurrentBooking } from "@/hooks/use-current-booking";
-import {
-  holdDeadline,
-  useCreateHold,
-  useCurrentHold,
-  writeCurrentHold,
-} from "@/hooks/use-current-hold";
+import { holdDeadline, holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
 import { useErrorText } from "@/hooks/use-error-text";
 import { parseApiError, unavailableSeatsFrom, type ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -200,8 +195,10 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
     switch (error.code) {
       case "HOLD_EXPIRED":
       case "HOLD_NOT_FOUND":
-        // The server no longer has this hold: show the B9 expired state.
-        void writeCurrentHold(queryClient, { hold: null, receivedAt: Date.now() });
+        // The server no longer has this hold: refetch it. The refetch finds
+        // no live hold, so the page shows the B9 expired state (or the
+        // pending booking, if one exists).
+        void queryClient.invalidateQueries({ queryKey: holdKeys.current() });
         return;
       case "TRIP_NOT_BOOKABLE":
         setConfirmError({ kind: "closed" });
