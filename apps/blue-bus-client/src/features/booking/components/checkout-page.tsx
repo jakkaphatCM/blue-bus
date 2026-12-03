@@ -11,7 +11,7 @@ import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useCountdown, type Countdown } from "@/hooks/use-countdown";
-import { useCurrentBooking } from "@/hooks/use-current-booking";
+import { bookingKeys, useCurrentBooking } from "@/hooks/use-current-booking";
 import { holdDeadline, holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
 import { useErrorText } from "@/hooks/use-error-text";
 import { parseApiError, unavailableSeatsFrom, type ApiError } from "@/lib/api-error";
@@ -358,6 +358,7 @@ function reholdFailure(error: ApiError): ReholdFailure {
 /** B9 from the draft; "จองที่นั่งเดิมต่อ" holds the same trip and seats again. */
 function ExpiredSection({ userId, tripId }: { userId: string; tripId: string | undefined }) {
   const t = useTranslations("booking");
+  const queryClient = useQueryClient();
   const [draft] = useState(() => loadDraft({ userId, tripId }));
   const createHold = useCreateHold();
   const failure = createHold.error ? reholdFailure(parseApiError(createHold.error)) : null;
@@ -370,7 +371,16 @@ function ExpiredSection({ userId, tripId }: { userId: string; tripId: string | u
         failure={failure}
         onRehold={() => {
           // Success writes the new hold; the page then shows the form again.
-          if (draft) createHold.mutate(reholdVariables(draft));
+          if (!draft) return;
+          createHold.mutate(reholdVariables(draft), {
+            onError: (error) => {
+              // A pending booking exists (made in another tab): refetch it,
+              // so the page sends the user to it instead of a dead end.
+              if (parseApiError(error).code === "PENDING_BOOKING_EXISTS") {
+                void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+              }
+            },
+          });
         }}
       />
     </>
