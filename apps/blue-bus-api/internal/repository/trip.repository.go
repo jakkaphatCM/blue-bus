@@ -29,6 +29,8 @@ type TripRepository interface {
 	FindSummaryByID(ctx context.Context, tripID uint, now time.Time) (*TripSummaryRow, error)
 	// IsBookable reports whether the trip passes BookableTrips(now).
 	IsBookable(ctx context.Context, tripID uint, now time.Time) (bool, error)
+	// IsOpenForBooking reports whether the trip passes OpenForBooking.
+	IsOpenForBooking(ctx context.Context, tripID uint) (bool, error)
 	// SearchBookable returns the bookable trips of the active route from
 	// q.OriginID to q.DestinationID departing in [q.From, q.To), ordered by
 	// departure.
@@ -91,5 +93,15 @@ func BookableTrips(now time.Time) repo.Scope {
 	cutoff := now.Add(BookingCutoff)
 	return func(q *gorm.DB) *gorm.DB {
 		return q.Where("trips.status = ? AND trips.booking_open AND trips.departure_at > ?", enums.TripStatusScheduled, cutoff)
+	}
+}
+
+// OpenForBooking is the predicate for finishing a booking that a hold already
+// started: scheduled and open for booking, with no departure cutoff. Confirm
+// and payment use it; holds and search use BookableTrips. Columns are
+// qualified with "trips.", under the same rules as BookableTrips.
+func OpenForBooking() repo.Scope {
+	return func(q *gorm.DB) *gorm.DB {
+		return q.Where("trips.status = ? AND trips.booking_open", enums.TripStatusScheduled)
 	}
 }

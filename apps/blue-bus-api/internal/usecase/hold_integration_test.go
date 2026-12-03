@@ -51,6 +51,7 @@ type holdEnv struct {
 	cat *testsupport.Catalogue
 	clk *testClock
 	uc  HoldUsecase
+	bk  BookingUsecase
 }
 
 func newHoldEnv(t *testing.T) *holdEnv {
@@ -58,16 +59,31 @@ func newHoldEnv(t *testing.T) *holdEnv {
 	db := testsupport.OpenDB(t)
 	testsupport.Reset(t, db)
 	clk := newTestClock(holdNow)
+	users := repository.NewUserRepository(db)
+	trips := repository.NewTripRepository(db)
+	seats := repository.NewTripSeatRepository(db)
+	holds := repository.NewHoldRepository(db)
+	bookings := repository.NewBookingRepository(db)
 	uc := NewHoldUsecase(HoldDeps{
-		Tx:    db,
-		Users: repository.NewUserRepository(db),
-		Trips: repository.NewTripRepository(db),
-		Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db),
-		Clock: clk.Now,
-		TTL:   holdTTL,
+		Tx:       db,
+		Users:    users,
+		Trips:    trips,
+		Seats:    seats,
+		Holds:    holds,
+		Bookings: bookings,
+		Clock:    clk.Now,
+		TTL:      holdTTL,
 	})
-	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc}
+	bk := NewBookingUsecase(BookingDeps{
+		Tx:       db,
+		Users:    users,
+		Trips:    trips,
+		Seats:    seats,
+		Holds:    holds,
+		Bookings: bookings,
+		Clock:    clk.Now,
+	})
+	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc, bk: bk}
 }
 
 func (e *holdEnv) customer(t *testing.T, email string) *models.User {
@@ -104,6 +120,41 @@ func (e *holdEnv) mustHold(t *testing.T, u *models.User, legs ...HoldLegInput) *
 	v, err := e.hold(t.Context(), u, legs...)
 	if err != nil {
 		t.Fatalf("CreateHold: %v", err)
+	}
+	return v
+}
+
+// sampleNationalID has a valid check digit; its IDLast4 is 4521.
+const sampleNationalID = "1103701234521"
+
+// bookingInput books hold for u with one passenger per seat of the first
+// leg: passenger i takes seat i of every leg (seats in the view's order).
+// names default to "Passenger A", "Passenger B", ...
+func bookingInput(u *models.User, hold *HoldView, names ...string) CreateBookingInput {
+	n := len(hold.Legs[0].SeatNos)
+	ps := make([]BookingPassengerInput, n)
+	for i := range ps {
+		name := "Passenger " + string(rune('A'+i))
+		if i < len(names) {
+			name = names[i]
+		}
+		ps[i] = BookingPassengerInput{FullName: name, IDType: enums.IDDocNationalID, IDNumber: sampleNationalID}
+		for _, l := range hold.Legs {
+			ps[i].Seats = append(ps[i].Seats, BookingSeatInput{TripPublicID: l.Trip.PublicID, SeatNo: l.SeatNos[i]})
+		}
+	}
+	return CreateBookingInput{
+		UserID: u.ID, HoldPublicID: hold.PublicID,
+		Phone: "0812345678", Email: "customer@example.com",
+		Passengers: ps,
+	}
+}
+
+func (e *holdEnv) mustBook(t *testing.T, u *models.User, hold *HoldView) *BookingView {
+	t.Helper()
+	v, created, err := e.bk.CreateBooking(t.Context(), bookingInput(u, hold))
+	if err != nil || !created {
+		t.Fatalf("CreateBooking: created=%v err=%v", created, err)
 	}
 	return v
 }
@@ -407,6 +458,20 @@ type seatChange struct {
 	Version int64  `json:"version"`
 }
 
+// listenSeatChanges opens a connection that LISTENs on trip_seat_changes.
+func listenSeatChanges(t *testing.T) *pgx.Conn {
+	t.Helper()
+	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect listener: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	return conn
+}
+
 // drainNotifications collects trip_seat_changes payloads until none arrives
 // for a short while.
 func drainNotifications(t *testing.T, conn *pgx.Conn) []seatChange {
@@ -435,14 +500,7 @@ func TestCreateHold_ReplaceOverlapping(t *testing.T) {
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
 	a := e.customer(t, "a@example.com")
 
-	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
-	if err != nil {
-		t.Fatalf("connect listener: %v", err)
-	}
-	t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	conn := listenSeatChanges(t)
 
 	h1 := e.mustHold(t, a, leg(trip, "3A"))
 	drainNotifications(t, conn)
@@ -803,14 +861,7 @@ func TestExpireDueHolds_ReleasesSeatsAndMarksExpired(t *testing.T) {
 	v := e.mustHold(t, a, leg(trip, "1A", "1B"))
 	h := e.holdRow(t, v.PublicID)
 
-	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
-	if err != nil {
-		t.Fatalf("connect listener: %v", err)
-	}
-	t.Cleanup(func() { _ = conn.Close(context.Background()) })
-	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
-		t.Fatalf("listen: %v", err)
-	}
+	conn := listenSeatChanges(t)
 
 	e.clk.Advance(holdTTL)
 	n, err := e.uc.ExpireDueHolds(t.Context())

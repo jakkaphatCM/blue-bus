@@ -21,7 +21,8 @@ func RegisterHoldRoutes(e *engine.Engine, h *handler.HoldHandler, authn *middlew
 	g.POST("", h.Create).Doc(
 		engine.Summary("Hold seats for one trip or a round trip"),
 		engine.Description("Atomically holds every requested seat or none, for the hold TTL, and replaces the caller's previous hold. "+
-			"Field errors come back as VALIDATION_FAILED with fields[] (legs, legs[i].tripId, legs[i].seatNos); a trip or seat that cannot be held is TRIP_NOT_FOUND, TRIP_NOT_BOOKABLE or SEATS_UNAVAILABLE (fields[].params.seatNos lists the seats)."),
+			"Field errors come back as VALIDATION_FAILED with fields[] (legs, legs[i].tripId, legs[i].seatNos); a trip or seat that cannot be held is TRIP_NOT_FOUND, TRIP_NOT_BOOKABLE or SEATS_UNAVAILABLE (fields[].params.seatNos lists the seats). "+
+			"A live pending booking blocks a new hold with 409 PENDING_BOOKING_EXISTS (fields[0] is replaceBookingId, params carry bookingId and reference); resend with replaceBookingId set to that ID to cancel it and hold."),
 		tags,
 		engine.In[requestForm.CreateHoldRequest](),
 		engine.Out[responseForm.HoldEnvelope](http.StatusCreated),

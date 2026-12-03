@@ -1,4 +1,5 @@
 import axios from "axios";
+import { clearCheckoutDraft } from "@/lib/checkout-draft-key";
 import { getAccessToken, setAccessToken } from "./token-store";
 
 // Trailing slash trimmed so `${baseURL}/path` never produces a double slash.
@@ -81,6 +82,8 @@ async function refreshSession(): Promise<string | undefined> {
 
 async function endSession(): Promise<void> {
   setAccessToken(undefined);
+  // The checkout draft holds full ID numbers: never past sign-out.
+  clearCheckoutDraft();
   const { signOut } = await import("next-auth/react");
   // D12: back to the current page after signing in again.
   const callbackUrl = encodeURIComponent(location.pathname + location.search);

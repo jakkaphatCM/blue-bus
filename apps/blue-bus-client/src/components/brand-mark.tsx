@@ -22,6 +22,9 @@ export function BrandMark({
       height={height}
       unoptimized
       priority
+      // The attributes set the intrinsic size; rendered size is rem so the logo
+      // scales with the root font size like the rest of the UI.
+      style={{ height: `${String(height / 16)}rem`, width: "auto" }}
       className={className}
     />
   );

@@ -91,7 +91,7 @@ export function StationField({
           )}
         >
           <span className="text-xs text-muted">{label}</span>
-          <span className="truncate text-[17px] font-bold text-brand-subtle-foreground lg:text-xl">
+          <span className="truncate text-[1.0625rem] font-bold text-brand-subtle-foreground lg:text-xl">
             {selected?.province ?? (loading ? t("loadingStations") : placeholder)}
           </span>
           <span className="truncate text-caption text-muted">{station ?? " "}</span>
@@ -107,7 +107,7 @@ export function StationField({
           title={kind === "from" ? t("stationPicker.titleFrom") : t("stationPicker.titleTo")}
           closeLabel={t("stationPicker.close")}
           data-testid={`station-picker-${kind}`}
-          className="lg:w-[max(100%,360px)]"
+          className="lg:w-[max(100%,22.5rem)]"
         >
           <StationPicker
             kind={kind}

@@ -9,6 +9,7 @@ import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { parseApiError } from "@/lib/api-error";
+import { clearCheckoutDraft } from "@/lib/checkout-draft-key";
 import { useResetPassword } from "../api/password-reset";
 import { useErrorText } from "@/hooks/use-error-text";
 import { FIELD_LIMITS, resetSchema, type ResetInput } from "../utils/schemas";
@@ -19,8 +20,6 @@ import { StatusCard } from "./status-card";
 function BrokenLinkIcon() {
   return (
     <svg
-      width="28"
-      height="28"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -28,6 +27,7 @@ function BrokenLinkIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      className="size-7"
     >
       <path d="M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-.5.5" />
       <path d="M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l.5-.5" />
@@ -92,6 +92,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         // "loading" right after the reset link opens. For a visitor who is
         // not signed in, signOut only clears cookies and redirects.
         onSuccess: () => {
+          clearCheckoutDraft();
           void signOut({ redirectTo: RESET_NOTICE_URL });
         },
         onError: (error) => {

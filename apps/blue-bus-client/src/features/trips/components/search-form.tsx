@@ -121,7 +121,7 @@ export function SearchForm({ initial }: SearchFormProps) {
         </Alert>
       ) : null}
 
-      <div className="grid gap-2.5 lg:grid-cols-[1fr_auto_1fr_190px_150px] lg:items-stretch">
+      <div className="grid gap-2.5 lg:grid-cols-[1fr_auto_1fr_11.875rem_9.375rem] lg:items-stretch">
         <div className="relative flex flex-col gap-1.5 lg:contents">
           <StationField
             kind="from"
@@ -144,8 +144,6 @@ export function SearchForm({ initial }: SearchFormProps) {
             className="absolute top-1/2 right-3 z-10 flex size-touch -translate-y-1/2 items-center justify-center rounded-full border border-divider bg-surface text-brand lg:static lg:translate-y-0 lg:self-center"
           >
             <svg
-              width="20"
-              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -153,13 +151,11 @@ export function SearchForm({ initial }: SearchFormProps) {
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
-              className="lg:hidden"
+              className="size-5 lg:hidden"
             >
               <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />
             </svg>
             <svg
-              width="20"
-              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -167,7 +163,7 @@ export function SearchForm({ initial }: SearchFormProps) {
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
-              className="hidden lg:block"
+              className="size-5 hidden lg:block"
             >
               <path d="M4 7h16M20 7l-3-3M20 7l-3 3M20 17H4M4 17l3-3M4 17l3 3" />
             </svg>

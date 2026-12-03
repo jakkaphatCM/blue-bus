@@ -50,7 +50,7 @@ func TestHoldSweeper_TicksUntilStopped(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
 	holds := &fakeHolds{}
 	lc := fxtest.NewLifecycle(t)
-	RunHoldSweeper(lc, holds, &config.Config{SeatHoldSweepInterval: 10 * time.Millisecond}, zap.New(core))
+	RunHoldSweeper(lc, holds, &fakeBookings{}, &config.Config{SeatHoldSweepInterval: 10 * time.Millisecond}, zap.New(core))
 	lc.RequireStart()
 
 	// Three calls prove the loop survives an error.
@@ -95,5 +95,57 @@ func TestHoldSweeper_TicksUntilStopped(t *testing.T) {
 	}
 	if n := logs.FilterLevelExact(zapcore.InfoLevel).Len(); n != 1 {
 		t.Errorf("info logs: %d, want 1 (a zero count is not logged)", n)
+	}
+}
+
+// fakeBookings counts ExpireDueBookings calls. The first call expires
+// firstN bookings, the rest expire nothing.
+type fakeBookings struct {
+	usecase.BookingUsecase
+
+	firstN int
+	mu     sync.Mutex
+	calls  int
+}
+
+func (f *fakeBookings) ExpireDueBookings(context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.calls == 1 {
+		return f.firstN, nil
+	}
+	return 0, nil
+}
+
+func (f *fakeBookings) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
+}
+
+// The hold pass fails on its second tick; the booking pass must still run
+// every tick and log its own count.
+func TestRunHoldSweeper_SweepsBookings(t *testing.T) {
+	core, logs := observer.New(zapcore.InfoLevel)
+	holds, bookings := &fakeHolds{}, &fakeBookings{firstN: 2}
+	lc := fxtest.NewLifecycle(t)
+	RunHoldSweeper(lc, holds, bookings, &config.Config{SeatHoldSweepInterval: 10 * time.Millisecond}, zap.New(core))
+	lc.RequireStart()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if n, _ := holds.snapshot(); n >= 3 && bookings.count() >= 3 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("both passes did not run three times within 2s")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	lc.RequireStop()
+
+	if n := logs.FilterLevelExact(zapcore.InfoLevel).FilterField(zap.Int("expired", 2)).Len(); n != 1 {
+		t.Errorf("info logs with expired=2: %d, want 1", n)
 	}
 }

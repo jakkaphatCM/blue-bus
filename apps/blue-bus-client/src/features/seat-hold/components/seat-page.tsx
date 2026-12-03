@@ -19,6 +19,7 @@ import { useSeatSelection } from "../hooks/use-seat-selection";
 import type { Seat, SeatMap as SeatMapData } from "../types";
 import { MAX_SEATS_PER_BOOKING, type Selection } from "../utils/selection";
 import { HoldNotices, type HoldNoticesProps } from "./hold-notices";
+import { ReplaceBookingSheet } from "./replace-booking-sheet";
 import { SeatLegend } from "./seat-legend";
 import { SeatMap } from "./seat-map";
 import { StreamBanner } from "./stream-banner";
@@ -38,11 +39,10 @@ function backHref(map: SeatMapData | undefined): string {
   return `/trips?${q.toString()}`;
 }
 
-function ChevronLeft({ size }: { size: number }) {
+function ChevronLeft({ className }: { className: string }) {
   return (
     <svg
-      width={size}
-      height={size}
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -66,7 +66,7 @@ function MobileTitleBar({ href }: { href: string }) {
         aria-label={t("back")}
         className="flex size-touch items-center justify-center text-ink hover:text-ink"
       >
-        <ChevronLeft size={22} />
+        <ChevronLeft className="size-5.5" />
       </Link>
       <h1 className="text-lg font-bold">{t("title")}</h1>
       <span className="ml-auto text-caption text-muted">
@@ -86,7 +86,7 @@ function DesktopHeading({ href }: { href: string }) {
         aria-label={t("back")}
         className="flex size-touch items-center justify-center rounded-field border border-divider bg-surface text-ink hover:text-ink"
       >
-        <ChevronLeft size={20} />
+        <ChevronLeft className="size-5" />
       </Link>
       <div className="flex flex-col">
         <h1 className="text-2xl font-bold">{t("title")}</h1>
@@ -160,8 +160,6 @@ function TripDetails({ map }: { map: SeatMapData }) {
     >
       <div className="flex items-start gap-2.5">
         <svg
-          width="22"
-          height="22"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -169,19 +167,19 @@ function TripDetails({ map }: { map: SeatMapData }) {
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="mt-0.5 flex-none text-brand"
+          className="size-5.5 mt-0.5 flex-none text-brand"
         >
           <rect x="4" y="3" width="16" height="14" rx="3" />
           <path d="M4 11h16" />
           <circle cx="8" cy="20" r="1.5" />
           <circle cx="16" cy="20" r="1.5" />
         </svg>
-        <span className="text-[17px] leading-snug font-semibold">
+        <span className="text-[1.0625rem] leading-snug font-semibold">
           {stationLabel(trip.origin, locale)} → {stationLabel(trip.destination, locale)}
         </span>
       </div>
       <div className="h-px bg-line" />
-      <dl className="grid grid-cols-[96px_1fr] gap-y-1.5 text-sm">
+      <dl className="grid grid-cols-[6rem_1fr] gap-y-1.5 text-sm">
         <dt className="text-muted">{t("depart")}</dt>
         <dd className="text-right tabular-nums">{when(trip.departureAt)}</dd>
         <dt className="text-muted">{t("arrive")}</dt>
@@ -251,15 +249,13 @@ function ClosedNotice() {
       className="flex items-start gap-2.5 rounded-field border border-divider bg-neutral-subtle px-3 py-2.5 text-sm leading-normal text-neutral-foreground lg:px-3.5 lg:py-3"
     >
       <svg
-        width="20"
-        height="20"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
         aria-hidden="true"
-        className="mt-px flex-none"
+        className="size-5 mt-px flex-none"
       >
         <rect x="5" y="11" width="14" height="10" rx="2" />
         <path d="M8 11V8a4 4 0 0 1 8 0v3" />
@@ -315,7 +311,7 @@ function SeatBoard({
   const total = money(multiplyMoney(map.trip.price, count));
 
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_420px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-3.5">
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_26.25rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-3.5">
       <TripInfoCard map={map} />
 
       <aside
@@ -425,7 +421,8 @@ export interface SeatPageProps {
  * States: loading (skeleton), not found (404 with a way back), error (retry),
  * empty (no seats laid out), default (the board). Continue holds the seats
  * and moves on to `/hold` (success), or signs the visitor in first; a
- * failed hold shows its alert on the board.
+ * failed hold shows its alert on the board. With a pending booking, a new
+ * pick asks first in the M5 sheet (B6).
  */
 export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
   const t = useTranslations("seats");
@@ -503,6 +500,15 @@ export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
           {body}
         </div>
       </PageMain>
+      <ReplaceBookingSheet
+        ask={flow.ask}
+        bookingSeats={flow.askBookingSeats}
+        busy={flow.replacing}
+        onConfirm={() => {
+          flow.confirmReplace(clear);
+        }}
+        onClose={flow.closeAsk}
+      />
     </>
   );
 }

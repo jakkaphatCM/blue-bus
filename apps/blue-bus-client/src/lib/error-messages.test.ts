@@ -6,6 +6,12 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey("EMAIL_TAKEN")).toBe("errors.EMAIL_TAKEN");
   });
 
+  it("knows the booking codes", () => {
+    expect(errorMessageKey("HOLD_EXPIRED")).toBe("errors.HOLD_EXPIRED");
+    expect(errorMessageKey("BOOKING_NOT_FOUND")).toBe("errors.BOOKING_NOT_FOUND");
+    expect(errorMessageKey("PENDING_BOOKING_EXISTS")).toBe("errors.PENDING_BOOKING_EXISTS");
+  });
+
   it("maps an unknown code to the generic error", () => {
     expect(errorMessageKey("SOMETHING_NEW")).toBe("errors.INTERNAL_SERVER_ERROR");
   });
@@ -14,6 +20,12 @@ describe("errorMessageKey", () => {
 describe("fieldErrorMessageKey", () => {
   it("maps a known field code to its fieldErrors key", () => {
     expect(fieldErrorMessageKey("TOO_SHORT")).toBe("fieldErrors.TOO_SHORT");
+  });
+
+  it("knows the booking field codes", () => {
+    for (const code of ["INVALID_NAME", "INVALID_PHONE", "INVALID_ID_NUMBER", "SEATS_MISMATCH"]) {
+      expect(fieldErrorMessageKey(code)).toBe(`fieldErrors.${code}`);
+    }
   });
 
   it("maps an unknown field code to INVALID_VALUE", () => {

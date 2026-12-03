@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseApiError } from "@/lib/api-error";
+import {
+  parseApiError,
+  pendingBookingFrom,
+  unavailableSeatsFrom,
+  type ApiError,
+} from "@/lib/api-error";
 
 // Shaped like an AxiosError: axios' own guard checks `isAxiosError === true`.
 function axiosError(response?: { status: number; data: unknown }) {
@@ -71,5 +76,79 @@ describe("parseApiError", () => {
   it("falls back to INTERNAL_SERVER_ERROR for a non-axios error", () => {
     expect(parseApiError(new Error("boom"))).toEqual(FALLBACK);
     expect(parseApiError(undefined)).toEqual(FALLBACK);
+  });
+});
+
+describe("unavailableSeatsFrom", () => {
+  it("collects unavailable seat numbers across legs", () => {
+    const error: ApiError = {
+      status: 409,
+      code: "SEATS_UNAVAILABLE",
+      fields: [
+        {
+          field: "legs[0].seatNos",
+          code: "SEAT_UNAVAILABLE",
+          params: { tripId: "T1", seatNos: ["6A", "6B"] },
+        },
+        {
+          field: "legs[1].seatNos",
+          code: "SEAT_UNAVAILABLE",
+          params: { tripId: "T2", seatNos: ["6B", 7, "3C"] },
+        },
+        { field: "legs[1].seatNos", code: "SEAT_UNAVAILABLE" },
+      ],
+    };
+    expect(unavailableSeatsFrom(error)).toEqual(["6A", "6B", "3C"]);
+  });
+
+  it("returns nothing for other error codes", () => {
+    const error: ApiError = {
+      status: 422,
+      code: "VALIDATION_FAILED",
+      fields: [{ field: "legs[0].seatNos", code: "SEAT_NOT_FOUND", params: { seatNos: ["99Z"] } }],
+    };
+    expect(unavailableSeatsFrom(error)).toEqual([]);
+  });
+});
+
+describe("pendingBookingFrom", () => {
+  function pending(params?: Record<string, unknown>): ApiError {
+    return {
+      status: 409,
+      code: "PENDING_BOOKING_EXISTS",
+      fields: [
+        params
+          ? { field: "replaceBookingId", code: "PENDING_BOOKING_EXISTS", params }
+          : { field: "replaceBookingId", code: "PENDING_BOOKING_EXISTS" },
+      ],
+    };
+  }
+
+  it("returns the blocking booking's id and reference", () => {
+    expect(pendingBookingFrom(pending({ bookingId: "B1", reference: "BX7K2M" }))).toEqual({
+      bookingId: "B1",
+      reference: "BX7K2M",
+    });
+  });
+
+  it("returns null when the params are missing or malformed", () => {
+    expect(pendingBookingFrom(pending())).toBeNull();
+    expect(pendingBookingFrom(pending({ bookingId: "B1" }))).toBeNull();
+    expect(pendingBookingFrom(pending({ bookingId: 7, reference: "BX7K2M" }))).toBeNull();
+    expect(pendingBookingFrom(pending({ bookingId: "", reference: "BX7K2M" }))).toBeNull();
+    expect(
+      pendingBookingFrom({ status: 409, code: "PENDING_BOOKING_EXISTS", fields: [] }),
+    ).toBeNull();
+  });
+
+  it("returns null for any other error code", () => {
+    const error: ApiError = {
+      status: 409,
+      code: "SEATS_UNAVAILABLE",
+      fields: [
+        { field: "replaceBookingId", code: "X", params: { bookingId: "B1", reference: "R" } },
+      ],
+    };
+    expect(pendingBookingFrom(error)).toBeNull();
   });
 });

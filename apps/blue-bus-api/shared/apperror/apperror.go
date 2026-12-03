@@ -74,6 +74,9 @@ var (
 	ErrTripNotBookable         = New(http.StatusConflict, "TRIP_NOT_BOOKABLE")
 	ErrSeatsUnavailable        = New(http.StatusConflict, "SEATS_UNAVAILABLE")
 	ErrHoldNotFound            = New(http.StatusNotFound, "HOLD_NOT_FOUND")
+	ErrHoldExpired             = New(http.StatusConflict, "HOLD_EXPIRED")
+	ErrBookingNotFound         = New(http.StatusNotFound, "BOOKING_NOT_FOUND")
+	ErrPendingBookingExists    = New(http.StatusConflict, "PENDING_BOOKING_EXISTS")
 )
 
 // Required reports a missing field.
@@ -127,4 +130,26 @@ func SeatNotFound(field string, seatNos []string) FieldError {
 // blocked.
 func SeatUnavailable(field, tripID string, seatNos []string) FieldError {
 	return FieldError{Field: field, Code: "SEAT_UNAVAILABLE", Params: map[string]any{"tripId": tripID, "seatNos": seatNos}}
+}
+
+// InvalidName reports a passenger name that fails the name rules.
+func InvalidName(field string) FieldError { return FieldError{Field: field, Code: "INVALID_NAME"} }
+
+// InvalidPhone reports a phone number that is not a Thai 9-10 digit number.
+func InvalidPhone(field string) FieldError { return FieldError{Field: field, Code: "INVALID_PHONE"} }
+
+// InvalidIDNumber reports an identity number that fails its document type's
+// rules. The value itself is never echoed.
+func InvalidIDNumber(field string) FieldError {
+	return FieldError{Field: field, Code: "INVALID_ID_NUMBER"}
+}
+
+// SeatsMismatch reports passenger seats that do not match the hold's seats.
+func SeatsMismatch(field string) FieldError { return FieldError{Field: field, Code: "SEATS_MISMATCH"} }
+
+// PendingBookingExists points at the caller's pending booking that blocks a
+// new one for the same trip; the client offers to replace it.
+func PendingBookingExists(bookingID, reference string) FieldError {
+	return FieldError{Field: "replaceBookingId", Code: "PENDING_BOOKING_EXISTS",
+		Params: map[string]any{"bookingId": bookingID, "reference": reference}}
 }

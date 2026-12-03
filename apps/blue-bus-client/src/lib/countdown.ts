@@ -3,6 +3,16 @@
 // the response arrived, so a device clock that is wrong by minutes still
 // shows the right remaining time (Review Focus 5).
 
+/** What a countdown needs: the server's deadline and clock, and when they arrived. */
+export interface Deadline {
+  expiresAt: string;
+  serverTime: string;
+  /** `Date.now()` when the response arrived; pairs with `serverTime`. */
+  receivedAt: number;
+  /** Full length, when known; otherwise `DEFAULT_HOLD_MS`. */
+  totalMs?: number;
+}
+
 export type CountdownTone = "active" | "lastMinute" | "expired";
 
 /** Fallback hold length when this client did not create the hold. */

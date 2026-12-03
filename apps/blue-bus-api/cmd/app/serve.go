@@ -49,6 +49,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewAuthHandler,
 					handler.NewCatalogueHandler,
 					handler.NewHoldHandler,
+					handler.NewBookingHandler,
 					handler.NewSeatStreamHandler,
 				),
 				fx.Invoke(
@@ -57,6 +58,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterAuthRoutes,
 					routers.RegisterCatalogueRoutes,
 					routers.RegisterHoldRoutes,
+					routers.RegisterBookingRoutes,
 					routers.RegisterSeatStreamRoutes,
 
 					// background workers (serve only, not the CLI commands)
@@ -86,6 +88,7 @@ func coreProviders() fx.Option {
 		newTxRunner,
 		newTokenIssuer,
 		newHoldDeps,
+		newBookingDeps,
 
 		// third-party
 		mailer.NewSMTPMailer,
@@ -101,12 +104,14 @@ func coreProviders() fx.Option {
 		repository.NewTripRepository,
 		repository.NewTripSeatRepository,
 		repository.NewHoldRepository,
+		repository.NewBookingRepository,
 
 		// usecases
 		usecase.NewAuthUsecase,
 		usecase.NewSeedUsecase,
 		usecase.NewCatalogueUsecase,
 		usecase.NewHoldUsecase,
+		usecase.NewBookingUsecase,
 		usecase.NewSeatStreamUsecase,
 	)
 }
@@ -137,9 +142,19 @@ func newTokenIssuer(j *engine.JWT) usecase.TokenIssuer { return j }
 // newHoldDeps builds the hold usecase's dependencies with the configured
 // seat hold TTL.
 func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
-	seats repository.TripSeatRepository, holds repository.HoldRepository, c clock.Clock, cfg *config.Config) usecase.HoldDeps {
+	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
+	c clock.Clock, cfg *config.Config) usecase.HoldDeps {
 	return usecase.HoldDeps{
-		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds,
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
 		Clock: c, TTL: cfg.SeatHoldTTL,
+	}
+}
+
+// newBookingDeps builds the booking usecase's dependencies.
+func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
+	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
+	c clock.Clock) usecase.BookingDeps {
+	return usecase.BookingDeps{
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings, Clock: c,
 	}
 }

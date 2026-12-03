@@ -49,3 +49,41 @@ export function parseApiError(error: unknown): ApiError {
     : [];
   return { status, code: body.code, fields };
 }
+
+/**
+ * The seats a `SEATS_UNAVAILABLE` answer names (`fields[].params.seatNos`,
+ * one field per leg), without repeats. Empty for any other error.
+ */
+export function unavailableSeatsFrom(error: ApiError): string[] {
+  if (error.code !== "SEATS_UNAVAILABLE") return [];
+  const out: string[] = [];
+  for (const field of error.fields) {
+    const seatNos = field.params?.seatNos;
+    if (!Array.isArray(seatNos)) continue;
+    for (const n of seatNos) {
+      if (typeof n === "string" && !out.includes(n)) out.push(n);
+    }
+  }
+  return out;
+}
+
+/** The live pending booking that blocks a new hold (B6). */
+export interface PendingBookingRef {
+  bookingId: string;
+  reference: string;
+}
+
+/**
+ * The booking a `PENDING_BOOKING_EXISTS` answer names
+ * (`fields[0].params.bookingId` and `.reference`), or null for any other
+ * error or a malformed answer.
+ */
+export function pendingBookingFrom(error: ApiError): PendingBookingRef | null {
+  if (error.code !== "PENDING_BOOKING_EXISTS") return null;
+  const params = error.fields[0]?.params;
+  const bookingId = params?.bookingId;
+  const reference = params?.reference;
+  if (typeof bookingId !== "string" || bookingId === "") return null;
+  if (typeof reference !== "string" || reference === "") return null;
+  return { bookingId, reference };
+}

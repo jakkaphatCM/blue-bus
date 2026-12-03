@@ -1,0 +1,100 @@
+package usecase
+
+import (
+	"context"
+	"time"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
+)
+
+// BookingPassengerView is one passenger as the customer sees it. The identity
+// number is never returned whole: IDLast4 is its last 4 characters.
+type BookingPassengerView struct {
+	Position int
+	FullName string
+	IDType   enums.IDDocType
+	IDLast4  string
+}
+
+// BookingSeatView is one booked seat on a leg, with the passenger (by
+// position) who sits in it and the price stored at booking time.
+type BookingSeatView struct {
+	SeatNo            string
+	PassengerPosition int
+	Price             decimal.Decimal
+}
+
+// BookingLegView is one leg of a booking. Seats are in bus order (row, then
+// column). Trip.Price is the price stored at booking time, not the trip's
+// current price; Subtotal is the sum of the seat prices.
+type BookingLegView struct {
+	Trip     TripSummary
+	Seats    []BookingSeatView
+	Subtotal decimal.Decimal
+}
+
+// BookingView is a booking as its owner sees it. Status is the shown status
+// at ServerTime (models.Booking.StatusAt). Legs are ordered by departure.
+type BookingView struct {
+	PublicID   string
+	Reference  string
+	Status     enums.BookingStatus
+	ExpiresAt  time.Time
+	ServerTime time.Time
+	Phone      string
+	Email      string
+	Passengers []BookingPassengerView
+	Legs       []BookingLegView
+	Total      decimal.Decimal
+}
+
+// BookingUsecase turns live holds into bookings awaiting payment.
+type BookingUsecase interface {
+	// CreateBooking converts the caller's live hold into a pending_payment
+	// booking in one transaction, with a price snapshot per seat. Calling it
+	// again with a hold that is already converted returns that booking with
+	// created=false. Any failure leaves the hold active and usable.
+	CreateBooking(ctx context.Context, in CreateBookingInput) (view *BookingView, created bool, err error)
+	// GetBooking returns the owner's booking. An unknown booking, or another
+	// user's, is ErrBookingNotFound.
+	GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error)
+	// CurrentBooking returns the user's pending booking inside its deadline,
+	// or nil, nil when there is none. It takes no locks.
+	CurrentBooking(ctx context.Context, userID uint) (*BookingView, error)
+	// ExpireDueBookings marks pending bookings at or past their deadline as
+	// expired and frees their seats, returning how many it expired.
+	ExpireDueBookings(ctx context.Context) (int, error)
+}
+
+// BookingDeps are the booking usecase's dependencies.
+type BookingDeps struct {
+	Tx       TxRunner
+	Users    repository.UserRepository
+	Trips    repository.TripRepository
+	Seats    repository.TripSeatRepository
+	Holds    repository.HoldRepository
+	Bookings repository.BookingRepository
+	Clock    clock.Clock
+}
+
+type bookingUsecase struct {
+	tx       TxRunner
+	users    repository.UserRepository
+	trips    repository.TripRepository
+	seats    repository.TripSeatRepository
+	holds    repository.HoldRepository
+	bookings repository.BookingRepository
+	now      clock.Clock
+}
+
+// NewBookingUsecase builds the BookingUsecase.
+func NewBookingUsecase(d BookingDeps) BookingUsecase {
+	return &bookingUsecase{
+		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
+		bookings: d.Bookings, now: d.Clock,
+	}
+}

@@ -6,8 +6,6 @@ export function BackToLoginLink() {
   return (
     <Link href="/login" className="inline-flex min-h-touch items-center gap-1.5 self-start text-sm">
       <svg
-        width="18"
-        height="18"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -15,6 +13,7 @@ export function BackToLoginLink() {
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
+        className="size-4.5"
       >
         <path d="M15 6l-6 6 6 6" />
       </svg>

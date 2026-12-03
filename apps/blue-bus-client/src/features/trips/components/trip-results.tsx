@@ -51,7 +51,7 @@ export function TripResults({ criteria }: TripResultsProps) {
 
       {origin && destination ? (
         <div className="hidden items-center justify-between rounded-card border border-line bg-surface px-5 py-4 lg:flex">
-          <span className="text-[17px] font-semibold text-brand-subtle-foreground">
+          <span className="text-[1.0625rem] font-semibold text-brand-subtle-foreground">
             {t("route", {
               from: stationLabel(origin, locale),
               to: stationLabel(destination, locale),

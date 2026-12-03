@@ -19,8 +19,6 @@ import { StatusCard } from "./status-card";
 function MailIcon() {
   return (
     <svg
-      width="28"
-      height="28"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -28,6 +26,7 @@ function MailIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      className="size-7"
     >
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3 7l9 6 9-6" />

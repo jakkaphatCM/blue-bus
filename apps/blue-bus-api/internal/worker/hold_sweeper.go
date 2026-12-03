@@ -13,11 +13,12 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 )
 
-// RunHoldSweeper expires due seat holds every SeatHoldSweepInterval, so their
+// RunHoldSweeper expires due seat holds, then due unpaid bookings, every SeatHoldSweepInterval, so their
 // status is tidied and the trip_seats trigger broadcasts the freed seats.
+// Each pass logs its own result, and one failing does not skip the other.
 // A failed sweep is logged and retried on the next tick. Stop cancels the
 // sweep in flight and waits for the loop to exit.
-func RunHoldSweeper(lc fx.Lifecycle, holds usecase.HoldUsecase, cfg *config.Config, log *zap.Logger) {
+func RunHoldSweeper(lc fx.Lifecycle, holds usecase.HoldUsecase, bookings usecase.BookingUsecase, cfg *config.Config, log *zap.Logger) {
 	log = log.Named("hold-sweeper")
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -26,7 +27,7 @@ func RunHoldSweeper(lc fx.Lifecycle, holds usecase.HoldUsecase, cfg *config.Conf
 		OnStart: func(context.Context) error {
 			go func() {
 				defer close(done)
-				sweepLoop(ctx, holds, cfg.SeatHoldSweepInterval, log)
+				sweepLoop(ctx, holds, bookings, cfg.SeatHoldSweepInterval, log)
 			}()
 			return nil
 		},
@@ -42,7 +43,7 @@ func RunHoldSweeper(lc fx.Lifecycle, holds usecase.HoldUsecase, cfg *config.Conf
 	})
 }
 
-func sweepLoop(ctx context.Context, holds usecase.HoldUsecase, interval time.Duration, log *zap.Logger) {
+func sweepLoop(ctx context.Context, holds usecase.HoldUsecase, bookings usecase.BookingUsecase, interval time.Duration, log *zap.Logger) {
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {
@@ -52,14 +53,25 @@ func sweepLoop(ctx context.Context, holds usecase.HoldUsecase, interval time.Dur
 		case <-t.C:
 		}
 		n, err := holds.ExpireDueHolds(ctx)
-		switch {
-		case ctx.Err() != nil:
+		if ctx.Err() != nil {
 			// Stopping: a sweep cut short is not a failure.
 			return
-		case err != nil:
-			log.Error("sweep expired holds", zap.Int("expired", n), zap.Error(err))
-		case n > 0:
-			log.Info("expired holds", zap.Int("expired", n))
 		}
+		logSweep(log, "holds", n, err)
+
+		n, err = bookings.ExpireDueBookings(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		logSweep(log, "bookings", n, err)
+	}
+}
+
+func logSweep(log *zap.Logger, what string, n int, err error) {
+	switch {
+	case err != nil:
+		log.Error("sweep expired "+what, zap.Int("expired", n), zap.Error(err))
+	case n > 0:
+		log.Info("expired "+what, zap.Int("expired", n))
 	}
 }

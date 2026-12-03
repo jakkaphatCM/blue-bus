@@ -38,7 +38,7 @@ func (h *HoldHandler) Create(c *engine.Context) {
 	if !bind(c, &req) {
 		return
 	}
-	in := usecase.CreateHoldInput{UserID: p.User.ID, Legs: make([]usecase.HoldLegInput, len(req.Legs))}
+	in := usecase.CreateHoldInput{UserID: p.User.ID, ReplaceBookingID: req.ReplaceBookingID, Legs: make([]usecase.HoldLegInput, len(req.Legs))}
 	for i, l := range req.Legs {
 		in.Legs[i] = usecase.HoldLegInput{TripPublicID: l.TripID, SeatNos: l.SeatNos}
 	}

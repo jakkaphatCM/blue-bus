@@ -84,15 +84,13 @@ export function StationPicker({
       <div className="shrink-0 border-b border-line px-5 pt-2 pb-3 lg:p-3">
         <div className="relative">
           <svg
-            width="18"
-            height="18"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint"
+            className="size-4.5 pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint"
           >
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-3.5-3.5" />
@@ -181,14 +179,13 @@ export function StationPicker({
                 )}
               >
                 <svg
-                  width="18"
-                  height="18"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  className="size-4.5"
                 >
                   <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
                   <circle cx="12" cy="10" r="2.4" />
@@ -212,8 +209,6 @@ export function StationPicker({
               ) : null}
               {selected ? (
                 <svg
-                  width="20"
-                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -221,7 +216,7 @@ export function StationPicker({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
-                  className="shrink-0 text-brand"
+                  className="size-5 shrink-0 text-brand"
                 >
                   <path d="M5 12.5l4.5 4.5L19 7.5" />
                 </svg>

@@ -61,7 +61,7 @@ export function SeatMap({ map, selected, own, onToggle }: SeatMapProps) {
     <section
       aria-label={t("mapLabel", { type: tType(map.trip.busType), layout: map.layout })}
       data-testid="seat-map"
-      className="flex flex-col items-center gap-1.5 overflow-hidden rounded-card border border-line bg-surface pb-3.5 lg:gap-2 lg:rounded-[28px] lg:px-7 lg:pb-7 lg:shadow-sm"
+      className="flex flex-col items-center gap-1.5 overflow-hidden rounded-card border border-line bg-surface pb-3.5 lg:gap-2 lg:rounded-[1.75rem] lg:px-7 lg:pb-7 lg:shadow-sm"
     >
       <div className="mb-5.5 flex flex-col items-center gap-1.5 self-stretch pt-3.5 lg:-mx-7 lg:mb-3.5">
         <svg
@@ -79,7 +79,7 @@ export function SeatMap({ map, selected, own, onToggle }: SeatMapProps) {
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        <span className="text-[17px] leading-snug font-semibold lg:text-xl">{t("front")}</span>
+        <span className="text-[1.0625rem] leading-snug font-semibold lg:text-xl">{t("front")}</span>
       </div>
       {seatRows(map).map((row) => (
         <div key={row.no} className="flex items-center gap-1.5 lg:gap-2.5">

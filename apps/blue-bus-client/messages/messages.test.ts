@@ -20,6 +20,9 @@ const API_ERROR_CODES = [
   "TRIP_NOT_BOOKABLE",
   "SEATS_UNAVAILABLE",
   "HOLD_NOT_FOUND",
+  "HOLD_EXPIRED",
+  "BOOKING_NOT_FOUND",
+  "PENDING_BOOKING_EXISTS",
 ] as const;
 
 const FIELD_ERROR_CODES = [
@@ -35,6 +38,10 @@ const FIELD_ERROR_CODES = [
   "SEAT_NOT_FOUND",
   "SEAT_COUNT_MISMATCH",
   "INVALID_RETURN_TRIP",
+  "INVALID_NAME",
+  "INVALID_PHONE",
+  "INVALID_ID_NUMBER",
+  "SEATS_MISMATCH",
 ] as const;
 
 type Messages = Record<string, unknown>;

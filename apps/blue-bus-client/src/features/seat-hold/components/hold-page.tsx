@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useId, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
+import { useCountdown } from "@/hooks/use-countdown";
+import { bookingDeadline, useCurrentBooking } from "@/hooks/use-current-booking";
+import { holdDeadline, useCurrentHold } from "@/hooks/use-current-hold";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
@@ -14,10 +17,10 @@ import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/ba
 import { formatCurrency } from "@/lib/format-currency";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
-import { useCurrentHold, useReleaseHold } from "../api/use-holds";
-import { useCountdown } from "../hooks/use-countdown";
+import type { Hold, HoldLeg } from "@/types/hold";
+import { useReleaseHold } from "../api/use-holds";
 import { useSignedIn } from "../hooks/use-signed-in";
-import type { Hold, HoldLeg } from "../types";
+import { bookingHref } from "../utils/booking-href";
 import { homeHref } from "../utils/home-href";
 import { seatsHref } from "../utils/seat-params";
 import { HoldTimer } from "./hold-timer";
@@ -96,7 +99,7 @@ function MobileSummary({ hold }: { hold: Hold }) {
                   date: formatTripDate(leg.trip.departureAt, locale),
                 })}
               </span>
-              <span className="text-[17px] font-bold tabular-nums">
+              <span className="text-[1.0625rem] font-bold tabular-nums">
                 {formatClock(leg.trip.departureAt, locale)} →{" "}
                 {formatClock(leg.trip.arrivalAt, locale)}
                 {days > 0 ? (
@@ -135,8 +138,6 @@ function DesktopLeg({ leg, index }: { leg: HoldLeg; index: number }) {
     >
       <div className="flex items-start gap-2.5">
         <svg
-          width="22"
-          height="22"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -144,7 +145,7 @@ function DesktopLeg({ leg, index }: { leg: HoldLeg; index: number }) {
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="mt-0.5 flex-none text-brand"
+          className="size-5.5 mt-0.5 flex-none text-brand"
         >
           <rect x="4" y="3" width="16" height="14" rx="3" />
           <path d="M4 11h16" />
@@ -190,7 +191,6 @@ interface HoldActionsProps {
 
 function HoldActions({ hold, expired, releasing, releaseError, onCancel }: HoldActionsProps) {
   const t = useTranslations("hold");
-  const helperId = useId();
   const first = hold.legs[0];
   const seatsLink = first ? seatsHref(first.trip.id) : "/";
 
@@ -212,19 +212,16 @@ function HoldActions({ hold, expired, releasing, releaseError, onCancel }: HoldA
           {releaseError}
         </Alert>
       ) : null}
-      <Button
-        size="lg"
-        block
-        disabled
+      <Link
+        href="/booking"
         data-testid="hold-continue"
-        aria-describedby={helperId}
-        className="font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100"
+        className={cn(
+          buttonVariants({ intent: "primary", size: "lg", block: true }),
+          "font-semibold",
+        )}
       >
         {t("continue")}
-      </Button>
-      <span id={helperId} className="text-center text-caption text-muted">
-        {t("continueSoon")}
-      </span>
+      </Link>
       <Link
         href={seatsLink}
         data-testid="hold-change-seats"
@@ -282,7 +279,9 @@ function EmptyState() {
  * States: loading (session or hold on its way), error (retry), empty (no
  * live hold), default (timer, summary, actions), expired (the alert and a
  * way back to the seat map instead of the actions). Success of the one
- * mutation, cancel, leaves the page for `/`.
+ * mutation, cancel, leaves the page for `/`. Continue goes to `/booking`.
+ * Without a live hold, a live pending booking replaces this page (the hold
+ * became that booking).
  */
 export function HoldPage() {
   const t = useTranslations("hold");
@@ -290,12 +289,32 @@ export function HoldPage() {
   const { formError } = useErrorText();
   const { known, signedIn } = useSignedIn();
   const query = useCurrentHold({ enabled: signedIn });
-  const countdown = useCountdown(query.data);
+  const bookingQuery = useCurrentBooking({ enabled: signedIn });
+  const countdown = useCountdown(holdDeadline(query.data));
+  const bookingCountdown = useCountdown(bookingDeadline(bookingQuery.data));
   const release = useReleaseHold();
   const hold = query.data?.hold;
+  const booking = bookingQuery.data?.booking;
+  const holdOver = !hold || countdown?.tone === "expired";
+  const pendingBookingId =
+    holdOver && booking && bookingCountdown && bookingCountdown.tone !== "expired"
+      ? booking.id
+      : null;
+  // No hold yet the booking has not answered: wait rather than flash empty.
+  const bookingUnknown = signedIn && !hold && bookingQuery.isPending;
+
+  useEffect(() => {
+    if (pendingBookingId) router.replace(bookingHref(pendingBookingId));
+  }, [pendingBookingId, router]);
 
   let body: ReactNode;
-  if (!known || (signedIn && query.isPending) || release.isSuccess) {
+  if (
+    !known ||
+    (signedIn && query.isPending) ||
+    release.isSuccess ||
+    bookingUnknown ||
+    pendingBookingId
+  ) {
     body = <LoadingState />;
   } else if (query.isError && !query.data) {
     body = (

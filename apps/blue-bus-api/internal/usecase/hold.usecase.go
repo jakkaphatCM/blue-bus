@@ -18,10 +18,12 @@ type HoldLegInput struct {
 }
 
 // CreateHoldInput holds seats on one leg, or two legs of a round trip, for a
-// customer.
+// customer. ReplaceBookingID is the customer's consent to cancel their live
+// pending booking: it must name that booking's public ID (B6).
 type CreateHoldInput struct {
-	UserID uint
-	Legs   []HoldLegInput
+	UserID           uint
+	Legs             []HoldLegInput
+	ReplaceBookingID string
 }
 
 // HoldLegView is one leg of a hold. SeatNos are ordered by row, then column.
@@ -47,7 +49,11 @@ type HoldView struct {
 type HoldUsecase interface {
 	// CreateHold atomically holds every requested seat, or none, until
 	// now + TTL. It replaces the user's previous hold in the same
-	// transaction; if it fails, the previous hold is untouched.
+	// transaction; if it fails, the previous hold is untouched. With no
+	// active hold, the previous reservation is the user's pending booking:
+	// a live one needs ReplaceBookingID (else ErrPendingBookingExists) and
+	// is cancelled, one past its deadline is expired; either way only if
+	// the new hold succeeds.
 	CreateHold(ctx context.Context, in CreateHoldInput) (*HoldView, error)
 	// ReleaseHold frees the owner's hold. It is idempotent: a hold that is
 	// no longer active returns nil. An unknown hold, or another user's,
@@ -68,29 +74,31 @@ type HoldUsecase interface {
 // HoldDeps are the hold usecase's dependencies. serve.go builds it so TTL
 // comes from the config.
 type HoldDeps struct {
-	Tx    TxRunner
-	Users repository.UserRepository
-	Trips repository.TripRepository
-	Seats repository.TripSeatRepository
-	Holds repository.HoldRepository
-	Clock clock.Clock
-	TTL   time.Duration
+	Tx       TxRunner
+	Users    repository.UserRepository
+	Trips    repository.TripRepository
+	Seats    repository.TripSeatRepository
+	Holds    repository.HoldRepository
+	Bookings repository.BookingRepository
+	Clock    clock.Clock
+	TTL      time.Duration
 }
 
 type holdUsecase struct {
-	tx    TxRunner
-	users repository.UserRepository
-	trips repository.TripRepository
-	seats repository.TripSeatRepository
-	holds repository.HoldRepository
-	now   clock.Clock
-	ttl   time.Duration
+	tx       TxRunner
+	users    repository.UserRepository
+	trips    repository.TripRepository
+	seats    repository.TripSeatRepository
+	holds    repository.HoldRepository
+	bookings repository.BookingRepository
+	now      clock.Clock
+	ttl      time.Duration
 }
 
 // NewHoldUsecase builds the HoldUsecase.
 func NewHoldUsecase(d HoldDeps) HoldUsecase {
 	return &holdUsecase{
-		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
+		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds, bookings: d.Bookings,
 		now: d.Clock, ttl: d.TTL,
 	}
 }

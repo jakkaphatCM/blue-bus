@@ -45,7 +45,7 @@ export function TripCard({ trip }: TripCardProps) {
       data-trip-id={trip.id}
       aria-disabled={open ? undefined : true}
       className={cn(
-        "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5 lg:grid lg:grid-cols-[minmax(0,380px)_1fr_120px_140px_150px] lg:items-center lg:gap-7 lg:px-6 lg:py-4",
+        "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5 lg:grid lg:grid-cols-[minmax(0,23.75rem)_1fr_7.5rem_8.75rem_9.375rem] lg:items-center lg:gap-7 lg:px-6 lg:py-4",
         open
           ? "border-line bg-surface text-ink"
           : "border-dashed border-line-strong bg-page text-muted lg:bg-subtle",
@@ -54,7 +54,9 @@ export function TripCard({ trip }: TripCardProps) {
       <div className="flex items-start gap-2.5 lg:gap-3.5">
         <div className="flex flex-col">
           <span className="text-xs">{t("depart")}</span>
-          <span className="text-[22px] leading-snug font-bold tabular-nums lg:text-2xl">{dep}</span>
+          <span className="text-[1.375rem] leading-snug font-bold tabular-nums lg:text-2xl">
+            {dep}
+          </span>
         </div>
         <div className="flex flex-1 flex-col items-center gap-1 pt-3.5 text-xs lg:pt-4">
           <span>{duration}</span>
@@ -62,7 +64,9 @@ export function TripCard({ trip }: TripCardProps) {
         </div>
         <div className="flex flex-col items-end">
           <span className="text-xs">{t("arrive")}</span>
-          <span className="text-[22px] leading-snug font-bold tabular-nums lg:text-2xl">{arr}</span>
+          <span className="text-[1.375rem] leading-snug font-bold tabular-nums lg:text-2xl">
+            {arr}
+          </span>
           {days > 0 ? (
             <span className={cn("text-xs font-semibold", open && "text-warn-foreground")}>
               {t("nextDay", { days })}
@@ -108,7 +112,7 @@ export function TripCard({ trip }: TripCardProps) {
         </span>
         <span
           className={cn(
-            "text-[17px] font-bold text-brand-subtle-foreground tabular-nums lg:text-right lg:text-xl lg:text-inherit",
+            "text-[1.0625rem] font-bold text-brand-subtle-foreground tabular-nums lg:text-right lg:text-xl lg:text-inherit",
             !open && "max-lg:hidden",
           )}
         >

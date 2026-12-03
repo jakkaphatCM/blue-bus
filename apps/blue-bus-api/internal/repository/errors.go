@@ -34,6 +34,9 @@ var (
 	// ErrReferenced means a foreign key (SQLSTATE 23503) blocked the write,
 	// e.g. deleting a row that other rows still reference.
 	ErrReferenced = errors.New("repository: referenced by other rows")
+	// ErrReferenceExhausted means CreateWithReference met a booking reference
+	// collision on every attempt.
+	ErrReferenceExhausted = errors.New("repository: booking reference attempts exhausted")
 )
 
 const (

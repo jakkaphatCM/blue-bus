@@ -55,7 +55,7 @@ Edge cases: one or more seats already taken, so nothing is held and the user res
 
 ## 7. Booking
 
-1. User enters a name for each seat and booking contact details.
+1. User enters a name and an identity document (national ID or passport number) for each seat, and booking contact details.
 2. User reviews legs, seats, passengers and total.
 3. User confirms; system creates a booking awaiting payment with a booking reference.
 4. User is taken to the payment page.
