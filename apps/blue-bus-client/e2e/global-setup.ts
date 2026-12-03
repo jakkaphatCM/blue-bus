@@ -2,13 +2,17 @@ import { execFileSync } from "node:child_process";
 import { API_DIR, API_ENV, MAILPIT_URL } from "./env";
 import { E2E_MAIL_QUERY, SEEDED_ACCOUNTS } from "./helpers";
 
-const TRUNCATE = "TRUNCATE users, sessions, password_reset_tokens RESTART IDENTITY CASCADE";
+// Deleting users cascades to sessions, reset tokens and holds, and freeing a
+// hold clears its seats (trip_seats.hold_id is ON DELETE SET NULL). TRUNCATE
+// ... CASCADE would reach trip_seats through holds and wipe every seat map.
+const DELETE_USERS = "DELETE FROM users";
 
 /**
  * Runs after the webServers are up (the API command already created and
- * migrated bluebus_e2e): empties the auth tables, creates the seeded
- * accounts and drops earlier E2E mail, so every run starts from the same
- * state.
+ * migrated bluebus_e2e): removes every user with their sessions and holds,
+ * creates the seeded accounts, seeds the catalogue (idempotent: today and the
+ * next two days of trips) and drops earlier E2E mail, so every run starts
+ * from the same state.
  */
 async function globalSetup() {
   execFileSync(
@@ -20,7 +24,7 @@ async function globalSetup() {
       "postgres",
       "sh",
       "-c",
-      `psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d ${API_ENV.DB_NAME} -c "${TRUNCATE}"`,
+      `psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d ${API_ENV.DB_NAME} -c "${DELETE_USERS}"`,
     ],
     { cwd: API_DIR, stdio: ["ignore", "inherit", "inherit"] },
   );
@@ -48,6 +52,12 @@ async function globalSetup() {
       },
     );
   }
+
+  execFileSync("go", ["run", "./cmd/app", "seed", "--days", "2"], {
+    cwd: API_DIR,
+    env: { ...process.env, ...API_ENV },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
 
   // Only E2E mail: the developer's own Mailpit messages stay.
   const query = encodeURIComponent(E2E_MAIL_QUERY);

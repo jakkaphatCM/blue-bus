@@ -325,3 +325,97 @@ func (u *holdUsecase) CurrentHold(ctx context.Context, userID uint) (*HoldView, 
 	}
 	return holdView(h, trips, legRows, now), nil
 }
+
+// sweepBatchSize is how many due holds ExpireDueHolds lists at a time.
+const sweepBatchSize = 100
+
+// ExpireDueHolds judges every hold against one now. ListDue takes no lock,
+// so each hold is re-checked under the lock order of CreateHold: the users
+// row, the hold row, then the hold's trip_seats rows. A hold the user
+// replaced or released in the meantime is no longer active and is skipped,
+// so the new hold's seats are never touched.
+//
+// A hold that fails to expire does not stop the sweep: it is skipped for
+// the rest of this sweep, its error is collected, and the count of holds
+// that did expire comes back with the joined errors.
+func (u *holdUsecase) ExpireDueHolds(ctx context.Context) (int, error) {
+	now := u.now()
+	total := 0
+	failed := map[uint]struct{}{}
+	var errs []error
+	for {
+		due, err := u.holds.ListDue(ctx, now, sweepBatchSize)
+		if err != nil {
+			errs = append(errs, err)
+			return total, apperror.Internal(errors.Join(errs...))
+		}
+		expired := 0
+		for i := range due {
+			if _, ok := failed[due[i].ID]; ok {
+				continue
+			}
+			if ctx.Err() != nil {
+				errs = append(errs, ctx.Err())
+				return total, apperror.Internal(errors.Join(errs...))
+			}
+			ok, err := u.expireHold(ctx, &due[i], now)
+			if err != nil {
+				failed[due[i].ID] = struct{}{}
+				errs = append(errs, fmt.Errorf("expire hold %d: %w", due[i].ID, err))
+				continue
+			}
+			if ok {
+				expired++
+			}
+		}
+		total += expired
+		// A full batch that expired nothing (every hold skipped, already
+		// failed or failing now) would be listed again forever.
+		if len(due) < sweepBatchSize || expired == 0 {
+			if len(errs) > 0 {
+				return total, apperror.Internal(errors.Join(errs...))
+			}
+			return total, nil
+		}
+	}
+}
+
+// expireHold expires one due hold in its own transaction and reports whether
+// it did. A hold whose user or row is gone, or that is no longer active and
+// due, is skipped.
+func (u *holdUsecase) expireHold(ctx context.Context, due *models.Hold, now time.Time) (bool, error) {
+	expired := false
+	err := u.tx.InTx(ctx, func(ctx context.Context) error {
+		if _, err := u.users.FindByIDForUpdate(ctx, due.UserID); err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil
+			}
+			return err
+		}
+		h, err := u.holds.FindByIDForUpdate(ctx, due.ID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return nil
+		case err != nil:
+			return err
+		}
+		if h.Status != enums.HoldStatusActive || h.ExpiresAt.After(now) {
+			return nil
+		}
+		if _, err := u.seats.LockByHold(ctx, h.ID); err != nil {
+			return err
+		}
+		if _, err := u.seats.ReleaseByHold(ctx, h.ID); err != nil {
+			return err
+		}
+		if err := u.holds.SetStatus(ctx, h.ID, enums.HoldStatusExpired); err != nil {
+			return err
+		}
+		expired = true
+		return nil
+	})
+	if err != nil {
+		return false, err
+	}
+	return expired, nil
+}

@@ -19,9 +19,17 @@ const MaxDays = 60
 // ErrDaysOutOfRange is returned when days is outside 0..MaxDays.
 var ErrDaysOutOfRange = errors.New("seed: days out of range")
 
+// StationFixture is one demo station. Names do not repeat the city (the
+// province says it), so two provinces may share a name such as "บขส. 2";
+// a station is identified by (Province, NameTH), and fixtures refer to each
+// other by Key.
 type StationFixture struct {
+	Key                               string // stable fixture key, never stored
 	NameTH, NameEN, Province, Address string
 	Active                            bool
+	// FormerTH lists earlier name_th values in the same province. A row found
+	// under one of them is renamed in place (same public ID), not duplicated.
+	FormerTH []string
 }
 
 type BusFixture struct {
@@ -34,7 +42,7 @@ type BusFixture struct {
 
 type Fare struct{ Standard, VIP decimal.Decimal }
 
-// RoutePair names two stations (by NameTH); both directions are created.
+// RoutePair names two stations by Key; both directions are created.
 type RoutePair struct {
 	A, B string
 	Fare Fare
@@ -54,7 +62,7 @@ type Service struct {
 }
 
 type PlannedTrip struct {
-	Origin, Destination    string // station NameTH
+	Origin, Destination    string // station Key
 	Plate                  string
 	DepartureAt, ArrivalAt time.Time // in clock.Bangkok
 	Price                  decimal.Decimal

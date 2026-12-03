@@ -14,9 +14,11 @@ type SeedInput struct {
 	Days int
 }
 
-// SeedResult counts what one run created; existing rows are never touched.
+// SeedResult counts what one run created. Existing rows are never touched,
+// except that a station still under a former fixture name gets the current
+// names (StationsRenamed).
 type SeedResult struct {
-	StationsCreated, RoutesCreated, BusesCreated, TripsCreated, TripsSkipped int
+	StationsCreated, StationsRenamed, RoutesCreated, BusesCreated, TripsCreated, TripsSkipped int
 }
 
 // SeedUsecase loads the demo catalogue. It is idempotent and all-or-nothing.

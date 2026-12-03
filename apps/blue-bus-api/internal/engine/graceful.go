@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -37,6 +38,20 @@ func (c ServerConfig) withDefaults() ServerConfig {
 	return c
 }
 
+// drainSignal is closed once, when the server starts shutting down.
+type drainSignal struct {
+	once sync.Once
+	ch   chan struct{}
+}
+
+func (d *drainSignal) close() { d.once.Do(func() { close(d.ch) }) }
+
+// Draining is closed when Serve begins a graceful shutdown. Long-lived
+// responses (SSE streams) must return on it: Shutdown waits for every active
+// request, so a stream that ignores it holds shutdown for ShutdownTimeout.
+// It is safe to call before Serve.
+func (e *Engine) Draining() <-chan struct{} { return e.drain.ch }
+
 // Serve runs the HTTP server until ctx is done, then shuts down gracefully,
 // waiting up to ShutdownTimeout for in-flight requests.
 func (e *Engine) Serve(ctx context.Context, cfg ServerConfig) error {
@@ -56,6 +71,7 @@ func (e *Engine) serve(ctx context.Context, ln net.Listener, cfg ServerConfig) e
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 	}
+	srv.RegisterOnShutdown(e.drain.close)
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()

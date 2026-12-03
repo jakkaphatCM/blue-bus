@@ -23,5 +23,11 @@ type HoldRepository interface {
 	// FindLiveByUser finds the user's active hold whose deadline is strictly
 	// after now. No lock.
 	FindLiveByUser(ctx context.Context, userID uint, now time.Time) (*models.Hold, error)
+	// ListDue lists active holds whose deadline is at or before now, ordered
+	// by expires_at then id, at most limit of them. No lock: the caller
+	// re-checks each hold under FindByIDForUpdate.
+	ListDue(ctx context.Context, now time.Time, limit int) ([]models.Hold, error)
+	// FindByIDForUpdate finds the hold by its internal id and locks it.
+	FindByIDForUpdate(ctx context.Context, id uint) (*models.Hold, error)
 	SetStatus(ctx context.Context, holdID uint, s enums.HoldStatus) error
 }

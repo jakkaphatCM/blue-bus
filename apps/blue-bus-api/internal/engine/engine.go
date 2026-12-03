@@ -8,6 +8,7 @@ import "github.com/gin-gonic/gin"
 type Engine struct {
 	*gin.Engine
 	RouterGroup
+	drain *drainSignal
 }
 
 // New returns a new Engine without any middleware attached.
@@ -26,7 +27,11 @@ func FromGinEngine(e *gin.Engine) *Engine {
 }
 
 func wrapEngine(e *gin.Engine) *Engine {
-	return &Engine{Engine: e, RouterGroup: RouterGroup{group: &e.RouterGroup, routes: &routeTable{}}}
+	return &Engine{
+		Engine:      e,
+		RouterGroup: RouterGroup{group: &e.RouterGroup, routes: &routeTable{}},
+		drain:       &drainSignal{ch: make(chan struct{})},
+	}
 }
 
 // Use adds global middleware.

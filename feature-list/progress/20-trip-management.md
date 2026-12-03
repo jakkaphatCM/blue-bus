@@ -1,7 +1,7 @@
 # 20 — Trip management
 
 Spec: [features/20-trip-management.md](../features/20-trip-management.md)
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Status
 
@@ -15,8 +15,9 @@ Last updated: 2026-12-02
 
 - 2026-12-02 (C7): A trip has `route_id`, `bus_id`, `departure_at`, `arrival_at` (> departure), one `price`, `status` (`scheduled`/`departed`/`completed`/`cancelled`, changed only by people, never by a job) and `booking_open` (default true). Bookable = `scheduled` AND `booking_open` AND `departure_at > now`, written once as `repository.BookableTrips(now)`. Seats left is computed later (feature 08), never stored.
 - 2026-12-02 (C9): No overlapping trips per bus, as an exclusion constraint on `(bus_id, tstzrange(departure_at, arrival_at, '[)'))` where `status <> 'cancelled'`; needs `btree_gist` (migration 000008). No turnaround buffer. "Bus must be active" is a usecase rule for this feature, not a DB rule.
-- 2026-12-02 (C10): Seed is a cobra `seed` command plus `task seed`, `--days` (default 14, today..today+14 in Asia/Bangkok). Idempotent: stations, routes and buses are skipped by natural key and never overwritten; a trip is skipped when the bus already has a trip at that departure; departures at or before `now` are not created. No users, no deletes, no `--reset`, no production guard. The whole seed runs in one transaction; `now` is a parameter of the usecase.
+- 2026-12-02 (C10): Seed is a cobra `seed` command plus `task seed`, `--days` (default 14, today..today+14 in Asia/Bangkok). Idempotent: stations, routes and buses are skipped by natural key and never overwritten, except the FormerTH rename (see 19); a trip is skipped when the bus already has a trip at that departure; departures at or before `now` are not created. No users, no deletes, no `--reset`, no production guard. The whole seed runs in one transaction; `now` is a parameter of the usecase.
 - 2026-12-02 (C11): Fixtures are 8 stations, 7 route pairs (14 routes), 27 buses (26 serve a service, 1 inactive), 34 trips per full day.
+- 2026-12-03: Fixtures grew to 11 stations (Bangkok and Chiang Mai have several), 10 route pairs (20 routes), 35 buses (std 1–20 with std(15) inactive, vip 1–15), 46 trips per full day. New pairs: สายใต้ใหม่ ↔ ภูเก็ต บขส. 2, เอกมัย ↔ พัทยา, ช้างเผือก ↔ เชียงราย บขส. 2. New routes, services and buses are appended so existing indexes (`ClosedService`, tests) keep their meaning.
 - 2026-12-02 (27-bus change): Each bus runs one trip per day, or one same-day round trip on short routes, so no bus is double-booked. That needs about 27 buses for 34 trips a day, not the 16–18 estimated at first. Long routes alternate two buses by `DayNumber` parity.
 - 2026-12-02: Service 7 (Bangkok to Pattaya 06:00, standard) is created with `booking_open=false` on every date whose `DayNumber % 7 == 0`, so any 14-day window contains closed trips for the "not bookable" paths.
 

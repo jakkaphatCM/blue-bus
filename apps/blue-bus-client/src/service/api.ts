@@ -2,7 +2,7 @@ import axios from "axios";
 import { getAccessToken, setAccessToken } from "./token-store";
 
 // Trailing slash trimmed so `${baseURL}/path` never produces a double slash.
-const baseURL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api").replace(/\/+$/, "");
+export const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api").replace(/\/+$/, "");
 
 /**
  * Shared singleton axios instance — the only place the app touches the
@@ -13,7 +13,7 @@ const baseURL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api").replace(/\/+$/,
  * the 401 → refresh → retry-once flow on the client.
  */
 export const api = axios.create({
-  baseURL,
+  baseURL: apiBaseUrl,
   timeout: 10_000,
 });
 

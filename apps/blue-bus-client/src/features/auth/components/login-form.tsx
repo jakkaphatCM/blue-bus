@@ -9,10 +9,10 @@ import { useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
-import { useErrorText } from "../hooks/use-error-text";
+import { useErrorText } from "@/hooks/use-error-text";
 import { safeCallbackUrl, withCallbackUrl } from "../utils/callback-url";
-import type { LoginNotice } from "../utils/error-messages";
-import { loginSchema, type LoginInput } from "../utils/schemas";
+import type { LoginNotice } from "@/lib/error-messages";
+import { FIELD_LIMITS, loginSchema, type LoginInput } from "../utils/schemas";
 import { AuthHeading } from "./auth-heading";
 import { GoogleButton } from "./google-button";
 import { OrDivider } from "./or-divider";
@@ -27,7 +27,7 @@ export interface LoginFormProps {
 export function LoginForm({ callbackUrl, notice }: LoginFormProps) {
   const t = useTranslations("auth.login");
   const tAll = useTranslations();
-  const { fieldError, formError } = useErrorText();
+  const { fieldError, formError } = useErrorText(FIELD_LIMITS);
   const router = useRouter();
   const {
     register,

@@ -16,6 +16,10 @@ const API_ERROR_CODES = new Set([
   "FORBIDDEN",
   "BAD_REQUEST",
   "INTERNAL_SERVER_ERROR",
+  "TRIP_NOT_FOUND",
+  "TRIP_NOT_BOOKABLE",
+  "SEATS_UNAVAILABLE",
+  "HOLD_NOT_FOUND",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -24,6 +28,13 @@ const FIELD_ERROR_CODES = new Set([
   "TOO_SHORT",
   "TOO_LONG",
   "INVALID_VALUE",
+  "SAME_AS_ORIGIN",
+  "STATION_NOT_FOUND",
+  "DATE_IN_PAST",
+  "SEAT_UNAVAILABLE",
+  "SEAT_NOT_FOUND",
+  "SEAT_COUNT_MISMATCH",
+  "INVALID_RETURN_TRIP",
 ]);
 
 // Auth.js error types that mean the visitor backed out of Google: denied

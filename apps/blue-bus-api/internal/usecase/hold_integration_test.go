@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -792,5 +793,184 @@ func TestCurrentHold_SeatsGoneBetweenReads(t *testing.T) {
 	}
 	if got, err := e.uc.CurrentHold(t.Context(), u.ID); err != nil || got != nil {
 		t.Fatalf("view=%v err=%v, want nil, nil", got, err)
+	}
+}
+
+func TestExpireDueHolds_ReleasesSeatsAndMarksExpired(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+	v := e.mustHold(t, a, leg(trip, "1A", "1B"))
+	h := e.holdRow(t, v.PublicID)
+
+	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatalf("connect listener: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if _, err := conn.Exec(t.Context(), "LISTEN trip_seat_changes"); err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+
+	e.clk.Advance(holdTTL)
+	n, err := e.uc.ExpireDueHolds(t.Context())
+	if err != nil || n != 1 {
+		t.Fatalf("ExpireDueHolds = %d, %v, want 1, nil", n, err)
+	}
+
+	if got := e.seatsOf(t, trip, h.ID); len(got) != 0 {
+		t.Errorf("expired hold still owns %v", got)
+	}
+	if s := e.holdRow(t, v.PublicID).Status; s != enums.HoldStatusExpired {
+		t.Errorf("hold status = %s, want expired", s)
+	}
+	changes := drainNotifications(t, conn)
+	count := map[string]int{}
+	for _, c := range changes {
+		count[c.SeatNo]++
+		if c.TripID != trip.PublicID || c.Status != "available" {
+			t.Errorf("notification %+v, want status available on this trip", c)
+		}
+	}
+	if count["1A"] != 1 || count["1B"] != 1 || len(changes) != 2 {
+		t.Errorf("notifications = %+v, want exactly one for 1A and one for 1B", changes)
+	}
+}
+
+func TestExpireDueHolds_LeavesLiveHolds(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+	v := e.mustHold(t, a, leg(trip, "1A", "1B"))
+
+	e.clk.Advance(holdTTL - time.Second)
+	n, err := e.uc.ExpireDueHolds(t.Context())
+	if err != nil || n != 0 {
+		t.Fatalf("ExpireDueHolds = %d, %v, want 0, nil", n, err)
+	}
+	h := e.holdRow(t, v.PublicID)
+	if h.Status != enums.HoldStatusActive {
+		t.Errorf("hold status = %s, want active", h.Status)
+	}
+	if got := e.seatsOf(t, trip, h.ID); !slices.Equal(got, []string{"1A", "1B"}) {
+		t.Errorf("seats held = %v, want [1A 1B]", got)
+	}
+}
+
+func TestExpireDueHolds_Idempotent(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+	e.mustHold(t, a, leg(trip, "1A"))
+
+	e.clk.Advance(holdTTL)
+	for i, want := range []int{1, 0} {
+		n, err := e.uc.ExpireDueHolds(t.Context())
+		if err != nil || n != want {
+			t.Fatalf("run %d: ExpireDueHolds = %d, %v, want %d, nil", i+1, n, err, want)
+		}
+	}
+}
+
+// Review Focus 4: the sweeper racing the same user replacing a due hold
+// never errors, never deadlocks and never touches the new hold's seats.
+func TestExpireDueHolds_ConcurrentReplace(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+
+	for iter := range 20 {
+		mustExecUC(t, e.db, "UPDATE holds SET status = 'released' WHERE status = 'active'")
+		mustExecUC(t, e.db, "UPDATE trip_seats SET hold_id = NULL WHERE trip_id = ?", trip.ID)
+		e.clk.ns.Store(holdNow.UnixNano())
+		old := e.mustHold(t, a, leg(trip, "1A", "1B"))
+		e.clk.Advance(holdTTL)
+
+		var sweepErr, holdErr error
+		var fresh *HoldView
+		startTogether(2, func(i int) {
+			if i == 0 {
+				_, sweepErr = e.uc.ExpireDueHolds(context.Background())
+			} else {
+				fresh, holdErr = e.hold(context.Background(), a, leg(trip, "1B", "2A"))
+			}
+		})
+		for who, err := range map[string]error{"sweeper": sweepErr, "CreateHold": holdErr} {
+			if isDeadlock(err) {
+				t.Fatalf("iteration %d: %s deadlocked: %v", iter, who, err)
+			}
+			if err != nil {
+				t.Fatalf("iteration %d: %s err = %v", iter, who, err)
+			}
+		}
+		if s := e.holdRow(t, old.PublicID).Status; s != enums.HoldStatusExpired {
+			t.Fatalf("iteration %d: old hold status = %s, want expired", iter, s)
+		}
+		h := e.holdRow(t, fresh.PublicID)
+		if h.Status != enums.HoldStatusActive {
+			t.Fatalf("iteration %d: new hold status = %s, want active", iter, h.Status)
+		}
+		if got := e.seatsOf(t, trip, h.ID); !slices.Equal(got, []string{"1B", "2A"}) {
+			t.Fatalf("iteration %d: new hold seats = %v, want [1B 2A]", iter, got)
+		}
+		if got := e.seatHolder(t, trip, "1A"); got != 0 {
+			t.Fatalf("iteration %d: 1A hold_id = %d, want none", iter, got)
+		}
+	}
+}
+
+// poisonHolds fails FindByIDForUpdate for one hold id, as a hold that can
+// never be expired would.
+type poisonHolds struct {
+	repository.HoldRepository
+	poison uint
+}
+
+func (p poisonHolds) FindByIDForUpdate(ctx context.Context, id uint) (*models.Hold, error) {
+	if id == p.poison {
+		return nil, errors.New("poisoned hold")
+	}
+	return p.HoldRepository.FindByIDForUpdate(ctx, id)
+}
+
+// A hold that keeps failing does not block the expiry of the holds after it.
+func TestExpireDueHolds_KeepsGoingPastAFailingHold(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+	b := e.customer(t, "b@example.com")
+	first := e.holdRow(t, e.mustHold(t, a, leg(trip, "1A")).PublicID)
+	e.clk.Advance(time.Second)
+	second := e.holdRow(t, e.mustHold(t, b, leg(trip, "1B")).PublicID)
+
+	uc := NewHoldUsecase(HoldDeps{
+		Tx:    e.db,
+		Users: repository.NewUserRepository(e.db),
+		Trips: repository.NewTripRepository(e.db),
+		Seats: repository.NewTripSeatRepository(e.db),
+		Holds: poisonHolds{HoldRepository: repository.NewHoldRepository(e.db), poison: first.ID},
+		Clock: e.clk.Now,
+		TTL:   holdTTL,
+	})
+	e.clk.Advance(holdTTL)
+	n, err := uc.ExpireDueHolds(t.Context())
+	if n != 1 {
+		t.Errorf("expired = %d, want 1", n)
+	}
+	var appErr *apperror.AppError
+	if !errors.As(err, &appErr) || appErr.Code != "INTERNAL_SERVER_ERROR" {
+		t.Fatalf("err = %v, want an internal apperror", err)
+	}
+	if !strings.Contains(err.Error(), "poisoned hold") {
+		t.Errorf("err = %v, want it to carry the poisoned hold's failure", err)
+	}
+	if s := e.holdRow(t, first.PublicID).Status; s != enums.HoldStatusActive {
+		t.Errorf("poisoned hold status = %s, want active", s)
+	}
+	if s := e.holdRow(t, second.PublicID).Status; s != enums.HoldStatusExpired {
+		t.Errorf("later hold status = %s, want expired", s)
+	}
+	if got := e.seatHolder(t, trip, "1B"); got != 0 {
+		t.Errorf("1B hold_id = %d, want none", got)
 	}
 }

@@ -10,6 +10,9 @@
   --color-brand-foreground: #ffffff;
   --color-brand-subtle: #e8eefc;
   --color-brand-subtle-foreground: #1e3a8a;
+  /* Blue notices with an edge (mockup seat-hold): hold timer, "mine" and
+     resume banners. */
+  --color-brand-subtle-border: #c7d5f8;
 
   --color-page: #f4f6fa;
   --color-surface: #ffffff;
@@ -30,6 +33,15 @@
   --color-warn-subtle: #fff7ed;
   --color-warn-border: #fdba74;
   --color-warn-foreground: #9a3412;
+  /* Hold timer bar in its last minute (mockup seat-hold). */
+  --color-warn-strong: #c2410c;
+
+  /* Slate notices and seat states (mockup seat-hold): degraded and closed
+     banners, booked and blocked seats, seats of a closed trip. */
+  --color-neutral-subtle: #f1f5f9;
+  --color-neutral-foreground: #334155;
+  --color-subtle: #f8fafc;
+  --color-faint: #64748b;
 
   /* Brand panel on the desktop auth split layout (mockup BoLogin). */
   --color-navy: #13285c;
@@ -54,6 +66,19 @@
   --spacing-header: 56px;
 
   --container-auth: 420px; /* single-column auth pages */
+
+  --shadow-bar: 0 -4px 16px rgb(15 23 42 / 0.06); /* fixed bottom bars */
+  /* Pickers anchored under a field (station, date) from lg. */
+  --shadow-popover: 0 16px 40px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.06);
+}
+
+/* Blocked (not for sale) seats and their legend swatch. */
+@utility seat-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-neutral-subtle) 0 6px,
+    var(--color-line) 6px 12px
+  );
 }
 
 @layer base {

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
-import { isSignedIn } from "../utils/session-state";
+import { isSignedIn } from "@/lib/session-state";
 
 function initial(name: string): string {
   const first = name.trim().codePointAt(0);

@@ -11,21 +11,35 @@ import (
 )
 
 func TestFixtures_Consistent(t *testing.T) {
-	// stations
+	// stations: Key is unique, and so is the name within a province
 	stations := map[string]StationFixture{}
+	names := map[[2]string]string{} // (province, name) -> key, TH, EN and former TH names
 	inactive := 0
 	for _, s := range Stations {
-		if s.NameTH == "" || s.Province == "" || s.Address == "" || len(s.Address) > 500 {
-			t.Fatalf("station %q incomplete", s.NameTH)
+		if s.Key == "" || s.NameTH == "" || s.NameEN == "" || s.Province == "" || s.Address == "" || len(s.Address) > 500 {
+			t.Fatalf("station %q incomplete", s.Key)
 		}
-		if _, dup := stations[s.NameTH]; dup {
-			t.Fatalf("duplicate station %q", s.NameTH)
+		if _, dup := stations[s.Key]; dup {
+			t.Fatalf("duplicate station key %q", s.Key)
 		}
-		stations[s.NameTH] = s
+		stations[s.Key] = s
+		for _, n := range append([]string{s.NameTH, "en:" + s.NameEN}, s.FormerTH...) {
+			k := [2]string{s.Province, n}
+			if other, dup := names[k]; dup {
+				t.Fatalf("station %q: name %q in %q also used by %q", s.Key, n, s.Province, other)
+			}
+			names[k] = s.Key
+		}
+		if strings.HasPrefix(s.NameTH, s.Province) {
+			t.Fatalf("station %q repeats its province in its name", s.Key)
+		}
+		if strings.Contains(s.NameTH, s.Province) {
+			t.Fatalf("station %q: name %q contains its province %q", s.Key, s.NameTH, s.Province)
+		}
 		if !s.Active {
 			inactive++
-			if !strings.HasPrefix(s.NameTH, "นครราชสีมา") {
-				t.Fatalf("unexpected inactive station %q", s.NameTH)
+			if s.Province != "นครราชสีมา" {
+				t.Fatalf("unexpected inactive station %q", s.Key)
 			}
 		}
 	}
@@ -112,8 +126,32 @@ func TestFixtures_Consistent(t *testing.T) {
 			t.Fatalf("inactive bus %q is used", b.Plate)
 		}
 	}
-	if len(Buses) != 27 {
-		t.Fatalf("buses = %d, want 27", len(Buses))
+	if len(Buses) != 35 {
+		t.Fatalf("buses = %d, want 35", len(Buses))
+	}
+
+	// provinces with several active stations
+	perProvince := map[string]int{}
+	for _, s := range Stations {
+		if s.Active {
+			perProvince[s.Province]++
+		}
+	}
+	for _, p := range []string{"กรุงเทพมหานคร", "เชียงใหม่"} {
+		if perProvince[p] < 2 {
+			t.Fatalf("province %q has %d active stations, want at least 2", p, perProvince[p])
+		}
+	}
+	// every active station is served by at least one service
+	served := map[string]bool{}
+	for _, s := range Services {
+		served[RoutePairs[s.Pair].A] = true
+		served[RoutePairs[s.Pair].B] = true
+	}
+	for _, s := range Stations {
+		if s.Active && !served[s.Key] {
+			t.Fatalf("active station %q has no service", s.Key)
+		}
 	}
 }
 

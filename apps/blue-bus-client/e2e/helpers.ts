@@ -59,6 +59,12 @@ export const ACCOUNTS = {
     newPassword: "signed-in-new-pass-456",
     role: "customer",
   },
+  rivalCustomer: {
+    name: "Rawee Rival",
+    email: "rival@e2e.bluebus.local",
+    password: "rival-pass-123",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -68,6 +74,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.resetCustomer,
   ACCOUNTS.usedLinkCustomer,
   ACCOUNTS.signedInResetCustomer,
+  ACCOUNTS.rivalCustomer,
 ];
 
 /** A password no E2E account has. */
@@ -141,4 +148,68 @@ export async function latestResetLink(email: string): Promise<string> {
     link = await findResetLink(email);
   }).toPass({ timeout: 15_000 });
   return link;
+}
+
+const bangkokDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** The Bangkok calendar day `offsetDays` from today, as `YYYY-MM-DD`. */
+export function bangkokDateKey(offsetDays: number): string {
+  return bangkokDay.format(new Date(Date.now() + offsetDays * 86_400_000));
+}
+
+/**
+ * A seeded route (seed fixtures, both stations active): `search` is typed
+ * into the station picker's search box (the station's name, not the province:
+ * กรุงเทพมหานคร and เชียงใหม่ have several stations), and the option must show
+ * both `province` and the Thai station `name`.
+ */
+export const SEED_ROUTE = {
+  from: { search: "หมอชิต", province: "กรุงเทพมหานคร", name: "หมอชิต 2" },
+  to: { search: "อาเขต", province: "เชียงใหม่", name: "อาเขต" },
+} as const;
+
+/** Opens the `kind` station picker, filters it and clicks the station. */
+export async function pickStation(
+  page: Page,
+  kind: "from" | "to",
+  station: { search: string; province: string; name: string },
+) {
+  await page.getByTestId(`search-${kind}`).click();
+  await page.getByTestId("station-search").fill(station.search);
+  await page
+    .locator('[data-testid^="station-option-"]')
+    .filter({ hasText: station.province })
+    .filter({ hasText: station.name })
+    .click();
+}
+
+/** Opens the date picker, steps to the month of `dateKey` and clicks the day. */
+export async function pickDate(page: Page, dateKey: string) {
+  await page.getByTestId("search-date").click();
+  if (dateKey.slice(0, 7) !== bangkokDateKey(0).slice(0, 7)) {
+    await page.getByTestId("calendar-next").click();
+  }
+  await page.getByTestId(`calendar-day-${dateKey}`).click();
+}
+
+/**
+ * Searches SEED_ROUTE for tomorrow (Bangkok) from the home page and opens the
+ * seat map of result number `cardIndex`. The seed runs three trips a day on
+ * this route, ordered by departure. The passenger count is the number of
+ * seats the test then picks.
+ */
+export async function openSeatMap(page: Page, { cardIndex }: { cardIndex: number }) {
+  await page.goto("/");
+  await pickStation(page, "from", SEED_ROUTE.from);
+  await pickStation(page, "to", SEED_ROUTE.to);
+  await pickDate(page, bangkokDateKey(1));
+  await page.getByTestId("search-submit").click();
+  await page.getByTestId("trip-card").nth(cardIndex).click();
+  await expect(page).toHaveURL(/\/trips\/[^/]+\/seats$/);
+  await expect(page.getByTestId("seat-map")).toBeVisible();
 }

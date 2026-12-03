@@ -643,3 +643,42 @@ func TestHoldRepo_FindLiveByUser(t *testing.T) {
 		t.Errorf("unknown public id: err = %v", err)
 	}
 }
+
+func TestHoldRepo_ListDue(t *testing.T) {
+	db, ctx := setup(t)
+	holds := repository.NewHoldRepository(db)
+	now := at(12)
+
+	// One active hold per user (holds_one_active_per_user).
+	mk := func(email string, expiresAt time.Time, s enums.HoldStatus) *models.Hold {
+		t.Helper()
+		h := &models.Hold{PublicID: id.New(), UserID: newUser(t, db, email).ID, ExpiresAt: expiresAt, Status: s}
+		if err := holds.Create(ctx, h); err != nil {
+			t.Fatalf("Create: %v", err)
+		}
+		return h
+	}
+	atNow := mk("now@example.com", now, enums.HoldStatusActive)
+	past := mk("past@example.com", now.Add(-time.Minute), enums.HoldStatusActive)
+	mk("future@example.com", now.Add(time.Second), enums.HoldStatusActive)
+	mk("released@example.com", now.Add(-time.Hour), enums.HoldStatusReleased)
+
+	got, err := holds.ListDue(ctx, now, 10)
+	if err != nil {
+		t.Fatalf("ListDue: %v", err)
+	}
+	if len(got) != 2 || got[0].ID != past.ID || got[1].ID != atNow.ID {
+		t.Fatalf("ListDue = %+v, want [past, at now]", got)
+	}
+
+	if got, err := holds.ListDue(ctx, now, 1); err != nil || len(got) != 1 || got[0].ID != past.ID {
+		t.Errorf("ListDue(limit 1) = %+v, %v, want [past]", got, err)
+	}
+
+	if got, err := holds.FindByIDForUpdate(ctx, past.ID); err != nil || got.ID != past.ID || got.Status != enums.HoldStatusActive {
+		t.Errorf("FindByIDForUpdate = %+v, %v", got, err)
+	}
+	if _, err := holds.FindByIDForUpdate(ctx, 9999); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("FindByIDForUpdate(unknown): err = %v, want ErrNotFound", err)
+	}
+}

@@ -48,31 +48,63 @@ func (u *seedUsecase) SeedCatalogue(ctx context.Context, in SeedInput) (SeedResu
 	return res, nil
 }
 
+// seedStations returns station IDs by fixture Key. A station is found by
+// (province, name_th); failing that, a row under one of its former names is
+// renamed in place, so older databases keep their rows and public IDs.
 func (u *seedUsecase) seedStations(ctx context.Context, res *SeedResult) (map[string]uint, error) {
 	ids := make(map[string]uint, len(seed.Stations))
 	for _, f := range seed.Stations {
-		s, err := u.stations.FindByNameTH(ctx, f.NameTH)
+		var nameEN *string
+		if f.NameEN != "" {
+			en := f.NameEN
+			nameEN = &en
+		}
+		s, current, err := u.findStation(ctx, f.Province, append([]string{f.NameTH}, f.FormerTH...))
 		switch {
+		case err == nil && current:
+			// A matched row keeps its other fields, but a changed name_en is
+			// refreshed (only when the row already has one).
+			if s.NameEN != nil && nameEN != nil && *s.NameEN != *nameEN {
+				if err := u.stations.Rename(ctx, s, f.NameTH, nameEN); err != nil {
+					return nil, fmt.Errorf("seed station %q: update name_en: %w", f.Key, err)
+				}
+				res.StationsRenamed++
+			}
 		case err == nil:
+			if err := u.stations.Rename(ctx, s, f.NameTH, nameEN); err != nil {
+				return nil, fmt.Errorf("seed station %q: rename %q: %w", f.Key, s.NameTH, err)
+			}
+			res.StationsRenamed++
 		case errors.Is(err, repository.ErrNotFound):
 			s = &models.Station{
-				PublicID: id.New(), NameTH: f.NameTH, Province: f.Province,
+				PublicID: id.New(), NameTH: f.NameTH, NameEN: nameEN, Province: f.Province,
 				Address: f.Address, Status: statusOf(f.Active),
 			}
-			if f.NameEN != "" {
-				en := f.NameEN
-				s.NameEN = &en
-			}
 			if err := u.stations.Create(ctx, s); err != nil {
-				return nil, fmt.Errorf("seed station %q: %w", f.NameTH, err)
+				return nil, fmt.Errorf("seed station %q: %w", f.Key, err)
 			}
 			res.StationsCreated++
 		default:
-			return nil, fmt.Errorf("seed station %q: %w", f.NameTH, err)
+			return nil, fmt.Errorf("seed station %q: %w", f.Key, err)
 		}
-		ids[f.NameTH] = s.ID
+		ids[f.Key] = s.ID
 	}
 	return ids, nil
+}
+
+// findStation returns the first station of the province matching one of
+// names, in order, or ErrNotFound. current reports a match on names[0].
+func (u *seedUsecase) findStation(ctx context.Context, province string, names []string) (s *models.Station, current bool, err error) {
+	for i, n := range names {
+		s, err := u.stations.FindByName(ctx, province, n)
+		if err == nil {
+			return s, i == 0, nil
+		}
+		if !errors.Is(err, repository.ErrNotFound) {
+			return nil, false, err
+		}
+	}
+	return nil, false, repository.ErrNotFound
 }
 
 func (u *seedUsecase) seedRoutes(ctx context.Context, stationIDs map[string]uint, res *SeedResult) error {

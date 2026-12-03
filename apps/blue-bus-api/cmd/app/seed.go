@@ -40,8 +40,8 @@ func runSeed(cmd *cobra.Command, days int) error {
 				runErr = err
 				return
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "seeded stations=%d routes=%d buses=%d trips=%d (skipped %d)\n",
-				res.StationsCreated, res.RoutesCreated, res.BusesCreated, res.TripsCreated, res.TripsSkipped)
+			fmt.Fprintf(cmd.OutOrStdout(), "seeded stations=%d (renamed %d) routes=%d buses=%d trips=%d (skipped %d)\n",
+				res.StationsCreated, res.StationsRenamed, res.RoutesCreated, res.BusesCreated, res.TripsCreated, res.TripsSkipped)
 		}),
 	)
 	if err := app.Err(); err != nil {

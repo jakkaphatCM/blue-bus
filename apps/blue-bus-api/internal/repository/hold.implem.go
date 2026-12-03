@@ -54,6 +54,26 @@ func (r *holdRepository) FindLiveByUser(ctx context.Context, userID uint, now ti
 	return &h, nil
 }
 
+func (r *holdRepository) ListDue(ctx context.Context, now time.Time, limit int) ([]models.Hold, error) {
+	var out []models.Hold
+	err := r.db.Conn(ctx).
+		Where("status = ? AND expires_at <= ?", enums.HoldStatusActive, now).
+		Order("expires_at, id").Limit(limit).Find(&out).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
+func (r *holdRepository) FindByIDForUpdate(ctx context.Context, id uint) (*models.Hold, error) {
+	var h models.Hold
+	err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).First(&h).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return &h, nil
+}
+
 func (r *holdRepository) SetStatus(ctx context.Context, holdID uint, s enums.HoldStatus) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Hold{}).Where("id = ?", holdID).Update("status", s).Error)
 }

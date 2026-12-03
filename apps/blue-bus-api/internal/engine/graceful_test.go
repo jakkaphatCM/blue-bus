@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"io"
 	"net"
 	"net/http"
 	"testing"
@@ -45,4 +46,56 @@ func TestServeShutsDownGracefully(t *testing.T) {
 	if err := <-served; err != nil {
 		t.Fatalf("serve: %v", err)
 	}
+}
+
+// Review Focus 3: a long-lived response that returns on Draining lets
+// shutdown finish well before ShutdownTimeout.
+func TestServe_DrainingClosesStreams(t *testing.T) {
+	r := New()
+	select {
+	case <-r.Draining():
+		t.Fatal("Draining closed before Serve")
+	default:
+	}
+
+	started := make(chan struct{})
+	r.GET("/stream", func(c *Context) {
+		c.Status(http.StatusOK)
+		c.Writer.Flush()
+		close(started)
+		<-r.Draining()
+	})
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	served := make(chan error, 1)
+	go func() { served <- r.serve(ctx, ln, ServerConfig{}.withDefaults()) }()
+
+	clientDone := make(chan struct{})
+	go func() {
+		defer close(clientDone)
+		res, err := http.Get("http://" + ln.Addr().String() + "/stream")
+		if err != nil {
+			return
+		}
+		_, _ = io.Copy(io.Discard, res.Body)
+		_ = res.Body.Close()
+	}()
+
+	<-started
+	cancel()
+
+	select {
+	case err := <-served:
+		if err != nil {
+			t.Fatalf("serve: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Serve did not return within 1s of shutdown with an open stream")
+	}
+	<-clientDone
 }

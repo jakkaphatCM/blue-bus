@@ -45,19 +45,41 @@ func newRoute(t *testing.T, db *repo.DB, origin, destination uint) (*models.Rout
 	return r, repository.NewRouteRepository(db).Create(t.Context(), r)
 }
 
-func TestStationRepo_FindByNameTH_IgnoresCaseAndSpaces(t *testing.T) {
+func TestStationRepo_FindByName_IgnoresCaseAndSpaces(t *testing.T) {
 	db, ctx := setup(t)
 	want := newStation(t, db, "พัทยา", ptr("Pattaya"))
+	stations := repository.NewStationRepository(db)
 
-	got, err := repository.NewStationRepository(db).FindByNameTH(ctx, " พัทยา ")
+	got, err := stations.FindByName(ctx, " chonburi ", " พัทยา ")
 	if err != nil {
-		t.Fatalf("FindByNameTH: %v", err)
+		t.Fatalf("FindByName: %v", err)
 	}
 	if got.ID != want.ID {
 		t.Errorf("found station %d, want %d", got.ID, want.ID)
 	}
-	if _, err := repository.NewStationRepository(db).FindByNameTH(ctx, "ระยอง"); !errors.Is(err, repository.ErrNotFound) {
+	if _, err := stations.FindByName(ctx, "Chonburi", "ระยอง"); !errors.Is(err, repository.ErrNotFound) {
 		t.Errorf("missing name: err = %v, want ErrNotFound", err)
+	}
+	if _, err := stations.FindByName(ctx, "Rayong", "พัทยา"); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("other province: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestStationRepo_Rename_KeepsRowAndRejectsClash(t *testing.T) {
+	db, ctx := setup(t)
+	stations := repository.NewStationRepository(db)
+	s := newStation(t, db, "พัทยา (เก่า)", ptr("Pattaya (old)"))
+	newStation(t, db, "บางแสน", ptr("Bang Saen"))
+
+	if err := stations.Rename(ctx, s, "พัทยา", ptr("Pattaya")); err != nil {
+		t.Fatalf("Rename: %v", err)
+	}
+	got, err := stations.FindByName(ctx, "Chonburi", "พัทยา")
+	if err != nil || got.ID != s.ID || got.PublicID != s.PublicID || got.NameEN == nil || *got.NameEN != "Pattaya" {
+		t.Fatalf("after rename: %+v, %v", got, err)
+	}
+	if err := stations.Rename(ctx, s, "บางแสน", nil); !errors.Is(err, repository.ErrStationNameTaken) {
+		t.Errorf("rename onto a taken name: err = %v, want ErrStationNameTaken", err)
 	}
 }
 
@@ -66,13 +88,17 @@ func TestStationRepo_DuplicateNames_ReturnErrStationNameTaken(t *testing.T) {
 	stations := repository.NewStationRepository(db)
 	newStation(t, db, "พัทยา", ptr("Pattaya"))
 
-	dupTH := &models.Station{PublicID: id.New(), NameTH: "พัทยา ", Province: "p", Address: "a", Status: enums.CatalogueStatusActive}
+	dupTH := &models.Station{PublicID: id.New(), NameTH: "พัทยา ", Province: " chonburi", Address: "a", Status: enums.CatalogueStatusActive}
 	if err := stations.Create(ctx, dupTH); !errors.Is(err, repository.ErrStationNameTaken) {
 		t.Errorf("duplicate name_th: err = %v, want ErrStationNameTaken", err)
 	}
-	dupEN := &models.Station{PublicID: id.New(), NameTH: "บางแสน", NameEN: ptr("PATTAYA"), Province: "p", Address: "a", Status: enums.CatalogueStatusActive}
+	dupEN := &models.Station{PublicID: id.New(), NameTH: "บางแสน", NameEN: ptr("PATTAYA"), Province: "Chonburi", Address: "a", Status: enums.CatalogueStatusActive}
 	if err := stations.Create(ctx, dupEN); !errors.Is(err, repository.ErrStationNameTaken) {
 		t.Errorf("duplicate name_en: err = %v, want ErrStationNameTaken", err)
+	}
+	otherProvince := &models.Station{PublicID: id.New(), NameTH: "พัทยา", NameEN: ptr("Pattaya"), Province: "Rayong", Address: "a", Status: enums.CatalogueStatusActive}
+	if err := stations.Create(ctx, otherProvince); err != nil {
+		t.Errorf("same name in another province: err = %v, want nil", err)
 	}
 	newStation(t, db, "ระยอง", nil)
 	newStation(t, db, "จันทบุรี", nil)

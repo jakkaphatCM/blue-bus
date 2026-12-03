@@ -9,24 +9,26 @@ import (
 // StationResponse is an active station for the search form.
 type StationResponse struct {
 	ID       string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
-	NameTh   string  `json:"nameTh" example:"กรุงเทพฯ (เอกมัย)"`
-	NameEn   *string `json:"nameEn" example:"Bangkok (Ekkamai)"`
-	Province string  `json:"province" example:"Bangkok"`
+	NameTh   string  `json:"nameTh" example:"เอกมัย"`
+	NameEn   *string `json:"nameEn" example:"Ekkamai"`
+	Province string  `json:"province" example:"กรุงเทพมหานคร"`
 }
 
 func NewStationResponse(s usecase.StationView) StationResponse {
 	return StationResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province}
 }
 
-// StationRefResponse names a trip's origin or destination.
+// StationRefResponse names a trip's origin or destination. Station names do
+// not repeat the city, so clients show them with the province.
 type StationRefResponse struct {
-	ID     string  `json:"id"`
-	NameTh string  `json:"nameTh"`
-	NameEn *string `json:"nameEn"`
+	ID       string  `json:"id"`
+	NameTh   string  `json:"nameTh" example:"หมอชิต 2"`
+	NameEn   *string `json:"nameEn" example:"Mo Chit 2"`
+	Province string  `json:"province" example:"กรุงเทพมหานคร"`
 }
 
 func newStationRefResponse(s usecase.StationRef) StationRefResponse {
-	return StationRefResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN}
+	return StationRefResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province}
 }
 
 // TripResponse is one trip in search results, the seat map and holds.

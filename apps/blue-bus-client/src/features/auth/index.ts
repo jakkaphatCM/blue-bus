@@ -8,4 +8,4 @@ export { ResetPasswordForm } from "./components/reset-password-form";
 export { UserMenu } from "./components/user-menu";
 export { AccountSummary } from "./components/account-summary";
 export { AuthShell } from "./components/auth-shell";
-export { loginQueryNotice, type LoginNotice } from "./utils/error-messages";
+export { loginQueryNotice, type LoginNotice } from "@/lib/error-messages";

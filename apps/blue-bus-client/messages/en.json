@@ -1,7 +1,11 @@
 {
   "common": {
     "appName": "Blue Bus",
-    "or": "or"
+    "or": "or",
+    "busType": {
+      "standard": "Standard",
+      "vip": "VIP"
+    }
   },
   "home": {
     "tagline": "Book bus tickets online"
@@ -90,13 +94,193 @@
     "UNAUTHORIZED": "Please sign in to continue.",
     "FORBIDDEN": "You don't have permission to do that.",
     "BAD_REQUEST": "We couldn't process that request. Please try again.",
-    "INTERNAL_SERVER_ERROR": "Something went wrong on our side. Please try again in a moment."
+    "INTERNAL_SERVER_ERROR": "Something went wrong on our side. Please try again in a moment.",
+    "TRIP_NOT_FOUND": "We couldn't find this trip.",
+    "TRIP_NOT_BOOKABLE": "Booking for this trip is closed. Pick another trip.",
+    "SEATS_UNAVAILABLE": "Someone else just took those seats. Choose different seats.",
+    "HOLD_NOT_FOUND": "We couldn't find this seat hold. It may have expired."
   },
   "fieldErrors": {
     "REQUIRED": "Required",
     "INVALID_EMAIL": "Enter a valid email address",
     "TOO_SHORT": "At least {min} characters",
     "TOO_LONG": "No more than {max} characters",
-    "INVALID_VALUE": "Invalid value"
+    "INVALID_VALUE": "Invalid value",
+    "SAME_AS_ORIGIN": "Origin and destination must differ",
+    "STATION_NOT_FOUND": "Station not found",
+    "DATE_IN_PAST": "Choose today or a later date",
+    "SEAT_UNAVAILABLE": "This seat is no longer available",
+    "SEAT_NOT_FOUND": "Seat not found",
+    "SEAT_COUNT_MISMATCH": "The seat count doesn't match the passenger count",
+    "INVALID_RETURN_TRIP": "Invalid return trip"
+  },
+  "search": {
+    "formLabel": "Search trips",
+    "tripType": "Trip type",
+    "oneWay": "One way",
+    "round": "Round trip",
+    "roundSoon": "Round trips will open together with return-trip booking",
+    "from": "From",
+    "to": "To",
+    "fromAria": "Origin {station}, {province}",
+    "toAria": "Destination {station}, {province}",
+    "pickFrom": "Choose origin",
+    "pickTo": "Choose destination",
+    "loadingStations": "Loading stations",
+    "swap": "Swap origin and destination",
+    "date": "Departure",
+    "dateAria": "Departure date",
+    "dateAriaValue": "Departure date {date}",
+    "submit": "Search",
+    "stationsError": "Could not load the station list",
+    "retry": "Try again",
+    "stationPicker": {
+      "titleFrom": "Choose origin",
+      "titleTo": "Choose destination",
+      "close": "Close",
+      "search": "Search by station or province",
+      "listLabel": "Stations",
+      "takenAsFrom": "Chosen as origin",
+      "takenAsTo": "Chosen as destination",
+      "empty": "No station matches your search"
+    },
+    "datePicker": {
+      "title": "Choose travel date",
+      "close": "Close",
+      "prev": "Previous month",
+      "next": "Next month",
+      "today": "Today",
+      "weekdays": {
+        "sun": "Su",
+        "mon": "Mo",
+        "tue": "Tu",
+        "wed": "We",
+        "thu": "Th",
+        "fri": "Fr",
+        "sat": "Sa"
+      }
+    }
+  },
+  "trips": {
+    "title": "Search results",
+    "count": "{count, plural, one {# trip} other {# trips}} found · {date}",
+    "listLabel": "Trips",
+    "route": "{from} → {to}",
+    "depart": "Departs",
+    "arrive": "Arrives",
+    "nextDay": "+{days, plural, one {# day} other {# days}}",
+    "durationHours": "{hours} h",
+    "durationHoursMinutes": "{hours} h {minutes} min",
+    "durationMinutes": "{minutes} min",
+    "seats": "<l>Seats</l> <n>{left}</n>/{cap}",
+    "selectSeats": "Select seats",
+    "selectSeatsFor": "Select seats for the {time} trip",
+    "full": "Sold out",
+    "loading": "Loading trips",
+    "emptyTitle": "No trips open for booking",
+    "emptyHint": "Try another date. Trips close to departure can be bought at the ticket counter.",
+    "error": "Could not load the search results",
+    "retry": "Try again"
+  },
+  "seats": {
+    "title": "Choose seats",
+    "maxHint": "Up to {max} seats",
+    "back": "Back to trips",
+    "tripInfo": "Trip details",
+    "nextDay": "+{days, plural, one {# day} other {# days}}",
+    "perSeat": "/ seat",
+    "busSeats": "{type} · {capacity} seats",
+    "depart": "Departs",
+    "arrive": "Arrives",
+    "bus": "Bus",
+    "busDetail": "{capacity} seats · {left} left",
+    "legend": {
+      "label": "Legend",
+      "available": "Available",
+      "selected": "Your pick",
+      "held": "Being booked",
+      "booked": "Booked",
+      "blocked": "Not for sale"
+    },
+    "mapLabel": "Seat map, {type}, {layout} layout",
+    "front": "Front",
+    "seatLabel": "Seat {seatNo} {state}",
+    "seatState": {
+      "available": "available",
+      "selected": "selected",
+      "held": "being booked",
+      "booked": "booked",
+      "blocked": "not for sale",
+      "closed": "online booking closed"
+    },
+    "fullHint": "All {max} seats picked",
+    "summaryLabel": "Summary",
+    "summaryTitle": "Picked seats ({count})",
+    "noneSelected": "None yet",
+    "lineItem": "{count} × {price}",
+    "total": "Total",
+    "continue": "Continue",
+    "closedCta": "Booking closed",
+    "holdNote": "Continuing holds these seats for you for 10 minutes. No one else can book them meanwhile.",
+    "closedNote": "Tickets for this trip are sold at the station counter only.",
+    "closed": "Online booking has closed because departure is near. Buy a ticket at the station counter.",
+    "conflict": "Seat <b>{seats}</b> was just taken by someone else, so we removed it from your picks.",
+    "reconnecting": "Reconnecting… seat status may be out of date.",
+    "degraded": "Live updates are unavailable. Seats refresh every 10 seconds · last {time}",
+    "refresh": "Refresh",
+    "loading": "Loading the seat map",
+    "error": "Couldn't load the seat map.",
+    "retry": "Try again",
+    "empty": "This trip has no seat map yet.",
+    "notFoundHint": "The trip may have been cancelled, or the link is wrong. Search for another trip.",
+    "backToSearch": "Search trips"
+  },
+  "hold": {
+    "title": "Confirm seats",
+    "timerLabel": "Time left",
+    "tone": {
+      "active": "Your seats are held",
+      "lastMinute": "Almost out of time",
+      "expired": "Time's up"
+    },
+    "note": {
+      "active": "Held until {time}. Enter passenger details and pay within this time.",
+      "lastMinute": "Held until {time}. When time runs out, the seats are released to others.",
+      "expired": "Ran out at {time}."
+    },
+    "expired": "Your hold ran out. Seats {seats} were released for others to book. Choose seats again to continue.",
+    "summaryLabel": "Booking summary",
+    "tripLabel": "Your trip",
+    "priceLabel": "Price summary",
+    "leg": {
+      "outbound": "Outbound",
+      "return": "Return"
+    },
+    "legDate": "{leg} · {date}",
+    "nextDay": "+{days, plural, one {# day} other {# days}}",
+    "depart": "Departs",
+    "arrive": "Arrives",
+    "bus": "Bus",
+    "busLayout": "{type}, {layout} layout",
+    "seats": "Seats",
+    "lineItem": "{count} × {price}",
+    "total": "Total",
+    "continue": "Enter passenger details",
+    "continueSoon": "Passenger details and payment arrive with the Booking feature",
+    "changeSeats": "Change seats",
+    "cancel": "Cancel seat hold",
+    "reselect": "Choose seats again",
+    "loading": "Loading your held seats",
+    "error": "Could not load your held seats",
+    "retry": "Try again",
+    "emptyTitle": "No seats held yet",
+    "emptyHint": "Search for a trip and pick seats; we hold them for you for 10 minutes.",
+    "emptyCta": "Search trips",
+    "mine": "You already hold seats {seats}, <timer>{time}</timer> left. You can change seats; the new set replaces the old one.",
+    "useSeats": "Use these seats",
+    "failed": "Hold failed: seats <b>{seats}</b> were taken first. The map is up to date; pick new seats.",
+    "resume": "You have {count, plural, one {# seat} other {# seats}} on hold<trip> ({route} {departure})</trip> · <b>{time}</b> left",
+    "resumeCta": "Continue →",
+    "route": "{from} → {to}"
   }
 }

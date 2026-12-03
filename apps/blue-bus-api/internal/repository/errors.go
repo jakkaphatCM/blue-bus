@@ -19,7 +19,8 @@ var (
 	// not active (checked at write time, not at lookup time).
 	ErrLinkRefused = errors.New("repository: google link refused")
 	// ErrStationNameTaken means stations_name_th_key or stations_name_en_key
-	// was violated (names compare ignoring case and surrounding spaces).
+	// was violated: the province already has a station with that name (names
+	// compare ignoring case and surrounding spaces).
 	ErrStationNameTaken = errors.New("repository: station name taken")
 	// ErrRouteExists means routes_pair_key was violated.
 	ErrRouteExists = errors.New("repository: route exists")
