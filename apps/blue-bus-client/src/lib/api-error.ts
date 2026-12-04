@@ -73,13 +73,8 @@ export interface PendingBookingRef {
   reference: string;
 }
 
-/**
- * The booking a `PENDING_BOOKING_EXISTS` answer names
- * (`fields[0].params.bookingId` and `.reference`), or null for any other
- * error or a malformed answer.
- */
-export function pendingBookingFrom(error: ApiError): PendingBookingRef | null {
-  if (error.code !== "PENDING_BOOKING_EXISTS") return null;
+function bookingRefFrom(error: ApiError, code: string): PendingBookingRef | null {
+  if (error.code !== code) return null;
   const params = error.fields[0]?.params;
   const bookingId = params?.bookingId;
   const reference = params?.reference;
@@ -89,16 +84,19 @@ export function pendingBookingFrom(error: ApiError): PendingBookingRef | null {
 }
 
 /**
- * The booking a `PAYMENT_IN_PROGRESS` answer from `POST /holds` names
+ * The booking a `PENDING_BOOKING_EXISTS` answer names
  * (`fields[0].params.bookingId` and `.reference`), or null for any other
- * error, the answer from `/payments` (no fields) or a malformed one.
+ * error or a malformed answer.
+ */
+export function pendingBookingFrom(error: ApiError): PendingBookingRef | null {
+  return bookingRefFrom(error, "PENDING_BOOKING_EXISTS");
+}
+
+/**
+ * The booking a `PAYMENT_IN_PROGRESS` answer from `POST /holds` names
+ * (same params), or null for any other error, the answer from `/payments`
+ * (no fields) or a malformed one.
  */
 export function paymentInProgressFrom(error: ApiError): PendingBookingRef | null {
-  if (error.code !== "PAYMENT_IN_PROGRESS") return null;
-  const params = error.fields[0]?.params;
-  const bookingId = params?.bookingId;
-  const reference = params?.reference;
-  if (typeof bookingId !== "string" || bookingId === "") return null;
-  if (typeof reference !== "string" || reference === "") return null;
-  return { bookingId, reference };
+  return bookingRefFrom(error, "PAYMENT_IN_PROGRESS");
 }
