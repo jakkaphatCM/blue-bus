@@ -119,12 +119,15 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
   }));
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+    <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-6 lg:gap-y-5">
+      {/* D4: full width above both columns; M4: right under the reference card. */}
+      {confirmed && notice === "confirmed" ? (
+        <ConfirmedAlert booking={booking} className="max-lg:-order-1 lg:basis-full" />
+      ) : null}
       {/* Below lg both columns are `display: contents`: one flat column where
           the reference and the timer are moved up with `order` (M3). */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
         <ReferenceCard booking={booking} status={status} />
-        {confirmed && notice === "confirmed" ? <ConfirmedAlert booking={booking} /> : null}
         {expired && notice === "refund" ? (
           <RefundAlert booking={booking} seatNos={bookingSeatNos(booking)} />
         ) : null}
@@ -246,8 +249,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
         <Link
           href="/"
           className={cn(
-            "flex min-h-touch items-center justify-center text-lead font-semibold",
-            pending ? "text-brand" : "text-ink hover:text-ink",
+            "flex min-h-touch items-center justify-center text-lead font-semibold text-brand",
           )}
         >
           {t("home")}

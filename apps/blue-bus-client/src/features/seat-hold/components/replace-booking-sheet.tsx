@@ -157,7 +157,9 @@ export function ReplaceBookingSheet({
                 onClick={onClose}
                 className={cn(
                   buttonVariants({ intent: "ghost", size: "lg" }),
-                  "font-semibold text-ink hover:text-ink lg:px-4.5 lg:whitespace-nowrap",
+                  // Plain text in M6: the sheet opens under the pointer that pressed the
+                  // bottom bar, so no hover tint on mobile (same as the outline button).
+                  "font-semibold text-ink hover:bg-transparent hover:text-ink lg:px-4.5 lg:whitespace-nowrap lg:hover:bg-brand-subtle",
                 )}
               >
                 {tPay("close")}

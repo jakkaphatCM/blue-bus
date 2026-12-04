@@ -8,12 +8,12 @@ import type { Booking } from "@/types/booking";
 import { money } from "./price-lines";
 
 /** BKG-06: "ชำระเงินสำเร็จ การจองได้รับการยืนยันเมื่อ 14:58 น." (M4, D4). */
-export function ConfirmedAlert({ booking }: { booking: Booking }) {
+export function ConfirmedAlert({ booking, className }: { booking: Booking; className?: string }) {
   const t = useTranslations("payment");
   const locale = useTimeLocale();
   const time = formatClock(booking.confirmedAt ?? booking.serverTime, locale);
   return (
-    <Alert tone="success" data-testid="booking-confirmed-alert">
+    <Alert tone="success" data-testid="booking-confirmed-alert" className={className}>
       <b>{t("confirmedTitle")}</b>{" "}
       {t(booking.tickets.length > 0 ? "confirmedBodyTickets" : "confirmedBody", { time })}
     </Alert>
