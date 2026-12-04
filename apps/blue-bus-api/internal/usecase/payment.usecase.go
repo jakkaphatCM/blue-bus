@@ -47,6 +47,24 @@ type PaymentCallback struct {
 // payload that does not match the stored attempt.
 const CallbackIgnored = "ignored"
 
+// Callback delivery limits: a claimed row is leased for CallbackLease, at
+// most CallbackBatch rows are claimed per tick, and a row is given up after
+// CallbackMaxAttempts claims.
+const (
+	CallbackLease       = 30 * time.Second
+	CallbackBatch       = 20
+	CallbackMaxAttempts = 10
+)
+
+// CallbackJob is one claimed callback to deliver. Attempt counts this claim
+// (1 on the first try). Duplicate asks for the same signed request twice.
+type CallbackJob struct {
+	PaymentID uint
+	Attempt   int
+	Duplicate bool
+	Body      PaymentCallback
+}
+
 // PaymentUsecase runs the simulated payment flow.
 type PaymentUsecase interface {
 	// CreatePayment records a pending attempt on the caller's booking, to be
@@ -61,6 +79,11 @@ type PaymentUsecase interface {
 	// cancelled, or with a trip closed) the payment becomes refund_required.
 	// A payment that is no longer pending is returned unchanged.
 	HandleCallback(ctx context.Context, cb PaymentCallback) (status string, err error)
+	// ClaimDueCallbacks leases the due, undelivered callbacks in one short
+	// statement; delivery happens outside any transaction.
+	ClaimDueCallbacks(ctx context.Context) ([]CallbackJob, error)
+	// MarkCallbackDelivered records a 2xx delivery.
+	MarkCallbackDelivered(ctx context.Context, paymentID uint) error
 }
 
 // PaymentDeps are the payment usecase's dependencies.

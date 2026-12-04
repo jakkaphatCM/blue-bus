@@ -339,3 +339,22 @@ func ignoreNotFound(err error) (string, error) {
 	}
 	return "", err
 }
+
+func (u *paymentUsecase) ClaimDueCallbacks(ctx context.Context) ([]CallbackJob, error) {
+	rows, err := u.payments.ClaimDueCallbacks(ctx, u.now(), CallbackLease, CallbackMaxAttempts, CallbackBatch)
+	if err != nil {
+		return nil, err
+	}
+	jobs := make([]CallbackJob, 0, len(rows))
+	for _, p := range rows {
+		jobs = append(jobs, CallbackJob{
+			PaymentID: p.ID, Attempt: p.CallbackAttempts, Duplicate: p.DuplicateCallback,
+			Body: PaymentCallback{PaymentID: p.PublicID, Outcome: p.Outcome, FailureReason: p.FailureReason},
+		})
+	}
+	return jobs, nil
+}
+
+func (u *paymentUsecase) MarkCallbackDelivered(ctx context.Context, paymentID uint) error {
+	return u.payments.MarkCallbackDelivered(ctx, paymentID, u.now())
+}

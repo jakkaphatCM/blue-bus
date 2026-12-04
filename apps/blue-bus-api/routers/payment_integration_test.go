@@ -9,7 +9,13 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
+	"go.uber.org/zap"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/worker"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/paysig"
 )
@@ -197,5 +203,43 @@ func TestPaymentRoutes_CallbackUnknownPaymentIgnoredAndBadJSON(t *testing.T) {
 	r = h.callback(bad, signedHeaders(bad))
 	if r.Status != http.StatusBadRequest {
 		t.Errorf("verified bad JSON = %d %s, want 400", r.Status, r.Raw)
+	}
+}
+
+// A payment attempt becomes a confirmed booking through the worker alone: it
+// claims the due row, signs the callback and POSTs it to the real engine
+// (the duplicate flag sends it twice in parallel).
+func TestPaymentFlow_EndToEnd(t *testing.T) {
+	h := newHoldHarness(t)
+	srv := httptest.NewServer(h.h)
+	defer srv.Close()
+
+	tok := h.token("c@example.com", enums.RoleCustomer)
+	bookingID := h.bookedFor(tok)
+	r := h.pay(tok, bookingID, "key-12345678", map[string]any{"outcome": "success", "duplicateCallback": true})
+	if r.Status != http.StatusCreated {
+		t.Fatalf("pay = %d %s", r.Status, r.Raw)
+	}
+
+	// The attempt is due 2s after seatNow; the worker's usecase reads a clock past that.
+	later := func() time.Time { return seatNow.Add(5 * time.Second) }
+	db := h.db
+	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
+		Tx: db, Users: repository.NewUserRepository(db), Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
+		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
+		Tickets: repository.NewTicketRepository(db), Clock: later,
+	})
+	// The signature is stamped with the handler's clock so it verifies.
+	sender := worker.NewCallbackSender(srv.URL+"/api/v1/payments/callback", []byte(paymentTestSecret), func() time.Time { return seatNow })
+
+	if n := worker.DeliverDueCallbacks(t.Context(), payments, sender, zap.NewNop()); n != 1 {
+		t.Fatalf("delivered = %d, want 1", n)
+	}
+	r = h.do(http.MethodGet, "/api/v1/bookings/"+bookingID, tok, nil)
+	if r.Body.Data.Item["status"] != "confirmed" || r.Body.Data.Item["paymentStatus"] != "succeeded" {
+		t.Fatalf("booking = %s", r.Raw)
+	}
+	if n := worker.DeliverDueCallbacks(t.Context(), payments, sender, zap.NewNop()); n != 0 {
+		t.Fatalf("second cycle delivered = %d, want 0 (marked delivered)", n)
 	}
 }
