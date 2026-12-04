@@ -40,6 +40,11 @@ type Config struct {
 	SeatHoldTTL           time.Duration
 	SeatHoldSweepInterval time.Duration
 
+	PaymentCallbackSecret       string
+	PaymentCallbackURL          string
+	PaymentCallbackDelay        time.Duration
+	PaymentCallbackPollInterval time.Duration
+
 	ClientURL     string
 	BackofficeURL string
 
@@ -66,6 +71,16 @@ const (
 	// broadcast of expiries; correctness reads only the deadline.
 	seatHoldSweepIntervalMin = time.Second
 	seatHoldSweepIntervalMax = time.Minute
+
+	// paymentSecretPlaceholder is the PAYMENT_CALLBACK_SECRET shipped in .env.example.
+	paymentSecretPlaceholder = "change-me-to-32-random-bytes"
+	paymentSecretMinBytes    = 32
+
+	// PAYMENT_CALLBACK_DELAY bounds (0s fires the callback on the next poll).
+	paymentCallbackDelayMax = 30 * time.Second
+	// PAYMENT_CALLBACK_POLL_INTERVAL bounds.
+	paymentCallbackPollMin = 200 * time.Millisecond
+	paymentCallbackPollMax = 10 * time.Second
 )
 
 func (c *Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -93,6 +108,9 @@ func Load() (*Config, error) {
 
 		JWTAccessSecret: os.Getenv("JWT_ACCESS_SECRET"),
 
+		PaymentCallbackSecret: os.Getenv("PAYMENT_CALLBACK_SECRET"),
+		PaymentCallbackURL:    env("PAYMENT_CALLBACK_URL", "http://localhost:8080/api/v1/payments/callback"),
+
 		ClientURL:     env("CLIENT_URL", "http://localhost:3000"),
 		BackofficeURL: env("BACKOFFICE_URL", "http://localhost:3001"),
 
@@ -109,8 +127,9 @@ func Load() (*Config, error) {
 		"DB_PASSWORD": cfg.DBPassword,
 		"DB_NAME":     cfg.DBName,
 
-		"JWT_ACCESS_SECRET": cfg.JWTAccessSecret,
-		"GOOGLE_CLIENT_ID":  cfg.GoogleClientID,
+		"JWT_ACCESS_SECRET":       cfg.JWTAccessSecret,
+		"PAYMENT_CALLBACK_SECRET": cfg.PaymentCallbackSecret,
+		"GOOGLE_CLIENT_ID":        cfg.GoogleClientID,
 	} {
 		if v == "" {
 			missing = append(missing, name)
@@ -128,6 +147,13 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: JWT_ACCESS_SECRET must be at least %d bytes; generate one with `openssl rand -base64 64`", jwtSecretMinBytes)
 	}
 
+	switch {
+	case cfg.PaymentCallbackSecret == paymentSecretPlaceholder:
+		return nil, errors.New("config: PAYMENT_CALLBACK_SECRET is the .env.example placeholder; generate one with `openssl rand -base64 48`")
+	case len(cfg.PaymentCallbackSecret) < paymentSecretMinBytes:
+		return nil, fmt.Errorf("config: PAYMENT_CALLBACK_SECRET must be at least %d bytes; generate one with `openssl rand -base64 48`", paymentSecretMinBytes)
+	}
+
 	for _, d := range []struct {
 		key string
 		def time.Duration
@@ -140,6 +166,7 @@ func Load() (*Config, error) {
 		{"PASSWORD_RESET_COOLDOWN", time.Minute, &cfg.PasswordResetCooldown},
 		{"SEAT_HOLD_TTL", 10 * time.Minute, &cfg.SeatHoldTTL},
 		{"SEAT_HOLD_SWEEP_INTERVAL", 2 * time.Second, &cfg.SeatHoldSweepInterval},
+		{"PAYMENT_CALLBACK_POLL_INTERVAL", time.Second, &cfg.PaymentCallbackPollInterval},
 	} {
 		v, err := envDuration(d.key, d.def)
 		if err != nil {
@@ -152,6 +179,21 @@ func Load() (*Config, error) {
 	}
 	if cfg.SeatHoldSweepInterval < seatHoldSweepIntervalMin || cfg.SeatHoldSweepInterval > seatHoldSweepIntervalMax {
 		return nil, errors.New("config: SEAT_HOLD_SWEEP_INTERVAL must be between 1s and 1m")
+	}
+	if cfg.PaymentCallbackPollInterval < paymentCallbackPollMin || cfg.PaymentCallbackPollInterval > paymentCallbackPollMax {
+		return nil, errors.New("config: PAYMENT_CALLBACK_POLL_INTERVAL must be between 200ms and 10s")
+	}
+	// Unlike the other durations, zero is valid here, so it does not use envDuration.
+	cfg.PaymentCallbackDelay = 2 * time.Second
+	if v := os.Getenv("PAYMENT_CALLBACK_DELAY"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return nil, fmt.Errorf("config: PAYMENT_CALLBACK_DELAY: %w", err)
+		}
+		cfg.PaymentCallbackDelay = d
+	}
+	if cfg.PaymentCallbackDelay < 0 || cfg.PaymentCallbackDelay > paymentCallbackDelayMax {
+		return nil, errors.New("config: PAYMENT_CALLBACK_DELAY must be between 0s and 30s")
 	}
 	return cfg, nil
 }

@@ -20,6 +20,7 @@ type Booking struct {
 	ContactPhone string
 	ContactEmail string
 	ExpiresAt    time.Time
+	ConfirmedAt  *time.Time `gorm:"column:confirmed_at"`
 	Total        decimal.Decimal
 	CreatedAt    time.Time
 	UpdatedAt    time.Time

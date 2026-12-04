@@ -29,7 +29,7 @@ test.describe("booking", () => {
     await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
     await expect(page.getByTestId("booking-reference")).toHaveText(/^[A-HJ-KM-NP-Z2-9]{6}$/);
     await expect(page.getByTestId("booking-status")).toHaveText("รอชำระเงิน");
-    await expect(page.getByTestId("booking-pay")).toBeDisabled();
+    await expect(page.getByTestId("booking-pay")).toHaveAttribute("href", /\/pay$/);
 
     const bookingUrl = page.url();
 

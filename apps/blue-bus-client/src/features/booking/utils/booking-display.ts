@@ -1,5 +1,5 @@
 import type { CountdownTone } from "@/lib/countdown";
-import type { Booking, BookingPassenger, BookingStatus } from "@/types/booking";
+import type { Booking, BookingPassenger, BookingStatus, Ticket } from "@/types/booking";
 
 /**
  * The status to show: the API's, except a pending booking whose countdown
@@ -37,4 +37,37 @@ export function seatsHref(tripId: string): string {
 /** The filled-in parts joined with " · "; empty when none is filled in. */
 export function joinFilled(parts: string[]): string {
   return parts.filter((part) => part !== "").join(" · ");
+}
+
+export type BookingNotice = "confirmed" | "refund" | "expired";
+
+/**
+ * Which message the booking page leads with; null while pending or otherwise.
+ * "Refund owed" is the API's `paymentStatus` summary, not re-derived here.
+ */
+export function bookingNotice(b: Booking): BookingNotice | null {
+  if (b.status === "confirmed") return "confirmed";
+  if (b.status !== "expired") return null;
+  return b.paymentStatus === "refund_required" ? "refund" : "expired";
+}
+
+export interface TicketRow {
+  ticket: Ticket;
+  name: string;
+  seatNo: string;
+}
+
+/** Tickets by leg (outbound first), each with its passenger's name by position. */
+export function ticketGroups(booking: Booking): { legIndex: number; tickets: TicketRow[] }[] {
+  const names = new Map(booking.passengers.map((p) => [p.position, p.fullName]));
+  const groups = new Map<number, TicketRow[]>();
+  const sorted = [...booking.tickets].sort(
+    (a, b) => a.legIndex - b.legIndex || a.passengerPosition - b.passengerPosition,
+  );
+  for (const ticket of sorted) {
+    const rows = groups.get(ticket.legIndex) ?? [];
+    rows.push({ ticket, name: names.get(ticket.passengerPosition) ?? "", seatNo: ticket.seatNo });
+    groups.set(ticket.legIndex, rows);
+  }
+  return [...groups].map(([legIndex, tickets]) => ({ legIndex, tickets }));
 }

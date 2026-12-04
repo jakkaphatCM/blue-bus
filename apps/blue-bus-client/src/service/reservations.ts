@@ -7,6 +7,8 @@ import type { Hold } from "@/types/hold";
  * Holds `seatNos` on one trip, replacing the caller's previous hold. A live
  * pending booking blocks it (409 `PENDING_BOOKING_EXISTS`) unless named in
  * `replaceBookingId`, which cancels that booking in the same transaction (B6).
+ * That replacement is refused with 409 `PAYMENT_IN_PROGRESS` while the
+ * booking's payment attempt still awaits its result (P4).
  */
 export async function createHold(
   tripId: string,

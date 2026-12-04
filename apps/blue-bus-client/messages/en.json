@@ -101,7 +101,10 @@
     "HOLD_NOT_FOUND": "We couldn't find this seat hold. It may have expired.",
     "HOLD_EXPIRED": "Your seat hold has expired.",
     "BOOKING_NOT_FOUND": "Booking not found.",
-    "PENDING_BOOKING_EXISTS": "You already have a booking waiting for payment."
+    "PENDING_BOOKING_EXISTS": "You already have a booking waiting for payment.",
+    "BOOKING_NOT_PAYABLE": "This booking can no longer be paid. It may have expired or already been confirmed.",
+    "PAYMENT_IN_PROGRESS": "A payment for this booking is already waiting for its result. Please wait a moment.",
+    "INVALID_SIGNATURE": "The payment result signature is not valid."
   },
   "fieldErrors": {
     "REQUIRED": "Required",
@@ -344,7 +347,6 @@
     "payDeadlineNote": "If unpaid by {time}, the booking expires and the seats are released.",
     "amountDue": "Amount due",
     "pay": "Pay {amount}",
-    "payLater": "Payment arrives with the next feature.",
     "home": "Back to home",
     "contactLine": "Contact: {phone} · {email}",
     "expiredBooking": "This booking expired at {time} because it was not paid in time. Seats {seats} are free for others again.",
@@ -385,5 +387,73 @@
       "nationalIdInvalid": "The national ID number is not valid. Check it again.",
       "passportInvalid": "The passport number is not valid. Check it again."
     }
+  },
+  "payment": {
+    "title": "Payment",
+    "simBanner": "Payment simulation mode",
+    "simBannerBody": "No real money is charged. For testing the system only.",
+    "outcomeTitle": "Outcome to simulate",
+    "outcome": {
+      "success": "Payment succeeds",
+      "failure": "Payment fails"
+    },
+    "reasonTitle": "Reason for failure",
+    "reasonPlaceholder": "Choose a reason",
+    "reason": {
+      "card_declined": "Card declined",
+      "insufficient_funds": "Insufficient funds",
+      "bank_unavailable": "Bank unavailable"
+    },
+    "demoTitle": "Testing options",
+    "duplicate": "Send the result twice",
+    "duplicateHint": "The system must confirm the booking only once",
+    "late": "Send the result after the deadline",
+    "lateHint": "The result arrives after the booking has expired",
+    "lateNote": "You chose to have the result arrive after the deadline. It will arrive around {time}. The booking will expire first, and this payment will be recorded as needing a refund (simulated).",
+    "submit": "Pay {amount}",
+    "backToBooking": "Back to the booking",
+    "seatsLine": "{seats} ({count, plural, one {# passenger} other {# passengers}})",
+    "summary": "Booking summary",
+    "waitingTitle": "Waiting for the payment result…",
+    "waitingBody": "We received your payment of {amount} and are waiting for the result from the payment provider. You can close this page. The booking will be confirmed when the result arrives.",
+    "failedAlert": "<b>Payment failed:</b> {reason}. Your seats are still held. You can try again within the time left.",
+    "failedLabel": "Payment failed:",
+    "attemptsTitle": "Payment history",
+    "attemptLine": "{time} · {amount}",
+    "resultArrived": "Result arrived {time}",
+    "status": {
+      "pending": "Pending",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "expired": "Timed out",
+      "refund_required": "Refund required",
+      "refunded": "Refunded"
+    },
+    "confirmedTitle": "Payment successful",
+    "confirmedBody": "The booking was confirmed at {time}.",
+    "confirmedBodyTickets": "The booking was confirmed at {time}. Your tickets are ready.",
+    "paid": "Paid",
+    "paidAt": "Paid at {time}",
+    "ticketsTitle": "Tickets",
+    "ticketsCount": "{count} tickets",
+    "ticketStatus": {
+      "valid": "Valid",
+      "used": "Used",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "viewTicket": "View e-ticket",
+    "viewTicketHint": "The e-ticket with its QR code arrives with the next feature.",
+    "refundNotice": "We received your payment result of {amount} after the booking expired ({time}), so the booking cannot be confirmed.",
+    "refundNote": "This amount will be refunded (simulated).",
+    "seatsReleased": "Seats {seats} have been released for others to book.",
+    "pickNewSeats": "Pick new seats",
+    "seatSheet": {
+      "title": "Waiting for the payment result",
+      "body": "Booking {reference} is waiting for its payment result, so you cannot pick new seats yet. Wait a moment, or go back to the booking.",
+      "toBooking": "Go to booking {reference}",
+      "close": "Close"
+    },
+    "viewStatus": "View payment status"
   }
 }

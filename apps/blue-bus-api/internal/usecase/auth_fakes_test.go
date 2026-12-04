@@ -55,6 +55,11 @@ type fakeTx struct {
 	active int // transactions currently running fn
 }
 
+// InReadSnapshot runs fn directly: the fakes have no snapshots.
+func (f *fakeTx) InReadSnapshot(ctx context.Context, fn func(ctx context.Context) error) error {
+	return fn(ctx)
+}
+
 func (f *fakeTx) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	f.mu.Lock()
 	f.calls++

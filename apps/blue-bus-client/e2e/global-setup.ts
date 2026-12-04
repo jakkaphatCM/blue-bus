@@ -7,6 +7,12 @@ import { E2E_MAIL_QUERY, SEEDED_ACCOUNTS } from "./helpers";
 // ... CASCADE would reach trip_seats through holds and wipe every seat map.
 const DELETE_USERS = "DELETE FROM users";
 
+// A paid booking leaves its seats `booked`. They link to bookings only through
+// booking_items, which cascade away with the users, so nothing frees them and
+// the next run would find them taken. Like the delete above, this is safe only
+// because setup runs with no traffic.
+const RESET_BOOKED_SEATS = "UPDATE trip_seats SET status = 'available' WHERE status = 'booked'";
+
 /**
  * Runs after the webServers are up (the API command already created and
  * migrated bluebus_e2e): removes every user with their sessions and holds,
@@ -24,7 +30,7 @@ async function globalSetup() {
       "postgres",
       "sh",
       "-c",
-      `psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d ${API_ENV.DB_NAME} -c "${DELETE_USERS}"`,
+      `psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d ${API_ENV.DB_NAME} -c "${DELETE_USERS}" -c "${RESET_BOOKED_SEATS}"`,
     ],
     { cwd: API_DIR, stdio: ["ignore", "inherit", "inherit"] },
   );

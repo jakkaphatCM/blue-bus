@@ -2,27 +2,31 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
 import { Alert } from "@/components/alert";
-import { Button, buttonVariants } from "@/components/button";
+import { buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
-import { parseApiError } from "@/lib/api-error";
 import { formatClock } from "@/lib/bangkok-time";
+import { isAwaitingResult } from "@/lib/booking-payment";
 import { formatPhone } from "@/lib/format-phone";
 import { cn } from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types/booking";
 import { useBooking } from "../api/use-bookings";
 import {
+  bookingNotice,
   bookingSeatNos,
   passengerSeats,
   seatsHref,
   shownBookingStatus,
 } from "../utils/booking-display";
+import { BookingLoadError, BookingLoading } from "./booking-states";
+import { ConfirmedAlert, PaidSummary, RefundAlert } from "./booking-confirmed";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { PassengerList } from "./passenger-list";
+import { PaymentAttempts } from "./payment-attempts";
 import { money, PriceLines } from "./price-lines";
+import { TicketsCard } from "./tickets-card";
 import { TripCard } from "./trip-card";
 
 const BADGE: Record<BookingStatus, string> = {
@@ -35,41 +39,9 @@ const BADGE: Record<BookingStatus, string> = {
 
 const CARD = "flex flex-col gap-3 rounded-card border border-line bg-surface p-4 lg:p-5";
 
-function LoadingState() {
-  const t = useTranslations("booking");
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      data-testid="booking-loading"
-      className="flex flex-col gap-4"
-    >
-      <span className="sr-only">{t("loading")}</span>
-      <div className="h-28 animate-pulse rounded-card border border-line bg-surface" />
-      <div className="h-56 animate-pulse rounded-card border border-line bg-surface" />
-    </div>
-  );
-}
-
-function NotFound() {
-  const t = useTranslations("booking");
-  return (
-    <div
-      data-testid="booking-not-found"
-      className="flex flex-col items-center gap-1.5 rounded-card border border-line bg-surface px-4 py-8 text-center lg:max-w-auth lg:self-center"
-    >
-      <p className="text-base font-semibold">{t("notFoundTitle")}</p>
-      <p className="text-sm leading-relaxed text-muted">{t("notFoundHint")}</p>
-      <Link href="/" className={cn(buttonVariants({ intent: "primary" }), "mt-2.5")}>
-        {t("home")}
-      </Link>
-    </div>
-  );
-}
-
 function ReferenceCard({ booking, status }: { booking: Booking; status: BookingStatus }) {
   const t = useTranslations("booking");
-  const pending = status === "pending_payment";
+  const showHint = status === "pending_payment" || status === "confirmed";
   return (
     <section
       aria-label={t("reference")}
@@ -95,7 +67,7 @@ function ReferenceCard({ booking, status }: { booking: Booking; status: BookingS
       >
         {booking.reference}
       </span>
-      {pending ? (
+      {showHint ? (
         <span className="col-span-2 row-start-3 text-caption text-muted lg:col-span-1">
           {t("referenceHint")}
         </span>
@@ -112,19 +84,22 @@ interface BookingDetailsProps {
 /** M3/D3 while pending, M4/D4 once expired; other statuses keep only the summary. */
 function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
   const t = useTranslations("booking");
+  const tPay = useTranslations("payment");
   const locale = useTimeLocale();
-  const payHintId = useId();
   const pendingStored = booking.status === "pending_payment";
   const countdown = useCountdown(
     pendingStored
       ? { expiresAt: booking.expiresAt, serverTime: booking.serverTime, receivedAt }
       : null,
   );
-  if (pendingStored && !countdown) return <LoadingState />;
+  if (pendingStored && !countdown) return <BookingLoading />;
 
   const status = shownBookingStatus(booking.status, countdown?.tone ?? null);
   const pending = status === "pending_payment";
   const expired = status === "expired";
+  const confirmed = status === "confirmed";
+  const notice = bookingNotice(booking);
+  const awaiting = isAwaitingResult(booking);
   const deadline = formatClock(booking.expiresAt, locale);
   const docName = (type: string) => (type === "passport" ? t("passport") : t("nationalId"));
   const passengers = passengerSeats(booking).map(({ passenger, seatNos }) => ({
@@ -144,12 +119,19 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
   }));
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+    <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-6 lg:gap-y-5">
+      {/* D4: full width above both columns; M4: right under the reference card. */}
+      {confirmed && notice === "confirmed" ? (
+        <ConfirmedAlert booking={booking} className="max-lg:-order-1 lg:basis-full" />
+      ) : null}
       {/* Below lg both columns are `display: contents`: one flat column where
           the reference and the timer are moved up with `order` (M3). */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
         <ReferenceCard booking={booking} status={status} />
-        {expired ? (
+        {expired && notice === "refund" ? (
+          <RefundAlert booking={booking} seatNos={bookingSeatNos(booking)} />
+        ) : null}
+        {expired && notice !== "refund" ? (
           <Alert tone="error" data-testid="booking-expired-alert">
             {t("expiredBooking", { time: deadline, seats: bookingSeatNos(booking).join(", ") })}
           </Alert>
@@ -159,7 +141,24 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
             <TripCard key={leg.trip.id} trip={leg.trip} legIndex={i} dense={expired} />
           ))}
           <div className="h-px bg-line" />
-          <PassengerList items={passengers} muted={expired} />
+          <div className={cn(confirmed && "max-lg:hidden")}>
+            <PassengerList items={passengers} muted={expired} />
+          </div>
+          {confirmed ? (
+            <>
+              <div className="h-px bg-line lg:hidden" />
+              <div className="flex flex-col gap-1 lg:hidden">
+                <PaidSummary booking={booking} />
+              </div>
+              <div className="hidden h-px bg-line lg:block" />
+              <span className="hidden text-sm text-muted tabular-nums lg:block">
+                {t("contactLine", {
+                  phone: formatPhone(booking.contact.phone),
+                  email: booking.contact.email,
+                })}
+              </span>
+            </>
+          ) : null}
           {pending ? (
             <>
               <div className="h-px bg-line lg:hidden" />
@@ -207,35 +206,50 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
                 totalClassName="text-2xl"
               />
             </section>
-            <Button
-              size="lg"
-              block
-              disabled
+            <Link
+              href={`/bookings/${encodeURIComponent(booking.id)}/pay`}
               data-testid="booking-pay"
-              aria-describedby={payHintId}
-              className="font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100"
+              className={buttonVariants({ intent: "primary", size: "lg", block: true })}
             >
-              {t("pay", { amount: money(booking.total) })}
-            </Button>
-            <span id={payHintId} className="-mt-1.5 text-center text-caption text-muted">
-              {t("payLater")}
-            </span>
+              {awaiting ? tPay("viewStatus") : t("pay", { amount: money(booking.total) })}
+            </Link>
+            <PaymentAttempts payments={booking.payments} />
+          </>
+        ) : null}
+        {confirmed ? (
+          <>
+            <section className={cn(CARD, "max-lg:hidden")}>
+              <PriceLines
+                lines={priceLines}
+                total={booking.total}
+                totalLabel={tPay("paid")}
+                totalClassName="text-2xl"
+              />
+              {booking.confirmedAt ? (
+                <span className="text-caption text-muted">
+                  {tPay("paidAt", { time: formatClock(booking.confirmedAt, locale) })}
+                </span>
+              ) : null}
+            </section>
+            <TicketsCard booking={booking} />
           </>
         ) : null}
         {expired ? (
-          <Link
-            href={firstTrip ? seatsHref(firstTrip.id) : "/"}
-            data-testid="booking-reselect"
-            className={buttonVariants({ intent: "primary", size: "lg", block: true })}
-          >
-            {t("pickNewSeats")}
-          </Link>
+          <>
+            <PaymentAttempts payments={booking.payments} />
+            <Link
+              href={firstTrip ? seatsHref(firstTrip.id) : "/"}
+              data-testid="booking-reselect"
+              className={buttonVariants({ intent: "primary", size: "lg", block: true })}
+            >
+              {t("pickNewSeats")}
+            </Link>
+          </>
         ) : null}
         <Link
           href="/"
           className={cn(
-            "flex min-h-touch items-center justify-center text-lead font-semibold",
-            pending ? "text-brand" : "text-ink hover:text-ink",
+            "flex min-h-touch items-center justify-center text-lead font-semibold text-brand",
           )}
         >
           {t("home")}
@@ -248,28 +262,15 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
 /** `/bookings/[bookingId]`: a booking awaiting payment, or why it no longer is. */
 export function BookingPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations("booking");
-  const query = useBooking(bookingId);
+  const query = useBooking(bookingId, { pollWhileAwaiting: true, pollWhileLateResult: true });
 
   let body;
   if (query.data) {
     body = <BookingDetails booking={query.data} receivedAt={query.dataUpdatedAt} />;
   } else if (query.isError) {
-    const { status, code } = parseApiError(query.error);
-    body =
-      code === "BOOKING_NOT_FOUND" || status === 404 || status === 400 ? (
-        <NotFound />
-      ) : (
-        <Alert tone="error" data-testid="booking-error" className="items-center">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            <span>{t("loadError")}</span>
-            <Button intent="outline" size="sm" onClick={() => void query.refetch()}>
-              {t("retry")}
-            </Button>
-          </span>
-        </Alert>
-      );
+    body = <BookingLoadError error={query.error} onRetry={() => void query.refetch()} />;
   } else {
-    body = <LoadingState />;
+    body = <BookingLoading />;
   }
 
   return (

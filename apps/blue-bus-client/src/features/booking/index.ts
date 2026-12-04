@@ -1,7 +1,9 @@
 export { CheckoutPage } from "./components/checkout-page";
 export { BookingPage } from "./components/booking-page";
+export { PayPage } from "./components/pay-page";
 export { createBooking, fetchBooking } from "./api/bookings-api";
-export { useBooking, useCreateBooking } from "./api/use-bookings";
+export { createPayment } from "./api/payments-api";
+export { useBooking, useCreateBooking, useCreatePayment } from "./api/use-bookings";
 export {
   checkoutSchema,
   normalizeIdNumber,
@@ -21,3 +23,16 @@ export {
   type LoadDraftOptions,
 } from "./utils/draft-storage";
 export { toBookingRequest, type CreateBookingBody } from "./utils/to-booking-request";
+export {
+  FAILURE_REASONS,
+  paymentFormSchema,
+  toCreatePaymentBody,
+  type CreatePaymentBody,
+  type PaymentFormValues,
+} from "./utils/payment-form";
+export {
+  LATE_RESULT_WINDOW_MS,
+  payStage,
+  shouldPollForLateResult,
+  type PayStage,
+} from "./utils/payment-state";

@@ -26,6 +26,8 @@ func DefaultCORSConfig() CORSConfig {
 		AllowHeaders: []string{
 			"Content-Type", "Content-Length", "Accept-Encoding", "X-CSRF-Token",
 			"Authorization", "Accept", "Origin", "Cache-Control", "X-Requested-With",
+			// POST /bookings/{id}/payments requires it.
+			"Idempotency-Key",
 		},
 		ExposeHeaders: []string{"Content-Length"},
 		MaxAgeSeconds: 86400,

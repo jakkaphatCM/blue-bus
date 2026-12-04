@@ -21,6 +21,8 @@ export const API_ENV = {
   DOCS_ENABLED: "false",
   JWT_ACCESS_SECRET: "e2e-only-jwt-access-secret-0123456789abcdef",
   GOOGLE_CLIENT_ID: "e2e-google-client-id-unused",
+  PAYMENT_CALLBACK_SECRET: "e2e-only-payment-callback-secret-not-for-prod-0001",
+  PAYMENT_CALLBACK_URL: `${API_URL}/api/v1/payments/callback`,
 };
 
 export const BACKOFFICE_ENV = {

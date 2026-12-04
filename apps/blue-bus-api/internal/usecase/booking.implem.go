@@ -223,30 +223,58 @@ func matchPassengerSeats(ps []BookingPassengerInput, legs []bookingLeg) ([][]*mo
 	return out, len(used) == nSeats
 }
 
-// GetBooking reads without locks.
+// GetBooking reads without locks, in one snapshot: the booking row, its
+// details, payments and tickets are separate statements, and a confirm that
+// commits between them would otherwise show a pending booking with a
+// succeeded payment and tickets.
 func (u *bookingUsecase) GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error) {
-	now := u.now()
-	b, err := u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
-	switch {
-	case errors.Is(err, repository.ErrNotFound):
-		return nil, apperror.ErrBookingNotFound
-	case err != nil:
+	var view *BookingView
+	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
+		now := u.now()
+		b, err := u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrBookingNotFound
+		case err != nil:
+			return apperror.Internal(err)
+		}
+		view, err = u.view(ctx, b, now)
+		return err
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return nil, err
+		}
 		return nil, apperror.Internal(err)
 	}
-	return u.view(ctx, b, now)
+	return view, nil
 }
 
-// CurrentBooking reads without locks: the deadline is judged against now.
+// CurrentBooking reads without locks, in one snapshot like GetBooking: the
+// deadline is judged against now.
 func (u *bookingUsecase) CurrentBooking(ctx context.Context, userID uint) (*BookingView, error) {
-	now := u.now()
-	b, err := u.bookings.FindLivePendingByUser(ctx, userID, now)
-	switch {
-	case errors.Is(err, repository.ErrNotFound):
-		return nil, nil
-	case err != nil:
+	var view *BookingView
+	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
+		now := u.now()
+		b, err := u.bookings.FindLivePendingByUser(ctx, userID, now)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return nil
+		case err != nil:
+			return apperror.Internal(err)
+		}
+		view, err = u.view(ctx, b, now)
+		return err
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return nil, err
+		}
 		return nil, apperror.Internal(err)
 	}
-	return u.view(ctx, b, now)
+	return view, nil
 }
 
 // ExpireDueBookings judges every booking against one now. ListDue takes no
@@ -328,13 +356,7 @@ func (u *bookingUsecase) expireBooking(ctx context.Context, due *models.Booking,
 		if b.Status != enums.BookingStatusPendingPayment || b.ExpiresAt.After(now) {
 			return nil
 		}
-		if _, err := u.seats.LockByHold(ctx, h.ID); err != nil {
-			return err
-		}
-		if _, err := u.seats.ReleaseByHold(ctx, h.ID); err != nil {
-			return err
-		}
-		if err := u.bookings.SetStatus(ctx, b.ID, enums.BookingStatusExpired); err != nil {
+		if err := expireLockedBooking(ctx, u.seats, u.bookings, h.ID, b.ID); err != nil {
 			return err
 		}
 		expired = true
@@ -364,7 +386,48 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		}
 		trips[it.TripID] = t
 	}
-	return bookingView(b, ps, items, trips, now), nil
+	payments, err := u.payments.ListByBooking(ctx, b.ID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	tickets, err := u.tickets.ListByBooking(ctx, b.ID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	v := bookingView(b, ps, items, trips, now)
+	addPaymentsAndTickets(v, b, payments, ps, items, tickets, now)
+	return v, nil
+}
+
+// addPaymentsAndTickets fills the payment and ticket parts of the view.
+// payments is newest first; tickets follow items' order, not booking_item_id.
+func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.Payment,
+	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, now time.Time) {
+	v.ConfirmedAt = b.ConfirmedAt
+	v.PaymentStatus = models.PaymentSummary(*b, payments, now)
+	v.Payments = make([]PaymentView, len(payments))
+	for i := range payments {
+		v.Payments[i] = *paymentView(&payments[i], b, now)
+	}
+	byItem := make(map[uint]models.Ticket, len(tickets))
+	for _, t := range tickets {
+		byItem[t.BookingItemID] = t
+	}
+	position := make(map[uint]int, len(ps))
+	for _, p := range ps {
+		position[p.ID] = p.Position
+	}
+	v.Tickets = make([]TicketView, 0, len(tickets))
+	for _, it := range items {
+		t, ok := byItem[it.ID]
+		if !ok {
+			continue
+		}
+		v.Tickets = append(v.Tickets, TicketView{
+			PublicID: t.PublicID, Status: t.Status, PassengerPosition: position[it.PassengerID],
+			LegIndex: it.LegIndex, SeatNo: it.SeatNo,
+		})
+	}
 }
 
 // bookingView builds the view from Details (items ordered by leg, then bus

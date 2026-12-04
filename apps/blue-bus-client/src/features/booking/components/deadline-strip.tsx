@@ -32,6 +32,8 @@ export interface DeadlineStripProps {
   /** The label while time is left: "เก็บที่นั่งไว้ให้คุณอีก", "ชำระเงินภายใน". */
   activeLabel: string;
   note?: ReactNode;
+  /** Extra note classes, e.g. a note shown only from lg (D1, not M1). */
+  noteClassName?: string;
   /** `data-testid` of the time face, whose text is exactly "mm:ss". */
   timerTestId?: string;
   /** The larger time face from lg (D3). */
@@ -48,6 +50,7 @@ export function DeadlineStrip({
   face,
   activeLabel,
   note,
+  noteClassName,
   timerTestId,
   large = false,
   className,
@@ -81,7 +84,9 @@ export function DeadlineStrip({
       <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-[0.1875rem] bg-ink/8">
         <div className={bar({ tone })} style={{ width: `${String(face.progress * 100)}%` }} />
       </div>
-      {note ? <span className="text-caption leading-normal">{note}</span> : null}
+      {note ? (
+        <span className={cn("text-caption leading-normal", noteClassName)}>{note}</span>
+      ) : null}
     </section>
   );
 }

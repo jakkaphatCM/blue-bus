@@ -46,6 +46,10 @@ function booking(tripId = "T1", seatNos = ["1C", "1D"]): Booking {
       },
     ],
     total: "1100.00",
+    payments: [],
+    paymentStatus: "pending",
+    confirmedAt: null,
+    tickets: [],
   };
 }
 

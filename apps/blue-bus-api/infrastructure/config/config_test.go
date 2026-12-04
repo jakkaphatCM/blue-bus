@@ -20,6 +20,7 @@ func isolate(t *testing.T) {
 	for _, k := range []string{
 		"JWT_ACCESS_SECRET", "GOOGLE_CLIENT_ID", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL",
 		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL", "SEAT_HOLD_SWEEP_INTERVAL",
+		"PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL",
 	} {
 		t.Setenv(k, "")
 	}
@@ -42,6 +43,7 @@ func TestLoad_AuthDefaults(t *testing.T) {
 	isolate(t)
 	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
+	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +69,7 @@ func TestLoad_ParsesDurations(t *testing.T) {
 	isolate(t)
 	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
+	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 	t.Setenv("ACCESS_TOKEN_TTL", "90m")
 	cfg, err := Load()
 	if err != nil {
@@ -83,6 +86,7 @@ func valid(t *testing.T) {
 	isolate(t)
 	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
+	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 }
 
 func TestLoad_RejectsShortJWTSecret(t *testing.T) {
@@ -152,6 +156,7 @@ func TestLoad_SeatHoldTTL(t *testing.T) {
 			isolate(t)
 			t.Setenv("JWT_ACCESS_SECRET", testSecret)
 			t.Setenv("GOOGLE_CLIENT_ID", "g")
+			t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 			t.Setenv("SEAT_HOLD_TTL", tt.value)
 			cfg, err := Load()
 			if tt.wantErr {
@@ -199,6 +204,113 @@ func TestLoad_SeatHoldSweepInterval(t *testing.T) {
 			}
 			if cfg.SeatHoldSweepInterval != tt.want {
 				t.Errorf("SeatHoldSweepInterval = %s, want %s", cfg.SeatHoldSweepInterval, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoad_PaymentCallbackSecret(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{"missing", ""},
+		{"placeholder", paymentSecretPlaceholder},
+		{"31 bytes", testSecret[:31]},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			valid(t)
+			t.Setenv("PAYMENT_CALLBACK_SECRET", tt.value)
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), "PAYMENT_CALLBACK_SECRET") {
+				t.Fatalf("err = %v, want an error naming PAYMENT_CALLBACK_SECRET", err)
+			}
+		})
+	}
+}
+
+func TestLoad_PaymentCallbackDefaults(t *testing.T) {
+	valid(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PaymentCallbackSecret != testSecret {
+		t.Errorf("PaymentCallbackSecret = %q", cfg.PaymentCallbackSecret)
+	}
+	if cfg.PaymentCallbackURL != "http://localhost:8080/api/v1/payments/callback" {
+		t.Errorf("PaymentCallbackURL = %q", cfg.PaymentCallbackURL)
+	}
+	if cfg.PaymentCallbackDelay != 2*time.Second {
+		t.Errorf("PaymentCallbackDelay = %s", cfg.PaymentCallbackDelay)
+	}
+	if cfg.PaymentCallbackPollInterval != time.Second {
+		t.Errorf("PaymentCallbackPollInterval = %s", cfg.PaymentCallbackPollInterval)
+	}
+}
+
+func TestLoad_PaymentCallbackDelay(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{"0s", 0, false},
+		{"30s", 30 * time.Second, false},
+		{"31s", 0, true},
+		{"-1s", 0, true},
+		{"x", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			valid(t)
+			t.Setenv("PAYMENT_CALLBACK_DELAY", tt.value)
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "PAYMENT_CALLBACK_DELAY") {
+					t.Fatalf("err = %v, want an error naming PAYMENT_CALLBACK_DELAY", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.PaymentCallbackDelay != tt.want {
+				t.Errorf("PaymentCallbackDelay = %s, want %s", cfg.PaymentCallbackDelay, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoad_PaymentCallbackPollInterval(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{"200ms", 200 * time.Millisecond, false},
+		{"10s", 10 * time.Second, false},
+		{"100ms", 0, true},
+		{"11s", 0, true},
+		{"x", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			valid(t)
+			t.Setenv("PAYMENT_CALLBACK_POLL_INTERVAL", tt.value)
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "PAYMENT_CALLBACK_POLL_INTERVAL") {
+					t.Fatalf("err = %v, want an error naming PAYMENT_CALLBACK_POLL_INTERVAL", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.PaymentCallbackPollInterval != tt.want {
+				t.Errorf("PaymentCallbackPollInterval = %s, want %s", cfg.PaymentCallbackPollInterval, tt.want)
 			}
 		})
 	}

@@ -53,7 +53,8 @@ type HoldUsecase interface {
 	// active hold, the previous reservation is the user's pending booking:
 	// a live one needs ReplaceBookingID (else ErrPendingBookingExists) and
 	// is cancelled, one past its deadline is expired; either way only if
-	// the new hold succeeds.
+	// the new hold succeeds. A live booking whose payment attempt is still
+	// pending is never cancelled (P4): ErrPaymentInProgress, even with consent.
 	CreateHold(ctx context.Context, in CreateHoldInput) (*HoldView, error)
 	// ReleaseHold frees the owner's hold. It is idempotent: a hold that is
 	// no longer active returns nil. An unknown hold, or another user's,
@@ -80,6 +81,7 @@ type HoldDeps struct {
 	Seats    repository.TripSeatRepository
 	Holds    repository.HoldRepository
 	Bookings repository.BookingRepository
+	Payments repository.PaymentRepository
 	Clock    clock.Clock
 	TTL      time.Duration
 }
@@ -91,6 +93,7 @@ type holdUsecase struct {
 	seats    repository.TripSeatRepository
 	holds    repository.HoldRepository
 	bookings repository.BookingRepository
+	payments repository.PaymentRepository
 	now      clock.Clock
 	ttl      time.Duration
 }
@@ -99,6 +102,6 @@ type holdUsecase struct {
 func NewHoldUsecase(d HoldDeps) HoldUsecase {
 	return &holdUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds, bookings: d.Bookings,
-		now: d.Clock, ttl: d.TTL,
+		payments: d.Payments, now: d.Clock, ttl: d.TTL,
 	}
 }

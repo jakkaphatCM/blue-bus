@@ -50,6 +50,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewCatalogueHandler,
 					handler.NewHoldHandler,
 					handler.NewBookingHandler,
+					handler.NewPaymentHandler,
 					handler.NewSeatStreamHandler,
 				),
 				fx.Invoke(
@@ -59,10 +60,12 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterCatalogueRoutes,
 					routers.RegisterHoldRoutes,
 					routers.RegisterBookingRoutes,
+					routers.RegisterPaymentRoutes,
 					routers.RegisterSeatStreamRoutes,
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
+					worker.RunPaymentCallbacks,
 					realtime.RunListener,
 
 					// must stay last: starts serving after every route is registered
@@ -89,6 +92,7 @@ func coreProviders() fx.Option {
 		newTokenIssuer,
 		newHoldDeps,
 		newBookingDeps,
+		newPaymentDeps,
 
 		// third-party
 		mailer.NewSMTPMailer,
@@ -105,6 +109,8 @@ func coreProviders() fx.Option {
 		repository.NewTripSeatRepository,
 		repository.NewHoldRepository,
 		repository.NewBookingRepository,
+		repository.NewPaymentRepository,
+		repository.NewTicketRepository,
 
 		// usecases
 		usecase.NewAuthUsecase,
@@ -112,6 +118,7 @@ func coreProviders() fx.Option {
 		usecase.NewCatalogueUsecase,
 		usecase.NewHoldUsecase,
 		usecase.NewBookingUsecase,
+		usecase.NewPaymentUsecase,
 		usecase.NewSeatStreamUsecase,
 	)
 }
@@ -143,9 +150,9 @@ func newTokenIssuer(j *engine.JWT) usecase.TokenIssuer { return j }
 // seat hold TTL.
 func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
-	c clock.Clock, cfg *config.Config) usecase.HoldDeps {
+	payments repository.PaymentRepository, c clock.Clock, cfg *config.Config) usecase.HoldDeps {
 	return usecase.HoldDeps{
-		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings, Payments: payments,
 		Clock: c, TTL: cfg.SeatHoldTTL,
 	}
 }
@@ -153,8 +160,22 @@ func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips rep
 // newBookingDeps builds the booking usecase's dependencies.
 func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
+	payments repository.PaymentRepository, tickets repository.TicketRepository,
 	c clock.Clock) usecase.BookingDeps {
 	return usecase.BookingDeps{
-		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings, Clock: c,
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
+		Payments: payments, Tickets: tickets, Clock: c,
+	}
+}
+
+// newPaymentDeps builds the payment usecase's dependencies with the
+// configured simulated callback delay.
+func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
+	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
+	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
+	return usecase.PaymentDeps{
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
+		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
 	}
 }

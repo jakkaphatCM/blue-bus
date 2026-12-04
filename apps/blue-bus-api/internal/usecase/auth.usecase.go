@@ -14,6 +14,10 @@ import (
 // passed to fn join it. *repo.DB satisfies it.
 type TxRunner interface {
 	InTx(ctx context.Context, fn func(ctx context.Context) error) error
+	// InReadSnapshot runs fn in a read-only transaction that sees one
+	// committed snapshot, for multi-statement reads that must not mix two
+	// moments. It takes no locks.
+	InReadSnapshot(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
 // TokenIssuer signs an access token for a session. *engine.JWT satisfies it.

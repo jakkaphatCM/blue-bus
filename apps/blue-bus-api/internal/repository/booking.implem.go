@@ -79,6 +79,10 @@ func (r *bookingRepository) FindLivePendingByUser(ctx context.Context, userID ui
 	return r.first(ctx, false, "user_id = ? AND status = ? AND expires_at > ?", userID, enums.BookingStatusPendingPayment, now)
 }
 
+func (r *bookingRepository) FindByID(ctx context.Context, id uint) (*models.Booking, error) {
+	return r.first(ctx, false, "id = ?", id)
+}
+
 func (r *bookingRepository) FindByIDForUpdate(ctx context.Context, id uint) (*models.Booking, error) {
 	return r.first(ctx, true, "id = ?", id)
 }
@@ -96,6 +100,11 @@ func (r *bookingRepository) ListDue(ctx context.Context, now time.Time, limit in
 
 func (r *bookingRepository) SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).Update("status", s).Error)
+}
+
+func (r *bookingRepository) Confirm(ctx context.Context, id uint, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
+		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
 }
 
 func (r *bookingRepository) Details(ctx context.Context, bookingID uint) ([]models.BookingPassenger, []models.BookingItem, error) {

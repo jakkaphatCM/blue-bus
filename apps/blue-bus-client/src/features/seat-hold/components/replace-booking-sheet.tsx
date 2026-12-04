@@ -5,8 +5,8 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { buttonVariants } from "@/components/button";
 import { cn } from "@/lib/utils";
-import type { ReplaceBookingAsk } from "../hooks/use-seat-hold-flow";
 import { bookingHref } from "../utils/booking-href";
+import type { ReplaceBookingAsk } from "../utils/replace-ask";
 
 export interface ReplaceBookingSheetProps {
   /** The pick waiting for consent; null keeps the dialog closed. */
@@ -35,6 +35,7 @@ export function ReplaceBookingSheet({
   onClose,
 }: ReplaceBookingSheetProps) {
   const t = useTranslations("booking");
+  const tPay = useTranslations("payment.seatSheet");
   const ref = useRef<HTMLDialogElement>(null);
   const keepRef = useRef<HTMLAnchorElement>(null);
   const titleId = useId();
@@ -119,50 +120,81 @@ export function ReplaceBookingSheet({
             className="h-1 w-10 flex-none self-center rounded-full bg-divider lg:hidden"
           />
           <h2 id={titleId} className="text-lg font-semibold">
-            {t("pendingTitle")}
+            {ask.waitingPayment ? tPay("title") : t("pendingTitle")}
           </h2>
           <p id={bodyId} className="text-sm leading-relaxed">
-            {bookingSeats && bookingSeats.length > 0
-              ? t.rich("pendingBody", {
-                  reference: ask.reference,
-                  seats: bookingSeats.join(", "),
-                  newSeats: ask.seatNos.join(", "),
-                  b,
-                })
-              : t.rich("pendingBodyNoSeats", {
-                  reference: ask.reference,
-                  newSeats: ask.seatNos.join(", "),
-                  b,
-                })}
+            {ask.waitingPayment
+              ? tPay("body", { reference: ask.reference })
+              : bookingSeats && bookingSeats.length > 0
+                ? t.rich("pendingBody", {
+                    reference: ask.reference,
+                    seats: bookingSeats.join(", "),
+                    newSeats: ask.seatNos.join(", "),
+                    b,
+                  })
+                : t.rich("pendingBodyNoSeats", {
+                    reference: ask.reference,
+                    newSeats: ask.seatNos.join(", "),
+                    b,
+                  })}
           </p>
-          <div className="flex flex-col gap-2.5 lg:mt-1 lg:flex-row-reverse lg:justify-start">
-            <button
-              type="button"
-              data-testid="replace-booking-confirm"
-              disabled={busy}
-              aria-busy={busy}
-              onClick={onConfirm}
-              className={cn(
-                buttonVariants({ size: "lg" }),
-                "bg-danger font-semibold text-brand-foreground hover:bg-danger-foreground hover:text-brand-foreground lg:px-4.5 lg:whitespace-nowrap",
-              )}
-            >
-              {t("cancelAndHold")}
-            </button>
-            <Link
-              ref={keepRef}
-              href={bookingHref(ask.bookingId)}
-              data-testid="replace-booking-cancel"
-              className={cn(
-                buttonVariants({ intent: "outline", size: "lg" }),
-                // The mobile sheet opens under the pointer that pressed the
-                // bottom bar's button: no hover tint there, it stays white (M5).
-                "font-semibold hover:bg-surface lg:px-4.5 lg:whitespace-nowrap lg:hover:bg-page",
-              )}
-            >
-              {t("gotoPending")}
-            </Link>
-          </div>
+          {ask.waitingPayment ? (
+            <div className="flex flex-col gap-2.5 lg:mt-1 lg:flex-row-reverse lg:justify-start">
+              <Link
+                ref={keepRef}
+                href={bookingHref(ask.bookingId)}
+                data-testid="replace-booking-cancel"
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "font-semibold lg:px-4.5 lg:whitespace-nowrap",
+                )}
+              >
+                {tPay("toBooking", { reference: ask.reference })}
+              </Link>
+              <button
+                type="button"
+                data-testid="replace-booking-close"
+                onClick={onClose}
+                className={cn(
+                  buttonVariants({ intent: "ghost", size: "lg" }),
+                  // Plain text in M6: the sheet opens under the pointer that pressed the
+                  // bottom bar, so no hover tint on mobile (same as the outline button).
+                  "font-semibold text-ink hover:bg-transparent hover:text-ink lg:px-4.5 lg:whitespace-nowrap lg:hover:bg-brand-subtle",
+                )}
+              >
+                {tPay("close")}
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5 lg:mt-1 lg:flex-row-reverse lg:justify-start">
+              <button
+                type="button"
+                data-testid="replace-booking-confirm"
+                disabled={busy}
+                aria-busy={busy}
+                onClick={onConfirm}
+                className={cn(
+                  buttonVariants({ size: "lg" }),
+                  "bg-danger font-semibold text-brand-foreground hover:bg-danger-foreground hover:text-brand-foreground lg:px-4.5 lg:whitespace-nowrap",
+                )}
+              >
+                {t("cancelAndHold")}
+              </button>
+              <Link
+                ref={keepRef}
+                href={bookingHref(ask.bookingId)}
+                data-testid="replace-booking-cancel"
+                className={cn(
+                  buttonVariants({ intent: "outline", size: "lg" }),
+                  // The mobile sheet opens under the pointer that pressed the
+                  // bottom bar's button: no hover tint there, it stays white (M5).
+                  "font-semibold hover:bg-surface lg:px-4.5 lg:whitespace-nowrap lg:hover:bg-page",
+                )}
+              >
+                {t("gotoPending")}
+              </Link>
+            </div>
+          )}
         </div>
       ) : null}
     </dialog>

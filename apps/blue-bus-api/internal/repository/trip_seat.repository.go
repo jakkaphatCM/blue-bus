@@ -42,6 +42,10 @@ type TripSeatRepository interface {
 	// ReleaseByHold clears hold_id and held_until on the hold's rows and
 	// returns how many it cleared.
 	ReleaseByHold(ctx context.Context, holdID uint) (int64, error)
+	// BookByHold marks the hold's rows booked and clears hold_id and
+	// held_until, returning how many it changed. Callers hold the LockByHold
+	// lock (seat lock order).
+	BookByHold(ctx context.Context, holdID uint) (int64, error)
 	// SeatsOfHold lists the hold's rows ordered by trip_id, row_no, col_no.
 	// No lock.
 	SeatsOfHold(ctx context.Context, holdID uint) ([]models.TripSeat, error)

@@ -25,6 +25,32 @@ export interface BookingLeg {
   subtotal: string;
 }
 
+export type PaymentStatus =
+  "pending" | "succeeded" | "failed" | "expired" | "refund_required" | "refunded";
+
+export type FailureReason = "card_declined" | "insufficient_funds" | "bank_unavailable";
+
+/** One payment attempt; `status` is the shown status (a pending attempt on a dead booking reads `expired`). */
+export interface Payment {
+  id: string;
+  status: PaymentStatus;
+  /** Decimal string. */
+  amount: string;
+  failureReason: FailureReason | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export type TicketStatus = "valid" | "used" | "cancelled" | "expired";
+
+export interface Ticket {
+  id: string;
+  status: TicketStatus;
+  passengerPosition: number;
+  legIndex: number;
+  seatNo: string;
+}
+
 /**
  * A booking (`POST /bookings`, `GET /bookings/current`, `GET /bookings/{id}`).
  * Times are RFC 3339; `serverTime` is the API's now when it answered.
@@ -39,6 +65,11 @@ export interface Booking {
   passengers: BookingPassenger[];
   legs: BookingLeg[];
   total: string;
+  /** Attempts, newest first. */
+  payments: Payment[];
+  paymentStatus: PaymentStatus;
+  confirmedAt: string | null;
+  tickets: Ticket[];
 }
 
 /** The current booking as cached on the client, with when it arrived (device clock). */

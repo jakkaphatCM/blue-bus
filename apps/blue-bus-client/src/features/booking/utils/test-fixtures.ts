@@ -65,5 +65,9 @@ export function bookingFixture(): Booking {
       },
     ],
     total: "1100.00",
+    payments: [],
+    paymentStatus: "pending",
+    confirmedAt: null,
+    tickets: [],
   };
 }

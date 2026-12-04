@@ -1,6 +1,19 @@
 package responseForm
 
-import "github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
+import (
+	"time"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
+)
+
+// formatTimePtr formats an optional time; nil stays nil (JSON null).
+func formatTimePtr(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := formatTime(*t)
+	return &s
+}
 
 type BookingContactResponse struct {
 	Phone string `json:"phone" example:"0812345678"`
@@ -29,6 +42,25 @@ type BookingLegResponse struct {
 	Subtotal string                `json:"subtotal" example:"1300.00"`
 }
 
+// PaymentAttemptResponse is one payment attempt; Status is the shown status.
+type PaymentAttemptResponse struct {
+	ID            string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PB"`
+	Status        string  `json:"status" example:"failed" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	Amount        string  `json:"amount" example:"1300.00"`
+	FailureReason *string `json:"failureReason" example:"card_declined" enums:"card_declined,insufficient_funds,bank_unavailable"`
+	CreatedAt     string  `json:"createdAt" example:"2026-12-02T18:31:00Z"`
+	ResolvedAt    *string `json:"resolvedAt" example:"2026-12-02T18:31:02Z"`
+}
+
+// TicketResponse is one e-ticket, for one passenger on one leg.
+type TicketResponse struct {
+	ID                string `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PC"`
+	Status            string `json:"status" example:"valid"`
+	PassengerPosition int    `json:"passengerPosition" example:"1"`
+	LegIndex          int    `json:"legIndex" example:"0"`
+	SeatNo            string `json:"seatNo" example:"1A"`
+}
+
 // BookingResponse is a customer's booking. Times are RFC 3339 in UTC;
 // ServerTime is the now Status was judged against.
 type BookingResponse struct {
@@ -41,6 +73,11 @@ type BookingResponse struct {
 	Passengers []BookingPassengerResponse `json:"passengers"`
 	Legs       []BookingLegResponse       `json:"legs"`
 	Total      string                     `json:"total" example:"1300.00"`
+	// Payments are newest first, [] when none. PaymentStatus summarizes them.
+	Payments      []PaymentAttemptResponse `json:"payments"`
+	PaymentStatus string                   `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	ConfirmedAt   *string                  `json:"confirmedAt" example:"2026-12-02T18:32:00Z"`
+	Tickets       []TicketResponse         `json:"tickets"`
 }
 
 func NewBookingResponse(v *usecase.BookingView) BookingResponse {
@@ -56,6 +93,17 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 		}
 		legs[i] = BookingLegResponse{Trip: NewTripResponse(l.Trip), Seats: seats, Subtotal: l.Subtotal.StringFixed(2)}
 	}
+	payments := make([]PaymentAttemptResponse, len(v.Payments))
+	for i, p := range v.Payments {
+		payments[i] = NewPaymentAttemptResponse(&p)
+	}
+	tickets := make([]TicketResponse, len(v.Tickets))
+	for i, t := range v.Tickets {
+		tickets[i] = TicketResponse{
+			ID: t.PublicID, Status: string(t.Status), PassengerPosition: t.PassengerPosition,
+			LegIndex: t.LegIndex, SeatNo: t.SeatNo,
+		}
+	}
 	return BookingResponse{
 		ID:         v.PublicID,
 		Reference:  v.Reference,
@@ -66,6 +114,11 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 		Passengers: pax,
 		Legs:       legs,
 		Total:      v.Total.StringFixed(2),
+
+		Payments:      payments,
+		PaymentStatus: string(v.PaymentStatus),
+		ConfirmedAt:   formatTimePtr(v.ConfirmedAt),
+		Tickets:       tickets,
 	}
 }
 

@@ -5,11 +5,17 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { bookingKeys, useCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
-import { parseApiError, pendingBookingFrom, unavailableSeatsFrom } from "@/lib/api-error";
+import {
+  parseApiError,
+  paymentInProgressFrom,
+  pendingBookingFrom,
+  unavailableSeatsFrom,
+} from "@/lib/api-error";
 import { remainingMs } from "@/lib/countdown";
 import type { HoldSnapshot } from "@/types/hold";
 import { seatMapKeys } from "../api/use-seat-map";
 import { bookingHref } from "../utils/booking-href";
+import { paymentInProgressAsk, replaceAskFor, type ReplaceBookingAsk } from "../utils/replace-ask";
 import { signInForSeatsHref } from "../utils/seat-params";
 import type { SeatMap } from "../types";
 import {
@@ -35,13 +41,7 @@ export interface MineHold {
   snapshot: HoldSnapshot;
 }
 
-/** A pick that would cancel the user's pending booking, waiting for consent (B6). */
-export interface ReplaceBookingAsk {
-  bookingId: string;
-  reference: string;
-  /** The seats the user picked on this trip. */
-  seatNos: string[];
-}
+export type { ReplaceBookingAsk };
 
 /**
  * Continue on the seat map (H20, H24): a signed-out visitor goes to sign-in
@@ -116,11 +116,16 @@ export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
             setAsk(null);
             const apiError = parseApiError(error);
             const pending = pendingBookingFrom(apiError);
-            if (pending) {
+            const inProgress = paymentInProgressFrom(apiError);
+            if (inProgress) {
+              // P4: its payment awaits a result, so it cannot be replaced.
+              void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+              setAsk(paymentInProgressAsk(inProgress, seatNos));
+            } else if (pending) {
               // This page did not know about the booking (another tab, a
               // stale cache): learn it, then ask.
               void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
-              setAsk({ ...pending, seatNos });
+              setAsk({ ...pending, seatNos, waitingPayment: false });
             } else if (apiError.code === "SEATS_UNAVAILABLE") {
               void queryClient.invalidateQueries({ queryKey: seatMapKeys.detail(tripId) });
               clearSelection();
@@ -158,7 +163,7 @@ export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
           return;
         }
         dismiss();
-        setAsk({ bookingId: pendingBooking.id, reference: pendingBooking.reference, seatNos });
+        setAsk(replaceAskFor(pendingBooking, seatNos));
         return;
       }
       hold(seatNos, clearSelection);
@@ -169,7 +174,7 @@ export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
   /** Consent given in the sheet: cancel the booking and hold the picked seats. */
   const confirmReplace = useCallback(
     (clearSelection: () => void) => {
-      if (!ask || create.isPending) return;
+      if (!ask || ask.waitingPayment || create.isPending) return;
       hold(ask.seatNos, clearSelection, ask.bookingId);
     },
     [ask, create.isPending, hold],

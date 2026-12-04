@@ -8,14 +8,14 @@ Last updated: 2026-12-04
 | App | State | Notes |
 | --- | --- | --- |
 | API | done, merged (PR #8) | `POST /bookings`, booking reads, replacement through `POST /holds`, expiry in the hold sweeper. Unit and integration tests pass. |
-| Client | done, merged (PR #8) | `/booking` (form, review, expired states), `/bookings/{id}`, resume banner, replace-booking sheet. Checked in a browser at 390px and 1280px against the mockup (all frames except M1d, which needs a second user); `pnpm e2e` passes (12 specs). |
+| Client | done, merged (PR #8); pay button now links to `/pay` (feature 11) | `/booking` (form, review, expired states), `/bookings/{id}`, resume banner, replace-booking sheet. Checked in a browser at 390px and 1280px against the mockup (all frames except M1d, which needs a second user); `pnpm e2e` passes (12 specs). |
 | Backoffice | n/a | |
 
 ## Decisions
 
 Design: `.context/plans/2026-12-03-01-booking-design.md`.
 
-- B1: scope is feature 10 only; the pending-booking page has a disabled pay button until feature 11.
+- B1: scope is feature 10 only; the pending-booking page had a disabled pay button until feature 11, which now links it to `/bookings/{id}/pay`.
 - B2: a new hold cancels the customer's pending booking in the same transaction.
 - B3: UI follows `.context/mockups/booking/index.html`.
 - B4: separate booking tables; seats stay held through the `converted` hold.
@@ -24,6 +24,7 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 - B7: per-passenger identity document (national ID with check digit, or passport); the API returns `idLast4` only.
 - B8: travel duration is computed by the client from departure and arrival.
 - B9: after the hold runs out while filling, "จองที่นั่งเดิมต่อ" re-holds the same seats through `POST /holds`; the draft is keyed by trip.
+- 2026-12-04 (from feature 11, P4): replacing a pending booking is refused with 409 `PAYMENT_IN_PROGRESS` while it has a `pending` payment attempt; B6 consent applies again once the attempt has a result or the deadline passes.
 - 2026-12-03 (ruling): `IsOpenForBooking` runs after `LockByHold`, under the seat lock, so an admin close cannot slip between check and booking; payment must do the same.
 - 2026-12-03 (ruling): `replaceBookingId` is ignored when there is no live pending booking (none, or already past its deadline: that one is expired and replaced without consent); there is nothing to protect.
 - 2026-12-03 (ruling): per user at most one active hold or one pending booking, kept under the `users` row lock; the unique index is a backstop that should never fire.
@@ -38,7 +39,7 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 - [ ] Minor, validation: whitespace/ß drift between client and server normalization; gaps in `passenger-schema` tests; `toBookingRequest` duplicates email normalization.
 - [ ] Minor, API tests and docs: worker test lacks an error-log assertion; a bare `{}` block in the concurrency test; no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline; doc comment says `heldBooking` but the func is `hold`.
 - [ ] M1d (re-hold refused because another customer took a seat) has not been checked in a browser.
-- [ ] Payment (feature 11) takes over the pay button, `confirmed`, and must follow the lock order and check `IsOpenForBooking` under the seat lock.
+- [x] Payment (feature 11) took over the pay button and `confirmed`, following the lock order and checking `IsOpenForBooking` under the seat lock; see [11-payment-simulation.md](11-payment-simulation.md).
 
 ## Gotchas
 

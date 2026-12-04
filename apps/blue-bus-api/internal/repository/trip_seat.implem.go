@@ -8,6 +8,7 @@ import (
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 type tripSeatRepository struct {
@@ -69,6 +70,12 @@ func (r *tripSeatRepository) Claim(ctx context.Context, seatIDs []uint, holdID u
 func (r *tripSeatRepository) ReleaseByHold(ctx context.Context, holdID uint) (int64, error) {
 	res := r.db.Conn(ctx).Model(&models.TripSeat{}).Where("hold_id = ?", holdID).
 		Updates(map[string]any{"hold_id": nil, "held_until": nil})
+	return res.RowsAffected, mapErr(res.Error)
+}
+
+func (r *tripSeatRepository) BookByHold(ctx context.Context, holdID uint) (int64, error) {
+	res := r.db.Conn(ctx).Model(&models.TripSeat{}).Where("hold_id = ?", holdID).
+		Updates(map[string]any{"status": enums.SeatStatusBooked, "hold_id": nil, "held_until": nil})
 	return res.RowsAffected, mapErr(res.Error)
 }
 
