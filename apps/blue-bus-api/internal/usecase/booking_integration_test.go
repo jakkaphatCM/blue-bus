@@ -802,3 +802,53 @@ func TestExpireDueBookings_SkipsReplaced(t *testing.T) {
 		t.Errorf("new hold status = %s, want active", nh.Status)
 	}
 }
+
+func TestCreateHold_RefusedWhilePaymentPending(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+
+	_, err := e.holdWith(t.Context(), e.user, e.bk1.PublicID, leg(e.trip, "3A"))
+	if !errors.Is(err, apperror.ErrPaymentInProgress) || asAppError(t, err).Status != 409 {
+		t.Fatalf("err = %v, want 409 PAYMENT_IN_PROGRESS", err)
+	}
+	f := requireField(t, asAppError(t, err), "replaceBookingId", "PAYMENT_IN_PROGRESS")
+	if f.Params["bookingId"] != e.bk1.PublicID || f.Params["reference"] != e.bk1.Reference {
+		t.Errorf("params = %+v, want bookingId %s reference %s", f.Params, e.bk1.PublicID, e.bk1.Reference)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
+		t.Errorf("booking status = %s, want pending_payment", s)
+	}
+	if s := e.paymentRow(t, p.PublicID).Status; s != enums.PaymentStatusPending {
+		t.Errorf("payment status = %s, want pending", s)
+	}
+	if st := e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B", "3A"); st["1A"] != enums.SeatStateHeld ||
+		st["1B"] != enums.SeatStateHeld || st["3A"] != enums.SeatStateAvailable {
+		t.Errorf("seat states = %v, want 1A/1B held, 3A available", st)
+	}
+}
+
+func TestCreateHold_ReplacesAfterFailedPayment(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	mustExecUC(t, e.db, "UPDATE payments SET status = 'failed', failure_reason = 'card_declined', resolved_at = now() WHERE public_id = ?", p.PublicID)
+
+	if _, err := e.holdWith(t.Context(), e.user, e.bk1.PublicID, leg(e.trip, "3A")); err != nil {
+		t.Fatalf("CreateHold after a failed payment: %v", err)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusCancelled {
+		t.Errorf("booking status = %s, want cancelled", s)
+	}
+}
+
+func TestCreateHold_ReplacesExpiredDespitePending(t *testing.T) {
+	e := newPayEnv(t)
+	e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.clk.Advance(e.bk1.ExpiresAt.Sub(e.clk.Now())) // now == expires_at, no sweep
+
+	if _, err := e.holdWith(t.Context(), e.user, e.bk1.PublicID, leg(e.trip, "3A")); err != nil {
+		t.Fatalf("CreateHold past the deadline with a pending attempt: %v", err)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusExpired {
+		t.Errorf("booking status = %s, want expired", s)
+	}
+}

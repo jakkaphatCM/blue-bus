@@ -71,6 +71,7 @@ func newHoldEnv(t *testing.T) *holdEnv {
 		Seats:    seats,
 		Holds:    holds,
 		Bookings: bookings,
+		Payments: repository.NewPaymentRepository(db),
 		Clock:    clk.Now,
 		TTL:      holdTTL,
 	})

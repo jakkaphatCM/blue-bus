@@ -147,9 +147,9 @@ func newTokenIssuer(j *engine.JWT) usecase.TokenIssuer { return j }
 // seat hold TTL.
 func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
-	c clock.Clock, cfg *config.Config) usecase.HoldDeps {
+	payments repository.PaymentRepository, c clock.Clock, cfg *config.Config) usecase.HoldDeps {
 	return usecase.HoldDeps{
-		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings, Payments: payments,
 		Clock: c, TTL: cfg.SeatHoldTTL,
 	}
 }

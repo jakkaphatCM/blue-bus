@@ -190,7 +190,9 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 // unlocked lookup cannot race another writer. With no pending booking it
 // returns nil, nil, nil and ReplaceBookingID is ignored. A live booking not
 // named by ReplaceBookingID is ErrPendingBookingExists (B6); one past its
-// deadline is replaced without consent. The returned hold is converted; its
+// deadline is replaced without consent, even with a pending payment attempt.
+// A live booking named by ReplaceBookingID that has a pending payment attempt
+// is ErrPaymentInProgress (P4): the result is still on its way. The returned hold is converted; its
 // seats count as the caller's own.
 func (u *holdUsecase) pendingToReplace(ctx context.Context, in CreateHoldInput, now time.Time) (*models.Booking, *models.Hold, error) {
 	b, err := u.bookings.FindPendingByUser(ctx, in.UserID)
@@ -215,6 +217,17 @@ func (u *holdUsecase) pendingToReplace(ctx context.Context, in CreateHoldInput, 
 		e := *apperror.ErrPendingBookingExists
 		e.Fields = []apperror.FieldError{apperror.PendingBookingExists(b.PublicID, b.Reference)}
 		return nil, nil, &e
+	}
+	if b.ExpiresAt.After(now) {
+		_, err := u.payments.FindPendingByBooking(ctx, b.ID)
+		switch {
+		case err == nil:
+			e := *apperror.ErrPaymentInProgress
+			e.Fields = []apperror.FieldError{apperror.PaymentInProgress(b.PublicID, b.Reference)}
+			return nil, nil, &e
+		case !errors.Is(err, repository.ErrNotFound):
+			return nil, nil, apperror.Internal(err)
+		}
 	}
 	return b, h, nil
 }
