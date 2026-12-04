@@ -40,7 +40,7 @@ func newPayEnv(t *testing.T) *payEnv {
 	if err != nil {
 		t.Fatalf("CreateBooking: %v", err)
 	}
-	pay := newPaymentUC(e)
+	pay := newPaymentUC(e, e.clk.Now)
 	return &payEnv{holdEnv: e, pay: pay, user: u, bk1: b, trip: trip}
 }
 
@@ -236,13 +236,13 @@ func TestCreatePayment_OtherUsersBooking(t *testing.T) {
 	}
 }
 
-// newPaymentUC builds a PaymentUsecase over e's database and clock.
-func newPaymentUC(e *holdEnv) PaymentUsecase {
+// newPaymentUC builds a PaymentUsecase over e's database reading now from clk.
+func newPaymentUC(e *holdEnv, clk func() time.Time) PaymentUsecase {
 	return NewPaymentUsecase(PaymentDeps{
 		Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
 		Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
 		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
-		Tickets: repository.NewTicketRepository(e.db), Clock: e.clk.Now, CallbackDelay: payDelay,
+		Tickets: repository.NewTicketRepository(e.db), Clock: clk, CallbackDelay: payDelay,
 		Log: zap.NewNop(),
 	})
 }
@@ -389,7 +389,7 @@ func TestCallback_RoundTripTickets(t *testing.T) {
 	back := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
 	u := e.customer(t, "round@example.com")
 	b := e.mustBook(t, u, e.mustHold(t, u, leg(out, "2A", "2B"), leg(back, "7A", "7C")))
-	pay := newPaymentUC(e)
+	pay := newPaymentUC(e, e.clk.Now)
 	p, _, err := pay.CreatePayment(t.Context(), CreatePaymentInput{
 		UserID: u.ID, BookingPublicID: b.PublicID, IdempotencyKey: "key-round-001", Outcome: enums.PaymentOutcomeSuccess,
 	})
@@ -515,24 +515,56 @@ func TestCallback_AfterReplacement(t *testing.T) {
 	}
 }
 
-// The success callback races the sweeper's booking pass with the clock on
-// either side of the deadline. Even iterations sit exactly on it (expired),
-// odd ones 1ns before (live). Each must end in exactly one consistent state.
+// The success callback races the sweeper's booking pass. Each side has its
+// own clock: the sweeper reads exactly expires_at (the booking is due), the
+// callback reads 1µs before it (still live), so whichever takes the users
+// lock first wins. Callback first ends Confirmed, and a sweeper that already
+// listed the booking must skip it under the lock (sweep count 0); sweeper
+// first ends Expired (count 1) and the callback refund_required. The sweeper
+// pauses for a varying 0-4ms between ListDue and its locks so that "listed,
+// then the callback confirms" is reached, not just "sweeper wins". Every
+// fourth iteration both clocks read exactly expires_at: always Expired, by
+// whichever side locks first (count 0 when the callback expired it). Each
+// iteration must end in exactly one consistent state.
 func TestCallback_RacesSweeper(t *testing.T) {
+	confirmed, expired := 0, 0
 	for i := range 20 {
 		e := newPayEnv(t)
 		p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
-		target := e.bk1.ExpiresAt.Add(-time.Duration(i % 2))
-		e.clk.Advance(target.Sub(e.clk.Now()))
+		e.clk.Advance(e.bk1.ExpiresAt.Sub(e.clk.Now())) // the sweeper's clock
+		onDeadline := i%4 == 3
+		payAt := e.bk1.ExpiresAt.Add(-time.Microsecond)
+		if onDeadline {
+			payAt = e.bk1.ExpiresAt
+		}
+		pay := newPaymentUC(e.holdEnv, newTestClock(payAt).Now)
+		pause := time.Duration(i%5) * time.Millisecond
+		bookings := &afterListDueBookings{
+			BookingRepository: repository.NewBookingRepository(e.db),
+			hook:              func() { time.Sleep(pause) },
+		}
+		sweeper := NewBookingUsecase(BookingDeps{
+			Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
+			Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
+			Bookings: bookings, Clock: e.clk.Now,
+		})
 
+		// Open the pool's second connection now, so dialing it does not decide
+		// the race.
+		startTogether(2, func(int) {
+			if err := e.db.Exec("SELECT pg_sleep(0.005)").Error; err != nil {
+				t.Error(err)
+			}
+		})
 		var status string
+		var swept int
 		var cbErr, sweepErr error
 		startTogether(2, func(j int) {
 			if j == 0 {
-				status, cbErr = e.pay.HandleCallback(t.Context(), successCallback(p))
+				status, cbErr = pay.HandleCallback(t.Context(), successCallback(p))
 				return
 			}
-			_, sweepErr = e.bk.ExpireDueBookings(t.Context())
+			swept, sweepErr = sweeper.ExpireDueBookings(t.Context())
 		})
 		if cbErr != nil || sweepErr != nil {
 			t.Fatalf("iteration %d: callback err %v, sweep err %v", i, cbErr, sweepErr)
@@ -540,19 +572,23 @@ func TestCallback_RacesSweeper(t *testing.T) {
 		bk := e.bookingRow(t, e.bk1.PublicID)
 		switch bk.Status {
 		case enums.BookingStatusConfirmed:
-			if status != "succeeded" || i%2 == 0 {
-				t.Fatalf("iteration %d: confirmed with callback %q (on the deadline: %v)", i, status, i%2 == 0)
+			if status != "succeeded" || swept != 0 || onDeadline {
+				t.Fatalf("iteration %d: confirmed with callback %q, swept %d (both on the deadline: %v)", i, status, swept, onDeadline)
 			}
-			requireConfirmed(t, e.holdEnv, e.bk1, p, target)
+			requireConfirmed(t, e.holdEnv, e.bk1, p, payAt)
+			confirmed++
 		case enums.BookingStatusExpired:
-			if status != "refund_required" || i%2 == 1 {
-				t.Fatalf("iteration %d: expired with callback %q (on the deadline: %v)", i, status, i%2 == 0)
+			// Only a callback on the deadline expires the booking itself.
+			if status != "refund_required" || swept > 1 || (swept == 0 && !onDeadline) {
+				t.Fatalf("iteration %d: expired with callback %q, swept %d (both on the deadline: %v)", i, status, swept, onDeadline)
 			}
 			requireRefundExpired(t, e, p, "1A", "1B")
+			expired++
 		default:
 			t.Fatalf("iteration %d: booking %s, callback %q", i, bk.Status, status)
 		}
 	}
+	t.Logf("outcomes over 20 iterations: confirmed %d, expired %d", confirmed, expired)
 }
 
 func TestCallback_TripClosed(t *testing.T) {
