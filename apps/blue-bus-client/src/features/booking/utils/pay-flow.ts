@@ -27,17 +27,20 @@ export function keyForSubmit(
 }
 
 export interface SubmitErrorAction {
-  /** Reload the booking: it may now have an attempt to wait for. */
+  /** Reload the booking: it may now have an attempt to wait for, or be closed. */
   refetch: boolean;
   /** The booking cannot be paid any more; the message stays and submit is off. */
   blocksSubmit: boolean;
 }
 
-const FINAL_CODES = new Set(["BOOKING_NOT_PAYABLE", "TRIP_NOT_BOOKABLE"]);
-
 /** What the pay page does after `POST …/payments` failed, besides showing the message. */
 export function submitErrorAction(error: ApiError): SubmitErrorAction {
-  if (FINAL_CODES.has(error.code)) return { refetch: false, blocksSubmit: true };
+  // The booking is no longer pending (confirmed, expired, cancelled): the
+  // reload moves the page to "closed", which goes to the booking page that
+  // shows why. The message stays until then.
+  if (error.code === "BOOKING_NOT_PAYABLE") return { refetch: true, blocksSubmit: true };
+  // The booking is still pending, so a reload would change nothing.
+  if (error.code === "TRIP_NOT_BOOKABLE") return { refetch: false, blocksSubmit: true };
   // PAYMENT_IN_PROGRESS: another tab's attempt is pending, wait for it (Review Focus 4).
   const unknown = error.status === 0 || error.status >= 500;
   return { refetch: unknown || error.code === "PAYMENT_IN_PROGRESS", blocksSubmit: false };

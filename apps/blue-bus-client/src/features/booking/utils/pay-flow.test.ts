@@ -40,15 +40,21 @@ describe("submitErrorAction", () => {
     });
   });
 
-  it.each(["BOOKING_NOT_PAYABLE", "TRIP_NOT_BOOKABLE"])(
-    "blocks a new submit after %s and keeps the message on screen",
-    (code) => {
-      expect(submitErrorAction(apiError(409, code))).toEqual({
-        refetch: false,
-        blocksSubmit: true,
-      });
-    },
-  );
+  // The booking is confirmed, expired or cancelled: reload it so the page
+  // closes and goes to the booking page; the message stays until then.
+  it("blocks a new submit after BOOKING_NOT_PAYABLE and reloads the booking", () => {
+    expect(submitErrorAction(apiError(409, "BOOKING_NOT_PAYABLE"))).toEqual({
+      refetch: true,
+      blocksSubmit: true,
+    });
+  });
+
+  it("blocks a new submit after TRIP_NOT_BOOKABLE and keeps the message on screen", () => {
+    expect(submitErrorAction(apiError(409, "TRIP_NOT_BOOKABLE"))).toEqual({
+      refetch: false,
+      blocksSubmit: true,
+    });
+  });
 
   it("refetches after a network error or 5xx, in case the attempt was made", () => {
     const action = { refetch: true, blocksSubmit: false };
@@ -76,6 +82,10 @@ describe("keepSubmitError", () => {
   it("drops every error once a result arrives", () => {
     expect(keepSubmitError("PAYMENT_IN_PROGRESS", "waiting", "form")).toBe(false);
     expect(keepSubmitError("PAYMENT_IN_PROGRESS", "waiting", "closed")).toBe(false);
+  });
+
+  it("keeps BOOKING_NOT_PAYABLE when the reload closes the page", () => {
+    expect(keepSubmitError("BOOKING_NOT_PAYABLE", "form", "closed")).toBe(true);
   });
 
   it("keeps an error while the stage does not move between form states", () => {

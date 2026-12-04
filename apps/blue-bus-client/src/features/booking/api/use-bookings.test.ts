@@ -7,8 +7,9 @@ import type { HoldSnapshot } from "@/types/hold";
 import { bookingFixture, holdFixture } from "../utils/test-fixtures";
 import {
   applyCreatedBooking,
-  awaitingRefetchInterval,
   bookingRefetchInterval,
+  currentBookingSync,
+  syncCurrentBooking,
 } from "./use-bookings";
 
 vi.mock("@/service/api", () => ({ api: {} }));
@@ -53,34 +54,6 @@ describe("applyCreatedBooking", () => {
       expect(queryClient.getQueryData(bookingKeys.detail(booking.id))).toEqual(booking);
     },
   );
-});
-
-describe("awaitingRefetchInterval", () => {
-  const attempt = (status: PaymentStatus): Payment => ({
-    id: "P1",
-    status,
-    amount: "1300.00",
-    failureReason: null,
-    createdAt: "2026-12-02T18:31:00Z",
-    resolvedAt: null,
-  });
-
-  it("polls every second while the latest attempt is pending", () => {
-    expect(awaitingRefetchInterval({ ...bookingFixture(), payments: [attempt("pending")] })).toBe(
-      1000,
-    );
-  });
-
-  it("stops once the latest attempt has a result, or there is none", () => {
-    expect(
-      awaitingRefetchInterval({
-        ...bookingFixture(),
-        payments: [attempt("failed"), attempt("pending")],
-      }),
-    ).toBe(false);
-    expect(awaitingRefetchInterval(bookingFixture())).toBe(false);
-    expect(awaitingRefetchInterval(undefined)).toBe(false);
-  });
 });
 
 describe("bookingRefetchInterval", () => {
@@ -135,5 +108,91 @@ describe("bookingRefetchInterval", () => {
     expect(bookingRefetchInterval(undefined, { awaiting: true, lateResult: true }, 0, 0)).toBe(
       false,
     );
+  });
+});
+
+describe("currentBookingSync", () => {
+  const attempt = (id: string, status: PaymentStatus): Payment => ({
+    id,
+    status,
+    amount: "1100.00",
+    failureReason: null,
+    createdAt: "2026-12-02T18:31:00Z",
+    resolvedAt: null,
+  });
+  const current = (booking: Booking | null): BookingSnapshot => ({ booking, receivedAt: 1 });
+  const waiting = { ...bookingFixture(), payments: [attempt("P1", "pending")] };
+
+  it("clears the current booking once this booking is no longer pending", () => {
+    for (const status of ["confirmed", "expired", "cancelled"] as const) {
+      expect(currentBookingSync(current(waiting), { ...waiting, status })).toBe("clear");
+    }
+  });
+
+  it("refetches when the latest attempt moved on while the booking stays pending", () => {
+    expect(
+      currentBookingSync(current(waiting), {
+        ...waiting,
+        payments: [attempt("P1", "failed")],
+      }),
+    ).toBe("refetch");
+    expect(currentBookingSync(current(bookingFixture()), waiting)).toBe("refetch");
+  });
+
+  it("leaves the cache alone when it agrees, holds another booking, or none", () => {
+    expect(currentBookingSync(current(waiting), waiting)).toBeNull();
+    expect(
+      currentBookingSync(current({ ...waiting, id: "B2" }), { ...waiting, status: "confirmed" }),
+    ).toBeNull();
+    expect(currentBookingSync(current(null), { ...waiting, status: "confirmed" })).toBeNull();
+    expect(currentBookingSync(undefined, { ...waiting, status: "confirmed" })).toBeNull();
+  });
+});
+
+describe("syncCurrentBooking", () => {
+  it("writes no current booking and refetches it once this booking is confirmed", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData<BookingSnapshot>(bookingKeys.current(), {
+      booking: bookingFixture(),
+      receivedAt: 1,
+    });
+    await syncCurrentBooking(queryClient, { ...bookingFixture(), status: "confirmed" }, 5);
+    expect(queryClient.getQueryData(bookingKeys.current())).toEqual({
+      booking: null,
+      receivedAt: 5,
+    });
+    expect(queryClient.getQueryState(bookingKeys.current())?.isInvalidated).toBe(true);
+  });
+
+  it("only refetches when the booking is still pending with a newer attempt", async () => {
+    const queryClient = new QueryClient();
+    const cached = { booking: bookingFixture(), receivedAt: 1 };
+    queryClient.setQueryData<BookingSnapshot>(bookingKeys.current(), cached);
+    const fetched: Booking = {
+      ...bookingFixture(),
+      payments: [
+        {
+          id: "P1",
+          status: "pending",
+          amount: "1100.00",
+          failureReason: null,
+          createdAt: "2026-12-02T18:31:00Z",
+          resolvedAt: null,
+        },
+      ],
+    };
+    await syncCurrentBooking(queryClient, fetched, 5);
+    expect(queryClient.getQueryData(bookingKeys.current())).toEqual(cached);
+    expect(queryClient.getQueryState(bookingKeys.current())?.isInvalidated).toBe(true);
+  });
+
+  it("does nothing when the cache agrees", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData<BookingSnapshot>(bookingKeys.current(), {
+      booking: bookingFixture(),
+      receivedAt: 1,
+    });
+    await syncCurrentBooking(queryClient, bookingFixture(), 5);
+    expect(queryClient.getQueryState(bookingKeys.current())?.isInvalidated).toBe(false);
   });
 });

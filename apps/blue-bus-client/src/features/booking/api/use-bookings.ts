@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { bookingKeys, writeCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, writeCurrentHold } from "@/hooks/use-current-hold";
 import { parseApiError } from "@/lib/api-error";
-import { isAwaitingResult } from "@/lib/booking-payment";
+import { isAwaitingResult, latestPayment } from "@/lib/booking-payment";
 import { clockOffsetMs } from "@/lib/countdown";
-import type { Booking } from "@/types/booking";
+import type { Booking, BookingSnapshot } from "@/types/booking";
 import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 import { shouldPollForLateResult } from "../utils/payment-state";
@@ -17,13 +17,6 @@ function retryable(error: unknown): boolean {
 }
 
 const AWAITING_POLL_MS = 1000;
-
-/** Every second while the latest payment attempt is pending; otherwise no polling. */
-export function awaitingRefetchInterval(
-  data: Booking | undefined,
-): typeof AWAITING_POLL_MS | false {
-  return isAwaitingResult(data) ? AWAITING_POLL_MS : false;
-}
 
 export interface BookingPollOptions {
   /** Poll while the latest attempt is pending. */
@@ -51,11 +44,56 @@ export function bookingRefetchInterval(
   return false;
 }
 
-/** `pollWhileAwaiting` / `pollWhileLateResult`: refetch per `bookingRefetchInterval`. */
+export type CurrentBookingSync = "clear" | "refetch" | null;
+
+/**
+ * What a fetched booking means for the cached current booking (the
+ * HoldResumeBanner's): nothing unless the cache holds this booking. Once it
+ * is no longer pending it cannot be current ("clear"); while it stays pending
+ * a latest attempt that differs from the cached one makes the cache stale
+ * ("refetch", either side may be the newer one).
+ */
+export function currentBookingSync(
+  current: BookingSnapshot | undefined,
+  fetched: Booking,
+): CurrentBookingSync {
+  const cached = current?.booking;
+  if (cached?.id !== fetched.id) return null;
+  if (fetched.status !== "pending_payment") return "clear";
+  const before = latestPayment(cached);
+  const after = latestPayment(fetched);
+  return before?.id !== after?.id || before?.status !== after?.status ? "refetch" : null;
+}
+
+/**
+ * Applies `currentBookingSync`: "clear" writes no current booking at once (so
+ * the banner does not show a paid or expired booking) and both refetch the
+ * current booking, which may be another one by now.
+ */
+export async function syncCurrentBooking(
+  queryClient: QueryClient,
+  fetched: Booking,
+  receivedAt = Date.now(),
+): Promise<void> {
+  const action = currentBookingSync(
+    queryClient.getQueryData<BookingSnapshot>(bookingKeys.current()),
+    fetched,
+  );
+  if (action === null) return;
+  if (action === "clear") await writeCurrentBooking(queryClient, { booking: null, receivedAt });
+  await queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+}
+
+/**
+ * `pollWhileAwaiting` / `pollWhileLateResult`: refetch per
+ * `bookingRefetchInterval`. Every fetch also brings the cached current
+ * booking up to date (`syncCurrentBooking`).
+ */
 export function useBooking(
   id: string,
   opts?: { pollWhileAwaiting?: boolean; pollWhileLateResult?: boolean },
 ) {
+  const queryClient = useQueryClient();
   const poll: BookingPollOptions = {
     awaiting: opts?.pollWhileAwaiting === true,
     lateResult: opts?.pollWhileLateResult === true,
@@ -63,7 +101,11 @@ export function useBooking(
   const polling = Object.values(poll).includes(true);
   return useQuery({
     queryKey: bookingKeys.detail(id),
-    queryFn: () => fetchBooking(id),
+    queryFn: async () => {
+      const booking = await fetchBooking(id);
+      void syncCurrentBooking(queryClient, booking);
+      return booking;
+    },
     // A 4xx (not found, someone else's) will not change on a retry.
     retry: (failures, error) => failures < 1 && retryable(error),
     staleTime: 0,
