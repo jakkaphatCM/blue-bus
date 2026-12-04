@@ -3,9 +3,11 @@ import { bookingKeys, writeCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, writeCurrentHold } from "@/hooks/use-current-hold";
 import { parseApiError } from "@/lib/api-error";
 import { isAwaitingResult } from "@/lib/booking-payment";
+import { clockOffsetMs } from "@/lib/countdown";
 import type { Booking } from "@/types/booking";
 import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
+import { shouldPollForLateResult } from "../utils/payment-state";
 import { createBooking, fetchBooking } from "./bookings-api";
 import { createPayment } from "./payments-api";
 
@@ -23,9 +25,42 @@ export function awaitingRefetchInterval(
   return isAwaitingResult(data) ? AWAITING_POLL_MS : false;
 }
 
-/** `pollWhileAwaiting`: refetch per `awaitingRefetchInterval`. */
-export function useBooking(id: string, opts?: { pollWhileAwaiting?: boolean }) {
-  const poll = opts?.pollWhileAwaiting === true;
+export interface BookingPollOptions {
+  /** Poll while the latest attempt is pending. */
+  awaiting?: boolean;
+  /** Also poll while a late callback may still turn an expired booking into a refund. */
+  lateResult?: boolean;
+}
+
+/**
+ * The poll interval for a fetched booking. Server-now is the response's
+ * `serverTime` plus the time since it arrived (`receivedAt`, device clock).
+ */
+export function bookingRefetchInterval(
+  data: Booking | undefined,
+  opts: BookingPollOptions,
+  receivedAt: number,
+  nowMs: number,
+): typeof AWAITING_POLL_MS | false {
+  if (!data) return false;
+  if (opts.awaiting && isAwaitingResult(data)) return AWAITING_POLL_MS;
+  if (opts.lateResult) {
+    const serverNow = nowMs + clockOffsetMs(data.serverTime, receivedAt);
+    if (shouldPollForLateResult(data, serverNow)) return AWAITING_POLL_MS;
+  }
+  return false;
+}
+
+/** `pollWhileAwaiting` / `pollWhileLateResult`: refetch per `bookingRefetchInterval`. */
+export function useBooking(
+  id: string,
+  opts?: { pollWhileAwaiting?: boolean; pollWhileLateResult?: boolean },
+) {
+  const poll: BookingPollOptions = {
+    awaiting: opts?.pollWhileAwaiting === true,
+    lateResult: opts?.pollWhileLateResult === true,
+  };
+  const polling = Object.values(poll).includes(true);
   return useQuery({
     queryKey: bookingKeys.detail(id),
     queryFn: () => fetchBooking(id),
@@ -33,7 +68,10 @@ export function useBooking(id: string, opts?: { pollWhileAwaiting?: boolean }) {
     retry: (failures, error) => failures < 1 && retryable(error),
     staleTime: 0,
     refetchOnMount: "always",
-    refetchInterval: poll ? (query) => awaitingRefetchInterval(query.state.data) : false,
+    refetchInterval: polling
+      ? (query) =>
+          bookingRefetchInterval(query.state.data, poll, query.state.dataUpdatedAt, Date.now())
+      : false,
   });
 }
 

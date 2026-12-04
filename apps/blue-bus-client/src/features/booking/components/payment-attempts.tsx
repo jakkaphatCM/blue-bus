@@ -59,6 +59,11 @@ export function PaymentAttempts({ payments, className }: PaymentAttemptsProps) {
               {p.failureReason ? (
                 <span className="text-caption text-muted">{t(`reason.${p.failureReason}`)}</span>
               ) : null}
+              {p.status === "refund_required" && p.resolvedAt ? (
+                <span className="text-caption text-muted">
+                  {t("resultArrived", { time: formatClock(p.resolvedAt, locale) })}
+                </span>
+              ) : null}
             </span>
             <span
               className={cn(
