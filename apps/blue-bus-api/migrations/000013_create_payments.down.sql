@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS tickets;
+DROP TABLE IF EXISTS payments;
+ALTER TABLE bookings DROP COLUMN IF EXISTS confirmed_at;
