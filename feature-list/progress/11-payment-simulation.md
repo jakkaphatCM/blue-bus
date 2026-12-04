@@ -8,7 +8,7 @@ Last updated: 2026-12-04
 | App | State | Notes |
 | --- | --- | --- |
 | API | done | Payments, tickets, signed callback endpoint, durable callback outbox and worker, P4 refusal in `POST /holds`. Unit and integration tests pass. |
-| Client | done | `/bookings/{id}/pay` (simulator form, waiting state), attempts list, confirmed/refund states on the booking page, P4 message in the replace sheet. E2E: spec written (`e2e/payment.spec.ts`), run pending. Browser checks at 390px, 1280px and 2560px pending. |
+| Client | done | `/bookings/{id}/pay` (simulator form, waiting state), attempts list, confirmed/refund states on the booking page, P4 message in the replace sheet. E2E: client `pnpm e2e` 13/13 passed (incl. `e2e/payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04. Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets). |
 | Backoffice | none | Admin payment view deferred to feature 21. |
 
 ## Decisions
@@ -30,18 +30,21 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 
 ## Open items / next steps
 
-- [ ] E2E run: `pnpm e2e` in the client has not been run against the new spec yet.
-- [ ] Browser checks of the pay page and booking states (mobile order of attempts and cards).
+- [x] E2E: client `pnpm e2e` 13/13 passed (incl. `payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04.
+- [x] Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets).
 - [ ] Admin payment view: feature 21.
 - [ ] Refund execution (`refund_required` to `refunded`): feature 15. `PaymentSummary` ignores `refunded`; revisit there.
 - [ ] E-ticket view, QR token, PDF: feature 12 (the confirmed page has a disabled "ดู e-ticket" button).
 - [ ] Explain a trip-closed refund on the booking and pay pages (feature 21/23): today the booking just reads expired with a refund notice and the API only logs it at Warn.
 - [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting; sequential callback delivery can exceed the 30s lease under a hanging URL.
+- Known difference: the expired + `refund_required` page still shows the feature-10 "หมดเวลา 00:00" strip on desktop (mockup D5 has none).
+- Known difference: the mockup is inconsistent on the "กลับหน้าแรก" link colour (D4 brand, D5 ink); the app uses brand everywhere.
 
 ## Gotchas
 
 - CORS: any new request header the client sends must be in `DefaultCORSConfig().AllowHeaders` (`internal/engine/cors.go`); a missing one fails the browser preflight as a network error (`Idempotency-Key` did).
-
+- CORS allow-list must include every custom request header the client sends; API tests and curl skip preflight, so only the browser catches a miss.
+- After changing API code, restart `go run` (no reload); a running process keeps the old handlers.
 - The API refuses to start without `PAYMENT_CALLBACK_SECRET` (at least 32 bytes, the `.env.example` placeholder is refused). Add it to `apps/blue-bus-api/.env` and run `task migrate:up`.
 - `PAYMENT_CALLBACK_URL` must point at the API's own port per stack (`:8080` dev, `:8081` client E2E, `:8082` backoffice E2E); otherwise the worker keeps the row undelivered and the payment stays `pending`, then reads `expired` after the deadline.
 - E2E: a paid booking leaves its seats `booked`, and they link to bookings only through `booking_items`, which cascade away with the users. Global setup resets them (`UPDATE trip_seats ... WHERE status = 'booked'`) after `DELETE FROM users`; without it a second run finds the seats taken.
