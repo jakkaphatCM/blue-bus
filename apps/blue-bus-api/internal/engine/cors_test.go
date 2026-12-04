@@ -3,6 +3,7 @@ package engine
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -44,5 +45,33 @@ func TestCORS(t *testing.T) {
 	}
 	if w := corsServe(r2, "OPTIONS", "https://evil.test"); w.Code != 403 {
 		t.Fatalf("unlisted preflight: %d", w.Code)
+	}
+}
+
+// POST /bookings/{id}/payments sends Idempotency-Key: a preflight that asks
+// for it must be allowed, or the browser drops the request.
+func TestCORS_AllowsIdempotencyKey(t *testing.T) {
+	r := New()
+	r.Use(CORS(DefaultCORSConfig()))
+	r.Any("/x", func(c *Context) { c.Status(http.StatusOK) })
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodOptions, "/x", nil)
+	req.Header.Set("Origin", "https://app.test")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	req.Header.Set("Access-Control-Request-Headers", "authorization,content-type,idempotency-key")
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("preflight: %d", w.Code)
+	}
+	allowed := map[string]bool{}
+	for _, h := range strings.Split(w.Header().Get("Access-Control-Allow-Headers"), ",") {
+		allowed[strings.ToLower(strings.TrimSpace(h))] = true
+	}
+	for _, want := range []string{"authorization", "content-type", "idempotency-key"} {
+		if !allowed[want] {
+			t.Errorf("Access-Control-Allow-Headers %q lacks %s", w.Header().Get("Access-Control-Allow-Headers"), want)
+		}
 	}
 }
