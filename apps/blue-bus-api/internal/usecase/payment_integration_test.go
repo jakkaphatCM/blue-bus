@@ -185,6 +185,27 @@ func TestCreatePayment_AfterFailureAllowed(t *testing.T) {
 	}
 }
 
+// A key the user already spent on another booking is refused, not replayed.
+func TestCreatePayment_KeyFromOtherBooking(t *testing.T) {
+	e := newPayEnv(t)
+	first := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.callback(t, e.pay, successCallback(first), "succeeded")
+	key := e.paymentRow(t, first.PublicID).IdempotencyKey
+
+	b2 := e.mustBook(t, e.user, e.mustHold(t, e.user, leg(e.trip, "2A")))
+	_, _, err := e.pay.CreatePayment(t.Context(), CreatePaymentInput{
+		UserID: e.user.ID, BookingPublicID: b2.PublicID, IdempotencyKey: key, Outcome: enums.PaymentOutcomeSuccess,
+	})
+	ae := asAppError(t, err)
+	if ae.Status != 400 || ae.Code != "VALIDATION_FAILED" {
+		t.Fatalf("err = %v, want 400 VALIDATION_FAILED", err)
+	}
+	requireField(t, ae, "Idempotency-Key", "INVALID_VALUE")
+	if n := len(e.paymentRows(t)); n != 1 {
+		t.Errorf("payments = %d, want 1 (no attempt for the second booking)", n)
+	}
+}
+
 func TestCreatePayment_NotPayable(t *testing.T) {
 	t.Run("at deadline", func(t *testing.T) {
 		e := newPayEnv(t)
