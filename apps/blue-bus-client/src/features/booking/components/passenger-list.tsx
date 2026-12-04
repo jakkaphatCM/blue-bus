@@ -20,7 +20,7 @@ export function PassengerList({
   return (
     <ul className="flex flex-col gap-2.5">
       {items.map((item) => (
-        <li key={item.key} className="flex items-center gap-2.5 text-[0.9375rem]">
+        <li key={item.key} className="flex items-center gap-2.5 text-lead">
           {item.seatNos.map((n) => (
             <SeatChip key={n} seatNo={n} muted={muted} />
           ))}

@@ -1,7 +1,7 @@
 # 10 — Booking
 
 Spec: [features/10-booking.md](../features/10-booking.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 ## Status
 
@@ -37,7 +37,6 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 - [ ] Minor, client (deferred from reviews): `TRIP_NOT_BOOKABLE` reselect link goes to a closed trip's seat page; the redirect trusts a cached pending booking without a deadline check; `checkout-page.tsx` is 445 lines / 5 components; the replace sheet keeps its cancel link active while replacing, flattens seats of all legs and duplicates `PopoverSheet` dialog wiring; `useSeatHoldFlow` decisions are untested (could be a pure function); a test seeds `booking: null` in `writeCreatedHold`.
 - [ ] Minor, validation: whitespace/ß drift between client and server normalization; gaps in `passenger-schema` tests; `toBookingRequest` duplicates email normalization.
 - [ ] Minor, API tests and docs: worker test lacks an error-log assertion; a bare `{}` block in the concurrency test; no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline; doc comment says `heldBooking` but the func is `hold`.
-- [ ] `cn()` (tailwind-merge) treats the custom text sizes (`text-caption`, `text-lead`) as colours and drops them when a colour class follows; the booking badge avoids `cn`, but the step circles, `hold-timer`, `station-picker` and the trips `trip-card` likely lose their size too (both apps). Fix with `extendTailwindMerge` in `src/lib/utils.ts`.
 - [ ] M1d (re-hold refused because another customer took a seat) has not been checked in a browser.
 - [ ] Payment (feature 11) takes over the pay button, `confirmed`, and must follow the lock order and check `IsOpenForBooking` under the seat lock.
 
