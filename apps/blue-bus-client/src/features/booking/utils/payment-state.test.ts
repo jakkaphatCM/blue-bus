@@ -23,6 +23,7 @@ describe("payStage", () => {
     expect(payStage(booking({}), 60_000)).toBe("form");
   });
 
+  // Review Focus 1: a reload mid-wait resumes the wait, never a second form.
   it("waits while the latest attempt is pending, even after the deadline", () => {
     const b = booking({ payments: [payment("pending")] });
     expect(payStage(b, 60_000)).toBe("waiting");
@@ -33,7 +34,10 @@ describe("payStage", () => {
     expect(payStage(booking({ payments: [payment("failed")] }), 60_000)).toBe("form");
   });
 
-  it("is closed at zero remaining", () => {
+  // Review Focus 2: at zero the form is gone, with or without earlier attempts.
+  it("is closed at zero remaining when no attempt is pending", () => {
+    expect(payStage(booking({}), 0)).toBe("closed");
+    expect(payStage(booking({}), -500)).toBe("closed");
     expect(payStage(booking({ payments: [payment("failed")] }), 0)).toBe("closed");
   });
 

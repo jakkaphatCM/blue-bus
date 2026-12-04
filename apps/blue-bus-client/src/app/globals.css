@@ -38,6 +38,11 @@
   /* Hold timer bar in its last minute (mockup seat-hold). */
   --color-warn-strong: #c2410c;
 
+  /* Payment simulation banner (mockup payment): dashed amber edge. */
+  --color-sim-subtle: #fefce8;
+  --color-sim-border: #ca8a04;
+  --color-sim-foreground: #713f12;
+
   /* Slate notices and seat states (mockup seat-hold): degraded and closed
      banners, booked and blocked seats, seats of a closed trip. */
   --color-neutral-subtle: #f1f5f9;

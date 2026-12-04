@@ -8,7 +8,6 @@ import { Button, buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
-import { parseApiError } from "@/lib/api-error";
 import { formatClock } from "@/lib/bangkok-time";
 import { formatPhone } from "@/lib/format-phone";
 import { cn } from "@/lib/utils";
@@ -20,6 +19,7 @@ import {
   seatsHref,
   shownBookingStatus,
 } from "../utils/booking-display";
+import { BookingLoadError, BookingLoading } from "./booking-states";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { PassengerList } from "./passenger-list";
 import { money, PriceLines } from "./price-lines";
@@ -34,38 +34,6 @@ const BADGE: Record<BookingStatus, string> = {
 };
 
 const CARD = "flex flex-col gap-3 rounded-card border border-line bg-surface p-4 lg:p-5";
-
-function LoadingState() {
-  const t = useTranslations("booking");
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      data-testid="booking-loading"
-      className="flex flex-col gap-4"
-    >
-      <span className="sr-only">{t("loading")}</span>
-      <div className="h-28 animate-pulse rounded-card border border-line bg-surface" />
-      <div className="h-56 animate-pulse rounded-card border border-line bg-surface" />
-    </div>
-  );
-}
-
-function NotFound() {
-  const t = useTranslations("booking");
-  return (
-    <div
-      data-testid="booking-not-found"
-      className="flex flex-col items-center gap-1.5 rounded-card border border-line bg-surface px-4 py-8 text-center lg:max-w-auth lg:self-center"
-    >
-      <p className="text-base font-semibold">{t("notFoundTitle")}</p>
-      <p className="text-sm leading-relaxed text-muted">{t("notFoundHint")}</p>
-      <Link href="/" className={cn(buttonVariants({ intent: "primary" }), "mt-2.5")}>
-        {t("home")}
-      </Link>
-    </div>
-  );
-}
 
 function ReferenceCard({ booking, status }: { booking: Booking; status: BookingStatus }) {
   const t = useTranslations("booking");
@@ -120,7 +88,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
       ? { expiresAt: booking.expiresAt, serverTime: booking.serverTime, receivedAt }
       : null,
   );
-  if (pendingStored && !countdown) return <LoadingState />;
+  if (pendingStored && !countdown) return <BookingLoading />;
 
   const status = shownBookingStatus(booking.status, countdown?.tone ?? null);
   const pending = status === "pending_payment";
@@ -254,22 +222,9 @@ export function BookingPage({ bookingId }: { bookingId: string }) {
   if (query.data) {
     body = <BookingDetails booking={query.data} receivedAt={query.dataUpdatedAt} />;
   } else if (query.isError) {
-    const { status, code } = parseApiError(query.error);
-    body =
-      code === "BOOKING_NOT_FOUND" || status === 404 || status === 400 ? (
-        <NotFound />
-      ) : (
-        <Alert tone="error" data-testid="booking-error" className="items-center">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            <span>{t("loadError")}</span>
-            <Button intent="outline" size="sm" onClick={() => void query.refetch()}>
-              {t("retry")}
-            </Button>
-          </span>
-        </Alert>
-      );
+    body = <BookingLoadError error={query.error} onRetry={() => void query.refetch()} />;
   } else {
-    body = <LoadingState />;
+    body = <BookingLoading />;
   }
 
   return (

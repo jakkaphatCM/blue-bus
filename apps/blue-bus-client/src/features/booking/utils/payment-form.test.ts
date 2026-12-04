@@ -14,6 +14,22 @@ describe("paymentFormSchema", () => {
     expect(r.error?.issues[0]?.path).toEqual(["failureReason"]);
   });
 
+  it.each([undefined, "", null])(
+    "reports REQUIRED under the reason for a failure whose reason is %j",
+    (failureReason) => {
+      const r = paymentFormSchema.safeParse({ outcome: "failure", failureReason, ...base });
+      expect(r.success).toBe(false);
+      expect(r.error?.issues).toEqual([
+        expect.objectContaining({ path: ["failureReason"], message: "REQUIRED" }),
+      ]);
+    },
+  );
+
+  it("accepts a success with the empty reason the select starts with", () => {
+    const r = paymentFormSchema.safeParse({ outcome: "success", failureReason: "", ...base });
+    expect(r.success && r.data).toEqual({ outcome: "success", ...base });
+  });
+
   it("accepts a failure with a reason", () => {
     const r = paymentFormSchema.safeParse({
       outcome: "failure",

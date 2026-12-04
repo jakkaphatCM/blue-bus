@@ -399,6 +399,7 @@
       "failure": "Payment fails"
     },
     "reasonTitle": "Reason for failure",
+    "reasonPlaceholder": "Choose a reason",
     "reason": {
       "card_declined": "Card declined",
       "insufficient_funds": "Insufficient funds",
@@ -412,9 +413,11 @@
     "lateNote": "You chose to have the result arrive after the deadline. It will arrive around {time}. The booking will expire first, and this payment will be recorded as needing a refund (simulated).",
     "submit": "Pay {amount}",
     "backToBooking": "Back to the booking",
+    "seatsLine": "{seats} ({count, plural, one {# passenger} other {# passengers}})",
+    "summary": "Booking summary",
     "waitingTitle": "Waiting for the payment result…",
     "waitingBody": "We received your payment of {amount} and are waiting for the result from the payment provider. You can close this page. The booking will be confirmed when the result arrives.",
-    "failedAlert": "Payment failed: {reason}. Your seats are still held. You can try again within the time left.",
+    "failedAlert": "<b>Payment failed:</b> {reason}. Your seats are still held. You can try again within the time left.",
     "failedLabel": "Payment failed:",
     "attemptsTitle": "Payment history",
     "attemptLine": "{time} · {amount}",

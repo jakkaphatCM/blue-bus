@@ -16,7 +16,14 @@ function retryable(error: unknown): boolean {
 
 const AWAITING_POLL_MS = 1000;
 
-/** `pollWhileAwaiting`: refetch every second while the latest payment attempt is pending. */
+/** Every second while the latest payment attempt is pending; otherwise no polling. */
+export function awaitingRefetchInterval(
+  data: Booking | undefined,
+): typeof AWAITING_POLL_MS | false {
+  return isAwaitingResult(data) ? AWAITING_POLL_MS : false;
+}
+
+/** `pollWhileAwaiting`: refetch per `awaitingRefetchInterval`. */
 export function useBooking(id: string, opts?: { pollWhileAwaiting?: boolean }) {
   const poll = opts?.pollWhileAwaiting === true;
   return useQuery({
@@ -26,9 +33,7 @@ export function useBooking(id: string, opts?: { pollWhileAwaiting?: boolean }) {
     retry: (failures, error) => failures < 1 && retryable(error),
     staleTime: 0,
     refetchOnMount: "always",
-    refetchInterval: poll
-      ? (query) => (isAwaitingResult(query.state.data) ? AWAITING_POLL_MS : false)
-      : false,
+    refetchInterval: poll ? (query) => awaitingRefetchInterval(query.state.data) : false,
   });
 }
 
