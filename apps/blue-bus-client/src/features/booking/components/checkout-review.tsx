@@ -117,7 +117,7 @@ export function CheckoutReview({
           <div className="h-px bg-line lg:hidden" />
           <section className="flex flex-col gap-3 lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 id={paxHeadingId} className="text-[0.9375rem] font-semibold lg:text-base">
+              <h2 id={paxHeadingId} className="text-lead font-semibold lg:text-base">
                 {t("passengers")}
               </h2>
               <EditLink label={t("editPassengers")} onEdit={onEdit} />
@@ -125,7 +125,7 @@ export function CheckoutReview({
             <PassengerList items={passengers} />
             <div className="h-px bg-line" />
             <div className="flex items-center justify-between gap-3">
-              <h2 id={contactHeadingId} className="text-[0.9375rem] font-semibold lg:text-base">
+              <h2 id={contactHeadingId} className="text-lead font-semibold lg:text-base">
                 {t("contact")}
               </h2>
               <EditLink label={t("editContact")} onEdit={onEdit} />

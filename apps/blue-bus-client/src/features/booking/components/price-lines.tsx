@@ -47,7 +47,7 @@ export function PriceLines({
       ))}
       {rule ? <div className="h-px bg-line" /> : null}
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[0.9375rem] font-semibold">{totalLabel}</span>
+        <span className="text-lead font-semibold">{totalLabel}</span>
         <span className={cn("font-bold tabular-nums", totalClassName)}>{money(total)}</span>
       </div>
     </>

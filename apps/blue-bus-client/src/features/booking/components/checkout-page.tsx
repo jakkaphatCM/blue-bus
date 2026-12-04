@@ -336,7 +336,7 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
             </Button>
             <Link
               href="/hold"
-              className="flex min-h-touch items-center justify-center text-[0.9375rem] font-semibold text-ink hover:text-ink"
+              className="flex min-h-touch items-center justify-center text-lead font-semibold text-ink hover:text-ink"
             >
               {t("backToSeats")}
             </Link>

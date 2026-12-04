@@ -79,9 +79,10 @@ function ReferenceCard({ booking, status }: { booking: Booking; status: BookingS
       <span
         data-testid="booking-status"
         data-status={status}
-        // Not cn(): tailwind-merge reads `text-caption` as a colour and would
-        // drop it for the badge's text colour, leaving the badge at 16px.
-        className={`col-start-2 row-start-1 justify-self-end rounded-full border px-2.5 py-1 text-caption font-semibold lg:row-span-3 ${BADGE[status]}`}
+        className={cn(
+          "col-start-2 row-start-1 justify-self-end rounded-full border px-2.5 py-1 text-caption font-semibold lg:row-span-3",
+          BADGE[status],
+        )}
       >
         {t(`status.${status}`)}
       </span>
@@ -163,7 +164,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
             <>
               <div className="h-px bg-line lg:hidden" />
               <div className="flex items-baseline justify-between gap-3 lg:hidden">
-                <span className="text-[0.9375rem] font-semibold">{t("amountDue")}</span>
+                <span className="text-lead font-semibold">{t("amountDue")}</span>
                 <span className="text-xl font-bold tabular-nums">{money(booking.total)}</span>
               </div>
               <div className="hidden h-px bg-line lg:block" />
@@ -233,7 +234,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
         <Link
           href="/"
           className={cn(
-            "flex min-h-touch items-center justify-center text-[0.9375rem] font-semibold",
+            "flex min-h-touch items-center justify-center text-lead font-semibold",
             pending ? "text-brand" : "text-ink hover:text-ink",
           )}
         >

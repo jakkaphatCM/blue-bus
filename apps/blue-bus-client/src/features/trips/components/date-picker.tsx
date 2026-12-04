@@ -179,7 +179,7 @@ export function DatePicker({ value, today, locale, onSelect, focusRef }: DatePic
                         onSelect(key);
                       }}
                       className={cn(
-                        "relative mx-auto flex size-11 items-center justify-center rounded-full text-[0.9375rem] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+                        "relative mx-auto flex size-11 items-center justify-center rounded-full text-lead tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
                         "disabled:cursor-not-allowed disabled:text-line-strong",
                         selected
                           ? "bg-brand font-semibold text-brand-foreground"
