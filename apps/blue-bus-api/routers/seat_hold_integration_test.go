@@ -194,7 +194,8 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	})
 	bookings := usecase.NewBookingUsecase(usecase.BookingDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Clock: now,
+		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
+		Tickets: repository.NewTicketRepository(db), Clock: now,
 	})
 	e := httpserver.NewEngine(cfg, log)
 	authn := middlewares.NewAuthenticator(jwt, auth)

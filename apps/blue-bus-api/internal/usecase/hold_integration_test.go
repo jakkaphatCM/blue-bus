@@ -82,6 +82,8 @@ func newHoldEnv(t *testing.T) *holdEnv {
 		Seats:    seats,
 		Holds:    holds,
 		Bookings: bookings,
+		Payments: repository.NewPaymentRepository(db),
+		Tickets:  repository.NewTicketRepository(db),
 		Clock:    clk.Now,
 	})
 	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc, bk: bk}

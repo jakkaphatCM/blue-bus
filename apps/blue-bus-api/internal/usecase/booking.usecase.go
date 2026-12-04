@@ -37,8 +37,21 @@ type BookingLegView struct {
 	Subtotal decimal.Decimal
 }
 
+// TicketView is one e-ticket. PassengerPosition, LegIndex and SeatNo come from
+// the booking item the ticket was issued for.
+type TicketView struct {
+	PublicID          string
+	Status            enums.TicketStatus
+	PassengerPosition int
+	LegIndex          int
+	SeatNo            string
+}
+
 // BookingView is a booking as its owner sees it. Status is the shown status
 // at ServerTime (models.Booking.StatusAt). Legs are ordered by departure.
+// Payments are newest first with their shown status; PaymentStatus is the
+// booking-level summary (models.PaymentSummary). Tickets follow the items'
+// order (leg, then bus order) and are empty until the booking is confirmed.
 type BookingView struct {
 	PublicID   string
 	Reference  string
@@ -50,6 +63,11 @@ type BookingView struct {
 	Passengers []BookingPassengerView
 	Legs       []BookingLegView
 	Total      decimal.Decimal
+
+	Payments      []PaymentView
+	PaymentStatus enums.PaymentStatus
+	ConfirmedAt   *time.Time
+	Tickets       []TicketView
 }
 
 // BookingUsecase turns live holds into bookings awaiting payment.
@@ -78,6 +96,8 @@ type BookingDeps struct {
 	Seats    repository.TripSeatRepository
 	Holds    repository.HoldRepository
 	Bookings repository.BookingRepository
+	Payments repository.PaymentRepository
+	Tickets  repository.TicketRepository
 	Clock    clock.Clock
 }
 
@@ -88,6 +108,8 @@ type bookingUsecase struct {
 	seats    repository.TripSeatRepository
 	holds    repository.HoldRepository
 	bookings repository.BookingRepository
+	payments repository.PaymentRepository
+	tickets  repository.TicketRepository
 	now      clock.Clock
 }
 
@@ -95,6 +117,6 @@ type bookingUsecase struct {
 func NewBookingUsecase(d BookingDeps) BookingUsecase {
 	return &bookingUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
-		bookings: d.Bookings, now: d.Clock,
+		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, now: d.Clock,
 	}
 }

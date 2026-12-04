@@ -654,3 +654,95 @@ func (e *holdEnv) holdOfBooking(t *testing.T, bookingPublicID string) models.Hol
 func sameMicros(got, want time.Time) bool {
 	return got.Sub(want).Abs() < time.Microsecond
 }
+
+func TestGetBooking_PaymentFields(t *testing.T) {
+	e := newPayEnv(t)
+	get := func() *BookingView {
+		t.Helper()
+		v, err := e.bk.GetBooking(t.Context(), e.user.ID, e.bk1.PublicID)
+		if err != nil {
+			t.Fatalf("GetBooking: %v", err)
+		}
+		return v
+	}
+
+	v := get()
+	if v.Payments == nil || len(v.Payments) != 0 || v.PaymentStatus != enums.PaymentStatusPending ||
+		v.ConfirmedAt != nil || v.Tickets == nil || len(v.Tickets) != 0 {
+		t.Errorf("fresh booking: payments=%v status=%s confirmedAt=%v tickets=%v", v.Payments, v.PaymentStatus, v.ConfirmedAt, v.Tickets)
+	}
+
+	reason := enums.FailureCardDeclined
+	failed := e.startPayment(t, enums.PaymentOutcomeFailure, &reason)
+	e.clk.Advance(payDelay)
+	e.callback(t, e.pay, PaymentCallback{PaymentID: failed.PublicID, Outcome: enums.PaymentOutcomeFailure, FailureReason: &reason}, "failed")
+	v = get()
+	if len(v.Payments) != 1 || v.Payments[0].PublicID != failed.PublicID || v.Payments[0].Status != enums.PaymentStatusFailed ||
+		v.Payments[0].FailureReason == nil || *v.Payments[0].FailureReason != reason || v.Payments[0].ResolvedAt == nil ||
+		v.PaymentStatus != enums.PaymentStatusFailed || v.ConfirmedAt != nil || len(v.Tickets) != 0 {
+		t.Errorf("after failure: %+v status=%s", v.Payments, v.PaymentStatus)
+	}
+
+	ok := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.clk.Advance(payDelay)
+	e.callback(t, e.pay, successCallback(ok), "succeeded")
+	v = get()
+	if v.Status != enums.BookingStatusConfirmed || v.PaymentStatus != enums.PaymentStatusSucceeded || v.ConfirmedAt == nil {
+		t.Errorf("after success: status=%s payment=%s confirmedAt=%v", v.Status, v.PaymentStatus, v.ConfirmedAt)
+	}
+	if len(v.Payments) != 2 || v.Payments[0].PublicID != ok.PublicID || v.Payments[1].PublicID != failed.PublicID {
+		t.Errorf("payments not newest first: %+v", v.Payments)
+	}
+	if v.Payments[0].Amount.StringFixed(2) != v.Total.StringFixed(2) {
+		t.Errorf("amount = %s, want %s", v.Payments[0].Amount, v.Total)
+	}
+	want := []TicketView{{PassengerPosition: 1, SeatNo: "1A"}, {PassengerPosition: 2, SeatNo: "1B"}}
+	if len(v.Tickets) != len(want) {
+		t.Fatalf("tickets = %+v, want %d", v.Tickets, len(want))
+	}
+	for i, w := range want {
+		g := v.Tickets[i]
+		if g.PublicID == "" || g.Status != enums.TicketStatusValid || g.PassengerPosition != w.PassengerPosition ||
+			g.LegIndex != 0 || g.SeatNo != w.SeatNo {
+			t.Errorf("ticket %d = %+v, want %+v valid leg 0", i, g, w)
+		}
+	}
+}
+
+func TestGetBooking_TicketsByLegThenBusOrder(t *testing.T) {
+	e := newHoldEnv(t)
+	out := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	back := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
+	u := e.customer(t, "tix@example.com")
+	b := e.mustBook(t, u, e.mustHold(t, u, leg(out, "2A", "2B"), leg(back, "7A", "7C")))
+	pay := newPaymentUC(e, e.clk.Now)
+	p, _, err := pay.CreatePayment(t.Context(), CreatePaymentInput{
+		UserID: u.ID, BookingPublicID: b.PublicID, IdempotencyKey: "key-tix-0001", Outcome: enums.PaymentOutcomeSuccess,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.callback(t, pay, successCallback(p), "succeeded")
+	v, err := e.bk.GetBooking(t.Context(), u.ID, b.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type tk struct {
+		leg  int
+		seat string
+	}
+	var got []tk
+	for _, x := range v.Tickets {
+		got = append(got, tk{x.LegIndex, x.SeatNo})
+	}
+	want := []tk{{0, "2A"}, {0, "2B"}, {1, "7A"}, {1, "7C"}}
+	if len(got) != len(want) {
+		t.Fatalf("tickets = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("tickets = %v, want %v", got, want)
+			break
+		}
+	}
+}
