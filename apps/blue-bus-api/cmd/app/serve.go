@@ -89,6 +89,7 @@ func coreProviders() fx.Option {
 		newTokenIssuer,
 		newHoldDeps,
 		newBookingDeps,
+		newPaymentDeps,
 
 		// third-party
 		mailer.NewSMTPMailer,
@@ -114,6 +115,7 @@ func coreProviders() fx.Option {
 		usecase.NewCatalogueUsecase,
 		usecase.NewHoldUsecase,
 		usecase.NewBookingUsecase,
+		usecase.NewPaymentUsecase,
 		usecase.NewSeatStreamUsecase,
 	)
 }
@@ -158,5 +160,17 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 	c clock.Clock) usecase.BookingDeps {
 	return usecase.BookingDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings, Clock: c,
+	}
+}
+
+// newPaymentDeps builds the payment usecase's dependencies with the
+// configured simulated callback delay.
+func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
+	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
+	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	c clock.Clock, cfg *config.Config) usecase.PaymentDeps {
+	return usecase.PaymentDeps{
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
+		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay,
 	}
 }
