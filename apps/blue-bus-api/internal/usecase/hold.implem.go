@@ -192,8 +192,8 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 // named by ReplaceBookingID is ErrPendingBookingExists (B6); one past its
 // deadline is replaced without consent, even with a pending payment attempt.
 // A live booking named by ReplaceBookingID that has a pending payment attempt
-// is ErrPaymentInProgress (P4): the result is still on its way. The returned hold is converted; its
-// seats count as the caller's own.
+// is ErrPaymentInProgress (P4): the result is still on its way. The returned
+// hold is converted; its seats count as the caller's own.
 func (u *holdUsecase) pendingToReplace(ctx context.Context, in CreateHoldInput, now time.Time) (*models.Booking, *models.Hold, error) {
 	b, err := u.bookings.FindPendingByUser(ctx, in.UserID)
 	switch {

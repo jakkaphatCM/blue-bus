@@ -76,15 +76,28 @@ describe("bookingNotice", () => {
     expect(bookingNotice({ ...bookingFixture(), status: "confirmed" })).toBe("confirmed");
   });
 
-  it("is refund for an expired booking with a refund_required attempt", () => {
+  // The API's paymentStatus summary is the one definition of "refund owed".
+  it("is refund for an expired booking whose paymentStatus is refund_required", () => {
     const b = { ...bookingFixture(), status: "expired" as const };
-    expect(bookingNotice({ ...b, payments: [attempt("refund_required")] })).toBe("refund");
+    expect(
+      bookingNotice({
+        ...b,
+        paymentStatus: "refund_required",
+        payments: [attempt("refund_required")],
+      }),
+    ).toBe("refund");
   });
 
-  it("is expired for an expired booking without one", () => {
+  it("is expired for an expired booking whose paymentStatus is not refund_required", () => {
     const b = { ...bookingFixture(), status: "expired" as const };
-    expect(bookingNotice(b)).toBe("expired");
-    expect(bookingNotice({ ...b, payments: [attempt("expired")] })).toBe("expired");
+    expect(bookingNotice({ ...b, paymentStatus: "expired" })).toBe("expired");
+    expect(bookingNotice({ ...b, paymentStatus: "expired", payments: [attempt("expired")] })).toBe(
+      "expired",
+    );
+    // The summary wins over the attempts list.
+    expect(
+      bookingNotice({ ...b, paymentStatus: "expired", payments: [attempt("refund_required")] }),
+    ).toBe("expired");
   });
 
   it("is null while pending or for other statuses", () => {

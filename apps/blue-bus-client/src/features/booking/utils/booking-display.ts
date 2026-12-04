@@ -41,11 +41,14 @@ export function joinFilled(parts: string[]): string {
 
 export type BookingNotice = "confirmed" | "refund" | "expired";
 
-/** Which message the booking page leads with; null while pending or otherwise. */
+/**
+ * Which message the booking page leads with; null while pending or otherwise.
+ * "Refund owed" is the API's `paymentStatus` summary, not re-derived here.
+ */
 export function bookingNotice(b: Booking): BookingNotice | null {
   if (b.status === "confirmed") return "confirmed";
   if (b.status !== "expired") return null;
-  return b.payments.some((p) => p.status === "refund_required") ? "refund" : "expired";
+  return b.paymentStatus === "refund_required" ? "refund" : "expired";
 }
 
 export interface TicketRow {

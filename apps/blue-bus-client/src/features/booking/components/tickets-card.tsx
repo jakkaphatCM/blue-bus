@@ -3,13 +3,13 @@
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { Button } from "@/components/button";
-import type { Booking } from "@/types/booking";
+import { cn } from "@/lib/utils";
+import type { Booking, TicketStatus } from "@/types/booking";
 import { ticketGroups } from "../utils/booking-display";
 import { SeatChip } from "./seat-chip";
 
-const BADGE = "border-success-border bg-success-subtle text-success-foreground";
-const TICKET_BADGE: Record<string, string> = {
-  valid: BADGE,
+const TICKET_BADGE: Record<TicketStatus, string> = {
+  valid: "border-success-border bg-success-subtle text-success-foreground",
   used: "border-line bg-neutral-subtle text-neutral-foreground",
   cancelled: "border-danger-border bg-danger-subtle text-danger-foreground",
   expired: "border-line bg-neutral-subtle text-neutral-foreground",
@@ -53,7 +53,10 @@ export function TicketsCard({ booking }: { booking: Booking }) {
                   <span className="truncate">{name}</span>
                 </span>
                 <span
-                  className={`flex-none rounded-full border px-2.5 py-1 text-caption font-semibold ${TICKET_BADGE[ticket.status] ?? BADGE}`}
+                  className={cn(
+                    "flex-none rounded-full border px-2.5 py-1 text-caption font-semibold",
+                    TICKET_BADGE[ticket.status],
+                  )}
                 >
                   {t(`ticketStatus.${ticket.status}`)}
                 </span>

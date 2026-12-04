@@ -250,7 +250,8 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 		return "", err
 	}
 	if !open {
-		u.log.Info("payment arrived for a trip closed to booking; refund required",
+		// The customer is not told why yet (feature 21/23): log it loudly.
+		u.log.Warn("payment arrived for a trip closed to booking; refund required",
 			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID))
 		return u.refund(ctx, lp, now)
 	}
