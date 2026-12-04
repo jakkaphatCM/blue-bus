@@ -71,6 +71,12 @@ export const ACCOUNTS = {
     password: "booker-pass-123",
     role: "customer",
   },
+  payingCustomer: {
+    name: "Pimchanok Payer",
+    email: "payer@e2e.bluebus.local",
+    password: "payer-pass-123",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -82,6 +88,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.signedInResetCustomer,
   ACCOUNTS.rivalCustomer,
   ACCOUNTS.bookingCustomer,
+  ACCOUNTS.payingCustomer,
 ];
 
 /** A password no E2E account has. */

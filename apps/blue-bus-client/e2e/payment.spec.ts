@@ -1,0 +1,42 @@
+import { expect, test } from "@playwright/test";
+import { ACCOUNTS, login, openSeatMap } from "./helpers";
+
+// The simulated gateway answers through a callback the API's worker delivers
+// about a second later (PAYMENT_CALLBACK_DELAY in e2e/env.ts) plus its poll.
+test.describe("payment", () => {
+  test("a customer pays a booking and sees it confirmed with its tickets", async ({ page }) => {
+    await login(page, ACCOUNTS.payingCustomer);
+    await openSeatMap(page, { cardIndex: 2 });
+    await page.getByTestId("seat-3A").click();
+    await page.getByTestId("seat-3B").click();
+    await page.getByTestId("seat-continue").click();
+    await expect(page).toHaveURL("/hold");
+    await page.getByTestId("hold-continue").click();
+    await expect(page).toHaveURL("/booking");
+
+    await page.locator("#checkout-name-0").fill("สมชาย ใจดี");
+    await page.locator("#checkout-idnumber-0").fill("1-1037-01234-52-1");
+    await page.locator("#checkout-name-1").fill("Jane Doe");
+    await page.getByTestId("checkout-idtype-1-passport").click();
+    await page.locator("#checkout-idnumber-1").fill("aa1234567");
+    await page.locator("#checkout-phone").fill("081-234-5678");
+    await page.getByTestId("checkout-review").click();
+    await page.getByTestId("checkout-confirm").click();
+
+    await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
+    await expect(page.getByTestId("booking-status")).toHaveText("รอชำระเงิน");
+    await page.getByTestId("booking-pay").click();
+
+    await expect(page).toHaveURL(/\/bookings\/[^/]+\/pay$/);
+    await page.getByTestId("pay-outcome-success").click();
+    await page.getByTestId("pay-submit").click();
+
+    // Waiting for the callback, then the booking page with the result.
+    await expect(page).toHaveURL(/\/bookings\/[^/]+$/, { timeout: 15_000 });
+    await expect(page.getByTestId("booking-status")).toHaveText("ยืนยันแล้ว", {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("booking-confirmed-alert")).toBeVisible();
+    await expect(page.getByTestId("ticket")).toHaveCount(2);
+  });
+});
