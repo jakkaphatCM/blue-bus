@@ -98,6 +98,11 @@ func (r *bookingRepository) SetStatus(ctx context.Context, id uint, s enums.Book
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).Update("status", s).Error)
 }
 
+func (r *bookingRepository) Confirm(ctx context.Context, id uint, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
+		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
+}
+
 func (r *bookingRepository) Details(ctx context.Context, bookingID uint) ([]models.BookingPassenger, []models.BookingItem, error) {
 	var ps []models.BookingPassenger
 	if err := r.db.Conn(ctx).Where("booking_id = ?", bookingID).Order("position").Find(&ps).Error; err != nil {

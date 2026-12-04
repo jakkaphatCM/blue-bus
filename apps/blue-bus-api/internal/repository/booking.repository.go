@@ -34,6 +34,9 @@ type BookingRepository interface {
 	// expires_at then id, at most limit. No lock.
 	ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error)
 	SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error
+	// Confirm sets status confirmed and confirmed_at. Call it under the
+	// booking row lock.
+	Confirm(ctx context.Context, id uint, at time.Time) error
 	// Details returns the booking's passengers by position and its items by
 	// leg, then bus order (row, then column, like a hold's seats), so 2A comes
 	// before 10A.
