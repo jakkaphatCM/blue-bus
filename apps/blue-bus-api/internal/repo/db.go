@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"database/sql"
 
 	"gorm.io/gorm"
 )
@@ -63,6 +64,21 @@ func (db *DB) InTx(ctx context.Context, fn func(ctx context.Context) error) erro
 	return db.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		return fn(context.WithValue(ctx, txKey{}, tx))
 	})
+}
+
+// InReadSnapshot runs fn inside a read-only REPEATABLE READ transaction, so
+// every Repository call made with the ctx passed to fn reads the same
+// committed snapshot (taken at its first statement). Use it for a read that
+// spans several statements and must not mix states from before and after a
+// concurrent commit. It takes no locks. Inside an existing transaction it
+// reuses that transaction.
+func (db *DB) InReadSnapshot(ctx context.Context, fn func(ctx context.Context) error) error {
+	if _, ok := ctx.Value(txKey{}).(*gorm.DB); ok {
+		return fn(ctx)
+	}
+	return db.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		return fn(context.WithValue(ctx, txKey{}, tx))
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 }
 
 // Conn returns the *gorm.DB to use for ctx: the active transaction if ctx

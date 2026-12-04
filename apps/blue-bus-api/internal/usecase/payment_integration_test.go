@@ -3,6 +3,7 @@
 package usecase
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -744,5 +745,77 @@ func TestGetBooking_TicketsByLegThenBusOrder(t *testing.T) {
 			t.Errorf("tickets = %v, want %v", got, want)
 			break
 		}
+	}
+}
+
+// afterBookingRead runs hook once, inside the first Details call (the read
+// right after the booking row), before Details itself queries.
+type afterBookingRead struct {
+	repository.BookingRepository
+	hook func()
+}
+
+func (r *afterBookingRead) Details(ctx context.Context, bookingID uint) ([]models.BookingPassenger, []models.BookingItem, error) {
+	if r.hook != nil {
+		h := r.hook
+		r.hook = nil
+		h()
+	}
+	return r.BookingRepository.Details(ctx, bookingID)
+}
+
+// A confirm that commits between the booking read and the payment read of
+// GetBooking or CurrentBooking must not leak into the view: the whole view
+// is the pre-confirm state.
+func TestBookingReads_OneSnapshot(t *testing.T) {
+	reads := map[string]func(BookingUsecase, *payEnv) (*BookingView, error){
+		"GetBooking": func(uc BookingUsecase, e *payEnv) (*BookingView, error) {
+			return uc.GetBooking(t.Context(), e.user.ID, e.bk1.PublicID)
+		},
+		"CurrentBooking": func(uc BookingUsecase, e *payEnv) (*BookingView, error) {
+			return uc.CurrentBooking(t.Context(), e.user.ID)
+		},
+	}
+	for name, read := range reads {
+		t.Run(name, func(t *testing.T) {
+			e := newPayEnv(t)
+			p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+			e.clk.Advance(payDelay)
+
+			bookings := &afterBookingRead{BookingRepository: repository.NewBookingRepository(e.db)}
+			bookings.hook = func() {
+				e.callback(t, e.pay, successCallback(p), "succeeded")
+			}
+			reader := NewBookingUsecase(BookingDeps{
+				Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
+				Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
+				Bookings: bookings, Payments: repository.NewPaymentRepository(e.db),
+				Tickets: repository.NewTicketRepository(e.db), Clock: e.clk.Now,
+			})
+
+			v, err := read(reader, e)
+			if err != nil || v == nil {
+				t.Fatalf("%s = %v, %v", name, v, err)
+			}
+			if bookings.hook != nil {
+				t.Fatal("hook did not run")
+			}
+			if v.Status != enums.BookingStatusPendingPayment || v.ConfirmedAt != nil ||
+				len(v.Payments) != 1 || v.Payments[0].Status != enums.PaymentStatusPending ||
+				v.PaymentStatus != enums.PaymentStatusPending || len(v.Tickets) != 0 {
+				t.Errorf("mixed view: status=%s confirmedAt=%v payments=%+v paymentStatus=%s tickets=%d",
+					v.Status, v.ConfirmedAt, v.Payments, v.PaymentStatus, len(v.Tickets))
+			}
+			requireConfirmed(t, e.holdEnv, e.bk1, p, e.clk.Now())
+
+			// The next read sees the confirm in full.
+			v, err = reader.GetBooking(t.Context(), e.user.ID, e.bk1.PublicID)
+			if err != nil {
+				t.Fatalf("GetBooking again: %v", err)
+			}
+			if v.Status != enums.BookingStatusConfirmed || v.Payments[0].Status != enums.PaymentStatusSucceeded || len(v.Tickets) != 2 {
+				t.Errorf("after confirm: status=%s payments=%+v tickets=%d", v.Status, v.Payments, len(v.Tickets))
+			}
+		})
 	}
 }

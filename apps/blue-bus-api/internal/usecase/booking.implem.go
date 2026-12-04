@@ -223,30 +223,58 @@ func matchPassengerSeats(ps []BookingPassengerInput, legs []bookingLeg) ([][]*mo
 	return out, len(used) == nSeats
 }
 
-// GetBooking reads without locks.
+// GetBooking reads without locks, in one snapshot: the booking row, its
+// details, payments and tickets are separate statements, and a confirm that
+// commits between them would otherwise show a pending booking with a
+// succeeded payment and tickets.
 func (u *bookingUsecase) GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error) {
-	now := u.now()
-	b, err := u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
-	switch {
-	case errors.Is(err, repository.ErrNotFound):
-		return nil, apperror.ErrBookingNotFound
-	case err != nil:
+	var view *BookingView
+	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
+		now := u.now()
+		b, err := u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrBookingNotFound
+		case err != nil:
+			return apperror.Internal(err)
+		}
+		view, err = u.view(ctx, b, now)
+		return err
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return nil, err
+		}
 		return nil, apperror.Internal(err)
 	}
-	return u.view(ctx, b, now)
+	return view, nil
 }
 
-// CurrentBooking reads without locks: the deadline is judged against now.
+// CurrentBooking reads without locks, in one snapshot like GetBooking: the
+// deadline is judged against now.
 func (u *bookingUsecase) CurrentBooking(ctx context.Context, userID uint) (*BookingView, error) {
-	now := u.now()
-	b, err := u.bookings.FindLivePendingByUser(ctx, userID, now)
-	switch {
-	case errors.Is(err, repository.ErrNotFound):
-		return nil, nil
-	case err != nil:
+	var view *BookingView
+	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
+		now := u.now()
+		b, err := u.bookings.FindLivePendingByUser(ctx, userID, now)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return nil
+		case err != nil:
+			return apperror.Internal(err)
+		}
+		view, err = u.view(ctx, b, now)
+		return err
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return nil, err
+		}
 		return nil, apperror.Internal(err)
 	}
-	return u.view(ctx, b, now)
+	return view, nil
 }
 
 // ExpireDueBookings judges every booking against one now. ListDue takes no
