@@ -1,0 +1,52 @@
+# 11 — Payment simulation
+
+Spec: [features/11-payment-simulation.md](../features/11-payment-simulation.md)
+Last updated: 2026-12-04
+
+## Status
+
+| App | State | Notes |
+| --- | --- | --- |
+| API | done | Payments, tickets, signed callback endpoint, durable callback outbox and worker, P4 refusal in `POST /holds`. Unit and integration tests pass. |
+| Client | done | `/bookings/{id}/pay` (simulator form, waiting state), attempts list, confirmed/refund states on the booking page, P4 message in the replace sheet. E2E: spec written (`e2e/payment.spec.ts`), run pending. Browser checks at 390px, 1280px and 2560px pending. |
+| Backoffice | none | Admin payment view deferred to feature 21. |
+
+## Decisions
+
+Design: `.context/plans/2026-12-04-01-payment-design.md`.
+
+- P1: this feature creates `tickets` and issues them in the confirmation transaction (TECH-06, one ticket set), so feature 12 only adds QR, view and PDF on top.
+- P2: simulator controls (outcome, failure reason, "send the callback twice", "send it after the deadline") are always visible, not behind a dev flag; the pay page is its own route.
+- P3: durable outbox plus worker plus a real signed HTTP callback (HMAC-SHA256), so the callback path is the same one a real gateway would use.
+- P4: `POST /holds` with `replaceBookingId` answers 409 `PAYMENT_IN_PROGRESS` while the booking has a `pending` attempt; nothing changes. After the result or the deadline a new hold works as before.
+- 2026-12-04 (ruling): an `Idempotency-Key` already used on another booking of the same user answers 400 `VALIDATION_FAILED` (field `Idempotency-Key`, `INVALID_VALUE`); returning another booking's attempt would mislead the pay page.
+- 2026-12-04 (ruling): `BOOKING_NOT_PAYABLE` carries `status` in `fields[0]` (field `bookingId`, params `{status}`), like `PENDING_BOOKING_EXISTS`.
+- 2026-12-04 (ruling): `expireLockedBooking` is shared by the sweeper and the callback and takes no `now`; the caller judges the deadline under the lock with its own `now`.
+- 2026-12-04 (ruling): the client ties the idempotency key to the latest attempt id, so a retry after an unseen network error or 5xx reuses the key, while a new attempt after a seen result gets a fresh one.
+- 2026-12-04 (ruling): the booking page polls every second until 30s after the deadline while the latest attempt reads `expired`, so a late callback turns into the refund notice without a reload.
+
+## Open items / next steps
+
+- [ ] E2E run: `pnpm e2e` in the client has not been run against the new spec yet.
+- [ ] Browser checks of the pay page and booking states (mobile order of attempts and cards).
+- [ ] Admin payment view: feature 21.
+- [ ] Refund execution (`refund_required` to `refunded`): feature 15. `PaymentSummary` ignores `refunded`; revisit there.
+- [ ] E-ticket view, QR token, PDF: feature 12 (the confirmed page has a disabled "ดู e-ticket" button).
+- [ ] Minor, deferred from reviews: unused `awaitingRefetchInterval`; stale disabled form after `BOOKING_NOT_PAYABLE`; reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting; sequential callback delivery can exceed the 30s lease under a hanging URL.
+
+## Gotchas
+
+- The API refuses to start without `PAYMENT_CALLBACK_SECRET` (at least 32 bytes, the `.env.example` placeholder is refused). Add it to `apps/blue-bus-api/.env` and run `task migrate:up`.
+- `PAYMENT_CALLBACK_URL` must point at the API's own port per stack (`:8080` dev, `:8081` client E2E, `:8082` backoffice E2E); otherwise the worker keeps the row undelivered and the payment stays `pending`, then reads `expired` after the deadline.
+- E2E: a paid booking leaves its seats `booked`, and they link to bookings only through `booking_items`, which cascade away with the users. Global setup resets them (`UPDATE trip_seats ... WHERE status = 'booked'`) after `DELETE FROM users`; without it a second run finds the seats taken.
+- The pay spec uses its own account (`payingCustomer`) and trip 2 seats 3A/3B, so it can run in parallel with the booking spec.
+- Callback delay in E2E is 1s plus the worker poll (1s), so the spec waits up to 15s for "ยืนยันแล้ว".
+- `task test:integration` hardcodes `./...` and ignores `-- -run`; see the global notes for a focused run.
+- Shown payment status adds `expired` (a `pending` attempt whose booking is no longer pending), derived, never stored.
+
+## Key files
+
+- `apps/blue-bus-api/internal/usecase/payment.implem.go`
+- `apps/blue-bus-api/internal/worker/` (callback worker)
+- `apps/blue-bus-client/src/features/booking/` (pay page, booking states)
+- `apps/blue-bus-client/e2e/payment.spec.ts`
