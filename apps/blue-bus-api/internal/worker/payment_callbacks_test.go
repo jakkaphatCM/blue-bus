@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -104,6 +105,7 @@ func TestDeliver_SignedBodyThenMarked(t *testing.T) {
 
 func TestDeliver_DuplicateInParallelMarkedOnce(t *testing.T) {
 	var arrived sync.WaitGroup
+	var timedOut atomic.Bool
 	arrived.Add(2)
 	var mu sync.Mutex
 	var got []seen
@@ -119,6 +121,7 @@ func TestDeliver_DuplicateInParallelMarkedOnce(t *testing.T) {
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):
+			timedOut.Store(true)
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 	}))
@@ -128,6 +131,9 @@ func TestDeliver_DuplicateInParallelMarkedOnce(t *testing.T) {
 	s := NewCallbackSender(srv.URL, []byte(cbSecret), time.Now)
 	if n := DeliverDueCallbacks(t.Context(), fp, s, zap.NewNop()); n != 1 {
 		t.Fatalf("delivered = %d, want 1", n)
+	}
+	if timedOut.Load() {
+		t.Fatal("second request never arrived while the first was in flight: not sent in parallel")
 	}
 	if len(got) != 2 || got[0].sig != got[1].sig || got[0].ts != got[1].ts || string(got[0].body) != string(got[1].body) {
 		t.Fatalf("requests = %+v, want two identical", got)
@@ -231,5 +237,28 @@ func TestRunPaymentCallbacks_TicksUntilStopped(t *testing.T) {
 	defer fp.mu.Unlock()
 	if fp.claims != n {
 		t.Errorf("claims after stop: %d, want %d", fp.claims, n)
+	}
+}
+
+func TestDeliver_DuplicateOneFailsOneSucceedsMarkedOnce(t *testing.T) {
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if n.Add(1) == 1 {
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	fp := &fakePayments{jobs: []usecase.CallbackJob{job(11, 1, true)}}
+	s := NewCallbackSender(srv.URL, []byte(cbSecret), time.Now)
+	if got := DeliverDueCallbacks(t.Context(), fp, s, zap.NewNop()); got != 1 {
+		t.Fatalf("delivered = %d, want 1", got)
+	}
+	if n.Load() != 2 {
+		t.Fatalf("requests = %d, want 2", n.Load())
+	}
+	if m := fp.markedIDs(); len(m) != 1 || m[0] != 11 {
+		t.Fatalf("marked = %v, want [11]", m)
 	}
 }
