@@ -24,6 +24,9 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - 2026-12-04 (ruling): `expireLockedBooking` is shared by the sweeper and the callback and takes no `now`; the caller judges the deadline under the lock with its own `now`.
 - 2026-12-04 (ruling): the client ties the idempotency key to the latest attempt id, so a retry after an unseen network error or 5xx reuses the key, while a new attempt after a seen result gets a fresh one.
 - 2026-12-04 (ruling): the booking page polls every second until 30s after the deadline while the latest attempt reads `expired`, so a late callback turns into the refund notice without a reload.
+- 2026-12-04 (final review): `GetBooking` and `CurrentBooking` read in one snapshot (`InReadSnapshot`); before, a confirm committing mid-read gave a pending booking with a succeeded attempt and tickets, and the client stopped polling. The client also treats "pending booking, latest attempt succeeded" as still awaiting, as a second guard.
+- 2026-12-04 (final review): every `GET /bookings/{id}` fetch syncs the cached current booking (`syncCurrentBooking`): no longer pending clears it, a moved-on latest attempt refetches it. `BOOKING_NOT_PAYABLE` on the pay page reloads the booking so the page closes to the booking page.
+- 2026-12-04 (final review): the refund notice reads `paymentStatus` (Go's `PaymentSummary`), never the attempts list.
 
 ## Open items / next steps
 
@@ -32,9 +35,12 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - [ ] Admin payment view: feature 21.
 - [ ] Refund execution (`refund_required` to `refunded`): feature 15. `PaymentSummary` ignores `refunded`; revisit there.
 - [ ] E-ticket view, QR token, PDF: feature 12 (the confirmed page has a disabled "ดู e-ticket" button).
-- [ ] Minor, deferred from reviews: unused `awaitingRefetchInterval`; stale disabled form after `BOOKING_NOT_PAYABLE`; reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting; sequential callback delivery can exceed the 30s lease under a hanging URL.
+- [ ] Explain a trip-closed refund on the booking and pay pages (feature 21/23): today the booking just reads expired with a refund notice and the API only logs it at Warn.
+- [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting; sequential callback delivery can exceed the 30s lease under a hanging URL.
 
 ## Gotchas
+
+- CORS: any new request header the client sends must be in `DefaultCORSConfig().AllowHeaders` (`internal/engine/cors.go`); a missing one fails the browser preflight as a network error (`Idempotency-Key` did).
 
 - The API refuses to start without `PAYMENT_CALLBACK_SECRET` (at least 32 bytes, the `.env.example` placeholder is refused). Add it to `apps/blue-bus-api/.env` and run `task migrate:up`.
 - `PAYMENT_CALLBACK_URL` must point at the API's own port per stack (`:8080` dev, `:8081` client E2E, `:8082` backoffice E2E); otherwise the worker keeps the row undelivered and the payment stays `pending`, then reads `expired` after the deadline.
