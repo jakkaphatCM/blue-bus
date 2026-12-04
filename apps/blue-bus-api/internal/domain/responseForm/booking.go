@@ -95,15 +95,7 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 	}
 	payments := make([]PaymentAttemptResponse, len(v.Payments))
 	for i, p := range v.Payments {
-		var reason *string
-		if p.FailureReason != nil {
-			r := string(*p.FailureReason)
-			reason = &r
-		}
-		payments[i] = PaymentAttemptResponse{
-			ID: p.PublicID, Status: string(p.Status), Amount: p.Amount.StringFixed(2),
-			FailureReason: reason, CreatedAt: formatTime(p.CreatedAt), ResolvedAt: formatTimePtr(p.ResolvedAt),
-		}
+		payments[i] = NewPaymentAttemptResponse(&p)
 	}
 	tickets := make([]TicketResponse, len(v.Tickets))
 	for i, t := range v.Tickets {

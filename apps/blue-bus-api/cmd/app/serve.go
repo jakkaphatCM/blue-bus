@@ -50,6 +50,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewCatalogueHandler,
 					handler.NewHoldHandler,
 					handler.NewBookingHandler,
+					handler.NewPaymentHandler,
 					handler.NewSeatStreamHandler,
 				),
 				fx.Invoke(
@@ -59,6 +60,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterCatalogueRoutes,
 					routers.RegisterHoldRoutes,
 					routers.RegisterBookingRoutes,
+					routers.RegisterPaymentRoutes,
 					routers.RegisterSeatStreamRoutes,
 
 					// background workers (serve only, not the CLI commands)
