@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
@@ -132,4 +134,208 @@ func paymentView(p *models.Payment, b *models.Booking, now time.Time) *PaymentVi
 		CreatedAt:     p.CreatedAt,
 		ResolvedAt:    p.ResolvedAt,
 	}
+}
+
+// HandleCallback reads the attempt without a lock to reject unknown and
+// mismatched payloads, then settles it in one transaction. A failure locks
+// only the payment row. A success takes the seat lock order (users, hold,
+// booking, payment, trip_seats) like the sweeper's booking pass, so the two
+// serialize and the deadline is judged once, under the locks, against a now
+// read after them.
+func (u *paymentUsecase) HandleCallback(ctx context.Context, cb PaymentCallback) (string, error) {
+	p, err := u.payments.FindByPublicID(ctx, cb.PaymentID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return CallbackIgnored, nil
+	case err != nil:
+		return "", apperror.Internal(err)
+	}
+	if p.Outcome != cb.Outcome || !sameReason(p.FailureReason, cb.FailureReason) {
+		u.log.Warn("payment callback does not match the stored attempt",
+			zap.String("payment", p.PublicID),
+			zap.String("storedOutcome", string(p.Outcome)), zap.String("callbackOutcome", string(cb.Outcome)))
+		return CallbackIgnored, nil
+	}
+
+	settle := u.settleSuccess
+	if p.Outcome == enums.PaymentOutcomeFailure {
+		settle = u.settleFailure
+	}
+	var status string
+	err = u.tx.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		status, err = settle(ctx, p)
+		return err
+	})
+	if err != nil {
+		return "", apperror.Internal(err)
+	}
+	return status, nil
+}
+
+// settleFailure marks a pending attempt failed. It touches no seats, so the
+// payment row is its only lock.
+func (u *paymentUsecase) settleFailure(ctx context.Context, p *models.Payment) (string, error) {
+	lp, err := u.payments.FindByIDForUpdate(ctx, p.ID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return CallbackIgnored, nil
+	case err != nil:
+		return "", err
+	}
+	if lp.Status != enums.PaymentStatusPending {
+		return string(lp.Status), nil
+	}
+	if err := u.payments.Resolve(ctx, lp.ID, enums.PaymentStatusFailed, u.now()); err != nil {
+		return "", err
+	}
+	return string(enums.PaymentStatusFailed), nil
+}
+
+// settleSuccess confirms the booking or ends the attempt refund_required.
+// A missing user, hold or booking means the booking was deleted, and its
+// payment with it (ON DELETE CASCADE), so the callback is ignored.
+func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (string, error) {
+	// user_id and hold_id never change, so an unlocked read is enough to
+	// know which rows to lock.
+	ref, err := u.bookings.FindByID(ctx, p.BookingID)
+	if err != nil {
+		return ignoreNotFound(err)
+	}
+	if _, err := u.users.FindByIDForUpdate(ctx, ref.UserID); err != nil {
+		return ignoreNotFound(err)
+	}
+	if _, err := u.holds.FindByIDForUpdate(ctx, ref.HoldID); err != nil {
+		return ignoreNotFound(err)
+	}
+	b, err := u.bookings.FindByIDForUpdate(ctx, ref.ID)
+	if err != nil {
+		return ignoreNotFound(err)
+	}
+	lp, err := u.payments.FindByIDForUpdate(ctx, p.ID)
+	if err != nil {
+		return ignoreNotFound(err)
+	}
+	// Replays and the parallel duplicate land here.
+	if lp.Status != enums.PaymentStatusPending {
+		return string(lp.Status), nil
+	}
+	now := u.now()
+
+	if b.StatusAt(now) != enums.BookingStatusPendingPayment {
+		// Past the deadline (written or not), cancelled, or already paid.
+		if b.Status == enums.BookingStatusPendingPayment {
+			// The sweeper has not run yet: expire it here, exactly as it would.
+			if err := expireLockedBooking(ctx, u.seats, u.bookings, b.HoldID, b.ID); err != nil {
+				return "", err
+			}
+		}
+		u.log.Info("payment arrived for a booking that is no longer payable; refund required",
+			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID),
+			zap.String("bookingStatus", string(b.StatusAt(now))))
+		return u.refund(ctx, lp, now)
+	}
+
+	locked, err := u.seats.LockByHold(ctx, b.HoldID)
+	if err != nil {
+		return "", err
+	}
+	_, items, err := u.bookings.Details(ctx, b.ID)
+	if err != nil {
+		return "", err
+	}
+	// Checked under the seat lock, like CreateBooking.
+	open, err := u.allLegsOpen(ctx, items)
+	if err != nil {
+		return "", err
+	}
+	if !open {
+		u.log.Info("payment arrived for a trip closed to booking; refund required",
+			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID))
+		return u.refund(ctx, lp, now)
+	}
+	if !heldForItems(locked, items, now) {
+		// The current code cannot reach this; settle safely instead of rolling
+		// back a callback the worker would retry forever.
+		u.log.Error("booking's seats are no longer held by its hold; refund required",
+			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID),
+			zap.Int("lockedSeats", len(locked)), zap.Int("items", len(items)))
+		return u.refund(ctx, lp, now)
+	}
+
+	if _, err := u.seats.BookByHold(ctx, b.HoldID); err != nil {
+		return "", err
+	}
+	if err := u.bookings.Confirm(ctx, b.ID, now); err != nil {
+		return "", err
+	}
+	if err := u.payments.Resolve(ctx, lp.ID, enums.PaymentStatusSucceeded, now); err != nil {
+		return "", err
+	}
+	tickets := make([]models.Ticket, len(items))
+	for i, it := range items {
+		tickets[i] = models.Ticket{
+			PublicID: id.New(), BookingID: b.ID, BookingItemID: it.ID, Status: enums.TicketStatusValid,
+		}
+	}
+	if err := u.tickets.CreateMany(ctx, tickets); err != nil {
+		return "", err
+	}
+	return string(enums.PaymentStatusSucceeded), nil
+}
+
+func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time.Time) (string, error) {
+	if err := u.payments.Resolve(ctx, p.ID, enums.PaymentStatusRefundRequired, now); err != nil {
+		return "", err
+	}
+	return string(enums.PaymentStatusRefundRequired), nil
+}
+
+// allLegsOpen reports whether every trip of the items is open for booking.
+func (u *paymentUsecase) allLegsOpen(ctx context.Context, items []models.BookingItem) (bool, error) {
+	checked := map[uint]struct{}{}
+	for _, it := range items {
+		if _, ok := checked[it.TripID]; ok {
+			continue
+		}
+		checked[it.TripID] = struct{}{}
+		open, err := u.trips.IsOpenForBooking(ctx, it.TripID)
+		if err != nil || !open {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// heldForItems reports whether the hold's locked seats are exactly the
+// items' seats and every one is still held at now (held_until > now).
+func heldForItems(locked []models.TripSeat, items []models.BookingItem, now time.Time) bool {
+	if len(locked) != len(items) {
+		return false
+	}
+	want := make(map[uint]struct{}, len(items))
+	for _, it := range items {
+		want[it.TripSeatID] = struct{}{}
+	}
+	for _, s := range locked {
+		if _, ok := want[s.ID]; !ok || s.StateAt(now) != enums.SeatStateHeld {
+			return false
+		}
+	}
+	return true
+}
+
+func sameReason(a, b *enums.PaymentFailureReason) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// ignoreNotFound maps a deleted row to CallbackIgnored.
+func ignoreNotFound(err error) (string, error) {
+	if errors.Is(err, repository.ErrNotFound) {
+		return CallbackIgnored, nil
+	}
+	return "", err
 }

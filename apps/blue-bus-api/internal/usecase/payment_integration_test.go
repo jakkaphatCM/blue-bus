@@ -8,10 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
 
 const payDelay = 2 * time.Second
@@ -37,12 +40,7 @@ func newPayEnv(t *testing.T) *payEnv {
 	if err != nil {
 		t.Fatalf("CreateBooking: %v", err)
 	}
-	pay := NewPaymentUsecase(PaymentDeps{
-		Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
-		Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
-		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
-		Tickets: repository.NewTicketRepository(e.db), Clock: e.clk.Now, CallbackDelay: payDelay,
-	})
+	pay := newPaymentUC(e)
 	return &payEnv{holdEnv: e, pay: pay, user: u, bk1: b, trip: trip}
 }
 
@@ -236,4 +234,387 @@ func TestCreatePayment_OtherUsersBooking(t *testing.T) {
 	if !errors.Is(err, apperror.ErrBookingNotFound) {
 		t.Fatalf("err = %v, want BOOKING_NOT_FOUND", err)
 	}
+}
+
+// newPaymentUC builds a PaymentUsecase over e's database and clock.
+func newPaymentUC(e *holdEnv) PaymentUsecase {
+	return NewPaymentUsecase(PaymentDeps{
+		Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
+		Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
+		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
+		Tickets: repository.NewTicketRepository(e.db), Clock: e.clk.Now, CallbackDelay: payDelay,
+		Log: zap.NewNop(),
+	})
+}
+
+// startPayment creates a pending attempt on e.bk1 with the given outcome.
+func (e *payEnv) startPayment(t *testing.T, outcome enums.PaymentOutcome, reason *enums.PaymentFailureReason) *PaymentView {
+	t.Helper()
+	in := e.in("key-" + id.New())
+	in.Outcome, in.FailureReason = outcome, reason
+	v, created, err := e.pay.CreatePayment(t.Context(), in)
+	if err != nil || !created {
+		t.Fatalf("CreatePayment: created=%v err=%v", created, err)
+	}
+	return v
+}
+
+func successCallback(p *PaymentView) PaymentCallback {
+	return PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeSuccess}
+}
+
+func (e *holdEnv) paymentRow(t *testing.T, publicID string) models.Payment {
+	t.Helper()
+	var p models.Payment
+	if err := e.db.Where("public_id = ?", publicID).First(&p).Error; err != nil {
+		t.Fatalf("read payment %s: %v", publicID, err)
+	}
+	return p
+}
+
+func (e *holdEnv) ticketsOf(t *testing.T, bookingPublicID string) []models.Ticket {
+	t.Helper()
+	var ts []models.Ticket
+	err := e.db.Raw(`SELECT tickets.* FROM tickets JOIN bookings ON bookings.id = tickets.booking_id
+		WHERE bookings.public_id = ? ORDER BY tickets.booking_item_id`, bookingPublicID).Scan(&ts).Error
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ts
+}
+
+func (e *holdEnv) itemsOf(t *testing.T, bookingPublicID string) []models.BookingItem {
+	t.Helper()
+	var items []models.BookingItem
+	err := e.db.Raw(`SELECT booking_items.* FROM booking_items JOIN bookings ON bookings.id = booking_items.booking_id
+		WHERE bookings.public_id = ? ORDER BY booking_items.id`, bookingPublicID).Scan(&items).Error
+	if err != nil {
+		t.Fatal(err)
+	}
+	return items
+}
+
+func (e *holdEnv) callback(t *testing.T, pay PaymentUsecase, cb PaymentCallback, want string) {
+	t.Helper()
+	got, err := pay.HandleCallback(t.Context(), cb)
+	if err != nil || got != want {
+		t.Fatalf("HandleCallback = %q, %v, want %q", got, err, want)
+	}
+}
+
+// requireConfirmed checks the whole success outcome: booking confirmed,
+// payment succeeded, every item's seat booked with no hold, one valid ticket
+// per item, hold still converted.
+func requireConfirmed(t *testing.T, e *holdEnv, b *BookingView, p *PaymentView, at time.Time) {
+	t.Helper()
+	bk := e.bookingRow(t, b.PublicID)
+	if bk.Status != enums.BookingStatusConfirmed || bk.ConfirmedAt == nil || !sameMicros(*bk.ConfirmedAt, at) {
+		t.Errorf("booking status %s confirmed_at %v, want confirmed at %s", bk.Status, bk.ConfirmedAt, at)
+	}
+	pr := e.paymentRow(t, p.PublicID)
+	if pr.Status != enums.PaymentStatusSucceeded || pr.ResolvedAt == nil || !sameMicros(*pr.ResolvedAt, at) {
+		t.Errorf("payment status %s resolved_at %v, want succeeded at %s", pr.Status, pr.ResolvedAt, at)
+	}
+	items := e.itemsOf(t, b.PublicID)
+	for _, it := range items {
+		var s models.TripSeat
+		if err := e.db.First(&s, it.TripSeatID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if s.Status != enums.SeatStatusBooked || s.HoldID != nil || s.HeldUntil != nil {
+			t.Errorf("seat %s status %s hold %v until %v, want booked with no hold", s.SeatNo, s.Status, s.HoldID, s.HeldUntil)
+		}
+	}
+	tickets := e.ticketsOf(t, b.PublicID)
+	if len(tickets) != len(items) {
+		t.Fatalf("tickets = %d, want %d (one per item)", len(tickets), len(items))
+	}
+	itemIDs := map[uint]bool{}
+	for _, it := range items {
+		itemIDs[it.ID] = true
+	}
+	seenItem, seenID := map[uint]bool{}, map[string]bool{}
+	for _, tk := range tickets {
+		if tk.Status != enums.TicketStatusValid || tk.PublicID == "" || tk.BookingID != bk.ID {
+			t.Errorf("ticket = %+v", tk)
+		}
+		if !itemIDs[tk.BookingItemID] || seenItem[tk.BookingItemID] || seenID[tk.PublicID] {
+			t.Errorf("ticket %s maps to item %d: unknown or repeated", tk.PublicID, tk.BookingItemID)
+		}
+		seenItem[tk.BookingItemID], seenID[tk.PublicID] = true, true
+	}
+	if s := e.holdOfBooking(t, b.PublicID).Status; s != enums.HoldStatusConverted {
+		t.Errorf("hold status = %s, want converted", s)
+	}
+}
+
+// requireRefundExpired checks the late outcome: booking expired, its seats
+// released, payment refund_required, no tickets.
+func requireRefundExpired(t *testing.T, e *payEnv, p *PaymentView, seats ...string) {
+	t.Helper()
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusExpired {
+		t.Errorf("booking status = %s, want expired", s)
+	}
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired || pr.ResolvedAt == nil {
+		t.Errorf("payment status %s resolved_at %v, want refund_required", pr.Status, pr.ResolvedAt)
+	}
+	old := e.holdOfBooking(t, e.bk1.PublicID)
+	if got := e.seatsOf(t, e.trip, old.ID); len(got) != 0 {
+		t.Errorf("old hold still owns %v", got)
+	}
+	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), seats...) {
+		if st != enums.SeatStateAvailable {
+			t.Errorf("seat %s = %s, want available", seat, st)
+		}
+	}
+	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {
+		t.Errorf("tickets = %d, want 0", n)
+	}
+}
+
+func TestCallback_SuccessConfirms(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.clk.Advance(payDelay)
+	e.callback(t, e.pay, successCallback(p), "succeeded")
+	requireConfirmed(t, e.holdEnv, e.bk1, p, e.clk.Now())
+	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 2 {
+		t.Errorf("tickets = %d, want 2", n)
+	}
+}
+
+func TestCallback_RoundTripTickets(t *testing.T) {
+	e := newHoldEnv(t)
+	out := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	back := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
+	u := e.customer(t, "round@example.com")
+	b := e.mustBook(t, u, e.mustHold(t, u, leg(out, "2A", "2B"), leg(back, "7A", "7C")))
+	pay := newPaymentUC(e)
+	p, _, err := pay.CreatePayment(t.Context(), CreatePaymentInput{
+		UserID: u.ID, BookingPublicID: b.PublicID, IdempotencyKey: "key-round-001", Outcome: enums.PaymentOutcomeSuccess,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.callback(t, pay, successCallback(p), "succeeded")
+	requireConfirmed(t, e, b, p, e.clk.Now())
+	if n := len(e.ticketsOf(t, b.PublicID)); n != 4 {
+		t.Errorf("tickets = %d, want 4", n)
+	}
+}
+
+func TestCallback_ReplaySequential(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	at := e.clk.Now()
+	for range 3 {
+		e.callback(t, e.pay, successCallback(p), "succeeded")
+		e.clk.Advance(time.Second)
+	}
+	requireConfirmed(t, e.holdEnv, e.bk1, p, at)
+	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 2 {
+		t.Errorf("tickets = %d, want 2", n)
+	}
+}
+
+func TestCallback_ReplayParallel(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	const n = 5
+	got := make([]string, n)
+	errs := make([]error, n)
+	startTogether(n, func(i int) {
+		got[i], errs[i] = e.pay.HandleCallback(t.Context(), successCallback(p))
+	})
+	for i := range n {
+		if errs[i] != nil || got[i] != "succeeded" {
+			t.Errorf("call %d = %q, %v, want succeeded", i, got[i], errs[i])
+		}
+	}
+	requireConfirmed(t, e.holdEnv, e.bk1, p, e.clk.Now())
+	if rows := e.paymentRows(t); len(rows) != 1 {
+		t.Errorf("payments = %d, want 1", len(rows))
+	}
+}
+
+func TestCallback_Failure(t *testing.T) {
+	e := newPayEnv(t)
+	reason := enums.FailureCardDeclined
+	p := e.startPayment(t, enums.PaymentOutcomeFailure, &reason)
+	e.clk.Advance(payDelay)
+	at := e.clk.Now()
+	cb := PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeFailure, FailureReason: &reason}
+	e.callback(t, e.pay, cb, "failed")
+
+	check := func() {
+		t.Helper()
+		pr := e.paymentRow(t, p.PublicID)
+		if pr.Status != enums.PaymentStatusFailed || pr.ResolvedAt == nil || !sameMicros(*pr.ResolvedAt, at) ||
+			pr.FailureReason == nil || *pr.FailureReason != reason {
+			t.Errorf("payment = %+v, want failed card_declined at %s", pr, at)
+		}
+		if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
+			t.Errorf("booking status = %s, want pending_payment", s)
+		}
+		for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
+			if st != enums.SeatStateHeld {
+				t.Errorf("seat %s = %s, want held", seat, st)
+			}
+		}
+		if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {
+			t.Errorf("tickets = %d, want 0", n)
+		}
+	}
+	check()
+	e.clk.Advance(time.Second)
+	e.callback(t, e.pay, cb, "failed")
+	check()
+}
+
+func TestCallback_LateBeforeSweep(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.clk.Advance(e.bk1.ExpiresAt.Add(payDelay).Sub(e.clk.Now()))
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
+		t.Fatalf("booking written %s before the callback, want pending_payment", s)
+	}
+	e.callback(t, e.pay, successCallback(p), "refund_required")
+	requireRefundExpired(t, e, p, "1A", "1B")
+}
+
+func TestCallback_LateAfterSweep(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.clk.Advance(e.bk1.ExpiresAt.Sub(e.clk.Now()))
+	if n, err := e.bk.ExpireDueBookings(t.Context()); err != nil || n != 1 {
+		t.Fatalf("ExpireDueBookings = %d, %v, want 1", n, err)
+	}
+	e.callback(t, e.pay, successCallback(p), "refund_required")
+	requireRefundExpired(t, e, p, "1A", "1B")
+}
+
+// Review Focus 5: the customer replaced the booking after its deadline (B6
+// needs no consent then); the late success must not touch the new hold.
+func TestCallback_AfterReplacement(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.clk.Advance(e.bk1.ExpiresAt.Sub(e.clk.Now()))
+	nh := e.mustHold(t, e.user, leg(e.trip, "1A"))
+
+	e.callback(t, e.pay, successCallback(p), "refund_required")
+	requireRefundExpired(t, e, p, "1B")
+	newHold := e.holdRow(t, nh.PublicID)
+	if newHold.Status != enums.HoldStatusActive {
+		t.Errorf("new hold status = %s, want active", newHold.Status)
+	}
+	if got := e.seatsOf(t, e.trip, newHold.ID); len(got) != 1 || got[0] != "1A" {
+		t.Errorf("new hold seats = %v, want [1A]", got)
+	}
+	if st := e.seatStates(t, e.trip, e.clk.Now(), "1A"); st["1A"] != enums.SeatStateHeld {
+		t.Errorf("1A = %s, want held", st["1A"])
+	}
+}
+
+// The success callback races the sweeper's booking pass with the clock on
+// either side of the deadline. Even iterations sit exactly on it (expired),
+// odd ones 1ns before (live). Each must end in exactly one consistent state.
+func TestCallback_RacesSweeper(t *testing.T) {
+	for i := range 20 {
+		e := newPayEnv(t)
+		p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+		target := e.bk1.ExpiresAt.Add(-time.Duration(i % 2))
+		e.clk.Advance(target.Sub(e.clk.Now()))
+
+		var status string
+		var cbErr, sweepErr error
+		startTogether(2, func(j int) {
+			if j == 0 {
+				status, cbErr = e.pay.HandleCallback(t.Context(), successCallback(p))
+				return
+			}
+			_, sweepErr = e.bk.ExpireDueBookings(t.Context())
+		})
+		if cbErr != nil || sweepErr != nil {
+			t.Fatalf("iteration %d: callback err %v, sweep err %v", i, cbErr, sweepErr)
+		}
+		bk := e.bookingRow(t, e.bk1.PublicID)
+		switch bk.Status {
+		case enums.BookingStatusConfirmed:
+			if status != "succeeded" || i%2 == 0 {
+				t.Fatalf("iteration %d: confirmed with callback %q (on the deadline: %v)", i, status, i%2 == 0)
+			}
+			requireConfirmed(t, e.holdEnv, e.bk1, p, target)
+		case enums.BookingStatusExpired:
+			if status != "refund_required" || i%2 == 1 {
+				t.Fatalf("iteration %d: expired with callback %q (on the deadline: %v)", i, status, i%2 == 0)
+			}
+			requireRefundExpired(t, e, p, "1A", "1B")
+		default:
+			t.Fatalf("iteration %d: booking %s, callback %q", i, bk.Status, status)
+		}
+	}
+}
+
+func TestCallback_TripClosed(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	mustExecUC(t, e.db, "UPDATE trips SET booking_open = false WHERE id = ?", e.trip.ID)
+	e.callback(t, e.pay, successCallback(p), "refund_required")
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired || pr.ResolvedAt == nil {
+		t.Errorf("payment status %s resolved_at %v, want refund_required", pr.Status, pr.ResolvedAt)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
+		t.Errorf("booking status = %s, want pending_payment", s)
+	}
+	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
+		if st != enums.SeatStateHeld {
+			t.Errorf("seat %s = %s, want held", seat, st)
+		}
+	}
+	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {
+		t.Errorf("tickets = %d, want 0", n)
+	}
+}
+
+func TestCallback_UnknownPayment(t *testing.T) {
+	e := newPayEnv(t)
+	e.callback(t, e.pay, PaymentCallback{PaymentID: id.New(), Outcome: enums.PaymentOutcomeSuccess}, "ignored")
+}
+
+func TestCallback_MismatchedPayload(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	reason := enums.FailureBankUnavailable
+	e.callback(t, e.pay, PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeFailure, FailureReason: &reason}, "ignored")
+	// A success carrying a reason does not match either.
+	e.callback(t, e.pay, PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeSuccess, FailureReason: &reason}, "ignored")
+
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusPending || pr.ResolvedAt != nil {
+		t.Errorf("payment status %s resolved_at %v, want pending", pr.Status, pr.ResolvedAt)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
+		t.Errorf("booking status = %s, want pending_payment", s)
+	}
+	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
+		if st != enums.SeatStateHeld {
+			t.Errorf("seat %s = %s, want held", seat, st)
+		}
+	}
+}
+
+func (e *holdEnv) holdOfBooking(t *testing.T, bookingPublicID string) models.Hold {
+	t.Helper()
+	var h models.Hold
+	err := e.db.Raw(`SELECT holds.* FROM holds JOIN bookings ON bookings.hold_id = holds.id
+		WHERE bookings.public_id = ?`, bookingPublicID).Scan(&h).Error
+	if err != nil || h.ID == 0 {
+		t.Fatalf("read hold of booking %s: %v", bookingPublicID, err)
+	}
+	return h
+}
+
+// sameMicros compares a time read back from timestamptz (microseconds) with
+// the time that was written.
+func sameMicros(got, want time.Time) bool {
+	return got.Sub(want).Abs() < time.Microsecond
 }

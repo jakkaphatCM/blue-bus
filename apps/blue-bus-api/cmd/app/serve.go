@@ -168,9 +168,9 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
 	payments repository.PaymentRepository, tickets repository.TicketRepository,
-	c clock.Clock, cfg *config.Config) usecase.PaymentDeps {
+	c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
 	return usecase.PaymentDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
-		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay,
+		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
 	}
 }

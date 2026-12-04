@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+	"go.uber.org/zap"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -35,6 +36,17 @@ type PaymentView struct {
 	ResolvedAt    *time.Time
 }
 
+// PaymentCallback is the simulated gateway's signed callback body.
+type PaymentCallback struct {
+	PaymentID     string                      `json:"paymentId"`
+	Outcome       enums.PaymentOutcome        `json:"outcome"`
+	FailureReason *enums.PaymentFailureReason `json:"failureReason,omitempty"`
+}
+
+// CallbackIgnored is HandleCallback's status for an unknown payment or a
+// payload that does not match the stored attempt.
+const CallbackIgnored = "ignored"
+
 // PaymentUsecase runs the simulated payment flow.
 type PaymentUsecase interface {
 	// CreatePayment records a pending attempt on the caller's booking, to be
@@ -42,6 +54,13 @@ type PaymentUsecase interface {
 	// the existing attempt with created=false, whatever the booking's state
 	// is now. It does not touch holds or seats.
 	CreatePayment(ctx context.Context, in CreatePaymentInput) (view *PaymentView, created bool, err error)
+	// HandleCallback applies a verified callback idempotently and returns the
+	// payment's stored status after processing, or CallbackIgnored. A success
+	// confirms the booking, books its seats and issues its tickets in one
+	// transaction when the booking is still live; past its deadline (or
+	// cancelled, or with a trip closed) the payment becomes refund_required.
+	// A payment that is no longer pending is returned unchanged.
+	HandleCallback(ctx context.Context, cb PaymentCallback) (status string, err error)
 }
 
 // PaymentDeps are the payment usecase's dependencies.
@@ -56,6 +75,8 @@ type PaymentDeps struct {
 	Tickets       repository.TicketRepository
 	Clock         clock.Clock
 	CallbackDelay time.Duration
+	// Log records ignored callbacks and refunds; nil means no logging.
+	Log *zap.Logger
 }
 
 type paymentUsecase struct {
@@ -69,13 +90,18 @@ type paymentUsecase struct {
 	tickets       repository.TicketRepository
 	now           clock.Clock
 	callbackDelay time.Duration
+	log           *zap.Logger
 }
 
 // NewPaymentUsecase builds the PaymentUsecase.
 func NewPaymentUsecase(d PaymentDeps) PaymentUsecase {
+	log := d.Log
+	if log == nil {
+		log = zap.NewNop()
+	}
 	return &paymentUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
 		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets,
-		now: d.Clock, callbackDelay: d.CallbackDelay,
+		now: d.Clock, callbackDelay: d.CallbackDelay, log: log,
 	}
 }
