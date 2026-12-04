@@ -328,13 +328,7 @@ func (u *bookingUsecase) expireBooking(ctx context.Context, due *models.Booking,
 		if b.Status != enums.BookingStatusPendingPayment || b.ExpiresAt.After(now) {
 			return nil
 		}
-		if _, err := u.seats.LockByHold(ctx, h.ID); err != nil {
-			return err
-		}
-		if _, err := u.seats.ReleaseByHold(ctx, h.ID); err != nil {
-			return err
-		}
-		if err := u.bookings.SetStatus(ctx, b.ID, enums.BookingStatusExpired); err != nil {
+		if err := expireLockedBooking(ctx, u.seats, u.bookings, h.ID, b.ID); err != nil {
 			return err
 		}
 		expired = true

@@ -77,6 +77,9 @@ var (
 	ErrHoldExpired             = New(http.StatusConflict, "HOLD_EXPIRED")
 	ErrBookingNotFound         = New(http.StatusNotFound, "BOOKING_NOT_FOUND")
 	ErrPendingBookingExists    = New(http.StatusConflict, "PENDING_BOOKING_EXISTS")
+	ErrBookingNotPayable       = New(http.StatusConflict, "BOOKING_NOT_PAYABLE")
+	ErrPaymentInProgress       = New(http.StatusConflict, "PAYMENT_IN_PROGRESS")
+	ErrInvalidSignature        = New(http.StatusUnauthorized, "INVALID_SIGNATURE")
 )
 
 // Required reports a missing field.
@@ -151,5 +154,12 @@ func SeatsMismatch(field string) FieldError { return FieldError{Field: field, Co
 // new one for the same trip; the client offers to replace it.
 func PendingBookingExists(bookingID, reference string) FieldError {
 	return FieldError{Field: "replaceBookingId", Code: "PENDING_BOOKING_EXISTS",
+		Params: map[string]any{"bookingId": bookingID, "reference": reference}}
+}
+
+// PaymentInProgress points at the caller's pending booking that has a payment
+// attempt in flight, so a new hold cannot replace it.
+func PaymentInProgress(bookingID, reference string) FieldError {
+	return FieldError{Field: "replaceBookingId", Code: "PAYMENT_IN_PROGRESS",
 		Params: map[string]any{"bookingId": bookingID, "reference": reference}}
 }

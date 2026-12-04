@@ -45,3 +45,23 @@ func TestFieldHelpers(t *testing.T) {
 		t.Fatal("helpers")
 	}
 }
+
+func TestPaymentErrors(t *testing.T) {
+	for _, c := range []struct {
+		e      *apperror.AppError
+		status int
+		code   string
+	}{
+		{apperror.ErrBookingNotPayable, 409, "BOOKING_NOT_PAYABLE"},
+		{apperror.ErrPaymentInProgress, 409, "PAYMENT_IN_PROGRESS"},
+		{apperror.ErrInvalidSignature, 401, "INVALID_SIGNATURE"},
+	} {
+		if c.e.Status != c.status || c.e.Code != c.code {
+			t.Fatalf("%+v", c.e)
+		}
+	}
+	f := apperror.PaymentInProgress("b1", "BB-1")
+	if f.Field != "replaceBookingId" || f.Code != "PAYMENT_IN_PROGRESS" || f.Params["bookingId"] != "b1" || f.Params["reference"] != "BB-1" {
+		t.Fatalf("%+v", f)
+	}
+}
