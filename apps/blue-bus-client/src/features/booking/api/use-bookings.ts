@@ -2,16 +2,23 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { bookingKeys, writeCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, writeCurrentHold } from "@/hooks/use-current-hold";
 import { parseApiError } from "@/lib/api-error";
+import { isAwaitingResult } from "@/lib/booking-payment";
 import type { Booking } from "@/types/booking";
-import { createBooking, fetchBooking } from "./bookings-api";
+import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
+import { createBooking, fetchBooking } from "./bookings-api";
+import { createPayment } from "./payments-api";
 
 function retryable(error: unknown): boolean {
   const { status } = parseApiError(error);
   return status === 0 || status >= 500;
 }
 
-export function useBooking(id: string) {
+const AWAITING_POLL_MS = 1000;
+
+/** `pollWhileAwaiting`: refetch every second while the latest payment attempt is pending. */
+export function useBooking(id: string, opts?: { pollWhileAwaiting?: boolean }) {
+  const poll = opts?.pollWhileAwaiting === true;
   return useQuery({
     queryKey: bookingKeys.detail(id),
     queryFn: () => fetchBooking(id),
@@ -19,6 +26,9 @@ export function useBooking(id: string) {
     retry: (failures, error) => failures < 1 && retryable(error),
     staleTime: 0,
     refetchOnMount: "always",
+    refetchInterval: poll
+      ? (query) => (isAwaitingResult(query.state.data) ? AWAITING_POLL_MS : false)
+      : false,
   });
 }
 
@@ -51,5 +61,15 @@ export function useCreateBooking() {
   return useMutation({
     mutationFn: (body: CreateBookingBody) => createBooking(body),
     onSuccess: ({ booking }) => applyCreatedBooking(queryClient, booking),
+  });
+}
+
+/** One payment attempt; the booking is refetched for its new `payments`. */
+export function useCreatePayment(bookingId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: CreatePaymentBody; idempotencyKey: string }) =>
+      createPayment(bookingId, body, idempotencyKey),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.detail(bookingId) }),
   });
 }

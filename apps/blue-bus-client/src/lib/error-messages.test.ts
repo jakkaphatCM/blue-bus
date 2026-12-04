@@ -12,6 +12,12 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey("PENDING_BOOKING_EXISTS")).toBe("errors.PENDING_BOOKING_EXISTS");
   });
 
+  it("knows the payment codes", () => {
+    expect(errorMessageKey("BOOKING_NOT_PAYABLE")).toBe("errors.BOOKING_NOT_PAYABLE");
+    expect(errorMessageKey("PAYMENT_IN_PROGRESS")).toBe("errors.PAYMENT_IN_PROGRESS");
+    expect(errorMessageKey("INVALID_SIGNATURE")).toBe("errors.INVALID_SIGNATURE");
+  });
+
   it("maps an unknown code to the generic error", () => {
     expect(errorMessageKey("SOMETHING_NEW")).toBe("errors.INTERNAL_SERVER_ERROR");
   });
