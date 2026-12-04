@@ -30,6 +30,12 @@ describe("payStage", () => {
     expect(payStage(b, 0)).toBe("waiting");
   });
 
+  it("keeps waiting while a pending booking's latest attempt already succeeded", () => {
+    const b = booking({ payments: [payment("succeeded")] });
+    expect(payStage(b, 60_000)).toBe("waiting");
+    expect(payStage(b, 0)).toBe("waiting");
+  });
+
   it("returns to the form after a failed attempt while live", () => {
     expect(payStage(booking({ payments: [payment("failed")] }), 60_000)).toBe("form");
   });

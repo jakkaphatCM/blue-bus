@@ -17,6 +17,10 @@ function withPayments(...payments: Payment[]): Booking {
   return { id: "B1", status: "pending_payment", payments } as Booking;
 }
 
+function confirmedWith(...payments: Payment[]): Booking {
+  return { id: "B1", status: "confirmed", payments } as Booking;
+}
+
 describe("latestPayment", () => {
   it("is undefined without attempts and the first (newest) otherwise", () => {
     expect(latestPayment(withPayments())).toBeUndefined();
@@ -27,7 +31,7 @@ describe("latestPayment", () => {
 });
 
 describe("isAwaitingResult", () => {
-  it("is true only when the latest attempt is pending", () => {
+  it("is true when the latest attempt is pending, false after a failure", () => {
     expect(isAwaitingResult(withPayments(payment("P2", "pending"), payment("P1", "failed")))).toBe(
       true,
     );
@@ -37,5 +41,15 @@ describe("isAwaitingResult", () => {
     expect(isAwaitingResult(withPayments(payment("P1", "expired")))).toBe(false);
     expect(isAwaitingResult(withPayments())).toBe(false);
     expect(isAwaitingResult(undefined)).toBe(false);
+  });
+
+  // A booking read that still says pending while the attempt already reads
+  // succeeded is mid-confirm: keep waiting for the confirmed booking.
+  it("is true while a pending booking's latest attempt already succeeded", () => {
+    expect(isAwaitingResult(withPayments(payment("P1", "succeeded")))).toBe(true);
+  });
+
+  it("is false once the booking itself is confirmed", () => {
+    expect(isAwaitingResult(confirmedWith(payment("P1", "succeeded")))).toBe(false);
   });
 });

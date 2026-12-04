@@ -111,6 +111,15 @@ describe("bookingRefetchInterval", () => {
     expect(at(awaiting, {}, 1000)).toBe(false);
   });
 
+  it("keeps polling a pending booking whose latest attempt already succeeded", () => {
+    const midConfirm = {
+      ...bookingFixture(),
+      payments: expiredLate.payments.map((p) => ({ ...p, status: "succeeded" as const })),
+    };
+    expect(at(midConfirm, { awaiting: true }, 1000)).toBe(1000);
+    expect(at({ ...midConfirm, status: "confirmed" }, { awaiting: true }, 1000)).toBe(false);
+  });
+
   it("polls an expired booking with a dead pending attempt inside the late window", () => {
     expect(at(expiredLate, { lateResult: true }, 1000)).toBe(1000);
     expect(at(expiredLate, {}, 1000)).toBe(false);
