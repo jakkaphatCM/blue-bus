@@ -19,7 +19,12 @@ import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
 import { useBooking, useCreatePayment } from "../api/use-bookings";
-import { keepSubmitError, keyAfterSubmit, submitErrorAction } from "../utils/pay-flow";
+import {
+  keepSubmitError,
+  keyForSubmit,
+  submitErrorAction,
+  type AttemptKey,
+} from "../utils/pay-flow";
 import {
   paymentFormSchema,
   type CreatePaymentBody,
@@ -155,9 +160,9 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
     resolver: zodResolver(paymentFormSchema),
     defaultValues: DEFAULT_VALUES,
   });
-  // One key per attempt, made at its first submit and kept for every retry
-  // of it (double click, network error) until the API answers with an attempt.
-  const keyRef = useRef<string | null>(null);
+  // One key per attempt, made at its first submit and tied to the latest
+  // attempt the booking showed then (`keyForSubmit`).
+  const keyRef = useRef<AttemptKey | null>(null);
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
   // M2b copy: only this tab knows the attempt it just sent asked to be late.
   const [lateChosen, setLateChosen] = useState(false);
@@ -187,19 +192,19 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
 
   const onSubmit = (body: CreatePaymentBody) => {
     if (!canSubmit) return;
-    keyRef.current ??= newKey();
-    const idempotencyKey = keyRef.current;
+    keyRef.current = keyForSubmit(keyRef.current, latest?.id ?? null, newKey);
+    const idempotencyKey = keyRef.current.key;
     setSubmitError(null);
     setLateChosen(body.lateCallback);
     createPayment.mutate(
       { body, idempotencyKey },
       {
         onSuccess: () => {
-          keyRef.current = keyAfterSubmit(idempotencyKey, { ok: true }, newKey);
+          // The API holds an attempt for this key: the next attempt needs another.
+          keyRef.current = null;
         },
         onError: (raw) => {
           const error = parseApiError(raw);
-          keyRef.current = keyAfterSubmit(idempotencyKey, { ok: false, error }, newKey);
           setSubmitError(error);
           setLateChosen(false);
           if (submitErrorAction(error).refetch) onRefetch();

@@ -1,17 +1,29 @@
 import type { ApiError } from "@/lib/api-error";
 import type { PayStage } from "./payment-state";
 
-export type SubmitResult = { ok: true } | { ok: false; error: ApiError };
+/** An Idempotency-Key and the booking's latest attempt id when it was made. */
+export interface AttemptKey {
+  key: string;
+  latestId: string | null;
+}
 
 /**
- * The Idempotency-Key for the next submit on /pay. Once the API answered with
- * an attempt, the key is spent and the next attempt needs a new one. After an
- * error the key stays: a refusal made no attempt, and after a network error
- * or a 5xx one may exist, so a retry with the same key gets that attempt back
- * instead of starting a second.
+ * The Idempotency-Key for this submit on /pay, tied to the attempt it was
+ * made for. It is reused while the booking's latest attempt is the one it was
+ * made after: a double click, or a retry after an error (a refusal made no
+ * attempt; after a network error or a 5xx the retry gets any attempt the lost
+ * request made instead of a second one). Once the booking shows a newer
+ * attempt, that attempt may be this key's (made by a request whose answer was
+ * lost) and the API would replay it whatever the new body says, so a new key
+ * is made. The page also drops the key (`null`) after a 2xx.
  */
-export function keyAfterSubmit(key: string, result: SubmitResult, newKey: () => string): string {
-  return result.ok ? newKey() : key;
+export function keyForSubmit(
+  prev: AttemptKey | null,
+  latestId: string | null,
+  newKey: () => string,
+): AttemptKey {
+  if (prev !== null && prev.latestId === latestId) return prev;
+  return { key: newKey(), latestId };
 }
 
 export interface SubmitErrorAction {

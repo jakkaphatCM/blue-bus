@@ -1,27 +1,34 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "@/lib/api-error";
-import { keepSubmitError, keyAfterSubmit, submitErrorAction } from "./pay-flow";
+import { keepSubmitError, keyForSubmit, submitErrorAction } from "./pay-flow";
 
 function apiError(status: number, code: string): ApiError {
   return { status, code, fields: [] };
 }
 
-describe("keyAfterSubmit", () => {
+describe("keyForSubmit", () => {
   const newKey = () => "K2";
+  const k1 = { key: "K1", latestId: "P1" };
 
-  it("replaces the key once the API answered with an attempt for it", () => {
-    expect(keyAfterSubmit("K1", { ok: true }, newKey)).toBe("K2");
+  it("reuses the key on a double click", () => {
+    expect(keyForSubmit(k1, "P1", newKey)).toBe(k1);
   });
 
-  it("keeps the key after any error, so a retry cannot start a second attempt", () => {
-    for (const error of [
-      apiError(0, "INTERNAL_SERVER_ERROR"),
-      apiError(502, "INTERNAL_SERVER_ERROR"),
-      apiError(409, "PAYMENT_IN_PROGRESS"),
-      apiError(409, "BOOKING_NOT_PAYABLE"),
-    ]) {
-      expect(keyAfterSubmit("K1", { ok: false, error }, newKey), error.code).toBe("K1");
-    }
+  it("reuses the key on a retry after a network error that made no attempt", () => {
+    expect(keyForSubmit(k1, "P1", newKey)).toEqual({ key: "K1", latestId: "P1" });
+  });
+
+  it("makes a new key once the booking shows a newer attempt than the key was made for", () => {
+    expect(keyForSubmit(k1, "P2", newKey)).toEqual({ key: "K2", latestId: "P2" });
+  });
+
+  it("makes a new key for the first attempt, for one after none, and after a 2xx dropped it", () => {
+    expect(keyForSubmit({ key: "K1", latestId: null }, "P1", newKey)).toEqual({
+      key: "K2",
+      latestId: "P1",
+    });
+    expect(keyForSubmit(null, null, newKey)).toEqual({ key: "K2", latestId: null });
+    expect(keyForSubmit(null, "P1", newKey)).toEqual({ key: "K2", latestId: "P1" });
   });
 });
 
