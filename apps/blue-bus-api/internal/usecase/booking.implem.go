@@ -14,6 +14,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/ticketqr"
 )
 
 // bookingReferenceAttempts is how many references CreateBooking draws before
@@ -395,14 +396,14 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		return nil, apperror.Internal(err)
 	}
 	v := bookingView(b, ps, items, trips, now)
-	addPaymentsAndTickets(v, b, payments, ps, items, tickets, now)
+	addPaymentsAndTickets(v, b, payments, ps, items, tickets, u.qrSecret, now)
 	return v, nil
 }
 
 // addPaymentsAndTickets fills the payment and ticket parts of the view.
 // payments is newest first; tickets follow items' order, not booking_item_id.
 func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.Payment,
-	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, now time.Time) {
+	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, qrSecret []byte, now time.Time) {
 	v.ConfirmedAt = b.ConfirmedAt
 	v.PaymentStatus = models.PaymentSummary(*b, payments, now)
 	v.Payments = make([]PaymentView, len(payments))
@@ -423,10 +424,15 @@ func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.
 		if !ok {
 			continue
 		}
-		v.Tickets = append(v.Tickets, TicketView{
+		tv := TicketView{
 			PublicID: t.PublicID, Status: t.Status, PassengerPosition: position[it.PassengerID],
 			LegIndex: it.LegIndex, SeatNo: it.SeatNo,
-		})
+		}
+		if t.Status == enums.TicketStatusValid || t.Status == enums.TicketStatusUsed {
+			tok := ticketqr.Sign(qrSecret, t.PublicID)
+			tv.QRToken = &tok
+		}
+		v.Tickets = append(v.Tickets, tv)
 	}
 }
 

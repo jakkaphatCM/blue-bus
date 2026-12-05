@@ -197,7 +197,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	bookings := usecase.NewBookingUsecase(usecase.BookingDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
-		Tickets: repository.NewTicketRepository(db), Clock: now,
+		Tickets: repository.NewTicketRepository(db), Clock: now, QRSecret: []byte(cfg.TicketQRSecret),
 	})
 	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
