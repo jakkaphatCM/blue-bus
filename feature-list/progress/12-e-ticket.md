@@ -8,7 +8,7 @@ Last updated: 2026-12-05
 | App | State | Notes |
 | --- | --- | --- |
 | API | done | `qrToken` on every ticket in `GET /bookings/{id}`, `ticketqr` signer/verifier, `GET /bookings/{id}/tickets.pdf`. Unit and integration tests pass; live check of th/en 200 with the three headers, `lang=fr` 400, another customer 404, and a Thai page rendered and compared with the mockup. |
-| Client | done | `/bookings/{id}/tickets` (pager, live band, QR, counter), PDF download, link from the booking page's tickets card. `payment.spec.ts` extended (QR, `1 / 2`, first seat, download `bluebus-<reference>.pdf`). Browser checks at 390px, 1280px and 2560px: QR decodes to the API token, pager buttons/arrow keys/swipe, 60-character name wraps, cancelled ticket greyed with no QR (via a temporary DB edit, reverted), en locale, reduced motion, 3 rapid download clicks make 1 request. |
+| Client | done | `/bookings/{id}/tickets` (pager, live band, QR, counter), PDF download, link from the booking page's tickets card. `payment.spec.ts` extended (QR, `1 / 2`, first seat, download `bluebus-<reference>.pdf`); `pnpm e2e` 13/13 passed on 2026-12-05. Return-leg card and grouped aside checked with a route-mocked second leg, because round-trip booking (feature 06) is not built yet. Browser checks at 390px, 1280px and 2560px: QR decodes to the API token, pager buttons/arrow keys/swipe, 60-character name wraps, cancelled ticket greyed with no QR (via a temporary DB edit, reverted), en locale, reduced motion, 3 rapid download clicks make 1 request. |
 | Backoffice | n/a | Admin PDF button: feature 21. |
 
 ## Decisions
