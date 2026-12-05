@@ -50,9 +50,14 @@ export function TicketsDownload({
   booking,
   variant = "inline",
   state,
+  hint = true,
+  testId = "tickets-download",
 }: {
   booking: Booking;
   variant?: "inline" | "card";
+  /** Show the travel hint; the booking page's tickets card (M6) leaves it out. */
+  hint?: boolean;
+  testId?: string;
   /**
    * A `useDownloadTickets` result to share. A page that shows two variants
    * (the ticket page: inline below lg, card from lg) passes one, so the whole
@@ -61,26 +66,38 @@ export function TicketsDownload({
   state?: TicketsDownloadState;
 }) {
   return state ? (
-    <DownloadPanel variant={variant} state={state} />
+    <DownloadPanel variant={variant} state={state} hint={hint} testId={testId} />
   ) : (
-    <OwnDownload booking={booking} variant={variant} />
+    <OwnDownload booking={booking} variant={variant} hint={hint} testId={testId} />
   );
 }
 
-function OwnDownload({ booking, variant }: { booking: Booking; variant: "inline" | "card" }) {
-  return <DownloadPanel variant={variant} state={useDownloadTickets(booking)} />;
+function OwnDownload({
+  booking,
+  ...rest
+}: {
+  booking: Booking;
+  variant: "inline" | "card";
+  hint: boolean;
+  testId: string;
+}) {
+  return <DownloadPanel {...rest} state={useDownloadTickets(booking)} />;
 }
 
 function DownloadPanel({
   variant,
+  hint: withHint,
+  testId,
   state: { download, busy, error },
 }: {
   variant: "inline" | "card";
+  hint: boolean;
+  testId: string;
   state: TicketsDownloadState;
 }) {
   const t = useTranslations("ticket");
   const hintId = useId();
-  const showHint = variant === "card" || error === null;
+  const showHint = withHint && (variant === "card" || error === null);
 
   let label;
   if (busy) {
@@ -112,7 +129,7 @@ function DownloadPanel({
       disabled={busy}
       aria-busy={busy}
       aria-describedby={showHint ? hintId : undefined}
-      data-testid="tickets-download"
+      data-testid={testId}
       onClick={download}
       className={cn(
         "font-semibold",
@@ -122,7 +139,7 @@ function DownloadPanel({
       {label}
     </Button>
   );
-  const hint = (
+  const hintText = (
     <span
       id={hintId}
       className={cn("text-caption text-muted", variant === "inline" && "text-center")}
@@ -138,7 +155,7 @@ function DownloadPanel({
         <span className="-mt-1.5 text-sm text-muted">{t("pdfCard.subtitle")}</span>
         {error ? <DownloadFailed error={error} /> : null}
         {button}
-        {hint}
+        {hintText}
       </section>
     );
   }
@@ -146,7 +163,7 @@ function DownloadPanel({
     <div className={cn("flex flex-col", error ? "gap-3.5" : "gap-2")}>
       {error ? <DownloadFailed error={error} /> : null}
       {button}
-      {showHint ? hint : null}
+      {showHint ? hintText : null}
     </div>
   );
 }

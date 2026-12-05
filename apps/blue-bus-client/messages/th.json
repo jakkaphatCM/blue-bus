@@ -444,7 +444,6 @@
       "expired": "หมดอายุ"
     },
     "viewTicket": "ดู e-ticket",
-    "viewTicketHint": "e-ticket พร้อม QR จะมากับฟีเจอร์ถัดไป",
     "refundNotice": "ระบบได้รับผลการชำระ {amount} หลังการจองหมดอายุ ({time} น.) จึงยืนยันการจองไม่ได้",
     "refundNote": "เงินจำนวนนี้จะถูกคืน (จำลอง)",
     "seatsReleased": "ที่นั่ง {seats} ถูกปล่อยให้คนอื่นจองได้แล้ว",

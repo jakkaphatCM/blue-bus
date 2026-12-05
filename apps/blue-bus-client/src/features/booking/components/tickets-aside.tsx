@@ -5,17 +5,9 @@ import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
-import type { TicketStatus } from "@/types/booking";
+import { TICKET_BADGE } from "../utils/booking-display";
 import type { TicketCardData } from "../utils/ticket-view";
 import { SeatChip } from "./seat-chip";
-
-// Same badges as the booking page's tickets card.
-const TICKET_BADGE: Record<TicketStatus, string> = {
-  valid: "border-success-border bg-success-subtle text-success-foreground",
-  used: "border-line bg-neutral-subtle text-neutral-foreground",
-  cancelled: "border-danger-border bg-danger-subtle text-danger-foreground",
-  expired: "border-line bg-neutral-subtle text-neutral-foreground",
-};
 
 /** Cards in order, cut into runs of the same leg. */
 function byLeg(cards: TicketCardData[]): { legIndex: number; items: [TicketCardData, number][] }[] {

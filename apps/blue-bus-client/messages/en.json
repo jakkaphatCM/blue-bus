@@ -444,7 +444,6 @@
       "expired": "Expired"
     },
     "viewTicket": "View e-ticket",
-    "viewTicketHint": "The e-ticket with its QR code arrives with the next feature.",
     "refundNotice": "We received your payment result of {amount} after the booking expired ({time}), so the booking cannot be confirmed.",
     "refundNote": "This amount will be refunded (simulated).",
     "seatsReleased": "Seats {seats} have been released for others to book.",
