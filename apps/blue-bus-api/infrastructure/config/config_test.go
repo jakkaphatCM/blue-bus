@@ -8,6 +8,7 @@ import (
 
 // testSecret is 32 bytes, the shortest accepted JWT_ACCESS_SECRET.
 const testSecret = "0123456789abcdef0123456789abcdef"
+const testTicketSecret = "fedcba9876543210fedcba9876543210"
 
 // isolate runs the test from an empty directory (no .env) with the DB vars set
 // and every auth var cleared.
@@ -20,7 +21,7 @@ func isolate(t *testing.T) {
 	for _, k := range []string{
 		"JWT_ACCESS_SECRET", "GOOGLE_CLIENT_ID", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL",
 		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL", "SEAT_HOLD_SWEEP_INTERVAL",
-		"PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL",
+		"TICKET_QR_SECRET", "PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL",
 	} {
 		t.Setenv(k, "")
 	}
@@ -44,6 +45,7 @@ func TestLoad_AuthDefaults(t *testing.T) {
 	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
+	t.Setenv("TICKET_QR_SECRET", testTicketSecret)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +72,7 @@ func TestLoad_ParsesDurations(t *testing.T) {
 	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
+	t.Setenv("TICKET_QR_SECRET", testTicketSecret)
 	t.Setenv("ACCESS_TOKEN_TTL", "90m")
 	cfg, err := Load()
 	if err != nil {
@@ -87,6 +90,7 @@ func valid(t *testing.T) {
 	t.Setenv("JWT_ACCESS_SECRET", testSecret)
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
+	t.Setenv("TICKET_QR_SECRET", testTicketSecret)
 }
 
 func TestLoad_RejectsShortJWTSecret(t *testing.T) {
@@ -157,6 +161,7 @@ func TestLoad_SeatHoldTTL(t *testing.T) {
 			t.Setenv("JWT_ACCESS_SECRET", testSecret)
 			t.Setenv("GOOGLE_CLIENT_ID", "g")
 			t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
+			t.Setenv("TICKET_QR_SECRET", testTicketSecret)
 			t.Setenv("SEAT_HOLD_TTL", tt.value)
 			cfg, err := Load()
 			if tt.wantErr {
@@ -313,5 +318,39 @@ func TestLoad_PaymentCallbackPollInterval(t *testing.T) {
 				t.Errorf("PaymentCallbackPollInterval = %s, want %s", cfg.PaymentCallbackPollInterval, tt.want)
 			}
 		})
+	}
+}
+
+func TestLoad_TicketQRSecret(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{"missing", ""},
+		{"placeholder", paymentSecretPlaceholder},
+		{"31 bytes", testSecret[:31]},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			valid(t)
+			t.Setenv("TICKET_QR_SECRET", tt.value)
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), "TICKET_QR_SECRET") {
+				t.Fatalf("err = %v, want an error naming TICKET_QR_SECRET", err)
+			}
+		})
+	}
+}
+
+func TestLoad_TicketQRSecretDiffersFromPaymentSecret(t *testing.T) {
+	valid(t)
+	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
+	t.Setenv("TICKET_QR_SECRET", testSecret)
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "TICKET_QR_SECRET") {
+		t.Fatalf("err = %v, want an error naming TICKET_QR_SECRET", err)
+	}
+	if strings.Contains(err.Error(), testSecret) {
+		t.Error("error leaks the secret value")
 	}
 }

@@ -45,6 +45,9 @@ type TicketView struct {
 	PassengerPosition int
 	LegIndex          int
 	SeatNo            string
+	// QRToken is signed on every read, never stored; nil for cancelled and
+	// expired tickets, which must not be shown as admissible.
+	QRToken *string
 }
 
 // BookingView is a booking as its owner sees it. Status is the shown status
@@ -80,6 +83,9 @@ type BookingUsecase interface {
 	// GetBooking returns the owner's booking. An unknown booking, or another
 	// user's, is ErrBookingNotFound.
 	GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error)
+	// GetBookingAny is GetBooking without the owner filter, for callers that
+	// already checked the role. An unknown booking is ErrBookingNotFound.
+	GetBookingAny(ctx context.Context, publicID string) (*BookingView, error)
 	// CurrentBooking returns the user's pending booking inside its deadline,
 	// or nil, nil when there is none. It takes no locks.
 	CurrentBooking(ctx context.Context, userID uint) (*BookingView, error)
@@ -99,6 +105,8 @@ type BookingDeps struct {
 	Payments repository.PaymentRepository
 	Tickets  repository.TicketRepository
 	Clock    clock.Clock
+	// QRSecret signs ticket QR tokens (TICKET_QR_SECRET).
+	QRSecret []byte
 }
 
 type bookingUsecase struct {
@@ -111,12 +119,13 @@ type bookingUsecase struct {
 	payments repository.PaymentRepository
 	tickets  repository.TicketRepository
 	now      clock.Clock
+	qrSecret []byte
 }
 
 // NewBookingUsecase builds the BookingUsecase.
 func NewBookingUsecase(d BookingDeps) BookingUsecase {
 	return &bookingUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
-		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, now: d.Clock,
+		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, now: d.Clock, qrSecret: d.QRSecret,
 	}
 }

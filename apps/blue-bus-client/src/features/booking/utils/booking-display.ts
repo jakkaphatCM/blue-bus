@@ -1,5 +1,11 @@
 import type { CountdownTone } from "@/lib/countdown";
-import type { Booking, BookingPassenger, BookingStatus, Ticket } from "@/types/booking";
+import type {
+  Booking,
+  BookingPassenger,
+  BookingStatus,
+  Ticket,
+  TicketStatus,
+} from "@/types/booking";
 
 /**
  * The status to show: the API's, except a pending booking whose countdown
@@ -71,3 +77,11 @@ export function ticketGroups(booking: Booking): { legIndex: number; tickets: Tic
   }
   return [...groups].map(([legIndex, tickets]) => ({ legIndex, tickets }));
 }
+
+/** The ticket status badge, shared by the booking page and the ticket page. */
+export const TICKET_BADGE: Record<TicketStatus, string> = {
+  valid: "border-success-border bg-success-subtle text-success-foreground",
+  used: "border-line bg-neutral-subtle text-neutral-foreground",
+  cancelled: "border-danger-border bg-danger-subtle text-danger-foreground",
+  expired: "border-line bg-neutral-subtle text-neutral-foreground",
+};

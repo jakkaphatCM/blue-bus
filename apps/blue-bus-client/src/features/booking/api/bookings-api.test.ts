@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Booking } from "@/types/booking";
-import { createBooking, fetchBooking } from "./bookings-api";
+import { createBooking, downloadTicketsPdf, fetchBooking } from "./bookings-api";
 
 const { post, get } = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock("@/service/api", () => ({ api: { post, get } }));
@@ -30,5 +30,15 @@ describe("bookings api", () => {
     get.mockResolvedValue(envelope);
     await expect(fetchBooking("B 1")).resolves.toEqual(booking);
     expect(get).toHaveBeenCalledWith("/api/v1/bookings/B%201");
+  });
+
+  it("downloads the tickets pdf as a blob in the given language", async () => {
+    const blob = new Blob(["%PDF"], { type: "application/pdf" });
+    get.mockResolvedValue({ data: blob });
+    await expect(downloadTicketsPdf("B 1", "en")).resolves.toBe(blob);
+    expect(get).toHaveBeenCalledWith("/api/v1/bookings/B%201/tickets.pdf", {
+      params: { lang: "en" },
+      responseType: "blob",
+    });
   });
 });

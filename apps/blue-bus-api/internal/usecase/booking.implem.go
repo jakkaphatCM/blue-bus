@@ -14,6 +14,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/ticketqr"
 )
 
 // bookingReferenceAttempts is how many references CreateBooking draws before
@@ -228,10 +229,23 @@ func matchPassengerSeats(ps []BookingPassengerInput, legs []bookingLeg) ([][]*mo
 // commits between them would otherwise show a pending booking with a
 // succeeded payment and tickets.
 func (u *bookingUsecase) GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error) {
+	return u.read(ctx, func(ctx context.Context) (*models.Booking, error) {
+		return u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
+	})
+}
+
+// GetBookingAny is GetBooking for any booking; the caller checks the role.
+func (u *bookingUsecase) GetBookingAny(ctx context.Context, publicID string) (*BookingView, error) {
+	return u.read(ctx, func(ctx context.Context) (*models.Booking, error) {
+		return u.bookings.FindByPublicID(ctx, publicID)
+	})
+}
+
+func (u *bookingUsecase) read(ctx context.Context, find func(ctx context.Context) (*models.Booking, error)) (*BookingView, error) {
 	var view *BookingView
 	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
 		now := u.now()
-		b, err := u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
+		b, err := find(ctx)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrBookingNotFound
@@ -395,14 +409,14 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		return nil, apperror.Internal(err)
 	}
 	v := bookingView(b, ps, items, trips, now)
-	addPaymentsAndTickets(v, b, payments, ps, items, tickets, now)
+	addPaymentsAndTickets(v, b, payments, ps, items, tickets, u.qrSecret, now)
 	return v, nil
 }
 
 // addPaymentsAndTickets fills the payment and ticket parts of the view.
 // payments is newest first; tickets follow items' order, not booking_item_id.
 func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.Payment,
-	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, now time.Time) {
+	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, qrSecret []byte, now time.Time) {
 	v.ConfirmedAt = b.ConfirmedAt
 	v.PaymentStatus = models.PaymentSummary(*b, payments, now)
 	v.Payments = make([]PaymentView, len(payments))
@@ -423,10 +437,15 @@ func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.
 		if !ok {
 			continue
 		}
-		v.Tickets = append(v.Tickets, TicketView{
+		tv := TicketView{
 			PublicID: t.PublicID, Status: t.Status, PassengerPosition: position[it.PassengerID],
 			LegIndex: it.LegIndex, SeatNo: it.SeatNo,
-		})
+		}
+		if t.Status == enums.TicketStatusValid || t.Status == enums.TicketStatusUsed {
+			tok := ticketqr.Sign(qrSecret, t.PublicID)
+			tv.QRToken = &tok
+		}
+		v.Tickets = append(v.Tickets, tv)
 	}
 }
 

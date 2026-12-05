@@ -8,6 +8,7 @@ import {
   formatClockSeconds,
   formatDate,
   formatTripDate,
+  formatTripDay,
   formatWeekday,
   isDateKey,
 } from "./bangkok-time";
@@ -19,6 +20,11 @@ describe("bangkok-time", () => {
 
   it("formats a plain date key without shifting the day", () => {
     expect(formatTripDate("2026-12-02", "th")).toBe("พ. 2 ธ.ค. 2569");
+  });
+
+  it("formats a trip day without the year", () => {
+    expect(formatTripDay("2026-12-12T23:00:00Z", "th")).toBe("อา. 13 ธ.ค.");
+    expect(formatTripDay("2026-12-12T23:00:00Z", "en")).toBe("Sun, 13 Dec");
   });
 
   it("formats a trip date in English", () => {

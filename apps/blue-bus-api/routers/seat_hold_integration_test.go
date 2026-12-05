@@ -178,6 +178,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	cfg := &config.Config{
 		AppEnv: "development", JWTAccessSecret: "integration-test-secret",
 		PaymentCallbackSecret: paymentTestSecret,
+		TicketQRSecret:        paymentTestSecret + "-ticket",
 		AccessTokenTTL:        time.Hour, RefreshTokenTTL: 7 * 24 * time.Hour, SessionMaxAge: 30 * 24 * time.Hour,
 	}
 	log := zap.NewNop()
@@ -196,7 +197,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	bookings := usecase.NewBookingUsecase(usecase.BookingDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
-		Tickets: repository.NewTicketRepository(db), Clock: now,
+		Tickets: repository.NewTicketRepository(db), Clock: now, QRSecret: []byte(cfg.TicketQRSecret),
 	})
 	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
@@ -208,6 +209,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	routers.RegisterHoldRoutes(e, handler.NewHoldHandler(holds), authn)
 	routers.RegisterBookingRoutes(e, handler.NewBookingHandler(bookings), authn)
 	routers.RegisterPaymentRoutes(e, handler.NewPaymentHandler(payments, cfg, now), authn)
+	routers.RegisterTicketRoutes(e, handler.NewTicketHandler(usecase.NewTicketUsecase(usecase.TicketDeps{Bookings: bookings, Clock: now})), authn)
 	return &holdHarness{
 		seatHarness: &seatHarness{t: t, db: db, h: e, cat: testsupport.NewCatalogue(t, db)},
 		auth:        auth,

@@ -71,3 +71,59 @@ export function bookingFixture(): Booking {
     tickets: [],
   };
 }
+
+/** A paid round trip: 2 passengers x 2 legs, outbound 2026-12-03T01:00Z, return 2026-12-05T01:00Z. */
+export function roundTripTicketsFixture(): Booking {
+  const base = bookingFixture();
+  const outbound = base.legs[0];
+  if (!outbound) throw new Error("fixture has no leg");
+  const ret = {
+    ...outbound,
+    trip: {
+      ...outbound.trip,
+      id: "T2",
+      departureAt: "2026-12-05T01:00:00Z",
+      arrivalAt: "2026-12-05T03:00:00Z",
+    },
+  };
+  const token = (n: string) => `BBT1.01JEZ8T6Q4W1N9V3K5M7P2R8X${n}.7QK3M2XJ4P6RT9W8NZ5B4HVC2E`;
+  return {
+    ...base,
+    status: "confirmed",
+    legs: [outbound, ret],
+    tickets: [
+      {
+        id: "K1",
+        status: "valid",
+        passengerPosition: 1,
+        legIndex: 0,
+        seatNo: "6A",
+        qrToken: token("1"),
+      },
+      {
+        id: "K2",
+        status: "used",
+        passengerPosition: 2,
+        legIndex: 0,
+        seatNo: "6B",
+        qrToken: token("2"),
+      },
+      {
+        id: "K3",
+        status: "cancelled",
+        passengerPosition: 1,
+        legIndex: 1,
+        seatNo: "7A",
+        qrToken: null,
+      },
+      {
+        id: "K4",
+        status: "expired",
+        passengerPosition: 2,
+        legIndex: 1,
+        seatNo: "7B",
+        qrToken: null,
+      },
+    ],
+  };
+}

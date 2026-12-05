@@ -1,25 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId } from "react";
-import { Button } from "@/components/button";
+import Link from "next/link";
+import { buttonVariants } from "@/components/button";
 import { cn } from "@/lib/utils";
-import type { Booking, TicketStatus } from "@/types/booking";
-import { ticketGroups } from "../utils/booking-display";
+import type { Booking } from "@/types/booking";
+import { TICKET_BADGE, ticketGroups } from "../utils/booking-display";
 import { SeatChip } from "./seat-chip";
+import { TicketsDownload } from "./tickets-download";
 
-const TICKET_BADGE: Record<TicketStatus, string> = {
-  valid: "border-success-border bg-success-subtle text-success-foreground",
-  used: "border-line bg-neutral-subtle text-neutral-foreground",
-  cancelled: "border-danger-border bg-danger-subtle text-danger-foreground",
-  expired: "border-line bg-neutral-subtle text-neutral-foreground",
-};
-
-/** BKG-06: one row per ticket (passenger and seat per leg); the e-ticket view is feature 12. */
+/** BKG-06: one row per ticket (passenger and seat per leg); the links to the e-ticket page and its PDF (M6, D2). */
 export function TicketsCard({ booking }: { booking: Booking }) {
   const t = useTranslations("payment");
   const tBooking = useTranslations("booking");
-  const hintId = useId();
   const groups = ticketGroups(booking);
   const multiLeg = booking.legs.length > 1;
   return (
@@ -65,19 +58,14 @@ export function TicketsCard({ booking }: { booking: Booking }) {
           </ul>
         </div>
       ))}
-      <Button
-        size="lg"
-        block
-        disabled
+      <Link
+        href={`/bookings/${encodeURIComponent(booking.id)}/tickets`}
         data-testid="view-ticket"
-        aria-describedby={hintId}
-        className="font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100"
+        className={cn(buttonVariants({ size: "lg", block: true }), "font-semibold")}
       >
         {t("viewTicket")}
-      </Button>
-      <span id={hintId} className="-mt-1 text-center text-caption text-muted">
-        {t("viewTicketHint")}
-      </span>
+      </Link>
+      <TicketsDownload booking={booking} hint={false} testId="download-tickets" />
     </section>
   );
 }

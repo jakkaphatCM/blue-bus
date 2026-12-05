@@ -34,7 +34,7 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - [x] Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets).
 - [ ] Admin payment view: feature 21.
 - [ ] Refund execution (`refund_required` to `refunded`): feature 15. `PaymentSummary` ignores `refunded`; revisit there.
-- [ ] E-ticket view, QR token, PDF: feature 12 (the confirmed page has a disabled "ดู e-ticket" button).
+- [x] E-ticket view, QR token, PDF: done in feature 12 (the confirmed page's "ดู e-ticket" button opens `/bookings/{id}/tickets`).
 - [ ] Explain a trip-closed refund on the booking and pay pages (feature 21/23): today the booking just reads expired with a refund notice and the API only logs it at Warn.
 - [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting; sequential callback delivery can exceed the 30s lease under a hanging URL.
 - Known difference: the expired + `refund_required` page still shows the feature-10 "หมดเวลา 00:00" strip on desktop (mockup D5 has none).

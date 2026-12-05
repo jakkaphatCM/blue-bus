@@ -86,12 +86,14 @@ export async function syncCurrentBooking(
 
 /**
  * `pollWhileAwaiting` / `pollWhileLateResult`: refetch per
- * `bookingRefetchInterval`. Every fetch also brings the cached current
- * booking up to date (`syncCurrentBooking`).
+ * `bookingRefetchInterval`. `refetchOnFocus`: refetch when the window regains
+ * focus (the app default is off), so a ticket cancelled or checked in while
+ * the tab sat in the background stops looking live. Every fetch also brings
+ * the cached current booking up to date (`syncCurrentBooking`).
  */
 export function useBooking(
   id: string,
-  opts?: { pollWhileAwaiting?: boolean; pollWhileLateResult?: boolean },
+  opts?: { pollWhileAwaiting?: boolean; pollWhileLateResult?: boolean; refetchOnFocus?: boolean },
 ) {
   const queryClient = useQueryClient();
   const poll: BookingPollOptions = {
@@ -110,6 +112,8 @@ export function useBooking(
     retry: (failures, error) => failures < 1 && retryable(error),
     staleTime: 0,
     refetchOnMount: "always",
+    // Only when asked: leaves the app-wide default for every other caller.
+    ...(opts?.refetchOnFocus === true ? { refetchOnWindowFocus: true } : {}),
     refetchInterval: polling
       ? (query) =>
           bookingRefetchInterval(query.state.data, poll, query.state.dataUpdatedAt, Date.now())

@@ -40,6 +40,8 @@ type Config struct {
 	SeatHoldTTL           time.Duration
 	SeatHoldSweepInterval time.Duration
 
+	TicketQRSecret string
+
 	PaymentCallbackSecret       string
 	PaymentCallbackURL          string
 	PaymentCallbackDelay        time.Duration
@@ -108,6 +110,8 @@ func Load() (*Config, error) {
 
 		JWTAccessSecret: os.Getenv("JWT_ACCESS_SECRET"),
 
+		TicketQRSecret: os.Getenv("TICKET_QR_SECRET"),
+
 		PaymentCallbackSecret: os.Getenv("PAYMENT_CALLBACK_SECRET"),
 		PaymentCallbackURL:    env("PAYMENT_CALLBACK_URL", "http://localhost:8080/api/v1/payments/callback"),
 
@@ -129,6 +133,7 @@ func Load() (*Config, error) {
 
 		"JWT_ACCESS_SECRET":       cfg.JWTAccessSecret,
 		"PAYMENT_CALLBACK_SECRET": cfg.PaymentCallbackSecret,
+		"TICKET_QR_SECRET":        cfg.TicketQRSecret,
 		"GOOGLE_CLIENT_ID":        cfg.GoogleClientID,
 	} {
 		if v == "" {
@@ -152,6 +157,15 @@ func Load() (*Config, error) {
 		return nil, errors.New("config: PAYMENT_CALLBACK_SECRET is the .env.example placeholder; generate one with `openssl rand -base64 48`")
 	case len(cfg.PaymentCallbackSecret) < paymentSecretMinBytes:
 		return nil, fmt.Errorf("config: PAYMENT_CALLBACK_SECRET must be at least %d bytes; generate one with `openssl rand -base64 48`", paymentSecretMinBytes)
+	}
+
+	switch {
+	case cfg.TicketQRSecret == paymentSecretPlaceholder:
+		return nil, errors.New("config: TICKET_QR_SECRET is the .env.example placeholder; generate one with `openssl rand -base64 48`")
+	case len(cfg.TicketQRSecret) < paymentSecretMinBytes:
+		return nil, fmt.Errorf("config: TICKET_QR_SECRET must be at least %d bytes; generate one with `openssl rand -base64 48`", paymentSecretMinBytes)
+	case cfg.TicketQRSecret == cfg.PaymentCallbackSecret:
+		return nil, errors.New("config: TICKET_QR_SECRET must differ from PAYMENT_CALLBACK_SECRET")
 	}
 
 	for _, d := range []struct {

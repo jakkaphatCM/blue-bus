@@ -38,5 +38,20 @@ test.describe("payment", () => {
     });
     await expect(page.getByTestId("booking-confirmed-alert")).toBeVisible();
     await expect(page.getByTestId("ticket")).toHaveCount(2);
+
+    // The e-ticket page: QR, counter, first seat, then the PDF download.
+    const reference = (await page.getByTestId("booking-reference").innerText()).trim();
+    await page.getByTestId("view-ticket").click();
+    await expect(page).toHaveURL(/\/bookings\/[^/]+\/tickets$/);
+    await expect(page.getByRole("img", { name: /คิวอาร์โค้ดของตั๋ว ที่นั่ง 3[AB]/ }).first()).toBeVisible();
+    await expect(page.getByTestId("ticket-counter")).toHaveText("1 / 2");
+    await expect(page.getByTestId("ticket-seat").first()).toContainText(/3[AB]/);
+
+    // The page renders a mobile and a desktop download button; one is hidden by CSS.
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator('[data-testid="tickets-download"]:visible').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(`bluebus-${reference}.pdf`);
   });
 });
