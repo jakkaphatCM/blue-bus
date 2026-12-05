@@ -178,6 +178,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	cfg := &config.Config{
 		AppEnv: "development", JWTAccessSecret: "integration-test-secret",
 		PaymentCallbackSecret: paymentTestSecret,
+		TicketQRSecret:        paymentTestSecret + "-ticket",
 		AccessTokenTTL:        time.Hour, RefreshTokenTTL: 7 * 24 * time.Hour, SessionMaxAge: 30 * 24 * time.Hour,
 	}
 	log := zap.NewNop()
