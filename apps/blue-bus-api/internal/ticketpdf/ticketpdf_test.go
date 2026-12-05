@@ -131,18 +131,117 @@ func TestRender_LongNameWraps(t *testing.T) {
 		strings.Repeat("W", 60), // no break opportunity at all
 	}
 	for _, name := range names {
-		txt := passengerText(fam, name, false)
-		b := txt.Bounds()
-		if b.W() > leftColumnWidth+1e-6 {
-			t.Errorf("%q: width %.2fmm exceeds the left column (%.2fmm)", name, b.W(), leftColumnWidth)
-		}
-		if b.X0 < -1e-6 {
-			t.Errorf("%q: starts left of the column (x0 = %.2f)", name, b.X0)
+		for _, void := range []bool{false, true} {
+			tk := sampleTicket()
+			tk.Passenger = name
+			if void {
+				tk.Status, tk.QRToken = enums.TicketStatusCancelled, ""
+			}
+			_, l, err := fitPage(tk, pageInfo{lang: LangEN, reference: "BX7K2M", index: 0, count: 1}, fam)
+			if err != nil {
+				t.Fatalf("page: %v", err)
+			}
+			if l.passenger.x0 < l.leftColumn.x0-1e-6 || l.passenger.x1 > l.leftColumn.x1+1e-6 {
+				t.Errorf("%q: name spans x %.2f-%.2f, outside the left column %.2f-%.2f",
+					name, l.passenger.x0, l.passenger.x1, l.leftColumn.x0, l.leftColumn.x1)
+			}
+			if l.passenger.x1 >= l.rightColumn.x0 {
+				t.Errorf("%q: name reaches x %.2f, under the QR column from %.2f", name, l.passenger.x1, l.rightColumn.x0)
+			}
+			if l.contentBottom > l.footerRule {
+				t.Errorf("%q: content ends at %.2f, below the footer rule at %.2f", name, l.contentBottom, l.footerRule)
+			}
 		}
 	}
-	long := passengerText(fam, names[0], false)
-	if long.Lines() < 2 {
+	if long := passengerText(fam, names[0], false, 21); long.Lines() < 2 {
 		t.Errorf("60-char name laid out on %d line(s), want it wrapped", long.Lines())
+	}
+}
+
+func TestRender_LongRouteWraps(t *testing.T) {
+	fam := mustFonts(t)
+	tk := sampleTicket()
+	tk.Destination = Station{NameTH: "บขส. ใหม่ อยุธยา", Province: "พระนครศรีอยุธยา"}
+	for _, lang := range []Lang{LangTH, LangEN} {
+		_, l, err := fitPage(tk, pageInfo{lang: lang, reference: "BX7K2M", index: 0, count: 1}, fam)
+		if err != nil {
+			t.Fatalf("page: %v", err)
+		}
+		if l.route.x0 < l.tripInner.x0-1e-6 || l.route.x1 > l.tripInner.x1+1e-6 {
+			t.Errorf("%s: route spans x %.2f-%.2f, outside the trip box %.2f-%.2f",
+				lang, l.route.x0, l.route.x1, l.tripInner.x0, l.tripInner.x1)
+		}
+	}
+	// The route alone, in a box narrower than its one-line width, wraps at a
+	// space and never inside "อยุธยา".
+	face := fam.Face(17, canvas.Black, canvas.FontBold, canvas.FontNormal)
+	route := StationLabel(sampleTicket().Origin, LangTH) + " → " + StationLabel(tk.Destination, LangTH)
+	lines := wrapLines(face, route, tripW*0.6)
+	if len(lines) < 2 {
+		t.Fatalf("route on %d line(s) at 60%% width, want it wrapped", len(lines))
+	}
+	for _, ln := range lines {
+		if face.TextWidth(ln) > tripW*0.6+1e-6 {
+			t.Errorf("line %q is wider than the box", ln)
+		}
+		if strings.HasPrefix(ln, "า") || strings.HasSuffix(ln, "อยุธย") {
+			t.Errorf("line %q breaks inside a word", ln)
+		}
+	}
+}
+
+// The DB allows 100 characters for a station's province, name_th and name_en
+// and for a passenger's name; a ticket at all those limits must still keep its
+// notes above the footer.
+func TestRender_WorstCaseStaysAboveFooter(t *testing.T) {
+	fam := mustFonts(t)
+	fill := func(word string) string {
+		r := []rune(strings.Repeat(word+" ", 100))
+		return strings.TrimSpace(string(r[:100]))
+	}
+	variants := map[string]func(string) string{
+		"words":    fill,
+		"no-space": func(w string) string { return string([]rune(strings.Repeat(w, 100))[:100]) },
+	}
+	for vname, mk := range variants {
+		en1, en2 := mk("Wolfeschlegelstein"), mk("Montgomery")
+		origin := Station{NameTH: mk("กรุงเทพมหานคร"), NameEN: &en1, Province: mk("พระนครศรีอยุธยา")}
+		dest := Station{NameTH: mk("เชียงใหม่อาเขต"), NameEN: &en2, Province: mk("Nakhon")}
+		for _, lang := range []Lang{LangTH, LangEN} {
+			for _, void := range []bool{false, true} {
+				tk := sampleTicket()
+				tk.Origin, tk.Destination = origin, dest
+				tk.Passenger = mk("Wolfeschlegelsteinhausen")
+				if void {
+					tk.Status, tk.QRToken = enums.TicketStatusExpired, ""
+				}
+				_, l, err := fitPage(tk, pageInfo{lang: lang, reference: "BX7K2M", index: 9, count: 10}, fam)
+				if err != nil {
+					t.Fatalf("page: %v", err)
+				}
+				if l.contentBottom > l.footerRule {
+					t.Errorf("%s/%s/void=%v: content ends at %.2fmm, below the footer rule at %.2fmm",
+						vname, lang, void, l.contentBottom, l.footerRule)
+				}
+				if l.route.x1 > l.tripInner.x1+1e-6 || l.passenger.x1 >= l.rightColumn.x0 {
+					t.Errorf("%s/%s/void=%v: text runs past its column", vname, lang, void)
+				}
+			}
+		}
+	}
+}
+
+func TestWrapLines_KeepsExplicitBreak(t *testing.T) {
+	face := mustFonts(t).Face(14, canvas.Black, canvas.FontBold, canvas.FontNormal)
+	got := wrapLines(face, "ส. 12 ธ.ค. 2569\n20:00 น.", 200)
+	if len(got) != 2 || got[0] != "ส. 12 ธ.ค. 2569" || got[1] != "20:00 น." {
+		t.Fatalf("wide box: got %q, want the date and the time on their own lines", got)
+	}
+	// Narrow enough to wrap the date: the time still starts its own line.
+	narrow := face.TextWidth("ส. 12 ธ.ค.") + 0.5
+	got = wrapLines(face, "ส. 12 ธ.ค. 2569\n20:00 น.", narrow)
+	if len(got) != 3 || got[2] != "20:00 น." {
+		t.Fatalf("narrow box: got %q, want [date part, year, time]", got)
 	}
 }
 

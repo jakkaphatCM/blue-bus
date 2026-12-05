@@ -22,8 +22,7 @@ var (
 	colInk     = canvas.Hex("#0F172A")
 	colLabel   = canvas.Hex("#475569")
 	colMeta    = canvas.Hex("#334155")
-	colFoot    = canvas.Hex("#64748B")
-	colDim     = canvas.Hex("#64748B")
+	colMuted   = canvas.Hex("#64748B") // footer text, and a void ticket's dimmed facts
 	colBrand   = canvas.Hex("#2F62D6")
 	colVoid    = canvas.Hex("#B91C1C")
 	colTripBox = canvas.Hex("#CBD5E1")
@@ -61,6 +60,33 @@ type pageInfo struct {
 	reference    string
 	issuedAt     time.Time
 	index, count int
+}
+
+// fit is one step of the shrink ladder: when a page's content would run into
+// the footer (long station names and passenger names are each allowed 100
+// characters), the route and the name are set smaller until it fits.
+type fit struct{ routeSize, nameMaxSize float64 }
+
+var fits = []fit{{17, 21}, {15, 21}, {13, 18}, {11, 15}, {10, 13}, {9, 11}, {8, 10}}
+
+// rect is an area on the page in top-down millimetres.
+type rect struct{ x0, y0, x1, y1 float64 }
+
+// pageLayout records where the variable-length parts of a page landed.
+type pageLayout struct {
+	leftColumn    rect // the main box's left column, inside its padding
+	passenger     rect
+	tripInner     rect // the trip box, inside its padding
+	route         rect
+	rightColumn   rect    // the QR or stamp column, from the dashed divider to the box's right edge
+	contentBottom float64 // the bottom of the last note
+	footerRule    float64 // the top of the footer rule
+}
+
+// drawnRect is where text t lands when drawn with its top-left at (x, top).
+func drawnRect(t *canvas.Text, x, top float64) rect {
+	b := t.Bounds()
+	return rect{x + b.X0, top, x + b.X1, top + b.H()}
 }
 
 // writer draws on one page in top-down millimetres (CartesianIV).
@@ -127,8 +153,17 @@ func wrapped(f *canvas.FontFace, s string, width, lineHeight float64) *canvas.Te
 	return canvas.NewTextBox(f, strings.Join(wrapLines(f, s, width), "\n"), 0, 0, canvas.Left, canvas.Top, opts)
 }
 
-// wrapLines breaks s greedily into lines no wider than width.
+// wrapLines breaks s greedily into lines no wider than width. A "\n" in s is
+// kept as a line break.
 func wrapLines(f *canvas.FontFace, s string, width float64) []string {
+	var lines []string
+	for _, para := range strings.Split(s, "\n") {
+		lines = append(lines, wrapParagraph(f, para, width)...)
+	}
+	return lines
+}
+
+func wrapParagraph(f *canvas.FontFace, s string, width float64) []string {
 	var lines []string
 	cur := ""
 	for _, word := range strings.Fields(s) {
@@ -187,16 +222,19 @@ func clusters(s string) []string {
 	return out
 }
 
-// passengerText is the passenger name as laid out in the left column. A name
-// that needs more than three lines at the mockup's 21pt is set smaller, so even
-// a 100-character name (the booking form's limit) leaves room for the rest.
-func passengerText(fam *canvas.FontFamily, name string, dim bool) *canvas.Text {
+// passengerText is the passenger name as laid out in the left column: the
+// mockup's 21pt (or maxSize when the page has to shrink), set smaller while
+// the name needs more than three lines.
+func passengerText(fam *canvas.FontFamily, name string, dim bool, maxSize float64) *canvas.Text {
 	col := colInk
 	if dim {
-		col = colDim
+		col = colMuted
 	}
 	var t *canvas.Text
-	for _, size := range []float64{21, 18, 15, 13} {
+	for _, size := range []float64{21, 18, 15, 13, 11, 10} {
+		if size > maxSize {
+			continue
+		}
 		t = wrapped(fam.Face(size, col, canvas.FontBold, canvas.FontNormal), name, leftColumnWidth, 1.35)
 		if t.Lines() <= 3 {
 			break
@@ -207,13 +245,37 @@ func passengerText(fam *canvas.FontFamily, name string, dim bool) *canvas.Text {
 
 // page draws ticket t as one A4 page.
 func page(t Ticket, p pageInfo, fam *canvas.FontFamily) (*canvas.Canvas, error) {
+	c, _, err := fitPage(t, p, fam)
+	return c, err
+}
+
+// fitPage lays the page out at the largest fit whose content stays above the
+// footer rule, and reports where things landed.
+func fitPage(t Ticket, p pageInfo, fam *canvas.FontFamily) (*canvas.Canvas, pageLayout, error) {
 	var qr *qrcode.QRCode
 	if t.QRToken != "" {
 		var err error
 		if qr, err = qrcode.New(t.QRToken, qrcode.Medium); err != nil {
-			return nil, fmt.Errorf("ticketpdf: qr: %w", err)
+			return nil, pageLayout{}, fmt.Errorf("ticketpdf: qr: %w", err)
 		}
 	}
+	var c *canvas.Canvas
+	var l pageLayout
+	for _, f := range fits {
+		c, l = layoutPage(t, p, fam, qr, f)
+		if l.contentBottom <= l.footerRule-footClearance {
+			break
+		}
+	}
+	return c, l, nil
+}
+
+// footClearance is the least space kept between the last note and the footer rule.
+var footClearance = px(12)
+
+// layoutPage draws the page once at fit f.
+func layoutPage(t Ticket, p pageInfo, fam *canvas.FontFamily, qr *qrcode.QRCode, f fit) (*canvas.Canvas, pageLayout) {
+	var l pageLayout
 	c := canvas.New(pageW, pageH)
 	ctx := canvas.NewContext(c)
 	ctx.SetCoordSystem(canvas.CartesianIV)
@@ -249,8 +311,8 @@ func page(t Ticket, p pageInfo, fam *canvas.FontFamily) (*canvas.Canvas, error) 
 	w.ctx.DrawText(right, base, canvas.NewTextLine(metaFace, issued, canvas.Right))
 	y += refFace.Metrics().Ascent + refFace.Metrics().Descent + blockGap
 
-	y += drawMain(w, t, lang, qr, y) + blockGap
-	y += drawTrip(w, t, lang, void, y) + blockGap
+	y += drawMain(w, t, lang, qr, y, f, &l) + blockGap
+	y += drawTrip(w, t, lang, void, y, f, &l) + blockGap
 
 	// Notes.
 	noteFace := w.face(12.5, colMeta, canvas.FontRegular)
@@ -261,24 +323,26 @@ func page(t Ticket, p pageInfo, fam *canvas.FontFamily) (*canvas.Canvas, error) 
 		w.fillPath(marginX+px(7)-dot, y+m.Ascent-m.XHeight/2-dot, colMeta, canvas.Circle(dot).Translate(dot, dot))
 		y += w.box(txt, marginX+noteIndent, y)
 	}
+	l.contentBottom = y
 
 	// Footer pinned to the bottom margin.
-	foot := w.face(11, colFoot, canvas.FontRegular)
+	foot := w.face(11, colMuted, canvas.FontRegular)
 	footH := foot.Metrics().Ascent + foot.Metrics().Descent
 	footTop := pageH - marginTop - footH
-	w.hline(marginX, footTop-footRuleSpace-px(0.5), contentW, px(1), colRule)
+	l.footerRule = footTop - footRuleSpace - px(1)
+	w.hline(marginX, l.footerRule+px(0.5), contentW, px(1), colRule)
 	w.line(foot, "Blue Bus", marginX, footTop, canvas.Left)
 	w.line(foot, labelf(lang, keyPageOf, p.index+1, p.count), right, footTop, canvas.Right)
-	return c, nil
+	return c, l
 }
 
 // drawMain draws the seat, passenger, status and QR (or void stamp) box with
 // its top at y and returns its height.
-func drawMain(w writer, t Ticket, lang Lang, qr *qrcode.QRCode, y float64) float64 {
+func drawMain(w writer, t Ticket, lang Lang, qr *qrcode.QRCode, y float64, f fit, l *pageLayout) float64 {
 	void := qr == nil
 	ink := colInk
 	if void {
-		ink = colDim
+		ink = colMuted
 	}
 	lbl := w.face(13, colLabel, canvas.FontRegular)
 
@@ -293,7 +357,9 @@ func drawMain(w writer, t Ticket, lang Lang, qr *qrcode.QRCode, y float64) float
 	w.ctx.DrawText(x, ly+(seatBox-(sm.Ascent+sm.Descent))/2+sm.Ascent, canvas.NewTextLine(seat, t.Seat, canvas.Left))
 	ly += seatBox + px(10)
 	ly += w.line(lbl, label(lang, keyPassenger), x, ly, canvas.Left)
-	ly += w.box(passengerText(w.fam, t.Passenger, void), x, ly) + px(10)
+	name := passengerText(w.fam, t.Passenger, void, f.nameMaxSize)
+	l.passenger = drawnRect(name, x, ly)
+	ly += w.box(name, x, ly) + px(10)
 	ly += w.line(lbl, label(lang, keyStatusAtIssue), x, ly, canvas.Left)
 	statusCol := colInk
 	if void {
@@ -301,6 +367,7 @@ func drawMain(w writer, t Ticket, lang Lang, qr *qrcode.QRCode, y float64) float
 	}
 	ly += w.line(w.face(16, statusCol, canvas.FontBold), statusLabel(lang, t.Status), x, ly, canvas.Left)
 	leftH := ly + leftColPadY + mainBorder - y
+	l.leftColumn = rect{x, y + mainBorder + leftColPadY, x + leftColumnWidth, ly}
 
 	// Right column: QR with its scan hint, or the stamp, centred vertically.
 	hint := w.face(13, colLabel, canvas.FontRegular)
@@ -322,6 +389,7 @@ func drawMain(w writer, t Ticket, lang Lang, qr *qrcode.QRCode, y float64) float
 
 	// Frame and the dashed divider between the columns.
 	divX := rx - rightColPad - mainBorder/2
+	l.rightColumn = rect{divX - mainBorder/2, y, marginX + contentW, y + h}
 	w.strokePath(divX, y+mainBorder, mainBorder, colDivider, vline(h-2*mainBorder), px(4), px(3))
 	w.strokePath(marginX+mainBorder/2, y+mainBorder/2, mainBorder, colInk,
 		canvas.RoundedRectangle(contentW-mainBorder, h-mainBorder, cornerRadius))
@@ -329,15 +397,17 @@ func drawMain(w writer, t Ticket, lang Lang, qr *qrcode.QRCode, y float64) float
 }
 
 // drawTrip draws the route and the departure, arrival and bus facts.
-func drawTrip(w writer, t Ticket, lang Lang, void bool, y float64) float64 {
+func drawTrip(w writer, t Ticket, lang Lang, void bool, y float64, f fit, l *pageLayout) float64 {
 	ink := colInk
 	if void {
-		ink = colDim
+		ink = colMuted
 	}
 	x := marginX + px(1) + tripPadX
 	ty := y + px(1) + tripPadY
 	route := StationLabel(t.Origin, lang) + " → " + StationLabel(t.Destination, lang)
-	ty += w.box(wrapped(w.face(17, ink, canvas.FontBold), route, tripW, 1.45), x, ty) + px(12)
+	routeText := wrapped(w.face(f.routeSize, ink, canvas.FontBold), route, tripW, 1.45)
+	l.route = drawnRect(routeText, x, ty)
+	ty += w.box(routeText, x, ty) + px(12)
 
 	key := w.face(13, colLabel, canvas.FontRegular)
 	val := w.face(14, ink, canvas.FontBold)
@@ -348,12 +418,13 @@ func drawTrip(w writer, t Ticket, lang Lang, void bool, y float64) float64 {
 		{label(lang, keyBus), busLabel(lang, t.BusType, t.Layout)},
 	}
 	factsH := 0.0
-	for i, f := range facts {
+	for i, fact := range facts {
 		fx := x + float64(i)*(colW+factGapX)
-		fh := w.line(key, f[0], fx, ty, canvas.Left) + px(1)
-		fh += w.box(wrapped(val, f[1], colW, 0), fx, ty+fh)
+		fh := w.line(key, fact[0], fx, ty, canvas.Left) + px(1)
+		fh += w.box(wrapped(val, fact[1], colW, 0), fx, ty+fh)
 		factsH = max(factsH, fh)
 	}
+	l.tripInner = rect{x, y + px(1) + tripPadY, x + tripW, ty + factsH}
 	ty += factsH + tripPadY + px(1)
 	h := ty - y
 	w.strokePath(marginX+px(0.5), y+px(0.5), px(1), colTripBox, canvas.RoundedRectangle(contentW-px(1), h-px(1), cornerRadius))
@@ -400,6 +471,9 @@ func drawStamp(w writer, title, sub string, cx, cy float64) {
 		big = w.face(34*avail/tw, colVoid, canvas.FontBold)
 	}
 	small := w.face(13, colVoid, canvas.FontBold)
+	if sw := small.TextWidth(sub); sw > avail {
+		small = w.face(13*avail/sw, colVoid, canvas.FontBold)
+	}
 	bigH := big.Metrics().Ascent + big.Metrics().Descent
 	smallH := small.Metrics().Ascent + small.Metrics().Descent
 	top := cy - (bigH+smallH)/2
