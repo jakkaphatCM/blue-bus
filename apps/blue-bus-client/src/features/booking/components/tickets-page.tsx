@@ -44,7 +44,7 @@ function TicketsView({ booking }: { booking: Booking }) {
   // Opens on the earliest leg not yet departed (E3); later refetches keep the choice.
   const [picked, setPicked] = useState(() => initialTicketIndex(cards, new Date()));
   const index = clampIndex(picked, cards.length);
-  useWakeLock(cards.length > 0);
+  useWakeLock(cards.some((c) => c.ticket.status === "valid" || c.ticket.status === "used"));
   // One download state for both variants (one is hidden by CSS), so crossing
   // the lg breakpoint mid-download cannot start a second request.
   const download = useDownloadTickets(booking);

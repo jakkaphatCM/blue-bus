@@ -30,11 +30,11 @@ Design: `.context/plans/2026-12-05-01-e-ticket-design.md`.
 - [ ] TKT-06 state changes (set `cancelled`, `used`, `expired`): 15 (booking cancel), 20 (trip cancel/complete), 25 (check-in). This feature only displays the status a row has.
 - [ ] Verification endpoint (scan): feature 13, calls `ticketqr.Verify` then reads the ticket.
 - [ ] Backoffice PDF button for Admin: feature 21 (the API already accepts admin).
-- [ ] Minor, deferred from reviews: `Verify` accepts a non-canonical last base32 character; `fitPage` silently returns the smallest layout when nothing fits; the PDF `statusLabel` falls back to the raw enum for an unknown status; the download card variant ignores `hint={false}`; focus drops to the body at the pager ends (disabled buttons); once, the pager stopped mid-snap after a full-page screenshot during smooth scroll (not reproduced).
+- [ ] Minor, deferred from reviews: `fitPage` silently returns the smallest layout when nothing fits; the PDF `statusLabel` falls back to the raw enum for an unknown status; the download card variant ignores `hint={false}`; focus drops to the body at the pager ends (disabled buttons); once, the pager stopped mid-snap after a full-page screenshot during smooth scroll (not reproduced).
 
 ## Gotchas
 
-- `go-pdf/fpdf` fails on Thai stacked marks ("ที่นั่ง" becomes "ทีนั่ง"); canvas's PDF writer drops glyph X/Y offsets, so text must be drawn as outlines (`Text.RenderTo`). Import only canvas's `renderers/pdf`, not the `renderers` umbrella.
+- `go-pdf/fpdf` fails on Thai stacked marks ("ที่นั่ง" becomes "ทีนั่ง"); canvas's PDF writer drops glyph X/Y offsets, so text must be drawn as outlines (`Text.RenderTo`). Import only canvas's `renderers/pdf`, not the `renderers` umbrella: that keeps out the SVG/raster renderers, but canvas core still links TeX (star-tex), fpdf, goldmark, fonts and xgb (binary about +9.5 MB).
 - The PDF download uses axios `responseType: "blob"`, so a JSON error body (`TICKETS_NOT_AVAILABLE`, 404) arrives as a `Blob`; `pdfErrorFrom` parses it. Without it every failure reads generic.
 - The app's QueryClient has `refetchOnWindowFocus: false`; the ticket page passes `refetchOnFocus` to `useBooking` so a ticket cancelled elsewhere shows when the tab regains focus. The booking page does not.
 - The ticket page renders two download buttons (inline for mobile, card for desktop), one hidden by CSS and both sharing one single-flight download state; E2E must target the visible one.

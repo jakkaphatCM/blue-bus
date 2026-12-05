@@ -64,6 +64,10 @@ func TestTickets_BookingShowsQRToken(t *testing.T) {
 	if err := h.db.Exec(`UPDATE tickets SET status = 'cancelled' WHERE public_id = ?`, cancelled).Error; err != nil {
 		t.Fatal(err)
 	}
+	// A confirmed booking whose tickets were later cancelled still downloads.
+	if w := h.pdf(tok, bookingID, ""); w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/pdf" {
+		t.Errorf("pdf after cancel = %d %q, want 200 application/pdf", w.Code, w.Header().Get("Content-Type"))
+	}
 	for _, tk := range tickets() {
 		if tk["id"] == cancelled {
 			if v, ok := tk["qrToken"]; !ok || v != nil {

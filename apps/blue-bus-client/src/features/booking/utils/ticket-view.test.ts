@@ -53,6 +53,11 @@ describe("initialTicketIndex", () => {
     );
     const mixed = ticketCards(booking);
     expect(mixed).toHaveLength(4);
+    expect(mixed.map((c) => c.index)).toEqual([1, 2, 3, 4]);
+    expect(mixed.map((c) => c.count)).toEqual([4, 4, 4, 4]);
+    expect(mixed.map((c) => c.ticket.id)).toEqual(
+      ticketCards(roundTripTicketsFixture()).map((c) => c.ticket.id),
+    );
     expect(initialTicketIndex(mixed, new Date("2026-12-02T00:00:00Z"))).toBe(0);
   });
 });

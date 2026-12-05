@@ -13,9 +13,13 @@ export function useWakeLock(active: boolean): void {
     if (!active || !("wakeLock" in navigator)) return;
     let sentinel: WakeLockSentinel | null = null;
     let disposed = false;
+    let pending = false;
 
     const request = async () => {
-      if (sentinel && !sentinel.released) return;
+      // One request at a time: a visibilitychange during the first request
+      // would otherwise take a second sentinel that is never released.
+      if (pending || (sentinel && !sentinel.released)) return;
+      pending = true;
       try {
         const next = await navigator.wakeLock.request("screen");
         if (disposed) {
@@ -25,6 +29,8 @@ export function useWakeLock(active: boolean): void {
         sentinel = next;
       } catch {
         // Refused (battery saver, permissions policy) or not visible: no lock.
+      } finally {
+        pending = false;
       }
     };
     const onVisibility = () => {
