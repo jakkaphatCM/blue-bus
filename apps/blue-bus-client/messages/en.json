@@ -104,7 +104,8 @@
     "PENDING_BOOKING_EXISTS": "You already have a booking waiting for payment.",
     "BOOKING_NOT_PAYABLE": "This booking can no longer be paid. It may have expired or already been confirmed.",
     "PAYMENT_IN_PROGRESS": "A payment for this booking is already waiting for its result. Please wait a moment.",
-    "INVALID_SIGNATURE": "The payment result signature is not valid."
+    "INVALID_SIGNATURE": "The payment result signature is not valid.",
+    "TICKETS_NOT_AVAILABLE": "There are no tickets for this booking yet."
   },
   "fieldErrors": {
     "REQUIRED": "Required",
@@ -455,5 +456,54 @@
       "close": "Close"
     },
     "viewStatus": "View payment status"
+  },
+  "ticket": {
+    "title": "e-ticket",
+    "back": "Your booking",
+    "referenceLabel": "Booking reference",
+    "tripType": {
+      "oneWay": "One way",
+      "roundTrip": "Round trip"
+    },
+    "ticketCount": "{count} tickets",
+    "counter": "{index} / {count}",
+    "ticketOf": "Ticket {index}/{count}",
+    "prev": "Previous ticket",
+    "next": "Next ticket",
+    "leg": {
+      "outbound": "Outbound",
+      "return": "Return"
+    },
+    "seat": "Seat",
+    "departure": "Departs",
+    "arrival": "Arrives",
+    "reference": "Booking reference",
+    "bus": "Bus",
+    "clockLabel": "Current time",
+    "status": {
+      "valid": "Valid",
+      "used": "Used",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "usedHint": "Checked in",
+    "void": {
+      "unusable": "Not valid for travel",
+      "cancelled": "This ticket has been cancelled",
+      "expired": "This trip has already departed",
+      "noQr": "so there is no QR code"
+    },
+    "qrLabel": "Ticket QR code, seat {seat}",
+    "allTickets": "All tickets",
+    "download": "Download PDF",
+    "busy": "Preparing PDF…",
+    "failed": "PDF download failed",
+    "failedHint": "Try again. The ticket on this screen is still valid.",
+    "retry": "Try downloading again",
+    "offlineHint": "Download it before you travel, in case the signal at the station is poor",
+    "pdfCard": {
+      "title": "Tickets as PDF",
+      "subtitle": "One file, one ticket per page. Print it or keep it on your device."
+    }
   }
 }

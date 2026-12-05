@@ -110,6 +110,7 @@ describe("ticketGroups", () => {
   const ticket = (id: string, legIndex: number, position: number, seatNo: string): Ticket => ({
     id,
     status: "valid",
+    qrToken: `BBT1.${id}.SIG`,
     passengerPosition: position,
     legIndex,
     seatNo,

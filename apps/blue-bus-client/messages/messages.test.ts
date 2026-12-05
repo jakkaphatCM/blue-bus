@@ -26,6 +26,7 @@ const API_ERROR_CODES = [
   "BOOKING_NOT_PAYABLE",
   "PAYMENT_IN_PROGRESS",
   "INVALID_SIGNATURE",
+  "TICKETS_NOT_AVAILABLE",
 ] as const;
 
 const FIELD_ERROR_CODES = [
@@ -92,6 +93,20 @@ describe("message catalogs", () => {
       expect(flatTh[`fieldErrors.${code}`], `th fieldErrors.${code}`).toBeTruthy();
       expect(flatEn[`fieldErrors.${code}`], `en fieldErrors.${code}`).toBeTruthy();
     }
+  });
+
+  it("ticket screen strings exist in both languages", () => {
+    for (const key of [
+      "ticket.title",
+      "ticket.status.valid",
+      "ticket.download",
+      "ticket.qrLabel",
+    ]) {
+      expect(flatTh[key], `th ${key}`).toBeTruthy();
+      expect(flatEn[key], `en ${key}`).toBeTruthy();
+    }
+    expect(flatEn["ticket.status.valid"]).toBe("Valid");
+    expect(flatTh["ticket.status.valid"]).toBe("ใช้ได้");
   });
 
   it("length errors interpolate their limit", () => {

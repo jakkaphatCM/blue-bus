@@ -49,6 +49,8 @@ export interface Ticket {
   passengerPosition: number;
   legIndex: number;
   seatNo: string;
+  /** Signed QR payload: a string for valid and used tickets, null for cancelled and expired. */
+  qrToken: string | null;
 }
 
 /**
