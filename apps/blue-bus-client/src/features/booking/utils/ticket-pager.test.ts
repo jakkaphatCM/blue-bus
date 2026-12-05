@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampIndex, indexFromScroll, keyStep, scrollForIndex } from "./ticket-pager";
+import { clampIndex, indexFromScroll, keyStep, keyTarget, scrollForIndex } from "./ticket-pager";
 
 describe("clampIndex", () => {
   it("keeps the index inside the tickets", () => {
@@ -16,6 +16,20 @@ describe("keyStep", () => {
     expect(keyStep("ArrowRight")).toBe(1);
     expect(keyStep("ArrowUp")).toBe(0);
     expect(keyStep("Enter")).toBe(0);
+  });
+});
+
+describe("keyTarget", () => {
+  it("moves one ticket each way", () => {
+    expect(keyTarget("ArrowRight", 1, 4)).toBe(2);
+    expect(keyTarget("ArrowLeft", 1, 4)).toBe(0);
+  });
+
+  it("is null at either end, for a single ticket and for other keys", () => {
+    expect(keyTarget("ArrowLeft", 0, 4)).toBeNull();
+    expect(keyTarget("ArrowRight", 3, 4)).toBeNull();
+    expect(keyTarget("ArrowRight", 0, 1)).toBeNull();
+    expect(keyTarget("Enter", 1, 4)).toBeNull();
   });
 });
 

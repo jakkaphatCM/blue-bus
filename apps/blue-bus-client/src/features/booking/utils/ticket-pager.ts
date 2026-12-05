@@ -12,6 +12,17 @@ export function keyStep(key: string): -1 | 0 | 1 {
 }
 
 /**
+ * The ticket an arrow key moves to, or null when the key is not an arrow or
+ * there is no ticket that way (so the key is left to the browser).
+ */
+export function keyTarget(key: string, index: number, count: number): number | null {
+  const step = keyStep(key);
+  if (step === 0) return null;
+  const next = clampIndex(index + step, count);
+  return next === clampIndex(index, count) ? null : next;
+}
+
+/**
  * The ticket a horizontal scroll position shows. Slides are equally wide and
  * equally spaced, so the step between two snap points is the scroll range
  * divided by the gaps between slides, whatever the padding.

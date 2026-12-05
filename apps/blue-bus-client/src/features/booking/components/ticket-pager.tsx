@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { clampIndex, indexFromScroll, keyStep, scrollForIndex } from "../utils/ticket-pager";
+import { clampIndex, indexFromScroll, keyTarget, scrollForIndex } from "../utils/ticket-pager";
 
 /** Quiet time after the last scroll event before the position counts as settled. */
 const SETTLE_MS = 150;
@@ -112,15 +112,16 @@ export function TicketPager({
   // Arrow keys move between tickets anywhere on the page, except inside a
   // widget that uses them itself or with a modifier (Alt+← is "back").
   useEffect(() => {
+    if (count <= 1) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const step = keyStep(e.key);
-      if (step === 0 || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+      // Null at either end: the key is not swallowed when nothing moves.
+      const next = keyTarget(e.key, index, count);
+      if (next === null || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
         return;
       }
       if (e.target instanceof Element && e.target.closest(OWN_ARROWS)) return;
       e.preventDefault();
-      const next = clampIndex(index + step, count);
-      if (next !== index) onIndexChange(next);
+      onIndexChange(next);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {

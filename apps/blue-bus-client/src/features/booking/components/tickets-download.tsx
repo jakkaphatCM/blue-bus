@@ -8,7 +8,7 @@ import { useErrorText } from "@/hooks/use-error-text";
 import type { ApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
-import { useDownloadTickets } from "../hooks/use-download-tickets";
+import { useDownloadTickets, type TicketsDownloadState } from "../hooks/use-download-tickets";
 import { downloadErrorCode } from "../utils/tickets-download";
 
 function DownloadIcon() {
@@ -49,12 +49,36 @@ function DownloadFailed({ error }: { error: ApiError }) {
 export function TicketsDownload({
   booking,
   variant = "inline",
+  state,
 }: {
   booking: Booking;
   variant?: "inline" | "card";
+  /**
+   * A `useDownloadTickets` result to share. A page that shows two variants
+   * (the ticket page: inline below lg, card from lg) passes one, so the whole
+   * page has one in-flight guard; without it the component owns its own.
+   */
+  state?: TicketsDownloadState;
+}) {
+  return state ? (
+    <DownloadPanel variant={variant} state={state} />
+  ) : (
+    <OwnDownload booking={booking} variant={variant} />
+  );
+}
+
+function OwnDownload({ booking, variant }: { booking: Booking; variant: "inline" | "card" }) {
+  return <DownloadPanel variant={variant} state={useDownloadTickets(booking)} />;
+}
+
+function DownloadPanel({
+  variant,
+  state: { download, busy, error },
+}: {
+  variant: "inline" | "card";
+  state: TicketsDownloadState;
 }) {
   const t = useTranslations("ticket");
-  const { download, busy, error } = useDownloadTickets(booking);
   const hintId = useId();
   const showHint = variant === "card" || error === null;
 

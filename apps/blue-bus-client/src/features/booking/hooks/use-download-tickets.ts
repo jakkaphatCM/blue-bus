@@ -32,11 +32,13 @@ function saveBlob(blob: Blob, filename: string): void {
  * language. A call while one runs is ignored: the ref guards it before the
  * first await, so a double click sends one request (Review Focus 5).
  */
-export function useDownloadTickets(booking: Booking): {
+export interface TicketsDownloadState {
   download: () => void;
   busy: boolean;
   error: ApiError | null;
-} {
+}
+
+export function useDownloadTickets(booking: Booking): TicketsDownloadState {
   const locale = useTimeLocale();
   const inFlight = useRef(false);
   const [state, setState] = useState<DownloadState>({ busy: false, error: null });

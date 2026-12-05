@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PageMain } from "@/components/page-main";
 import type { Booking } from "@/types/booking";
 import { useBooking } from "../api/use-bookings";
+import { useDownloadTickets } from "../hooks/use-download-tickets";
 import { useWakeLock } from "../hooks/use-wake-lock";
 import { clampIndex } from "../utils/ticket-pager";
 import { initialTicketIndex, ticketCards } from "../utils/ticket-view";
@@ -44,6 +45,9 @@ function TicketsView({ booking }: { booking: Booking }) {
   const [picked, setPicked] = useState(() => initialTicketIndex(cards, new Date()));
   const index = clampIndex(picked, cards.length);
   useWakeLock(cards.length > 0);
+  // One download state for both variants (one is hidden by CSS), so crossing
+  // the lg breakpoint mid-download cannot start a second request.
+  const download = useDownloadTickets(booking);
 
   const slides = cards.map((card) => ({
     key: card.ticket.id,
@@ -56,12 +60,12 @@ function TicketsView({ booking }: { booking: Booking }) {
       <div className="flex min-w-0 flex-col gap-3.5 lg:w-auth lg:flex-none">
         <TicketPager slides={slides} index={index} onIndexChange={setPicked} />
         <div className="lg:hidden">
-          <TicketsDownload booking={booking} variant="inline" />
+          <TicketsDownload booking={booking} variant="inline" state={download} />
         </div>
       </div>
       <aside className="hidden min-w-0 flex-1 flex-col gap-3.5 lg:flex">
         <TicketsAside cards={cards} index={index} onSelect={setPicked} />
-        <TicketsDownload booking={booking} variant="card" />
+        <TicketsDownload booking={booking} variant="card" state={download} />
       </aside>
     </div>
   );
@@ -71,7 +75,8 @@ function TicketsView({ booking }: { booking: Booking }) {
 export function TicketsPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations("ticket");
   const router = useRouter();
-  const query = useBooking(bookingId);
+  // E4: a status change made while the tab was in the background shows on return.
+  const query = useBooking(bookingId, { refetchOnFocus: true });
   const booking = query.data;
   const noTickets = booking?.tickets.length === 0;
 
