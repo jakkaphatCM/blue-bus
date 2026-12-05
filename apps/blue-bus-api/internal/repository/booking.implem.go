@@ -79,6 +79,10 @@ func (r *bookingRepository) FindLivePendingByUser(ctx context.Context, userID ui
 	return r.first(ctx, false, "user_id = ? AND status = ? AND expires_at > ?", userID, enums.BookingStatusPendingPayment, now)
 }
 
+func (r *bookingRepository) FindByPublicID(ctx context.Context, publicID string) (*models.Booking, error) {
+	return r.first(ctx, false, "public_id = ?", publicID)
+}
+
 func (r *bookingRepository) FindByID(ctx context.Context, id uint) (*models.Booking, error) {
 	return r.first(ctx, false, "id = ?", id)
 }

@@ -55,6 +55,7 @@ func TestPaymentErrors(t *testing.T) {
 		{apperror.ErrBookingNotPayable, 409, "BOOKING_NOT_PAYABLE"},
 		{apperror.ErrPaymentInProgress, 409, "PAYMENT_IN_PROGRESS"},
 		{apperror.ErrInvalidSignature, 401, "INVALID_SIGNATURE"},
+		{apperror.ErrTicketsNotAvailable, 409, "TICKETS_NOT_AVAILABLE"},
 	} {
 		if c.e.Status != c.status || c.e.Code != c.code {
 			t.Fatalf("%+v", c.e)

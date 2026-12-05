@@ -51,6 +51,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewHoldHandler,
 					handler.NewBookingHandler,
 					handler.NewPaymentHandler,
+					handler.NewTicketHandler,
 					handler.NewSeatStreamHandler,
 				),
 				fx.Invoke(
@@ -61,6 +62,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterHoldRoutes,
 					routers.RegisterBookingRoutes,
 					routers.RegisterPaymentRoutes,
+					routers.RegisterTicketRoutes,
 					routers.RegisterSeatStreamRoutes,
 
 					// background workers (serve only, not the CLI commands)
@@ -119,6 +121,8 @@ func coreProviders() fx.Option {
 		usecase.NewHoldUsecase,
 		usecase.NewBookingUsecase,
 		usecase.NewPaymentUsecase,
+		newTicketDeps,
+		usecase.NewTicketUsecase,
 		usecase.NewSeatStreamUsecase,
 	)
 }
@@ -178,4 +182,9 @@ func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
 		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
 	}
+}
+
+// newTicketDeps builds the ticket usecase's dependencies.
+func newTicketDeps(bookings usecase.BookingUsecase, c clock.Clock) usecase.TicketDeps {
+	return usecase.TicketDeps{Bookings: bookings, Clock: c}
 }

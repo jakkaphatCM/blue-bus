@@ -83,6 +83,9 @@ type BookingUsecase interface {
 	// GetBooking returns the owner's booking. An unknown booking, or another
 	// user's, is ErrBookingNotFound.
 	GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error)
+	// GetBookingAny is GetBooking without the owner filter, for callers that
+	// already checked the role. An unknown booking is ErrBookingNotFound.
+	GetBookingAny(ctx context.Context, publicID string) (*BookingView, error)
 	// CurrentBooking returns the user's pending booking inside its deadline,
 	// or nil, nil when there is none. It takes no locks.
 	CurrentBooking(ctx context.Context, userID uint) (*BookingView, error)

@@ -3,8 +3,11 @@
 package routers_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -69,5 +72,68 @@ func TestTickets_BookingShowsQRToken(t *testing.T) {
 		} else if s, _ := tk["qrToken"].(string); s == "" {
 			t.Errorf("valid ticket %v lost its qrToken", tk["id"])
 		}
+	}
+}
+
+func (h *holdHarness) pdf(tok, bookingID, query string) *httptest.ResponseRecorder {
+	h.t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/bookings/"+bookingID+"/tickets.pdf"+query, nil)
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	w := httptest.NewRecorder()
+	h.h.ServeHTTP(w, req)
+	return w
+}
+
+func TestTicketsPDF_Access(t *testing.T) {
+	h := newHoldHarness(t)
+	tok := h.token("c@example.com", enums.RoleCustomer)
+	other := h.token("o@example.com", enums.RoleCustomer)
+	admin := h.token("a@example.com", enums.RoleAdmin)
+	staff := h.token("s@example.com", enums.RoleStaff)
+	bookingID := confirmedBooking(t, h, tok)
+
+	w := h.pdf(tok, bookingID, "")
+	if w.Code != http.StatusOK || !bytes.HasPrefix(w.Body.Bytes(), []byte("%PDF")) {
+		t.Fatalf("owner = %d, body %.20q", w.Code, w.Body.String())
+	}
+	if ct := w.Header().Get("Content-Type"); ct != "application/pdf" {
+		t.Errorf("Content-Type = %q", ct)
+	}
+	if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("Cache-Control = %q", cc)
+	}
+	if cd := w.Header().Get("Content-Disposition"); !strings.HasPrefix(cd, `attachment; filename="bluebus-`) || !strings.HasSuffix(cd, `.pdf"`) {
+		t.Errorf("Content-Disposition = %q", cd)
+	}
+
+	if w := h.pdf(other, bookingID, ""); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "BOOKING_NOT_FOUND") {
+		t.Errorf("other customer = %d %s", w.Code, w.Body.String())
+	}
+	if w := h.pdf(admin, bookingID, ""); w.Code != http.StatusOK {
+		t.Errorf("admin = %d %s", w.Code, w.Body.String())
+	}
+	if w := h.pdf(admin, "01JDX3M8Q5Z7K2V9W4Y6T1R0PA", ""); w.Code != http.StatusNotFound {
+		t.Errorf("admin unknown = %d", w.Code)
+	}
+	if w := h.pdf(staff, bookingID, ""); w.Code != http.StatusForbidden {
+		t.Errorf("staff = %d", w.Code)
+	}
+	if w := h.pdf("", bookingID, ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous = %d", w.Code)
+	}
+	if w := h.pdf(tok, bookingID, "?lang=en"); w.Code != http.StatusOK {
+		t.Errorf("lang=en = %d", w.Code)
+	}
+	w = h.pdf(tok, bookingID, "?lang=fr")
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "VALIDATION_FAILED") ||
+		!strings.Contains(w.Body.String(), `"field":"lang"`) || !strings.Contains(w.Body.String(), "INVALID_VALUE") {
+		t.Errorf("lang=fr = %d %s", w.Code, w.Body.String())
+	}
+
+	pending := h.bookedFor(h.token("p@example.com", enums.RoleCustomer))
+	if w := h.pdf(admin, pending, ""); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "TICKETS_NOT_AVAILABLE") {
+		t.Errorf("pending = %d %s", w.Code, w.Body.String())
 	}
 }

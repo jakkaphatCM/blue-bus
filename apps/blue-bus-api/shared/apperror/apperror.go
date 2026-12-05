@@ -79,6 +79,7 @@ var (
 	ErrPendingBookingExists    = New(http.StatusConflict, "PENDING_BOOKING_EXISTS")
 	ErrBookingNotPayable       = New(http.StatusConflict, "BOOKING_NOT_PAYABLE")
 	ErrPaymentInProgress       = New(http.StatusConflict, "PAYMENT_IN_PROGRESS")
+	ErrTicketsNotAvailable     = New(http.StatusConflict, "TICKETS_NOT_AVAILABLE")
 	ErrInvalidSignature        = New(http.StatusUnauthorized, "INVALID_SIGNATURE")
 )
 

@@ -29,6 +29,9 @@ type BookingRepository interface {
 	FindPendingByUser(ctx context.Context, userID uint) (*models.Booking, error)
 	// FindLivePendingByUser is FindPendingByUser limited to expires_at > now.
 	FindLivePendingByUser(ctx context.Context, userID uint, now time.Time) (*models.Booking, error)
+	// FindByPublicID does not lock and does not filter by owner: callers
+	// decide who may read it (admin).
+	FindByPublicID(ctx context.Context, publicID string) (*models.Booking, error)
 	// FindByID does not lock: use it only for columns that never change
 	// (user_id, hold_id) before taking the seat lock order.
 	FindByID(ctx context.Context, id uint) (*models.Booking, error)

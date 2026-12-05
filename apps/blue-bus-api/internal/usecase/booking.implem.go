@@ -229,10 +229,23 @@ func matchPassengerSeats(ps []BookingPassengerInput, legs []bookingLeg) ([][]*mo
 // commits between them would otherwise show a pending booking with a
 // succeeded payment and tickets.
 func (u *bookingUsecase) GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error) {
+	return u.read(ctx, func(ctx context.Context) (*models.Booking, error) {
+		return u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
+	})
+}
+
+// GetBookingAny is GetBooking for any booking; the caller checks the role.
+func (u *bookingUsecase) GetBookingAny(ctx context.Context, publicID string) (*BookingView, error) {
+	return u.read(ctx, func(ctx context.Context) (*models.Booking, error) {
+		return u.bookings.FindByPublicID(ctx, publicID)
+	})
+}
+
+func (u *bookingUsecase) read(ctx context.Context, find func(ctx context.Context) (*models.Booking, error)) (*BookingView, error) {
 	var view *BookingView
 	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
 		now := u.now()
-		b, err := u.bookings.FindOwnedByPublicID(ctx, publicID, userID)
+		b, err := find(ctx)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrBookingNotFound
