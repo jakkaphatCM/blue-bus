@@ -30,7 +30,7 @@ Design: `.context/plans/2026-12-05-01-e-ticket-design.md`.
 - [ ] TKT-06 state changes (set `cancelled`, `used`, `expired`): 15 (booking cancel), 20 (trip cancel/complete), 25 (check-in). This feature only displays the status a row has.
 - [ ] Verification endpoint (scan): feature 13, calls `ticketqr.Verify` then reads the ticket.
 - [ ] Backoffice PDF button for Admin: feature 21 (the API already accepts admin).
-- [ ] Minor, deferred from reviews: `Verify` accepts a non-canonical last base32 character; nothing enforces `TICKET_QR_SECRET` differing from `PAYMENT_CALLBACK_SECRET`; `fitPage` silently returns the smallest layout when nothing fits; the PDF `statusLabel` falls back to the raw enum for an unknown status; the download card variant ignores `hint={false}`; focus drops to the body at the pager ends (disabled buttons); once, the pager stopped mid-snap after a full-page screenshot during smooth scroll (not reproduced).
+- [ ] Minor, deferred from reviews: `Verify` accepts a non-canonical last base32 character; `fitPage` silently returns the smallest layout when nothing fits; the PDF `statusLabel` falls back to the raw enum for an unknown status; the download card variant ignores `hint={false}`; focus drops to the body at the pager ends (disabled buttons); once, the pager stopped mid-snap after a full-page screenshot during smooth scroll (not reproduced).
 
 ## Gotchas
 

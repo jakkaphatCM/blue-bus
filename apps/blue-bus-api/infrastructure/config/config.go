@@ -164,6 +164,8 @@ func Load() (*Config, error) {
 		return nil, errors.New("config: TICKET_QR_SECRET is the .env.example placeholder; generate one with `openssl rand -base64 48`")
 	case len(cfg.TicketQRSecret) < paymentSecretMinBytes:
 		return nil, fmt.Errorf("config: TICKET_QR_SECRET must be at least %d bytes; generate one with `openssl rand -base64 48`", paymentSecretMinBytes)
+	case cfg.TicketQRSecret == cfg.PaymentCallbackSecret:
+		return nil, errors.New("config: TICKET_QR_SECRET must differ from PAYMENT_CALLBACK_SECRET")
 	}
 
 	for _, d := range []struct {
