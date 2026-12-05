@@ -50,6 +50,12 @@
   --color-subtle: #f8fafc;
   --color-faint: #64748b;
 
+  /* E-ticket (mockup e-ticket): the lighter blue that sweeps across a live
+     ticket's band, and the amber pill of a return-leg ticket. */
+  --color-brand-glow: #5b86ea;
+  --color-return-subtle: #fef3c7;
+  --color-return-foreground: #92400e;
+
   /* Brand panel on the desktop auth split layout (mockup BoLogin). */
   --color-navy: #13285c;
   --color-navy-foreground: #ffffff;
@@ -77,6 +83,48 @@
   --shadow-bar: 0 -4px 16px rgb(15 23 42 / 0.06); /* fixed bottom bars */
   /* Pickers anchored under a field (station, date) from lg. */
   --shadow-popover: 0 16px 40px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.06);
+  /* The e-ticket card. */
+  --shadow-ticket: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.06);
+
+  /* A live (valid) e-ticket: the band sweeps and the status dot pulses, so a
+     screenshot is obvious at a glance (E4). Both stop under
+     prefers-reduced-motion (motion-reduce:animate-none); the clock keeps ticking. */
+  --animate-ticket-band: ticket-band 3.2s linear infinite;
+  --animate-ticket-pulse: ticket-pulse 1.6s ease-in-out infinite;
+
+  @keyframes ticket-band {
+    from {
+      background-position: 0 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @keyframes ticket-pulse {
+    50% {
+      box-shadow: 0 0 0 6px transparent;
+    }
+  }
+}
+
+/* The live band's gradient; animate-ticket-band moves it. */
+@utility ticket-band {
+  background-image: linear-gradient(
+    110deg,
+    var(--color-brand) 0%,
+    var(--color-brand-glow) 22%,
+    var(--color-brand) 44%,
+    var(--color-brand) 56%,
+    var(--color-brand-glow) 78%,
+    var(--color-brand) 100%
+  );
+  background-size: 200% 100%;
+}
+
+/* The live status dot's halo; animate-ticket-pulse widens and fades it. */
+@utility ticket-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success-border) 35%, transparent);
 }
 
 /* Blocked (not for sale) seats and their legend swatch. */

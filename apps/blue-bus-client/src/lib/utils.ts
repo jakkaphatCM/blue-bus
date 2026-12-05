@@ -11,7 +11,8 @@ const twMerge = extendTailwindMerge({
       radius: ["field", "card"],
       spacing: ["touch", "field", "header"],
       container: ["auth"],
-      shadow: ["bar", "popover"],
+      shadow: ["bar", "popover", "ticket"],
+      animate: ["ticket-band", "ticket-pulse"],
     },
   },
 });

@@ -1,6 +1,7 @@
 export { CheckoutPage } from "./components/checkout-page";
 export { BookingPage } from "./components/booking-page";
 export { PayPage } from "./components/pay-page";
+export { TicketsPage } from "./components/tickets-page";
 export { createBooking, fetchBooking } from "./api/bookings-api";
 export { createPayment } from "./api/payments-api";
 export { useBooking, useCreateBooking, useCreatePayment } from "./api/use-bookings";

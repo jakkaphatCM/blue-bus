@@ -74,8 +74,7 @@ const TH_WEEKDAY_SHORT: Record<string, string> = {
   Sat: "ส.",
 };
 
-/** th: "พ. 2 ธ.ค. 2569" (Buddhist year); en: "Wed, 2 Dec 2026". */
-export function formatTripDate(isoOrDateKey: string, locale: TimeLocale): string {
+function weekdayDate(isoOrDateKey: string, locale: TimeLocale, withYear: boolean): string {
   const date = toDate(isoOrDateKey);
   const weekday = new Intl.DateTimeFormat("en-US", {
     timeZone: TIME_ZONE,
@@ -85,11 +84,21 @@ export function formatTripDate(isoOrDateKey: string, locale: TimeLocale): string
     timeZone: TIME_ZONE,
     day: "numeric",
     month: "short",
-    year: "numeric",
+    ...(withYear ? { year: "numeric" } : {}),
   }).format(date);
   return locale === "th"
     ? `${TH_WEEKDAY_SHORT[weekday] ?? weekday} ${rest}`
     : `${weekday}, ${rest}`;
+}
+
+/** th: "พ. 2 ธ.ค. 2569" (Buddhist year); en: "Wed, 2 Dec 2026". */
+export function formatTripDate(isoOrDateKey: string, locale: TimeLocale): string {
+  return weekdayDate(isoOrDateKey, locale, true);
+}
+
+/** `formatTripDate` without the year, for an arrival beside its departure. th: "พ. 2 ธ.ค."; en: "Wed, 2 Dec". */
+export function formatTripDay(isoOrDateKey: string, locale: TimeLocale): string {
+  return weekdayDate(isoOrDateKey, locale, false);
 }
 
 /** th: "2 ธ.ค. 2569" (Buddhist year); en: "2 Dec 2026". No weekday. */

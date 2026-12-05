@@ -7,3 +7,25 @@ export function qrModules(token: string): boolean[][] {
     Array.from({ length: size }, (_, col) => data[row * size + col] === 1),
   );
 }
+
+/**
+ * SVG path data for the dark modules, offset by a `quiet` zone on every side:
+ * one rectangle per horizontal run, so the QR is a single `<path>`.
+ */
+export function qrPathData(modules: boolean[][], quiet: number): string {
+  const parts: string[] = [];
+  modules.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (!row[x]) {
+        x++;
+        continue;
+      }
+      let run = 1;
+      while (row[x + run]) run++;
+      parts.push(`M${String(x + quiet)} ${String(y + quiet)}h${String(run)}v1h-${String(run)}z`);
+      x += run;
+    }
+  });
+  return parts.join("");
+}

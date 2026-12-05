@@ -24,6 +24,15 @@ describe("cn", () => {
     expect(cn("shadow-bar", "shadow-popover")).toBe("shadow-popover");
   });
 
+  it("keeps the ticket shadow and animations, and lets them override", () => {
+    expect(cn("shadow-ticket", "shadow-slate-200")).toBe("shadow-ticket shadow-slate-200");
+    expect(cn("animate-ticket-band", "motion-reduce:animate-none")).toBe(
+      "animate-ticket-band motion-reduce:animate-none",
+    );
+    expect(cn("animate-ticket-pulse", "animate-none")).toBe("animate-none");
+    expect(cn("animate-spin", "animate-ticket-band")).toBe("animate-ticket-band");
+  });
+
   it("merges custom radius, spacing and container tokens", () => {
     expect(cn("rounded-lg", "rounded-card")).toBe("rounded-card");
     expect(cn("h-touch", "h-10")).toBe("h-10");
