@@ -49,11 +49,10 @@ func Verify(secret []byte, token string) (string, error) {
 	if len(parts) != 3 || parts[0] != Prefix || !idShape.MatchString(parts[1]) || !sigShape.MatchString(parts[2]) {
 		return "", ErrInvalid
 	}
-	got, err := enc.DecodeString(parts[2])
-	if err != nil || len(got) != sigRaw {
-		return "", ErrInvalid
-	}
-	if !hmac.Equal(got, mac(secret, parts[0]+"."+parts[1])) {
+	// Compare the canonical encoding: the last base32 character has unused
+	// bits that the decoder ignores, so decoding first would accept variants.
+	want := enc.EncodeToString(mac(secret, parts[0]+"."+parts[1]))
+	if !hmac.Equal([]byte(parts[2]), []byte(want)) {
 		return "", ErrInvalid
 	}
 	return parts[1], nil

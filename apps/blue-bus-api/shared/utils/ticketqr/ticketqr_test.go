@@ -56,3 +56,20 @@ func TestSignVerify(t *testing.T) {
 		})
 	}
 }
+
+// The 26th base32 character carries 2 unused bits; every variant of it that
+// decodes to the same bytes must still be refused.
+func TestVerify_RejectsNonCanonicalLastChar(t *testing.T) {
+	secret := []byte("0123456789abcdef0123456789abcdef")
+	token := Sign(secret, testID)
+	last := token[len(token)-1]
+	for _, c := range []byte("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") {
+		if c == last {
+			continue
+		}
+		alt := token[:len(token)-1] + string(c)
+		if id, err := Verify(secret, alt); !errors.Is(err, ErrInvalid) || id != "" {
+			t.Errorf("Verify(%q) = %q, %v; want ErrInvalid", alt, id, err)
+		}
+	}
+}
