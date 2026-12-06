@@ -24,6 +24,7 @@ import {
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { ConfirmedAlert, PaidSummary, RefundAlert } from "./booking-confirmed";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
+import { displayBookingStatus, lastArrivalOf } from "../utils/booking-list";
 import { PassengerList } from "./passenger-list";
 import { PaymentAttempts } from "./payment-attempts";
 import { money, PriceLines } from "./price-lines";
@@ -32,7 +33,16 @@ import { TripCard } from "./trip-card";
 
 const CARD = "flex flex-col gap-3 rounded-card border border-line bg-surface p-4 lg:p-5";
 
-function ReferenceCard({ booking, status }: { booking: Booking; status: BookingStatus }) {
+function ReferenceCard({
+  booking,
+  status,
+  badgeStatus,
+}: {
+  booking: Booking;
+  status: BookingStatus;
+  /** Only the badge may read "completed"; the layout keys off `status`. */
+  badgeStatus: BookingStatus;
+}) {
   const t = useTranslations("booking");
   const showHint = status === "pending_payment" || status === "confirmed";
   return (
@@ -43,13 +53,13 @@ function ReferenceCard({ booking, status }: { booking: Booking; status: BookingS
       <span className="col-start-1 row-start-1 text-caption text-muted">{t("reference")}</span>
       <span
         data-testid="booking-status"
-        data-status={status}
+        data-status={badgeStatus}
         className={cn(
           "col-start-2 row-start-1 justify-self-end rounded-full border px-2.5 py-1 text-caption font-semibold lg:row-span-3",
-          BOOKING_BADGE[status],
+          BOOKING_BADGE[badgeStatus],
         )}
       >
-        {t(`status.${status}`)}
+        {t(`status.${badgeStatus}`)}
       </span>
       <span
         data-testid="booking-reference"
@@ -88,6 +98,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
   if (pendingStored && !countdown) return <BookingLoading />;
 
   const status = shownBookingStatus(booking.status, countdown?.tone ?? null);
+  const badgeStatus = displayBookingStatus(status, lastArrivalOf(booking), booking.serverTime);
   const pending = status === "pending_payment";
   const expired = status === "expired";
   const confirmed = status === "confirmed";
@@ -120,7 +131,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
       {/* Below lg both columns are `display: contents`: one flat column where
           the reference and the timer are moved up with `order` (M3). */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
-        <ReferenceCard booking={booking} status={status} />
+        <ReferenceCard booking={booking} status={status} badgeStatus={badgeStatus} />
         {expired && notice === "refund" ? (
           <RefundAlert booking={booking} seatNos={bookingSeatNos(booking)} />
         ) : null}
@@ -255,6 +266,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
 /** `/bookings/[bookingId]`: a booking awaiting payment, or why it no longer is. */
 export function BookingPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations("booking");
+  const tList = useTranslations("myBookings");
   const query = useBooking(bookingId, { pollWhileAwaiting: true, pollWhileLateResult: true });
 
   let body;
@@ -268,6 +280,14 @@ export function BookingPage({ bookingId }: { bookingId: string }) {
 
   return (
     <PageMain data-testid="booking-page" className="gap-4 pt-5 pb-8 lg:max-w-240 lg:gap-5 lg:py-8">
+      <Link
+        href="/bookings"
+        data-testid="booking-back"
+        className="-mt-1.5 -mb-2 -ml-1 inline-flex min-h-touch items-center gap-1 self-start text-lead font-semibold"
+      >
+        <span aria-hidden="true">‹</span>
+        {tList("backToList")}
+      </Link>
       <h1 className="text-title font-bold">{t("yourBooking")}</h1>
       {body}
     </PageMain>
