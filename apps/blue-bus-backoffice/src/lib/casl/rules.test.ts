@@ -22,6 +22,12 @@ describe("casl rules", () => {
     expect(ability.can("read", "Bus")).toBe(false);
   });
 
+  it("only admin can manage cancellation requests", () => {
+    expect(createAbilityFor({ role: "admin" }).can("manage", "CancellationRequest")).toBe(true);
+    expect(createAbilityFor({ role: "staff" }).can("manage", "CancellationRequest")).toBe(false);
+    expect(createAbilityFor({ role: "staff" }).can("read", "CancellationRequest")).toBe(false);
+  });
+
   it("the empty ability can do nothing", () => {
     const ability = createEmptyAbility();
     expect(ability.can("read", "AdminArea")).toBe(false);

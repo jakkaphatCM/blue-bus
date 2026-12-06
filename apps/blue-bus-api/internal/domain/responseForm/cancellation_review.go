@@ -68,18 +68,30 @@ type CancellationCustomerResponse struct {
 	Previous     CancellationPreviousResponse `json:"previous"`
 }
 
+// CancellationReviewRequestResponse is the reviewed request: the request as
+// its owner sees it plus the deciding Admin's name (null for pending,
+// withdrawn and lapsed requests, as decidedByName on queue items). The name
+// is for Admins only: the customer's booking view never carries it.
+type CancellationReviewRequestResponse struct {
+	CancellationRequestResponse
+	DecidedByName *string `json:"decidedByName" example:"Admin Somsri"`
+}
+
 // CancellationReviewResponse is one request as an Admin reviews it, with the
 // full booking (as its owner sees it) and the customer.
 type CancellationReviewResponse struct {
-	Request  CancellationRequestResponse  `json:"request"`
-	Booking  BookingResponse              `json:"booking"`
-	Customer CancellationCustomerResponse `json:"customer"`
+	Request  CancellationReviewRequestResponse `json:"request"`
+	Booking  BookingResponse                   `json:"booking"`
+	Customer CancellationCustomerResponse      `json:"customer"`
 }
 
 func NewCancellationReviewResponse(v *usecase.CancellationReviewView) CancellationReviewResponse {
 	p := v.Customer.Previous
 	return CancellationReviewResponse{
-		Request: newCancellationRequestResponse(v.Request),
+		Request: CancellationReviewRequestResponse{
+			CancellationRequestResponse: newCancellationRequestResponse(v.Request),
+			DecidedByName:               v.DecidedByName,
+		},
 		Booking: NewBookingResponse(v.Booking),
 		Customer: CancellationCustomerResponse{
 			Name: v.Customer.Name, Email: v.Customer.Email, MemberSince: formatTime(v.Customer.MemberSince),

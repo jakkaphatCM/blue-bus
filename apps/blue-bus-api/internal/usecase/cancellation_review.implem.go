@@ -257,14 +257,37 @@ func (u *cancellationReviewUsecase) review(ctx context.Context, r *models.Cancel
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
+	decidedBy, err := u.decidedByName(ctx, r)
+	if err != nil {
+		return nil, err
+	}
 	return &CancellationReviewView{
-		Request: cancellationRequestView(r, f.FirstDeparture, now),
-		Booking: bv,
+		Request:       cancellationRequestView(r, f.FirstDeparture, now),
+		DecidedByName: decidedBy,
+		Booking:       bv,
 		Customer: CancellationCustomerView{
 			Name: customer.Name, Email: customer.Email, MemberSince: customer.CreatedAt,
 			PaidBookings: h.PaidBookings, Previous: h.Previous,
 		},
 	}, nil
+}
+
+// decidedByName is the name of the user in r.decided_by, as ListQueue's
+// LEFT JOIN on users reads it: set only by an Admin's approve or reject, nil
+// for pending, withdrawn and lapsed requests (and a deleted Admin, whose
+// decided_by the foreign key sets to NULL).
+func (u *cancellationReviewUsecase) decidedByName(ctx context.Context, r *models.CancellationRequest) (*string, error) {
+	if r.DecidedBy == nil {
+		return nil, nil
+	}
+	admin, err := u.b.users.FindByID(ctx, *r.DecidedBy)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, apperror.Internal(err)
+	}
+	return &admin.Name, nil
 }
 
 // keepAppError keeps AppErrors as they are and wraps anything else.

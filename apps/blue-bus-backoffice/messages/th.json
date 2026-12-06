@@ -15,6 +15,7 @@
     "Station": "สถานี",
     "Trip": "เที่ยวรถ",
     "Booking": "การจอง",
+    "CancellationRequest": "คำขอยกเลิก",
     "Staff": "พนักงาน",
     "Manifest": "รายชื่อผู้โดยสาร",
     "CheckIn": "เช็กอิน (สแกน QR)"
@@ -85,7 +86,10 @@
     "UNAUTHORIZED": "เข้าสู่ระบบก่อนเพื่อดำเนินการต่อ",
     "FORBIDDEN": "คุณไม่มีสิทธิ์ทำรายการนี้",
     "BAD_REQUEST": "ส่งคำขอไม่สำเร็จ ลองอีกครั้ง",
-    "INTERNAL_SERVER_ERROR": "ระบบขัดข้อง ลองใหม่อีกครั้งในอีกสักครู่"
+    "INTERNAL_SERVER_ERROR": "ระบบขัดข้อง ลองใหม่อีกครั้งในอีกสักครู่",
+    "CANCELLATION_NOT_ALLOWED": "ยกเลิกการจองนี้ไม่ได้แล้ว",
+    "CANCELLATION_REQUEST_NOT_PENDING": "คำขอยกเลิกนี้ไม่ได้รอตรวจแล้ว",
+    "CANCELLATION_REQUEST_NOT_FOUND": "ไม่พบคำขอยกเลิก"
   },
   "fieldErrors": {
     "REQUIRED": "จำเป็นต้องกรอก",
@@ -93,5 +97,150 @@
     "TOO_SHORT": "อย่างน้อย {min} ตัวอักษร",
     "TOO_LONG": "ไม่เกิน {max} ตัวอักษร",
     "INVALID_VALUE": "ค่าไม่ถูกต้อง"
+  },
+  "cancellations": {
+    "title": "คำขอยกเลิก",
+    "subtitle": "ตรวจคำขอยกเลิกการจองที่ชำระแล้ว อนุมัติแล้วระบบจะยกเลิก ปล่อยที่นั่ง และบันทึกคืนเงิน (จำลอง)",
+    "tabs": {
+      "pending": "รอตรวจ",
+      "decided": "ตัดสินแล้ว",
+      "label": "แท็บคำขอยกเลิก"
+    },
+    "badge": "{count} คำขอรอตรวจ",
+    "columns": {
+      "booking": "การจอง",
+      "customer": "ลูกค้า",
+      "trip": "เที่ยวรถ",
+      "total": "ยอด",
+      "reason": "เหตุผล",
+      "history": "ประวัติ",
+      "sentAt": "ส่งคำขอ",
+      "result": "ผล",
+      "decidedAt": "เมื่อ / โดย"
+    },
+    "history": {
+      "first": "ครั้งแรก",
+      "count": "เคยขอ {count} ครั้ง"
+    },
+    "urgency": {
+      "hours": "อีก {n} ชม.",
+      "days": "อีก {n} วัน"
+    },
+    "passengers": "{count} คน",
+    "roundTrip": "ไป-กลับ",
+    "reasons": {
+      "change_of_plans": "เปลี่ยนแผนการเดินทาง",
+      "illness_emergency": "เจ็บป่วยหรือมีเหตุฉุกเฉิน",
+      "wrong_booking": "จองผิดวันหรือผิดเที่ยว",
+      "other": "อื่นๆ"
+    },
+    "result": {
+      "pending": "รอตรวจ",
+      "approved": "อนุมัติ",
+      "rejected": "ปฏิเสธ",
+      "withdrawn": "ลูกค้าถอนคำขอ",
+      "lapsed": "ตกไป (รถออกก่อนตรวจ)"
+    },
+    "decidedBy": {
+      "customer": "โดย ลูกค้า",
+      "admin": "โดย {name}"
+    },
+    "empty": {
+      "pending": "ไม่มีคำขอที่รอตรวจ",
+      "decided": "ยังไม่มีคำขอที่ตัดสินแล้ว"
+    },
+    "loadMore": "ดูเพิ่ม",
+    "loadError": "โหลดรายการไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง",
+    "back": "คำขอยกเลิก",
+    "detail": {
+      "title": "คำขอยกเลิก {reference}",
+      "request": "คำขอจากลูกค้า",
+      "sentAt": "ส่งเมื่อ",
+      "decideUntil": "ตัดสินได้ถึง",
+      "decideUntilNote": "{time} (รถเที่ยวไปออก)",
+      "reason": "เหตุผล",
+      "note": "รายละเอียด",
+      "booking": "การจอง",
+      "passengers": "ผู้โดยสาร",
+      "tickets": "ตั๋ว",
+      "payment": "ชำระ",
+      "customer": "ลูกค้า",
+      "name": "ชื่อ",
+      "email": "อีเมล",
+      "memberSince": "สมาชิกตั้งแต่",
+      "paidBookings": "การจองที่ชำระแล้ว",
+      "previous": "ประวัติคำขอยกเลิก (ก่อนคำขอนี้)",
+      "previousApproved": "อนุมัติ",
+      "previousRejected": "ปฏิเสธ",
+      "previousWithdrawn": "ถอนเอง",
+      "previousLapsed": "ตกไป",
+      "decision": "ผลการตัดสิน",
+      "decisionNote": "เหตุผลที่แจ้งลูกค้า",
+      "outbound": "เที่ยวไป",
+      "return": "เที่ยวกลับ",
+      "legLine": "{time} · ที่นั่ง {seats}",
+      "previousPending": "รอตรวจ",
+      "decidedAt": "ตัดสินเมื่อ",
+      "loadError": "โหลดคำขอไม่สำเร็จ",
+      "notFoundBody": "คำขอนี้อาจไม่มีอยู่แล้ว หรือลิงก์ไม่ถูกต้อง",
+      "actions": "ตัดสินคำขอ",
+      "approveShort": "อนุมัติ",
+      "rejectShort": "ปฏิเสธ",
+      "ticketState": {
+        "none": "ยังไม่มีตั๋ว",
+        "all_valid": "{count} ใบ · ใช้งานได้ทั้งหมด (ยังไม่มีใครเช็กอิน)",
+        "all_cancelled": "{count} ใบ · ยกเลิกแล้วทั้งหมด",
+        "checked_in": "{count} ใบ · เช็กอินแล้ว {used} ใบ",
+        "partly_valid": "{count} ใบ · ใช้งานได้ {valid} ใบ"
+      },
+      "paymentLine": "{amount} · {status} {time}",
+      "paymentStatus": {
+        "pending": "รอผล",
+        "succeeded": "สำเร็จ",
+        "failed": "ไม่สำเร็จ",
+        "expired": "หมดเวลา",
+        "refund_required": "ต้องคืนเงิน",
+        "refunded": "คืนเงินแล้ว (จำลอง)"
+      },
+      "bookingStatus": {
+        "pending_payment": "รอชำระเงิน",
+        "confirmed": "ยืนยันแล้ว",
+        "expired": "หมดเวลา",
+        "cancelled": "ยกเลิกแล้ว",
+        "completed": "เดินทางแล้ว"
+      }
+    },
+    "approve": {
+      "action": "อนุมัติ ยกเลิกและคืนเงิน",
+      "title": "อนุมัติคำขอยกเลิก {reference} ไหม",
+      "line1": "การจองจะเป็น \"ยกเลิกแล้ว\" ตั๋วทั้ง {count} ใบใช้ไม่ได้",
+      "line2": "ที่นั่ง {seats} จะถูกปล่อยให้คนอื่นจองทันที",
+      "line3": "ยอด {total} จะเป็น \"คืนเงินแล้ว (จำลอง)\"",
+      "irreversible": "ย้อนกลับไม่ได้ · ไม่มีการโอนเงินจริง",
+      "confirm": "อนุมัติ ยกเลิกและคืนเงิน",
+      "cancel": "ยกเลิก",
+      "and": "และ"
+    },
+    "reject": {
+      "action": "ปฏิเสธคำขอ",
+      "title": "ปฏิเสธคำขอยกเลิก {reference}",
+      "body": "การจองจะยังยืนยันอยู่ และลูกค้าจะส่งคำขอยกเลิกการจองนี้ใหม่ไม่ได้",
+      "note": "เหตุผล (ลูกค้าจะเห็นข้อความนี้)",
+      "placeholder": "เช่น ขอยกเลิกและจองใหม่ซ้ำหลายครั้ง",
+      "required": "กรุณาระบุเหตุผล",
+      "confirm": "ปฏิเสธคำขอ",
+      "cancel": "ยกเลิก",
+      "counter": "{count}/{max}"
+    },
+    "stale": {
+      "title": "ตัดสินคำขอ {reference} ไม่ได้",
+      "body": "คำขอเปลี่ยนไประหว่างเปิดหน้า (ลูกค้าถอนคำขอ รถออกแล้ว หรือมีคนตัดสินไปก่อน) รายการโหลดใหม่แล้ว",
+      "dismiss": "ปิด"
+    },
+    "blocked": {
+      "checked_in": "มีผู้โดยสารเช็กอินขึ้นรถแล้ว",
+      "departed": "รถเที่ยวไปออกเดินทางแล้ว"
+    }
   }
 }

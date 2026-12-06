@@ -123,6 +123,11 @@ func TestCancellationReviewRoutes_Flow(t *testing.T) {
 	}
 
 	r = h.do(http.MethodGet, reviewBase+"/"+requestID, admin, nil)
+	if req, _ := r.Body.Data.Item["request"].(map[string]any); req == nil || req["decidedByName"] != nil {
+		t.Errorf("pending detail request = %v, want decidedByName null", req)
+	} else if _, ok := req["decidedByName"]; !ok {
+		t.Errorf("pending detail request = %v, want a decidedByName key", req)
+	}
 	cust, _ := r.Body.Data.Item["customer"].(map[string]any)
 	prev, _ := cust["previous"].(map[string]any)
 	bk, _ := r.Body.Data.Item["booking"].(map[string]any)
@@ -140,7 +145,7 @@ func TestCancellationReviewRoutes_Flow(t *testing.T) {
 	r = h.do(http.MethodPost, reviewBase+"/"+requestID+"/approve", admin, nil)
 	bk, _ = r.Body.Data.Item["booking"].(map[string]any)
 	req, _ = r.Body.Data.Item["request"].(map[string]any)
-	if r.Status != http.StatusOK || r.Body.Data.Kind != "cancellation.review" || req["status"] != "approved" ||
+	if r.Status != http.StatusOK || r.Body.Data.Kind != "cancellation.review" || req["status"] != "approved" || req["decidedByName"] != "U" ||
 		bk["status"] != "cancelled" || bk["cancellationReason"] != "request_approved" || bk["paymentStatus"] != "refunded" {
 		t.Errorf("approve = %d %s", r.Status, r.Raw)
 	}
@@ -167,13 +172,21 @@ func TestCancellationReviewRoutes_Reject(t *testing.T) {
 
 	r := h.do(http.MethodPost, reviewBase+"/"+requestID+"/reject", admin, map[string]any{"note": " นอกเงื่อนไข "})
 	req, _ := r.Body.Data.Item["request"].(map[string]any)
-	if r.Status != http.StatusOK || req["status"] != "rejected" || req["decisionNote"] != "นอกเงื่อนไข" {
+	if r.Status != http.StatusOK || req["status"] != "rejected" || req["decisionNote"] != "นอกเงื่อนไข" || req["decidedByName"] != "U" {
 		t.Fatalf("reject = %d %s", r.Status, r.Raw)
+	}
+	r = h.do(http.MethodGet, reviewBase+"/"+requestID, admin, nil)
+	if req, _ := r.Body.Data.Item["request"].(map[string]any); r.Status != http.StatusOK || req["decidedByName"] != "U" {
+		t.Errorf("detail after reject = %d %s", r.Status, r.Raw)
 	}
 	r = h.do(http.MethodGet, "/api/v1/bookings/"+bookingID, customer, nil)
 	c, _ := r.Body.Data.Item["cancellation"].(map[string]any)
 	req, _ = c["request"].(map[string]any)
 	if r.Status != http.StatusOK || req["status"] != "rejected" || req["decisionNote"] != "นอกเงื่อนไข" || c["reason"] != "request_rejected" {
 		t.Errorf("customer view = %d %s", r.Status, r.Raw)
+	}
+	// The Admin's name is for Admins only.
+	if _, ok := req["decidedByName"]; ok {
+		t.Errorf("customer view request = %v, must not carry decidedByName", req)
 	}
 }

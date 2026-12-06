@@ -12,6 +12,9 @@ const API_ERROR_CODES = [
   "FORBIDDEN",
   "BAD_REQUEST",
   "INTERNAL_SERVER_ERROR",
+  "CANCELLATION_NOT_ALLOWED",
+  "CANCELLATION_REQUEST_NOT_PENDING",
+  "CANCELLATION_REQUEST_NOT_FOUND",
 ] as const;
 
 const FIELD_ERROR_CODES = [
@@ -28,6 +31,7 @@ const NAV_SUBJECTS = [
   "Station",
   "Trip",
   "Booking",
+  "CancellationRequest",
   "Staff",
   "Manifest",
   "CheckIn",

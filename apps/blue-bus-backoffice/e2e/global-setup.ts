@@ -7,6 +7,12 @@ import { E2E_MAIL_QUERY, INACTIVE_ACCOUNTS, SEEDED_ACCOUNTS } from "./helpers";
 // ... CASCADE would reach trip_seats through holds and wipe every seat map.
 const DELETE_USERS = "DELETE FROM users";
 
+// A paid booking leaves its seats `booked`. They link to bookings only through
+// booking_items, which cascade away with the users, so nothing frees them and
+// the next run would find them taken. Like the delete above, this is safe only
+// because setup runs with no traffic.
+const RESET_BOOKED_SEATS = "UPDATE trip_seats SET status = 'available' WHERE status = 'booked'";
+
 function psql(sql: string) {
   execFileSync(
     "docker",
@@ -26,11 +32,14 @@ function psql(sql: string) {
 /**
  * Runs after the webServers are up (the API command already created and
  * migrated the E2E database): removes every user with their sessions and
- * holds, creates the seeded accounts, deactivates the inactive ones and drops
- * earlier backoffice E2E mail, so every run starts from the same state.
+ * holds, frees booked seats, creates the seeded accounts, deactivates the
+ * inactive ones, seeds the catalogue (idempotent: today and the next two days
+ * of trips) and drops earlier backoffice E2E mail, so every run starts from
+ * the same state.
  */
 async function globalSetup() {
   psql(DELETE_USERS);
+  psql(RESET_BOOKED_SEATS);
 
   for (const account of SEEDED_ACCOUNTS) {
     execFileSync(
@@ -59,6 +68,12 @@ async function globalSetup() {
   // create-user has no status flag; deactivation belongs to staff management.
   const emails = INACTIVE_ACCOUNTS.map((account) => `'${account.email}'`).join(", ");
   psql(`UPDATE users SET status = 'inactive' WHERE email IN (${emails})`);
+
+  execFileSync("go", ["run", "./cmd/app", "seed", "--days", "2"], {
+    cwd: API_DIR,
+    env: { ...process.env, ...API_ENV },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
 
   // Only backoffice E2E mail: the developer's and the client E2E's messages stay.
   const query = encodeURIComponent(E2E_MAIL_QUERY);
