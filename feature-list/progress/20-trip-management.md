@@ -9,7 +9,7 @@ Last updated: 2026-12-06
 | --- | --- | --- |
 | API | part 1 done, merged (PR #19) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Parts 2 and 3 are open. |
 | Client | n/a | |
-| Backoffice | part 1 done (branch feat/backoffice-trip-timetable, PR pending) | Timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2 (trip page, edit, status) is open. |
+| Backoffice | part 1 done, merged (PR #20) | Timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2 (trip page, edit, status) is open. |
 
 ## Decisions
 
