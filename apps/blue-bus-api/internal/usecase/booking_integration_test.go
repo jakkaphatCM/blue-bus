@@ -852,3 +852,44 @@ func TestCreateHold_ReplacesExpiredDespitePending(t *testing.T) {
 		t.Errorf("booking status = %s, want expired", s)
 	}
 }
+
+func TestCreateHold_ReplacedBookingRecordsReason(t *testing.T) {
+	t.Run("live pending booking is cancelled as replaced", func(t *testing.T) {
+		e := newHoldEnv(t)
+		trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+		u := e.customer(t, "a@example.com")
+		b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+
+		if _, err := e.holdWith(t.Context(), u, b.PublicID, leg(trip, "2A")); err != nil {
+			t.Fatalf("CreateHold with consent: %v", err)
+		}
+		row := e.bookingRow(t, b.PublicID)
+		if row.Status != enums.BookingStatusCancelled {
+			t.Fatalf("status = %s, want cancelled", row.Status)
+		}
+		if row.CancellationReason == nil || *row.CancellationReason != enums.CancellationReasonReplaced {
+			t.Errorf("cancellation_reason = %v, want replaced", row.CancellationReason)
+		}
+		if row.CancelledAt == nil || !row.CancelledAt.Equal(e.clk.Now()) {
+			t.Errorf("cancelled_at = %v, want the hold's now %v", row.CancelledAt, e.clk.Now())
+		}
+	})
+	t.Run("booking past its deadline is expired with no reason", func(t *testing.T) {
+		e := newHoldEnv(t)
+		trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+		u := e.customer(t, "a@example.com")
+		b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+
+		e.clk.Advance(holdTTL)
+		if _, err := e.holdWith(t.Context(), u, b.PublicID, leg(trip, "2A")); err != nil {
+			t.Fatalf("CreateHold: %v", err)
+		}
+		row := e.bookingRow(t, b.PublicID)
+		if row.Status != enums.BookingStatusExpired {
+			t.Fatalf("status = %s, want expired", row.Status)
+		}
+		if row.CancellationReason != nil || row.CancelledAt != nil {
+			t.Errorf("expired booking has reason %v / cancelled_at %v, want both NULL", row.CancellationReason, row.CancelledAt)
+		}
+	})
+}

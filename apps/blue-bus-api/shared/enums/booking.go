@@ -41,3 +41,104 @@ const (
 )
 
 func (t BookingTab) Valid() bool { return t == BookingTabUpcoming || t == BookingTabHistory }
+
+// CancellationReason records how a cancelled booking got cancelled.
+type CancellationReason string
+
+const (
+	CancellationReasonCustomer        CancellationReason = "customer"
+	CancellationReasonReplaced        CancellationReason = "replaced"
+	CancellationReasonRequestApproved CancellationReason = "request_approved"
+	CancellationReasonAdmin           CancellationReason = "admin"
+)
+
+func (r CancellationReason) Valid() bool {
+	switch r {
+	case CancellationReasonCustomer, CancellationReasonReplaced,
+		CancellationReasonRequestApproved, CancellationReasonAdmin:
+		return true
+	}
+	return false
+}
+
+// CancellationRequestReason is the reason a customer gives for asking to
+// cancel a confirmed booking.
+type CancellationRequestReason string
+
+const (
+	CancellationRequestReasonChangeOfPlans    CancellationRequestReason = "change_of_plans"
+	CancellationRequestReasonIllnessEmergency CancellationRequestReason = "illness_emergency"
+	CancellationRequestReasonWrongBooking     CancellationRequestReason = "wrong_booking"
+	CancellationRequestReasonOther            CancellationRequestReason = "other"
+)
+
+func (r CancellationRequestReason) Valid() bool {
+	switch r {
+	case CancellationRequestReasonChangeOfPlans, CancellationRequestReasonIllnessEmergency,
+		CancellationRequestReasonWrongBooking, CancellationRequestReasonOther:
+		return true
+	}
+	return false
+}
+
+// CancellationRequestStatus is a request's state. Lapsed is shown only, never
+// stored (see models.CancellationRequest.ShownStatus).
+type CancellationRequestStatus string
+
+const (
+	CancellationRequestStatusPending   CancellationRequestStatus = "pending"
+	CancellationRequestStatusApproved  CancellationRequestStatus = "approved"
+	CancellationRequestStatusRejected  CancellationRequestStatus = "rejected"
+	CancellationRequestStatusWithdrawn CancellationRequestStatus = "withdrawn"
+	CancellationRequestStatusLapsed    CancellationRequestStatus = "lapsed"
+)
+
+func (s CancellationRequestStatus) Valid() bool {
+	return s.ValidStored() || s == CancellationRequestStatusLapsed
+}
+
+// ValidStored is Valid without the shown-only lapsed.
+func (s CancellationRequestStatus) ValidStored() bool {
+	switch s {
+	case CancellationRequestStatusPending, CancellationRequestStatusApproved,
+		CancellationRequestStatusRejected, CancellationRequestStatusWithdrawn:
+		return true
+	}
+	return false
+}
+
+// CancellationKind is what a customer may do about a booking: cancel it
+// outright (unpaid) or send a request (confirmed).
+type CancellationKind string
+
+const (
+	CancellationKindCancel  CancellationKind = "cancel"
+	CancellationKindRequest CancellationKind = "request"
+)
+
+func (k CancellationKind) Valid() bool {
+	return k == CancellationKindCancel || k == CancellationKindRequest
+}
+
+// CancellationBlock is why a booking cannot be cancelled or a request sent.
+type CancellationBlock string
+
+const (
+	CancellationBlockPaymentInProgress CancellationBlock = "payment_in_progress"
+	CancellationBlockCheckedIn         CancellationBlock = "checked_in"
+	CancellationBlockDeparted          CancellationBlock = "departed"
+	CancellationBlockRequestRejected   CancellationBlock = "request_rejected"
+	CancellationBlockRequestPending    CancellationBlock = "request_pending"
+	CancellationBlockPastCutoff        CancellationBlock = "past_cutoff"
+	CancellationBlockNotCancellable    CancellationBlock = "not_cancellable"
+)
+
+func (b CancellationBlock) Valid() bool {
+	switch b {
+	case CancellationBlockPaymentInProgress, CancellationBlockCheckedIn, CancellationBlockDeparted,
+		CancellationBlockRequestRejected, CancellationBlockRequestPending,
+		CancellationBlockPastCutoff, CancellationBlockNotCancellable:
+		return true
+	}
+	return false
+}

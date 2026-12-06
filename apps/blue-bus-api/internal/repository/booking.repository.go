@@ -65,6 +65,10 @@ type BookingRepository interface {
 	// expires_at then id, at most limit. No lock.
 	ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error)
 	SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error
+	// MarkCancelled sets status cancelled with its reason and time. Call it
+	// under the booking row lock. SetStatus cannot set cancelled: a database
+	// CHECK requires the reason.
+	MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error
 	// Confirm sets status confirmed and confirmed_at. Call it under the
 	// booking row lock.
 	Confirm(ctx context.Context, id uint, at time.Time) error

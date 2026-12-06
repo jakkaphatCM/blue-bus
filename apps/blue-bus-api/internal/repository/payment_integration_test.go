@@ -42,7 +42,7 @@ func persistedBooking(t *testing.T, db *repo.DB, ctx context.Context, userID uin
 	}
 	// Cancelled keeps the one-pending-booking-per-user index free for the
 	// next fixture; payment rows do not depend on the booking's status.
-	mustExec(t, db, "UPDATE bookings SET status = 'cancelled' WHERE id = ?", b.ID)
+	mustExec(t, db, "UPDATE bookings SET status = 'cancelled', cancellation_reason = 'replaced', cancelled_at = now() WHERE id = ?", b.ID)
 	return b
 }
 

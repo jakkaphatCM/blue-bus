@@ -158,11 +158,13 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 		// chosen again moves straight from the old hold to the new one: one
 		// update, one NOTIFY.
 		if pending != nil {
-			status := enums.BookingStatusExpired
+			var err error
 			if pending.ExpiresAt.After(now) {
-				status = enums.BookingStatusCancelled
+				err = u.bookings.MarkCancelled(ctx, pending.ID, enums.CancellationReasonReplaced, now)
+			} else {
+				err = u.bookings.SetStatus(ctx, pending.ID, enums.BookingStatusExpired)
 			}
-			if err := u.bookings.SetStatus(ctx, pending.ID, status); err != nil {
+			if err != nil {
 				return apperror.Internal(err)
 			}
 		}

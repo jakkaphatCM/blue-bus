@@ -108,6 +108,15 @@ func (r *bookingRepository) SetStatus(ctx context.Context, id uint, s enums.Book
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).Update("status", s).Error)
 }
 
+func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
+		Updates(map[string]any{
+			"status":              enums.BookingStatusCancelled,
+			"cancellation_reason": reason,
+			"cancelled_at":        at,
+		}).Error)
+}
+
 func (r *bookingRepository) Confirm(ctx context.Context, id uint, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
 		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
