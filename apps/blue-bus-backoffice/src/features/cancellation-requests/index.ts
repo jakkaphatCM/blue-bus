@@ -16,3 +16,4 @@ export {
   type DecidedBy,
   type DepartureUrgency,
 } from "./utils/queue";
+export { QueuePage } from "./components/queue-page";

@@ -30,6 +30,15 @@ describe("departureUrgency", () => {
   });
 });
 
+describe("departureUrgency without a server time", () => {
+  it("falls back instead of returning NaN", () => {
+    const fallback = { soon: false, label: { unit: "days", value: 0 } };
+    expect(departureUrgency(at(HOUR), undefined)).toEqual(fallback);
+    expect(departureUrgency(at(HOUR), null)).toEqual(fallback);
+    expect(departureUrgency(at(HOUR), "")).toEqual(fallback);
+  });
+});
+
 describe("historyBadge", () => {
   it("is first with no earlier requests", () => {
     expect(historyBadge(0)).toBe("first");

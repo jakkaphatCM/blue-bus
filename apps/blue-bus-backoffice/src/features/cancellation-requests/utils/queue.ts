@@ -10,8 +10,14 @@ export interface DepartureUrgency {
 }
 
 /** "อีก N ชม." under 24h, "อีก N วัน" from 24h (whole units, rounded down). */
-export function departureUrgency(firstDeparture: string, serverTime: string): DepartureUrgency {
-  const hours = Math.max(0, (Date.parse(firstDeparture) - Date.parse(serverTime)) / HOUR_MS);
+export function departureUrgency(
+  firstDeparture: string,
+  serverTime: string | null | undefined,
+): DepartureUrgency {
+  const diff = Date.parse(firstDeparture) - Date.parse(serverTime ?? "");
+  // No server time (an empty page has no item to carry it): no urgency to show.
+  if (Number.isNaN(diff)) return { soon: false, label: { unit: "days", value: 0 } };
+  const hours = Math.max(0, diff / HOUR_MS);
   if (hours < 24) return { soon: true, label: { unit: "hours", value: Math.floor(hours) } };
   return { soon: false, label: { unit: "days", value: Math.floor(hours / 24) } };
 }

@@ -46,10 +46,10 @@ function CancellationBadge() {
   return (
     <span
       data-testid="nav-badge-CancellationRequest"
-      aria-label={t("badge", { count })}
       className="ml-auto min-w-6 flex-none rounded-full bg-red-600 px-2 text-center text-xs font-semibold text-white"
     >
-      {count > 99 ? "99+" : count}
+      <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+      <span className="sr-only">{t("badge", { count })}</span>
     </span>
   );
 }
