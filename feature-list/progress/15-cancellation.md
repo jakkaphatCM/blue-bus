@@ -9,7 +9,7 @@ Last updated: 2026-12-06
 | --- | --- | --- |
 | API | done, merged (PR #14) | Request, withdraw, unpaid cancel, Admin queue/approve/reject/count, eligibility on every booking read. PR 2 adds `decidedByName` to the review response. |
 | Client | done, merged (PR #14) | Cancellation card, request/withdraw/unpaid-cancel dialogs, banners, My Booking tag. |
-| Backoffice | done | PR 2 (`feat/backoffice-cancellation-requests`): nav badge, queue `/admin/cancellations` (pending/decided tabs), review page with approve/reject dialogs, 409 back to the queue with the A5 notice, E2E `e2e/cancellation-requests.spec.ts`. |
+| Backoffice | done, merged (PR #15) | Nav badge, queue `/admin/cancellations` (pending/decided tabs), review page with approve/reject dialogs, 409 back to the queue with the A5 notice, E2E `e2e/cancellation-requests.spec.ts`. |
 
 ## Decisions
 
