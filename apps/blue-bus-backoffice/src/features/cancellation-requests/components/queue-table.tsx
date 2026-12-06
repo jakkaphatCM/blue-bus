@@ -25,12 +25,12 @@ export function DepartureLine({ item, locale }: { item: CancellationQueueItem; l
   );
 }
 
-function DecidedByCell({ item }: { item: CancellationQueueItem }) {
+function DecidedByCell({ item, locale }: { item: CancellationQueueItem; locale: Locale }) {
   const t = useTranslations("cancellations.decidedBy");
   const by = decidedBy(item.request.status, item.decidedByName);
   return (
     <>
-      {item.request.decidedAt ? formatDateTime(item.request.decidedAt) : "—"}
+      {item.request.decidedAt ? formatDateTime(item.request.decidedAt, locale) : "—"}
       <br />
       {by === null ? "—" : by.kind === "customer" ? t("customer") : t("admin", { name: by.name })}
     </>
@@ -139,7 +139,11 @@ export function QueueTable({
                   )}
                 </td>
                 <td className="px-3.5 py-3.5 text-caption whitespace-nowrap text-muted tabular-nums">
-                  {pending ? formatDateTime(item.request.createdAt) : <DecidedByCell item={item} />}
+                  {pending ? (
+                    formatDateTime(item.request.createdAt, locale)
+                  ) : (
+                    <DecidedByCell item={item} locale={locale} />
+                  )}
                 </td>
               </tr>
             );
