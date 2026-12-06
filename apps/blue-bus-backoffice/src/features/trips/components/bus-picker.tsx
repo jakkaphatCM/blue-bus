@@ -9,7 +9,12 @@ import { cn } from "@/lib/utils";
 import { isProbeComplete } from "../api/trips-api";
 import { useBuses } from "../api/use-buses";
 import type { AdminBus, BusType, SlotProbe, TripProbe } from "../types";
-import { busConflictCount, pickerBuses, type BusTypeFilter } from "../utils/bus-picker";
+import {
+  busConflictCount,
+  closesPicker,
+  pickerBuses,
+  type BusTypeFilter,
+} from "../utils/bus-picker";
 import { weekdaysLabel } from "../utils/timetable";
 import { BusName } from "./bus-name";
 import { CheckIcon, ChevronIcon, SearchIcon } from "./icons";
@@ -19,6 +24,8 @@ const TYPES: readonly BusTypeFilter[] = ["all", "standard", "vip"];
 export interface BusPickerProps {
   /** Id of the trigger button, for the field's `<label htmlFor>`. */
   id: string;
+  /** Id of the field's label: the trigger is named "label + chosen bus". */
+  labelId?: string;
   /** Availability to check: slot mode (timetable) or trip mode (one-off trip). */
   probe?: SlotProbe | TripProbe;
   /** The chosen bus, or null. */
@@ -68,6 +75,7 @@ function useClashText() {
  */
 export function BusPicker({
   id,
+  labelId,
   probe,
   value,
   onChange,
@@ -81,6 +89,7 @@ export function BusPicker({
   const tBus = useTranslations("trips.bus.type");
   const tPage = useTranslations("trips.schedules");
   const panelId = useId();
+  const valueId = useId();
   const searchId = useId();
   const name = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -97,8 +106,7 @@ export function BusPicker({
     (buses.data ?? []).some((b) => b.id === value.id && busConflictCount(b) > 0);
   const tripMode = probe !== undefined && !("departureTime" in probe);
 
-  const pick = (bus: AdminBus) => {
-    onChange(bus);
+  const close = () => {
     setOpen(false);
     triggerRef.current?.focus();
   };
@@ -131,8 +139,20 @@ export function BusPicker({
             value={bus.id}
             checked={selected}
             disabled={isBusy}
+            // Arrow keys move the choice and keep the list open for browsing.
             onChange={() => {
-              pick(bus);
+              onChange(bus);
+            }}
+            // A pointer click (also when it lands on the row's label) picks
+            // and closes; arrow keys fire clicks with detail 0 and keep it open.
+            onClick={(e) => {
+              if (closesPicker({ kind: "click", detail: e.detail })) close();
+            }}
+            onKeyDown={(e) => {
+              if (!closesPicker({ kind: "key", key: e.key })) return;
+              // Enter must not submit the dialog's form.
+              e.preventDefault();
+              close();
             }}
             className="sr-only"
           />
@@ -170,6 +190,7 @@ export function BusPicker({
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
+        aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
         aria-describedby={describedBy}
         data-testid="bus-picker-trigger"
         onClick={() => {
@@ -181,7 +202,9 @@ export function BusPicker({
           invalid && "border-danger-strong ring-1 ring-danger-strong",
         )}
       >
-        {value ? <BusName bus={value} /> : <span className="text-disabled">{t("choose")}</span>}
+        <span id={valueId}>
+          {value ? <BusName bus={value} /> : <span className="text-disabled">{t("choose")}</span>}
+        </span>
         <ChevronIcon className={cn("size-4 text-muted", open && "rotate-180")} />
       </button>
       {selectedBusy && !invalid ? (
@@ -211,7 +234,7 @@ export function BusPicker({
                     setType(ty);
                   }}
                   className={cn(
-                    "flex min-h-8 items-center rounded-md px-3 text-caption font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand max-md:min-h-10",
+                    "flex min-h-8 items-center rounded-md px-3 text-caption font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand max-lg:min-h-touch",
                     type === ty ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
                   )}
                 >
@@ -222,7 +245,7 @@ export function BusPicker({
             <label htmlFor={searchId} className="sr-only">
               {t("search")}
             </label>
-            <div className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-lg border border-divider bg-surface px-2.5 focus-within:border-brand max-md:h-10">
+            <div className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-lg border border-divider bg-surface px-2.5 focus-within:border-brand max-lg:h-11">
               <SearchIcon className="size-4 text-disabled" />
               <input
                 id={searchId}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminBus, SlotConflict } from "../types";
-import { pickerBuses } from "./bus-picker";
+import { closesPicker, pickerBuses } from "./bus-picker";
 
 const conflict = { scheduleId: "x" } as SlotConflict;
 
@@ -59,5 +59,22 @@ describe("pickerBuses", () => {
     const r = pickerBuses([tripBusy, plain], { type: "all", query: "" });
     expect(r.busy.map((b) => b.id)).toEqual(["t"]);
     expect(r.free.map((b) => b.id)).toEqual(["p"]);
+  });
+});
+
+describe("closesPicker", () => {
+  it("closes on a pointer click on a row", () => {
+    expect(closesPicker({ kind: "click", detail: 1 })).toBe(true);
+  });
+  it("stays open while arrow keys move the choice", () => {
+    // Chrome: an arrow key in a radio group fires a click with detail 0.
+    expect(closesPicker({ kind: "click", detail: 0 })).toBe(false);
+    expect(closesPicker({ kind: "key", key: "ArrowDown" })).toBe(false);
+    expect(closesPicker({ kind: "key", key: "ArrowUp" })).toBe(false);
+    expect(closesPicker({ kind: "key", key: " " })).toBe(false);
+  });
+  it("closes on Enter or Escape from the list", () => {
+    expect(closesPicker({ kind: "key", key: "Enter" })).toBe(true);
+    expect(closesPicker({ kind: "key", key: "Escape" })).toBe(true);
   });
 });

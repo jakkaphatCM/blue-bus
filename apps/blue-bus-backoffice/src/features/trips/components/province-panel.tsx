@@ -102,7 +102,7 @@ export function ProvinceList({
         <label htmlFor={searchId} className="sr-only">
           {t("search")}
         </label>
-        <div className="flex h-10 items-center gap-2 rounded-field border border-divider px-3 focus-within:border-brand focus-within:outline-2 focus-within:outline-brand">
+        <div className="flex h-11 items-center gap-2 rounded-field border border-divider px-3 xl:h-10 focus-within:border-brand focus-within:outline-2 focus-within:outline-brand">
           <SearchIcon className="size-4 text-faint" />
           <input
             id={searchId}

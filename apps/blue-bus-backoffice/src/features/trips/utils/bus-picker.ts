@@ -32,3 +32,16 @@ export function pickerBuses(
   if (current > 0) free.unshift(...free.splice(current, 1));
   return { free, busy };
 }
+
+export type PickerEvent = { kind: "click"; detail: number } | { kind: "key"; key: string };
+
+/**
+ * Whether an event on a bus row's radio closes the picker. Arrow keys move
+ * the radio selection while browsing (the browser fires a click with detail 0
+ * and a change), so the list stays open; a pointer click (detail > 0, also
+ * when forwarded from the row's label), Enter or Escape is the decision.
+ */
+export function closesPicker(event: PickerEvent): boolean {
+  if (event.kind === "click") return event.detail > 0;
+  return event.key === "Enter" || event.key === "Escape";
+}

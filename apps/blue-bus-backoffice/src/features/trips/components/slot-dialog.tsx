@@ -313,6 +313,7 @@ export function SlotDialog({ route, schedule, busesWithSlots, onClose, onSaved }
             </label>
             <BusPicker
               id="slot-bus"
+              labelId={busLabelId}
               probe={probe}
               value={selected}
               currentBusId={schedule?.bus.id}
