@@ -9,7 +9,7 @@ Last updated: 2026-12-06
 | --- | --- | --- |
 | API | part 1 done, merged (PR #19) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Parts 2 and 3 are open. |
 | Client | n/a | |
-| Backoffice | not started | |
+| Backoffice | part 1 done (branch feat/backoffice-trip-timetable, PR pending) | Timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2 (trip page, edit, status) is open. |
 
 ## Decisions
 
@@ -26,6 +26,10 @@ Last updated: 2026-12-06
 - 2026-12-06: Generation is a rolling window (approach ก): the worker fills `ScheduleHorizonDays` (14) hourly, and a slot save reconciles and generates that slot at once. Chosen over generating on demand or a fixed far horizon.
 - 2026-12-06 (C10 superseded): the seed no longer runs in one transaction. Catalogue, slots and adoption of matching unlinked trips (adoption spans `max(--days, ScheduleHorizonDays)` = 14 days, the worker's window, so a short `--days` run leaves no old trip for the worker to report as `bus_busy`) commit first, then `Generate` runs with `--days` capped at `seed.MaxDays`, because `InTx` joins without a savepoint and one expected overlap would abort everything.
 - 2026-12-06: Backoffice slot page is province master-detail (pick a province, then its routes), because a flat route list of 20+ is unusable; a bus availability probe (`GET /admin/buses?...`) and a usage view (`GET /admin/buses/usage`) help pick a free bus.
+- 2026-12-06 (backoffice): The timetable page is a province master-detail with a search box and the provinces that need attention (outdated slots, shown with a warning mark) pinned on top; the panel shows from 1280px, a select below that. Chosen because 20+ routes in one list are unusable.
+- 2026-12-06 (backoffice): The bus picker asks the availability probe once departure, arrival and weekdays are complete and lists free buses first ("ว่าง"), busy ones disabled with the clash reason; the bus being edited stays pickable. A second view, "ตามรถ", shows each bus's usage timeline.
+- 2026-12-06 (backoffice): Per-module sidebar icons (inline SVG, no new dependency) were added at the user's request.
+- 2026-12-06 (backoffice): Utils return structured data (counts, weekdays, clash reasons) and components format the copy through next-intl, so the th/en text lives only in `messages/`.
 - 2026-12-06: VIP plate class is 11 (fixed-route) instead of 30 (non-fixed): `11-1101`..`11-1115 กรุงเทพมหานคร`, renamed in place from `30-30NN` by the seed.
 
 ## Open items / next steps
@@ -33,7 +37,7 @@ Last updated: 2026-12-06
 - [ ] Part 2: trip page and edit (ATR-03) with a schedule-override flag (e.g. `trips.schedule_override`), set by any hand edit or close-booking, which reconcile step 1 must skip (the seed's re-close of Service 7 is such an edit); status changes; open/close booking; cancel (lock order users -> holds -> bookings -> cancellation_requests -> payments -> trip_seats, settle pending `cancellation_requests` in the same transaction, use `MarkCancelled`, a hand-cancelled trip must keep its slot-day key); delete; trip list filters. Close-booking must lock the trip's `trip_seats` in the seat lock order first (`CloseBooking` is seed-only and lock-free; `CreateHold` re-checks `IsBookable` after `LockForHold`, which now exists, but only works if the closer locks seats); closing makes confirm and payment refuse existing holds (`OpenForBooking`).
 - [ ] Part 3: ATR-07. Decide whether admin-blocked seats count as live business or history in `TripRepository.Activity`; otherwise reconcile could delete a trip whose only state is blocked seats.
 - [ ] Later: bus position and turnaround between legs (not modelled).
-- [ ] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (PR 2).
+- [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (PR 2, on branch feat/backoffice-trip-timetable).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
 - [ ] Staff section on the trip page (part 2), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
 - [x] Recurring timetable (part 1, 2026-12-06): Admin sets time + weekdays per slot and trips are generated. One-off create (ATR-01) exists as `POST /admin/trips`.
@@ -53,6 +57,12 @@ Last updated: 2026-12-06
 - A kept booked trip holds its `(schedule_id, service_date)` key, so no trip is generated for that day; a hand-cancelled trip (part 2) must keep the key too, so "cancel one day" means no trip that day.
 - `ServiceDate` reads back as UTC midnight; compare as `YYYY-MM-DD` strings, never as instants (see `tripDay` in `trip_schedule.implem.go`).
 - Fixtures: `len(seed.Slots())` slots (2 per service, 23 services = 46), 35 buses, VIP plates `11-11NN`.
+
+- Bus picker (backoffice): it starts open while no bus is chosen, so the first click on its trigger closes it; a screen-reader click selects but leaves it open; Space selects without closing.
+- The trip filter date is a native date input, so it shows a CE year even in Thai.
+- A switched-off slot's spill into the next day has an aria-label without "(off)".
+- The demo seed never produces idle, off or kept slot states; check those by hand or with an E2E that creates them.
+- Backoffice E2E (`e2e/trip-timetable.spec.ts`) adds a daily 02:00 slot on the first usable route, so it deletes any 02:00 slot it finds there first.
 
 ## Key files
 
