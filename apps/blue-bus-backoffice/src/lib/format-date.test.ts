@@ -3,16 +3,9 @@ import {
   formatDateTime,
   formatDepartureTime,
   formatMonthYear,
-  routeLabel,
-  stationLabel,
-} from "./format";
-
-const station = (nameTh: string, province: string, nameEn: string | null = null) => ({
-  id: "x",
-  nameTh,
-  nameEn,
-  province,
-});
+  formatTime,
+  formatTripDate,
+} from "./format-date";
 
 describe("formatDepartureTime", () => {
   it("shows the Bangkok weekday, date and time", () => {
@@ -36,23 +29,6 @@ describe("formatDateTime", () => {
   });
 });
 
-describe("stationLabel", () => {
-  it("puts the name in brackets after the province", () => {
-    expect(stationLabel(station("หมอชิต 2", "กรุงเทพมหานคร"))).toBe("กรุงเทพมหานคร (หมอชิต 2)");
-  });
-  it("uses nameEn in the en locale and falls back to nameTh", () => {
-    expect(stationLabel(station("หมอชิต 2", "Bangkok", "Mo Chit 2"), "en")).toBe(
-      "Bangkok (Mo Chit 2)",
-    );
-    expect(stationLabel(station("บขส. 3", "Khon Kaen"), "en")).toBe("Khon Kaen (บขส. 3)");
-  });
-  it("routeLabel joins origin and destination", () => {
-    expect(routeLabel(station("หมอชิต 2", "กรุงเทพมหานคร"), station("บขส. 3", "ขอนแก่น"))).toBe(
-      "กรุงเทพมหานคร (หมอชิต 2) → ขอนแก่น (บขส. 3)",
-    );
-  });
-});
-
 describe("formatMonthYear", () => {
   it("shows the Bangkok month and Buddhist year in Thai", () => {
     expect(formatMonthYear("2026-08-01T03:00:00Z")).toBe("ส.ค. 2569");
@@ -63,5 +39,24 @@ describe("formatMonthYear", () => {
   it("uses the Bangkok month at the month boundary", () => {
     // 17:30Z on 31 Jul is 00:30 on 1 Aug in Bangkok.
     expect(formatMonthYear("2026-07-31T17:30:00Z", "en")).toBe("Aug 2026");
+  });
+});
+
+describe("formatTripDate", () => {
+  it("shows the Bangkok weekday, date and Buddhist year in Thai", () => {
+    expect(formatTripDate("2026-12-07T01:00:00Z")).toBe("จ. 7 ธ.ค. 2569");
+  });
+  it("honours the en locale", () => {
+    expect(formatTripDate("2026-12-07T01:00:00Z", "en")).toBe("Mon 7 Dec 2026");
+  });
+  it("uses the Bangkok day at midnight", () => {
+    expect(formatTripDate("2026-12-07T18:30:00Z")).toBe("อ. 8 ธ.ค. 2569");
+  });
+});
+
+describe("formatTime", () => {
+  it("shows the Bangkok time as HH:mm", () => {
+    expect(formatTime("2026-12-07T01:00:00Z")).toBe("08:00");
+    expect(formatTime("2026-12-07T17:05:00Z")).toBe("00:05");
   });
 });
