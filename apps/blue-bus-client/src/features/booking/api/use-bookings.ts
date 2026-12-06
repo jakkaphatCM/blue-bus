@@ -1,14 +1,21 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { bookingKeys, writeCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, writeCurrentHold } from "@/hooks/use-current-hold";
 import { parseApiError } from "@/lib/api-error";
 import { isAwaitingResult, latestPayment } from "@/lib/booking-payment";
 import { clockOffsetMs } from "@/lib/countdown";
-import type { Booking, BookingSnapshot } from "@/types/booking";
+import type { Booking, BookingSnapshot, BookingTab } from "@/types/booking";
 import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 import { shouldPollForLateResult } from "../utils/payment-state";
-import { createBooking, fetchBooking } from "./bookings-api";
+import { flattenBookingPages } from "../utils/booking-list";
+import { createBooking, fetchBooking, listBookings } from "./bookings-api";
 import { createPayment } from "./payments-api";
 
 function retryable(error: unknown): boolean {
@@ -118,6 +125,29 @@ export function useBooking(
       ? (query) =>
           bookingRefetchInterval(query.state.data, poll, query.state.dataUpdatedAt, Date.now())
       : false,
+  });
+}
+
+/**
+ * The customer's bookings for one tab, a page at a time ("ดูเพิ่ม"). Always
+ * refetched on mount so a booking that moved tab is not stale; the pages are
+ * flattened with duplicates dropped. `receivedAt` of the newest page is on
+ * each page for the cards' countdowns.
+ */
+export function useBookingList(tab: BookingTab) {
+  return useInfiniteQuery({
+    queryKey: bookingKeys.list(tab),
+    queryFn: ({ pageParam }) => listBookings(tab, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => last.nextPage ?? undefined,
+    // A 4xx will not change on a retry.
+    retry: (failures, error) => failures < 1 && retryable(error),
+    staleTime: 0,
+    refetchOnMount: "always",
+    select: (data) => ({
+      items: flattenBookingPages(data.pages),
+      receivedAt: data.pages.at(-1)?.receivedAt ?? 0,
+    }),
   });
 }
 

@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import {
+  displayBookingStatus,
+  flattenBookingPages,
+  isNeverPaid,
+  isSummaryAwaiting,
+  lastArrivalOf,
+  parseBookingTab,
+  summaryCardModel,
+} from "./booking-list";
+import { roundTripTicketsFixture, summaryFixture } from "./test-fixtures";
+
+describe("parseBookingTab", () => {
+  it("accepts only the exact history value", () => {
+    expect(parseBookingTab("history")).toBe("history");
+    expect(parseBookingTab(null)).toBe("upcoming");
+    expect(parseBookingTab(undefined)).toBe("upcoming");
+    expect(parseBookingTab("")).toBe("upcoming");
+    expect(parseBookingTab("HISTORY")).toBe("upcoming");
+  });
+});
+
+describe("displayBookingStatus", () => {
+  const server = "2026-12-06T07:30:00Z";
+  it("reads a confirmed booking whose last arrival has passed as completed", () => {
+    expect(displayBookingStatus("confirmed", "2026-12-04T03:30:00Z", server)).toBe("completed");
+    expect(displayBookingStatus("confirmed", server, server)).toBe("completed");
+  });
+  it("keeps confirmed before the arrival", () => {
+    expect(displayBookingStatus("confirmed", "2026-12-06T07:30:01Z", server)).toBe("confirmed");
+  });
+  it("leaves other statuses alone", () => {
+    expect(displayBookingStatus("completed", "2026-12-09T00:00:00Z", server)).toBe("completed");
+    expect(displayBookingStatus("expired", "2026-12-01T00:00:00Z", server)).toBe("expired");
+  });
+});
+
+describe("lastArrivalOf", () => {
+  it("is the latest arrival over the legs", () => {
+    expect(lastArrivalOf(roundTripTicketsFixture())).toBe("2026-12-05T03:00:00Z");
+  });
+});
+
+describe("isNeverPaid", () => {
+  it("is true for expired and for cancelled without a payment", () => {
+    expect(isNeverPaid(summaryFixture({ status: "expired" }))).toBe(true);
+    expect(isNeverPaid(summaryFixture({ status: "cancelled", paymentStatus: "expired" }))).toBe(
+      true,
+    );
+  });
+  it("is false for cancelled after a payment and for other statuses", () => {
+    expect(isNeverPaid(summaryFixture({ status: "cancelled", paymentStatus: "succeeded" }))).toBe(
+      false,
+    );
+    expect(isNeverPaid(summaryFixture({ status: "cancelled", paymentStatus: "refunded" }))).toBe(
+      false,
+    );
+    expect(isNeverPaid(summaryFixture({ status: "confirmed" }))).toBe(false);
+  });
+});
+
+describe("isSummaryAwaiting", () => {
+  it("waits on a pending attempt or a succeeded one on a still pending booking", () => {
+    expect(isSummaryAwaiting(summaryFixture({ latestPaymentStatus: "pending" }))).toBe(true);
+    expect(isSummaryAwaiting(summaryFixture({ latestPaymentStatus: "succeeded" }))).toBe(true);
+  });
+  it("does not wait otherwise", () => {
+    expect(isSummaryAwaiting(summaryFixture({ latestPaymentStatus: "failed" }))).toBe(false);
+    expect(isSummaryAwaiting(summaryFixture({ latestPaymentStatus: null }))).toBe(false);
+    expect(
+      isSummaryAwaiting(summaryFixture({ status: "confirmed", latestPaymentStatus: "succeeded" })),
+    ).toBe(false);
+  });
+});
+
+describe("flattenBookingPages", () => {
+  it("de-duplicates by id keeping the first occurrence", () => {
+    const a = summaryFixture({ id: "A" });
+    const b = summaryFixture({ id: "B" });
+    const b2 = summaryFixture({ id: "B", reference: "LATER" });
+    const c = summaryFixture({ id: "C" });
+    expect(flattenBookingPages([{ items: [a, b] }, { items: [b2, c] }])).toEqual([a, b, c]);
+  });
+});
+
+describe("summaryCardModel", () => {
+  it("offers payment on a pending booking", () => {
+    expect(summaryCardModel(summaryFixture(), "upcoming", false)).toEqual({
+      status: "pending_payment",
+      muted: false,
+      action: "pay",
+      showTotal: true,
+      showCountdown: true,
+    });
+  });
+  it("offers the payment status while an attempt is awaited", () => {
+    const s = summaryFixture({ latestPaymentStatus: "pending" });
+    expect(summaryCardModel(s, "upcoming", false).action).toBe("awaiting");
+  });
+  it("stops offering payment once the countdown is out", () => {
+    expect(summaryCardModel(summaryFixture(), "upcoming", true)).toEqual({
+      status: "expired",
+      muted: true,
+      action: null,
+      showTotal: false,
+      showCountdown: false,
+    });
+  });
+  it("offers tickets on an upcoming confirmed booking", () => {
+    const s = summaryFixture({ status: "confirmed", paymentStatus: "succeeded" });
+    expect(summaryCardModel(s, "upcoming", false)).toMatchObject({
+      status: "confirmed",
+      action: "tickets",
+      showTotal: true,
+      showCountdown: false,
+    });
+  });
+  it("shows a travelled booking in history as completed with no action", () => {
+    const s = summaryFixture({
+      status: "confirmed",
+      paymentStatus: "succeeded",
+      serverTime: "2026-12-06T00:00:00Z",
+    });
+    expect(summaryCardModel(s, "history", false)).toEqual({
+      status: "completed",
+      muted: false,
+      action: null,
+      showTotal: true,
+      showCountdown: false,
+    });
+  });
+  it("mutes expired and never-paid cancelled bookings", () => {
+    for (const s of [
+      summaryFixture({ status: "expired" }),
+      summaryFixture({ status: "cancelled", paymentStatus: "expired" }),
+    ]) {
+      expect(summaryCardModel(s, "history", false)).toMatchObject({
+        muted: true,
+        action: null,
+        showTotal: false,
+      });
+    }
+  });
+});

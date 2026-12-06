@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Booking } from "@/types/booking";
-import { createBooking, downloadTicketsPdf, fetchBooking } from "./bookings-api";
+import { createBooking, downloadTicketsPdf, fetchBooking, listBookings } from "./bookings-api";
 
 const { post, get } = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock("@/service/api", () => ({ api: { post, get } }));
@@ -40,5 +40,28 @@ describe("bookings api", () => {
       params: { lang: "en" },
       responseType: "blob",
     });
+  });
+
+  it("lists a tab page and exposes the next page", async () => {
+    const items = [{ id: "B1" }];
+    get.mockResolvedValue({
+      data: {
+        apiVersion: "1.0.0",
+        data: { kind: "booking.summary", items, pagination: { nextPage: 3 } },
+      },
+    });
+    const page = await listBookings("history", 2);
+    expect(page).toMatchObject({ items, nextPage: 3 });
+    expect(typeof page.receivedAt).toBe("number");
+    expect(get).toHaveBeenCalledWith("/api/v1/bookings", {
+      params: { tab: "history", page: 2, perPage: 10 },
+    });
+  });
+
+  it("has no next page on the last one", async () => {
+    get.mockResolvedValue({
+      data: { data: { items: [], pagination: { nextPage: null } } },
+    });
+    await expect(listBookings("upcoming", 1)).resolves.toMatchObject({ nextPage: null });
   });
 });

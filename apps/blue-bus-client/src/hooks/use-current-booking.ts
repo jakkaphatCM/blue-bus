@@ -3,11 +3,12 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { Deadline } from "@/lib/countdown";
 import { fetchCurrentBooking } from "@/service/reservations";
-import type { BookingSnapshot } from "@/types/booking";
+import type { BookingSnapshot, BookingTab } from "@/types/booking";
 
 export const bookingKeys = {
   all: ["bookings"] as const,
   current: () => [...bookingKeys.all, "current"] as const,
+  list: (tab: BookingTab) => [...bookingKeys.all, "list", tab] as const,
   detail: (id: string) => [...bookingKeys.all, "detail", id] as const,
 };
 
