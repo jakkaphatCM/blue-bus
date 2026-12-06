@@ -52,6 +52,15 @@ func (r *paymentRepository) FindByIDForUpdate(ctx context.Context, id uint) (*mo
 	return r.first(ctx, true, "id = ?", id)
 }
 
+func (r *paymentRepository) FindSucceededByBookingForUpdate(ctx context.Context, bookingID uint) (*models.Payment, error) {
+	return r.first(ctx, true, "booking_id = ? AND status = ?", bookingID, enums.PaymentStatusSucceeded)
+}
+
+func (r *paymentRepository) MarkRefunded(ctx context.Context, id uint, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ? AND status = ?", id, enums.PaymentStatusSucceeded).
+		Updates(map[string]any{"status": enums.PaymentStatusRefunded, "updated_at": at}).Error)
+}
+
 func (r *paymentRepository) Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).
 		Updates(map[string]any{"status": s, "resolved_at": at}).Error)

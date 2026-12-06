@@ -33,6 +33,17 @@ type BookingListLegRow struct {
 	DestinationProvince string    `gorm:"column:destination_province"`
 }
 
+// BookingCancellationFacts is what a cancellation decision reads about a
+// booking's legs in one query.
+type BookingCancellationFacts struct {
+	// FirstDeparture is the earliest departure_at over the booking's items.
+	FirstDeparture time.Time
+	// AnyTripDeparted is true when any leg's trip has status departed.
+	AnyTripDeparted bool
+	// AnyTicketUsed is true when any of the booking's tickets is used.
+	AnyTicketUsed bool
+}
+
 // BookingRepository reads and writes bookings. Lookups that match nothing
 // return ErrNotFound. The ForUpdate lookups lock the row; call them only with
 // a ctx from InTx, after the users and holds rows (seat lock order).
@@ -69,6 +80,10 @@ type BookingRepository interface {
 	// under the booking row lock. SetStatus cannot set cancelled: a database
 	// CHECK requires the reason.
 	MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error
+	// CancellationFacts reads the booking's first departure and whether any
+	// leg departed or any ticket was used. No lock. A booking without items is
+	// ErrNotFound.
+	CancellationFacts(ctx context.Context, bookingID uint) (BookingCancellationFacts, error)
 	// Confirm sets status confirmed and confirmed_at. Call it under the
 	// booking row lock.
 	Confirm(ctx context.Context, id uint, at time.Time) error

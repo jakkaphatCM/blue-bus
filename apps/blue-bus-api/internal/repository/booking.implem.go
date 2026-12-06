@@ -117,6 +117,28 @@ func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason e
 		}).Error)
 }
 
+func (r *bookingRepository) CancellationFacts(ctx context.Context, bookingID uint) (BookingCancellationFacts, error) {
+	var row struct {
+		FirstDeparture  *time.Time `gorm:"column:first_departure"`
+		AnyTripDeparted bool       `gorm:"column:any_trip_departed"`
+		AnyTicketUsed   bool       `gorm:"column:any_ticket_used"`
+	}
+	err := r.db.Conn(ctx).Raw(`
+SELECT min(t.departure_at) AS first_departure,
+       COALESCE(bool_or(t.status = ?), false) AS any_trip_departed,
+       EXISTS (SELECT 1 FROM tickets WHERE booking_id = ? AND status = ?) AS any_ticket_used
+FROM booking_items bi
+JOIN trips t ON t.id = bi.trip_id
+WHERE bi.booking_id = ?`, enums.TripStatusDeparted, bookingID, enums.TicketStatusUsed, bookingID).Scan(&row).Error
+	if err != nil {
+		return BookingCancellationFacts{}, mapErr(err)
+	}
+	if row.FirstDeparture == nil {
+		return BookingCancellationFacts{}, ErrNotFound
+	}
+	return BookingCancellationFacts{FirstDeparture: *row.FirstDeparture, AnyTripDeparted: row.AnyTripDeparted, AnyTicketUsed: row.AnyTicketUsed}, nil
+}
+
 func (r *bookingRepository) Confirm(ctx context.Context, id uint, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
 		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
