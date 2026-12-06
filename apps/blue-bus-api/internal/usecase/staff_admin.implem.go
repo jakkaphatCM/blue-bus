@@ -251,36 +251,46 @@ func (u *staffAdminUsecase) TripsForDay(ctx context.Context, date string, staffI
 		if err != nil {
 			return err
 		}
-		var assigned, homes map[uint]bool
-		if staffUserID != 0 && len(rows) > 0 {
-			ids := make([]uint, len(rows))
-			for i := range rows {
-				ids[i] = rows[i].Trip.ID
-			}
-			if assigned, err = u.d.Access.AssignedTripIDs(ctx, staffUserID, ids); err != nil {
-				return err
-			}
-			if homes, err = u.d.Access.HomeStationIDs(ctx, staffUserID); err != nil {
-				return err
-			}
-		}
-		out = make([]PickerTripView, len(rows))
-		for i := range rows {
-			r := rows[i]
-			ok, reason := tripAssignability(r.Trip, now)
-			p := PickerTripView{
-				Trip: adminTripView(r), Assignable: ok,
-				Assigned: assigned[r.Trip.ID], CoveredByHomeStation: homes[r.Origin.ID],
-			}
-			if !ok {
-				p.NotAssignableReason = &reason
-			}
-			out[i] = p
-		}
-		return nil
+		out, err = pickerViews(ctx, u.d.Access, staffUserID, rows, now)
+		return err
 	})
 	if err != nil {
 		return nil, keepAppError(err)
+	}
+	return out, nil
+}
+
+// pickerViews turns trip rows into picker items. With a staff user it also
+// marks the trips they are assigned to and the ones their home stations
+// cover; without one those flags stay false.
+func pickerViews(ctx context.Context, access repository.StaffAccessRepository, staffUserID uint,
+	rows []repository.TripDetailRow, now time.Time) ([]PickerTripView, error) {
+	var assigned, homes map[uint]bool
+	if staffUserID != 0 && len(rows) > 0 {
+		ids := make([]uint, len(rows))
+		for i := range rows {
+			ids[i] = rows[i].Trip.ID
+		}
+		var err error
+		if assigned, err = access.AssignedTripIDs(ctx, staffUserID, ids); err != nil {
+			return nil, err
+		}
+		if homes, err = access.HomeStationIDs(ctx, staffUserID); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]PickerTripView, len(rows))
+	for i := range rows {
+		r := rows[i]
+		ok, reason := tripAssignability(r.Trip, now)
+		p := PickerTripView{
+			Trip: adminTripView(r), Assignable: ok,
+			Assigned: assigned[r.Trip.ID], CoveredByHomeStation: homes[r.Origin.ID],
+		}
+		if !ok {
+			p.NotAssignableReason = &reason
+		}
+		out[i] = p
 	}
 	return out, nil
 }

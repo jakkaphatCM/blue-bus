@@ -1,0 +1,155 @@
+package usecase
+
+import (
+	"context"
+	"time"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
+)
+
+// AdminRouteView is a route as the Admin pickers list it. Status is the
+// route's own status; Usable also needs both stations active.
+type AdminRouteView struct {
+	PublicID    string
+	Origin      StationRef
+	Destination StationRef
+	Status      enums.CatalogueStatus
+	Usable      bool
+}
+
+// SlotConflict is an active slot of a bus that overlaps a probed slot.
+type SlotConflict struct {
+	ScheduleID    string
+	Route         RouteRef
+	DepartureTime string
+	ArrivalTime   string
+	Weekdays      []int
+}
+
+// TripConflict is a non-cancelled trip of a bus that overlaps a probed time
+// range.
+type TripConflict struct {
+	TripID      string
+	Route       RouteRef
+	DepartureAt time.Time
+	ArrivalAt   time.Time
+}
+
+// SlotProbe asks which buses are free for a weekly slot. ExcludeScheduleID
+// is the public ID of the slot being edited, which never conflicts with
+// itself.
+type SlotProbe struct {
+	DepartureTime     string // "HH:MM"
+	DurationMinutes   int
+	Weekdays          []int // ISO
+	ExcludeScheduleID string
+}
+
+// TripProbe asks which buses are free for [DepartureAt, ArrivalAt).
+type TripProbe struct {
+	DepartureAt, ArrivalAt time.Time
+}
+
+// BusQuery filters the bus list. Slot and Trip are mutually exclusive
+// availability probes; with neither, the conflict slices stay nil.
+type BusQuery struct {
+	Status *enums.CatalogueStatus
+	Slot   *SlotProbe
+	Trip   *TripProbe
+}
+
+// AdminBusView is a bus as the Admin pickers list it.
+type AdminBusView struct {
+	PublicID      string
+	Plate         string
+	Type          enums.BusType
+	Layout        enums.LayoutTemplate
+	Capacity      int
+	Status        enums.CatalogueStatus
+	SlotConflicts []SlotConflict
+	TripConflicts []TripConflict
+}
+
+// BusSlot is one slot (active or off) of a bus.
+type BusSlot struct {
+	ScheduleID      string
+	Route           RouteRef
+	DepartureTime   string
+	DurationMinutes int
+	Weekdays        []int
+	Active          bool
+}
+
+// BusUsageView is a bus with its weekly slots. TripsPerWeek counts active
+// slots only.
+type BusUsageView struct {
+	Bus          AdminBusView
+	Slots        []BusSlot
+	TripsPerWeek int
+}
+
+// TripDayQuery selects the trips departing on Date (YYYY-MM-DD, Bangkok).
+// Every other field is optional; StaffID adds the assignment flags.
+type TripDayQuery struct {
+	Date           string
+	OriginProvince string
+	RouteID        string
+	Status         string
+	StaffID        string
+}
+
+// AdminTripListItem is a picker trip plus what the Admin trip list shows.
+// ScheduleID is nil for a one-off trip.
+type AdminTripListItem struct {
+	PickerTripView
+	RouteID     string
+	Price       decimal.Decimal
+	BookingOpen bool
+	SeatsSold   int
+	Capacity    int
+	ScheduleID  *string
+}
+
+// CreateTripInput is the raw body of a one-off trip (ATR-01). DepartureAt
+// and ArrivalAt are RFC 3339.
+type CreateTripInput struct {
+	RouteID, BusID         string
+	DepartureAt, ArrivalAt string
+	Price                  string
+}
+
+// TripAdminUsecase serves the Admin's route, bus and trip lists and creates
+// one-off trips. Callers check the Admin role; IDs are public IDs.
+type TripAdminUsecase interface {
+	// Routes lists every route, ordered by origin province, origin name,
+	// destination.
+	Routes(ctx context.Context) ([]AdminRouteView, error)
+	// Buses lists buses ordered by plate, with conflicts when q has a probe.
+	// Setting both probes, or a malformed one, is VALIDATION_FAILED.
+	Buses(ctx context.Context, q BusQuery) ([]AdminBusView, error)
+	// BusUsage lists every bus, inactive included, with its slots.
+	BusUsage(ctx context.Context) ([]BusUsageView, error)
+	// TripsForDay lists every trip departing on q.Date, any status.
+	TripsForDay(ctx context.Context, q TripDayQuery) ([]AdminTripListItem, error)
+	// CreateTrip creates a one-off trip with its seats.
+	CreateTrip(ctx context.Context, in CreateTripInput) (*AdminTripListItem, error)
+}
+
+// TripAdminDeps are the trip admin usecase's collaborators.
+type TripAdminDeps struct {
+	Tx        TxRunner
+	Trips     repository.TripRepository
+	Buses     repository.BusRepository
+	Routes    repository.RouteRepository
+	Schedules repository.TripScheduleRepository
+	Access    repository.StaffAccessRepository
+	Clock     clock.Clock
+}
+
+func NewTripAdminUsecase(d TripAdminDeps) TripAdminUsecase {
+	return &tripAdminUsecase{d: d}
+}
