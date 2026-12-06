@@ -63,15 +63,27 @@ export function isSummaryAwaiting(s: BookingSummary): boolean {
   );
 }
 
-/** Offset paging can show a booking on two pages when it moves tabs: keep the first. */
-export function flattenBookingPages(pages: { items: BookingSummary[] }[]): BookingSummary[] {
+/** A listed booking with the device-clock time of the page response that carried it. */
+export interface BookingListItem {
+  summary: BookingSummary;
+  receivedAt: number;
+}
+
+/**
+ * Each booking's `serverTime` belongs to its own page, so every item keeps its
+ * page's `receivedAt` (a countdown offset needs the pair). Offset paging can
+ * show a booking on two pages when it moves tabs: the first occurrence wins.
+ */
+export function flattenBookingPages(
+  pages: { items: BookingSummary[]; receivedAt: number }[],
+): BookingListItem[] {
   const seen = new Set<string>();
-  const out: BookingSummary[] = [];
+  const out: BookingListItem[] = [];
   for (const page of pages) {
-    for (const item of page.items) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-      out.push(item);
+    for (const summary of page.items) {
+      if (seen.has(summary.id)) continue;
+      seen.add(summary.id);
+      out.push({ summary, receivedAt: page.receivedAt });
     }
   }
   return out;

@@ -10,11 +10,11 @@ import { holdKeys, writeCurrentHold } from "@/hooks/use-current-hold";
 import { parseApiError } from "@/lib/api-error";
 import { isAwaitingResult, latestPayment } from "@/lib/booking-payment";
 import { clockOffsetMs } from "@/lib/countdown";
-import type { Booking, BookingSnapshot, BookingTab } from "@/types/booking";
+import type { Booking, BookingSnapshot, BookingSummary, BookingTab } from "@/types/booking";
 import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 import { shouldPollForLateResult } from "../utils/payment-state";
-import { flattenBookingPages } from "../utils/booking-list";
+import { flattenBookingPages, type BookingListItem } from "../utils/booking-list";
 import { createBooking, fetchBooking, listBookings } from "./bookings-api";
 import { createPayment } from "./payments-api";
 
@@ -128,11 +128,18 @@ export function useBooking(
   });
 }
 
+/** `select` of `useBookingList`: the pages flattened to items paired with their own `receivedAt`. */
+function selectBookingList(data: {
+  pages: { items: BookingSummary[]; receivedAt: number }[];
+}): BookingListItem[] {
+  return flattenBookingPages(data.pages);
+}
+
 /**
  * The customer's bookings for one tab, a page at a time ("ดูเพิ่ม"). Always
- * refetched on mount so a booking that moved tab is not stale; the pages are
- * flattened with duplicates dropped. `receivedAt` of the newest page is on
- * each page for the cards' countdowns.
+ * refetched on mount so a booking that moved tab is not stale. `data` is a
+ * list of `{ summary, receivedAt }`, de-duplicated by booking id, where
+ * `receivedAt` is when that booking's own page arrived.
  */
 export function useBookingList(tab: BookingTab) {
   return useInfiniteQuery({
@@ -144,10 +151,7 @@ export function useBookingList(tab: BookingTab) {
     retry: (failures, error) => failures < 1 && retryable(error),
     staleTime: 0,
     refetchOnMount: "always",
-    select: (data) => ({
-      items: flattenBookingPages(data.pages),
-      receivedAt: data.pages.at(-1)?.receivedAt ?? 0,
-    }),
+    select: selectBookingList,
   });
 }
 

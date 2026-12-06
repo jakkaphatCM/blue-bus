@@ -74,12 +74,29 @@ describe("isSummaryAwaiting", () => {
 });
 
 describe("flattenBookingPages", () => {
+  const a = summaryFixture({ id: "A" });
+  const b = summaryFixture({ id: "B" });
+  const b2 = summaryFixture({ id: "B", reference: "LATER" });
+  const c = summaryFixture({ id: "C" });
+
   it("de-duplicates by id keeping the first occurrence", () => {
-    const a = summaryFixture({ id: "A" });
-    const b = summaryFixture({ id: "B" });
-    const b2 = summaryFixture({ id: "B", reference: "LATER" });
-    const c = summaryFixture({ id: "C" });
-    expect(flattenBookingPages([{ items: [a, b] }, { items: [b2, c] }])).toEqual([a, b, c]);
+    const out = flattenBookingPages([
+      { items: [a, b], receivedAt: 1 },
+      { items: [b2, c], receivedAt: 2 },
+    ]);
+    expect(out.map((i) => i.summary)).toEqual([a, b, c]);
+  });
+
+  it("pairs each item with its own page's receivedAt", () => {
+    const out = flattenBookingPages([
+      { items: [a, b], receivedAt: 1000 },
+      { items: [b2, c], receivedAt: 121_000 },
+    ]);
+    expect(out.map((i) => [i.summary.id, i.receivedAt])).toEqual([
+      ["A", 1000],
+      ["B", 1000],
+      ["C", 121_000],
+    ]);
   });
 });
 
@@ -140,5 +157,34 @@ describe("summaryCardModel", () => {
         showTotal: false,
       });
     }
+  });
+  it("reads an awaiting pending booking as expired once the countdown is out", () => {
+    const s = summaryFixture({ latestPaymentStatus: "pending" });
+    expect(summaryCardModel(s, "upcoming", true)).toEqual({
+      status: "expired",
+      muted: true,
+      action: null,
+      showTotal: false,
+      showCountdown: false,
+    });
+  });
+  it("does not mute a cancelled booking that was paid", () => {
+    const s = summaryFixture({ status: "cancelled", paymentStatus: "succeeded" });
+    expect(summaryCardModel(s, "history", false)).toMatchObject({
+      muted: false,
+      showTotal: true,
+      action: null,
+    });
+  });
+  it("reads a travelled confirmed booking as completed even on the upcoming tab", () => {
+    const s = summaryFixture({
+      status: "confirmed",
+      paymentStatus: "succeeded",
+      serverTime: "2026-12-06T00:00:00Z",
+    });
+    expect(summaryCardModel(s, "upcoming", false)).toMatchObject({
+      status: "completed",
+      action: null,
+    });
   });
 });
