@@ -50,6 +50,16 @@ function booking(tripId = "T1", seatNos = ["1C", "1D"]): Booking {
     paymentStatus: "pending",
     confirmedAt: null,
     tickets: [],
+    cancelledAt: null,
+    cancellationReason: null,
+    cancellation: {
+      kind: "cancel",
+      allowed: true,
+      reason: null,
+      deadline: null,
+      requestDeadline: "2026-12-03T01:00:00Z",
+      request: null,
+    },
   };
 }
 

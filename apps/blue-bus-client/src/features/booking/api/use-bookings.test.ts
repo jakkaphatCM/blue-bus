@@ -6,6 +6,7 @@ import type { Booking, BookingSnapshot, Payment, PaymentStatus } from "@/types/b
 import type { HoldSnapshot } from "@/types/hold";
 import { bookingFixture, holdFixture, summaryFixture } from "../utils/test-fixtures";
 import {
+  applyCancellationResult,
   applyCreatedBooking,
   bookingListRefetchInterval,
   bookingRefetchInterval,
@@ -218,5 +219,17 @@ describe("syncCurrentBooking", () => {
     });
     await syncCurrentBooking(queryClient, bookingFixture(), 5);
     expect(queryClient.getQueryState(bookingKeys.current())?.isInvalidated).toBe(false);
+  });
+});
+
+describe("applyCancellationResult", () => {
+  it("stores the booking and refetches the lists and the current booking", async () => {
+    const queryClient = seeded();
+    queryClient.setQueryData(bookingKeys.list("upcoming"), { pages: [], pageParams: [] });
+    const booking = { ...bookingFixture(), status: "cancelled" as const };
+    await applyCancellationResult(queryClient, booking.id, booking);
+    expect(queryClient.getQueryData(bookingKeys.detail(booking.id))).toEqual(booking);
+    expect(queryClient.getQueryState(bookingKeys.list("upcoming"))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(bookingKeys.current())?.isInvalidated).toBe(true);
   });
 });

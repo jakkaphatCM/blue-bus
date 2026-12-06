@@ -122,6 +122,10 @@ export interface SummaryCardModel {
   action: SummaryAction;
   showTotal: boolean;
   showCountdown: boolean;
+  /** A confirmed booking with a cancellation request awaiting review. */
+  requestPending: boolean;
+  /** Cancelled after payment and the money is returned (simulated). */
+  refunded: boolean;
 }
 
 /**
@@ -148,5 +152,7 @@ export function summaryCardModel(
     action,
     showTotal: !muted,
     showCountdown: status === "pending_payment",
+    requestPending: status === "confirmed" && s.cancellationRequestPending,
+    refunded: s.paymentStatus === "refunded",
   };
 }

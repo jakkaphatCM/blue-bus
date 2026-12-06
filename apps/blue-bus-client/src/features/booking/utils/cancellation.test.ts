@@ -1,0 +1,233 @@
+import { describe, expect, it } from "vitest";
+import type { ApiError } from "@/lib/api-error";
+import type { Booking, Cancellation, CancellationRequest } from "@/types/booking";
+import {
+  cancelledNotice,
+  cancellationCard,
+  cancellationErrorAction,
+  cancellationRequestSchema,
+  serverNowMs,
+  showsPayWarning,
+} from "./cancellation";
+import { bookingFixture } from "./test-fixtures";
+
+const DEADLINE = "2026-12-02T01:00:00Z";
+const DEADLINE_MS = Date.parse(DEADLINE);
+
+function request(status: CancellationRequest["status"]): CancellationRequest {
+  return {
+    id: "R1",
+    status,
+    reason: "change_of_plans",
+    note: null,
+    createdAt: "2026-12-01T10:00:00Z",
+    decidedAt: null,
+    decisionNote: null,
+  };
+}
+
+function paid(c: Partial<Cancellation>, over: Partial<Booking> = {}): Booking {
+  const base = bookingFixture();
+  return {
+    ...base,
+    status: "confirmed",
+    paymentStatus: "succeeded",
+    confirmedAt: "2026-12-01T09:00:00Z",
+    cancellation: {
+      kind: "request",
+      allowed: true,
+      reason: null,
+      deadline: DEADLINE,
+      requestDeadline: DEADLINE,
+      request: null,
+      ...c,
+    },
+    ...over,
+  };
+}
+
+describe("serverNowMs", () => {
+  it("is the device now shifted by the server offset", () => {
+    const b = bookingFixture(); // serverTime 18:30:00Z
+    const received = Date.parse("2026-12-02T18:30:05Z"); // device clock 5s ahead
+    expect(serverNowMs(b, received, received + 3000)).toBe(Date.parse("2026-12-02T18:30:03Z"));
+  });
+});
+
+describe("cancellationCard", () => {
+  it("offers a request until the deadline and blocks from it", () => {
+    const b = paid({});
+    expect(cancellationCard(b, DEADLINE_MS - 1)).toEqual({ view: "request", deadline: DEADLINE });
+    expect(cancellationCard(b, DEADLINE_MS)).toEqual({ view: "blocked", reason: "past_cutoff" });
+  });
+
+  it("tells a booking made inside the last day apart", () => {
+    const b = paid(
+      { allowed: false, reason: "past_cutoff", deadline: null },
+      {
+        confirmedAt: DEADLINE,
+      },
+    );
+    expect(cancellationCard(b, DEADLINE_MS + 1000)).toEqual({
+      view: "blocked",
+      reason: "past_cutoff_at_booking",
+    });
+    const early = paid({ allowed: false, reason: "past_cutoff", deadline: null });
+    expect(cancellationCard(early, DEADLINE_MS + 1000)).toEqual({
+      view: "blocked",
+      reason: "past_cutoff",
+    });
+  });
+
+  it("needs a confirmation to withdraw only from the deadline", () => {
+    const b = paid({ allowed: false, reason: "request_pending", request: request("pending") });
+    expect(cancellationCard(b, DEADLINE_MS - 1)).toEqual({
+      view: "pending",
+      request: request("pending"),
+      withdrawNeedsConfirm: false,
+    });
+    expect(cancellationCard(b, DEADLINE_MS)).toMatchObject({ withdrawNeedsConfirm: true });
+  });
+
+  it("shows a rejected request, by status or by reason", () => {
+    const r = request("rejected");
+    expect(cancellationCard(paid({ allowed: false, request: r }), 0)).toEqual({
+      view: "rejected",
+      request: r,
+    });
+    expect(
+      cancellationCard(paid({ allowed: false, reason: "request_rejected", request: r }), 0).view,
+    ).toBe("rejected");
+  });
+
+  it("shows a lapsed request as blocked", () => {
+    const b = paid({ allowed: false, reason: "departed", request: request("lapsed") });
+    expect(cancellationCard(b, 0)).toEqual({ view: "blocked", reason: "lapsed" });
+  });
+
+  it("treats a withdrawn request as none", () => {
+    const b = paid({ request: request("withdrawn") });
+    expect(cancellationCard(b, DEADLINE_MS - 1).view).toBe("request");
+  });
+
+  it.each(["checked_in", "departed"] as const)("blocks on %s", (reason) => {
+    expect(cancellationCard(paid({ allowed: false, reason }), 0)).toEqual({
+      view: "blocked",
+      reason,
+    });
+  });
+
+  it("lets checked_in win over a pending request", () => {
+    const b = paid({ allowed: false, reason: "checked_in", request: request("pending") });
+    expect(cancellationCard(b, 0)).toEqual({ view: "blocked", reason: "checked_in" });
+  });
+
+  it("offers an unpaid booking's cancel, awaiting while a payment is in progress", () => {
+    const b = bookingFixture();
+    expect(cancellationCard(b, 0)).toEqual({ view: "unpaid", awaiting: false });
+    const waiting = {
+      ...b,
+      cancellation: { ...b.cancellation, allowed: false, reason: "payment_in_progress" as const },
+    };
+    expect(cancellationCard(waiting, 0)).toEqual({ view: "unpaid", awaiting: true });
+  });
+
+  it("hides when nothing applies", () => {
+    expect(cancellationCard(paid({ kind: null, allowed: false }), 0)).toEqual({ view: "hidden" });
+    expect(cancellationCard({ ...paid({}), status: "cancelled" }, 0)).toEqual({ view: "hidden" });
+    expect(cancellationCard({ ...paid({}), status: "expired" }, 0)).toEqual({ view: "hidden" });
+  });
+});
+
+describe("cancelledNotice", () => {
+  it.each([
+    ["request_approved", "approved"],
+    ["customer", "customer"],
+    ["replaced", "replaced"],
+    ["admin", "admin"],
+  ] as const)("maps %s", (reason, notice) => {
+    expect(cancelledNotice({ ...bookingFixture(), cancellationReason: reason })).toBe(notice);
+  });
+  it("is null without a reason", () => {
+    expect(cancelledNotice(bookingFixture())).toBeNull();
+  });
+});
+
+describe("showsPayWarning", () => {
+  const b = bookingFixture(); // pending, requestDeadline DEADLINE
+  it("starts at the deadline", () => {
+    expect(showsPayWarning(b, DEADLINE_MS - 1)).toBe(false);
+    expect(showsPayWarning(b, DEADLINE_MS)).toBe(true);
+  });
+  it("is only for a pending booking", () => {
+    expect(showsPayWarning(paid({}), DEADLINE_MS + 1)).toBe(false);
+  });
+});
+
+describe("cancellationRequestSchema", () => {
+  const msgs = (v: unknown) =>
+    cancellationRequestSchema.safeParse(v).error?.issues.map((i) => i.message) ?? [];
+
+  it("needs a reason", () => {
+    expect(msgs({ note: "" })).toContain("cancellation.form.reasonRequired");
+  });
+  it("needs a note for other", () => {
+    expect(msgs({ reason: "other", note: "  " })).toEqual(["cancellation.form.noteRequired"]);
+    expect(msgs({ reason: "change_of_plans", note: "" })).toEqual([]);
+  });
+  it("caps the trimmed note at 500", () => {
+    expect(msgs({ reason: "other", note: "ก".repeat(500) })).toEqual([]);
+    expect(msgs({ reason: "other", note: "ก".repeat(501) })).toEqual([
+      "cancellation.form.noteTooLong",
+    ]);
+  });
+  it("trims the note", () => {
+    const r = cancellationRequestSchema.parse({ reason: "wrong_booking", note: "  hi " });
+    expect(r.note).toBe("hi");
+  });
+});
+
+describe("cancellationErrorAction", () => {
+  const err = (code: string, fields: ApiError["fields"] = []): ApiError => ({
+    status: 409,
+    code,
+    fields,
+  });
+
+  it("refetches silently when a request exists", () => {
+    expect(cancellationErrorAction(err("CANCELLATION_REQUEST_EXISTS"))).toEqual({
+      refetch: true,
+      messageKey: null,
+    });
+  });
+  it("names the blocked reason", () => {
+    const e = err("CANCELLATION_NOT_ALLOWED", [
+      { field: "booking", code: "CANCELLATION_BLOCKED", params: { reason: "departed" } },
+    ]);
+    expect(cancellationErrorAction(e)).toEqual({
+      refetch: true,
+      messageKey: "cancellation.blocked.departed",
+    });
+  });
+  it("falls back to the generic message without a reason", () => {
+    expect(cancellationErrorAction(err("CANCELLATION_NOT_ALLOWED"))).toEqual({
+      refetch: true,
+      messageKey: "errors.CANCELLATION_NOT_ALLOWED",
+    });
+  });
+  it.each(["CANCELLATION_REQUEST_NOT_PENDING", "PAYMENT_IN_PROGRESS"])(
+    "refetches on %s",
+    (code) => {
+      expect(cancellationErrorAction(err(code))).toEqual({
+        refetch: true,
+        messageKey: `errors.${code}`,
+      });
+    },
+  );
+  it("leaves other errors to the message only", () => {
+    expect(cancellationErrorAction(err("BOOKING_NOT_FOUND"))).toEqual({
+      refetch: false,
+      messageKey: "errors.BOOKING_NOT_FOUND",
+    });
+  });
+});

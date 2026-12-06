@@ -135,6 +135,8 @@ describe("summaryCardModel", () => {
       action: "pay",
       showTotal: true,
       showCountdown: true,
+      requestPending: false,
+      refunded: false,
     });
   });
   it("offers the payment status while an attempt is awaited", () => {
@@ -148,6 +150,8 @@ describe("summaryCardModel", () => {
       action: null,
       showTotal: false,
       showCountdown: false,
+      requestPending: false,
+      refunded: false,
     });
   });
   it("offers tickets on an upcoming confirmed booking", () => {
@@ -157,6 +161,8 @@ describe("summaryCardModel", () => {
       action: "tickets",
       showTotal: true,
       showCountdown: false,
+      requestPending: false,
+      refunded: false,
     });
   });
   it("shows a travelled booking in history as completed with no action", () => {
@@ -171,6 +177,8 @@ describe("summaryCardModel", () => {
       action: null,
       showTotal: true,
       showCountdown: false,
+      requestPending: false,
+      refunded: false,
     });
   });
   it("mutes expired and never-paid cancelled bookings", () => {
@@ -193,6 +201,8 @@ describe("summaryCardModel", () => {
       action: null,
       showTotal: false,
       showCountdown: false,
+      requestPending: false,
+      refunded: false,
     });
   });
   it("shows the total of an expired or cancelled booking owed a refund, with no action", () => {
@@ -204,6 +214,8 @@ describe("summaryCardModel", () => {
         action: null,
         showTotal: true,
         showCountdown: false,
+        requestPending: false,
+        refunded: false,
       });
     }
   });
@@ -235,5 +247,17 @@ describe("summaryCardModel", () => {
       status: "completed",
       action: null,
     });
+  });
+});
+
+describe("summaryCardModel cancellation flags", () => {
+  it("flags a confirmed booking with a pending request", () => {
+    const s = summaryFixture({ status: "confirmed", cancellationRequestPending: true });
+    expect(summaryCardModel(s, "upcoming", false).requestPending).toBe(true);
+  });
+  it("flags a refunded booking and keeps its total", () => {
+    const s = summaryFixture({ status: "cancelled", paymentStatus: "refunded" });
+    const m = summaryCardModel(s, "history", false);
+    expect(m).toMatchObject({ refunded: true, muted: false, showTotal: true });
   });
 });
