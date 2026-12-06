@@ -23,8 +23,10 @@ function FilterSelect({
   value,
   onChange,
   testId,
+  wrapperClassName,
   children,
 }: {
+  wrapperClassName?: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -39,8 +41,8 @@ function FilterSelect({
       onChange={(e) => {
         onChange(e.target.value);
       }}
-      wrapperClassName="max-md:w-full md:w-60"
-      className="text-sm text-ink-soft"
+      wrapperClassName={wrapperClassName ?? "max-md:w-full md:max-w-72"}
+      className="h-11 text-sm text-ink-soft"
     >
       {children}
     </Select>
@@ -144,6 +146,7 @@ export function TripFilters({
       <FilterSelect
         label={t("filters.route")}
         testId="trip-filter-route"
+        wrapperClassName="max-md:w-full md:min-w-56 md:max-w-md md:flex-1"
         value={query.routeId ?? ""}
         onChange={(v) => {
           onChange(changeFilters(query, { routeId: v === "" ? undefined : v }));

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { Pager } from "@/components/pager";
+import { cn } from "@/lib/utils";
 import { useBuses } from "../api/use-buses";
 import { useAdminRoutes } from "../api/use-schedules";
 import { useTripsForDay } from "../api/use-trips";
@@ -105,7 +106,13 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
           go(changeProvince(effective, province, routes.data ?? []));
         }}
       />
-      <div aria-busy={trips.isFetching} className="flex flex-col gap-3">
+      <div
+        aria-busy={trips.isFetching}
+        className={cn(
+          "flex flex-col gap-3 transition-opacity",
+          trips.isPlaceholderData && "opacity-60",
+        )}
+      >
         {trips.isError ? (
           <Alert tone="error">
             <div className="flex flex-wrap items-center gap-3">

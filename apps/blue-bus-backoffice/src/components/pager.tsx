@@ -46,6 +46,7 @@ export function Pager({ page, lastPage, href, labels, testIdPrefix = "pager" }: 
       </Link>
     ) : (
       <span
+        role="link"
         aria-disabled="true"
         aria-label={text}
         data-testid={`${testIdPrefix}-${kind}`}

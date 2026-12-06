@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CreateTripInput, TripFilters } from "../types";
 import { createTrip, listTrips } from "./trips-api";
 import { tripsKeys } from "./keys";
@@ -9,6 +9,7 @@ export function useTripsForDay(filters: TripFilters & { page: number }) {
   return useQuery({
     queryKey: tripsKeys.day(filters),
     queryFn: () => listTrips(filters),
+    placeholderData: keepPreviousData,
     enabled: filters.date !== "",
     retry: retryPolicy,
     staleTime: 0,
