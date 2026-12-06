@@ -151,3 +151,79 @@ type CurrentBookingEnvelope struct {
 	APIVersion string             `json:"apiVersion" example:"1.0.0"`
 	Data       CurrentBookingData `json:"data"`
 }
+
+// BookingSummaryTripResponse is a listed leg's trip: times and stations only.
+type BookingSummaryTripResponse struct {
+	ID          string             `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
+	DepartureAt string             `json:"departureAt" example:"2026-12-03T01:00:00Z"`
+	ArrivalAt   string             `json:"arrivalAt" example:"2026-12-03T05:00:00Z"`
+	Origin      StationRefResponse `json:"origin"`
+	Destination StationRefResponse `json:"destination"`
+}
+
+type BookingSummaryLegResponse struct {
+	LegIndex int                        `json:"legIndex" example:"0"`
+	Trip     BookingSummaryTripResponse `json:"trip"`
+}
+
+// BookingSummaryResponse is one row of the caller's booking list. It carries
+// no passengers, contact, seats or tickets. LatestPaymentStatus is the shown
+// status of the newest attempt, null when there is none.
+type BookingSummaryResponse struct {
+	ID                  string                      `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
+	Reference           string                      `json:"reference" example:"K7M2QX"`
+	Status              string                      `json:"status" example:"pending_payment"`
+	ExpiresAt           string                      `json:"expiresAt" example:"2026-12-02T18:40:00Z"`
+	CreatedAt           string                      `json:"createdAt" example:"2026-12-02T18:30:00Z"`
+	FirstDepartureAt    string                      `json:"firstDepartureAt" example:"2026-12-03T01:00:00Z"`
+	LastArrivalAt       string                      `json:"lastArrivalAt" example:"2026-12-03T05:00:00Z"`
+	ServerTime          string                      `json:"serverTime" example:"2026-12-02T18:30:00Z"`
+	PassengerCount      int                         `json:"passengerCount" example:"2"`
+	Total               string                      `json:"total" example:"1300.00"`
+	PaymentStatus       string                      `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	LatestPaymentStatus *string                     `json:"latestPaymentStatus" example:"failed" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	Legs                []BookingSummaryLegResponse `json:"legs"`
+}
+
+func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Time) BookingSummaryResponse {
+	legs := make([]BookingSummaryLegResponse, len(v.Legs))
+	for i, l := range v.Legs {
+		legs[i] = BookingSummaryLegResponse{LegIndex: l.LegIndex, Trip: BookingSummaryTripResponse{
+			ID: l.TripPublicID, DepartureAt: formatTime(l.DepartureAt), ArrivalAt: formatTime(l.ArrivalAt),
+			Origin: newStationRefResponse(l.Origin), Destination: newStationRefResponse(l.Destination),
+		}}
+	}
+	var latest *string
+	if v.LatestPaymentStatus != nil {
+		s := string(*v.LatestPaymentStatus)
+		latest = &s
+	}
+	return BookingSummaryResponse{
+		ID: v.PublicID, Reference: v.Reference, Status: string(v.Status),
+		ExpiresAt: formatTime(v.ExpiresAt), CreatedAt: formatTime(v.CreatedAt),
+		FirstDepartureAt: formatTime(v.FirstDepartureAt), LastArrivalAt: formatTime(v.LastArrivalAt),
+		ServerTime: formatTime(serverTime), PassengerCount: v.PassengerCount, Total: v.Total.StringFixed(2),
+		PaymentStatus: string(v.PaymentStatus), LatestPaymentStatus: latest, Legs: legs,
+	}
+}
+
+type BookingListPagination struct {
+	Total        int64  `json:"total" example:"23"`
+	CurrentPage  int64  `json:"currentPage" example:"1"`
+	PerPage      int64  `json:"perPage" example:"10"`
+	PreviousPage *int64 `json:"previousPage" example:"1"`
+	NextPage     *int64 `json:"nextPage" example:"2"`
+	LastPage     *int64 `json:"lastPage" example:"3"`
+}
+
+type BookingListData struct {
+	Kind       string                   `json:"kind" example:"booking.summary"`
+	Items      []BookingSummaryResponse `json:"items"`
+	Pagination BookingListPagination    `json:"pagination"`
+}
+
+// BookingListEnvelope documents GET /api/v1/bookings.
+type BookingListEnvelope struct {
+	APIVersion string          `json:"apiVersion" example:"1.0.0"`
+	Data       BookingListData `json:"data"`
+}
