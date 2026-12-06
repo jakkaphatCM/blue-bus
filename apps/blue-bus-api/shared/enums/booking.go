@@ -142,3 +142,16 @@ func (b CancellationBlock) Valid() bool {
 	}
 	return false
 }
+
+// CancellationQueueTab picks a page of the Admin cancellation queue: requests
+// still waiting for a decision, or everything else.
+type CancellationQueueTab string
+
+const (
+	CancellationQueueTabPending CancellationQueueTab = "pending"
+	CancellationQueueTabDecided CancellationQueueTab = "decided"
+)
+
+func (t CancellationQueueTab) Valid() bool {
+	return t == CancellationQueueTabPending || t == CancellationQueueTabDecided
+}

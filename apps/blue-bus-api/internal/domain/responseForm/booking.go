@@ -125,12 +125,17 @@ func newCancellationResponse(c usecase.CancellationView) CancellationResponse {
 		Deadline: formatTimePtr(c.Deadline), RequestDeadline: formatTime(c.RequestDeadline),
 	}
 	if q := c.Request; q != nil {
-		r.Request = &CancellationRequestResponse{
-			ID: q.PublicID, Status: string(q.Status), Reason: string(q.Reason), Note: q.Note,
-			CreatedAt: formatTime(q.CreatedAt), DecidedAt: formatTimePtr(q.DecidedAt), DecisionNote: q.DecisionNote,
-		}
+		rr := newCancellationRequestResponse(*q)
+		r.Request = &rr
 	}
 	return r
+}
+
+func newCancellationRequestResponse(q usecase.CancellationRequestView) CancellationRequestResponse {
+	return CancellationRequestResponse{
+		ID: q.PublicID, Status: string(q.Status), Reason: string(q.Reason), Note: q.Note,
+		CreatedAt: formatTime(q.CreatedAt), DecidedAt: formatTimePtr(q.DecidedAt), DecisionNote: q.DecisionNote,
+	}
 }
 
 func NewBookingResponse(v *usecase.BookingView) BookingResponse {
@@ -250,13 +255,17 @@ type BookingSummaryResponse struct {
 	CancellationRequestPending bool `json:"cancellationRequestPending" example:"false"`
 }
 
+func newBookingSummaryLegResponse(l usecase.BookingListLegView) BookingSummaryLegResponse {
+	return BookingSummaryLegResponse{LegIndex: l.LegIndex, Trip: BookingSummaryTripResponse{
+		ID: l.TripPublicID, DepartureAt: formatTime(l.DepartureAt), ArrivalAt: formatTime(l.ArrivalAt),
+		Origin: newStationRefResponse(l.Origin), Destination: newStationRefResponse(l.Destination),
+	}}
+}
+
 func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Time) BookingSummaryResponse {
 	legs := make([]BookingSummaryLegResponse, len(v.Legs))
 	for i, l := range v.Legs {
-		legs[i] = BookingSummaryLegResponse{LegIndex: l.LegIndex, Trip: BookingSummaryTripResponse{
-			ID: l.TripPublicID, DepartureAt: formatTime(l.DepartureAt), ArrivalAt: formatTime(l.ArrivalAt),
-			Origin: newStationRefResponse(l.Origin), Destination: newStationRefResponse(l.Destination),
-		}}
+		legs[i] = newBookingSummaryLegResponse(l)
 	}
 	var latest *string
 	if v.LatestPaymentStatus != nil {

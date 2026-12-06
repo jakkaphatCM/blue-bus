@@ -2,11 +2,13 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
@@ -103,4 +105,88 @@ WHERE cr.status = ? AND cr.booking_id IN ?
 		out[id] = true
 	}
 	return out, nil
+}
+
+// queuePendingPredicate is the pending tab; decided is its negation. It
+// agrees with models.CancellationRequest.ShownStatus: a pending request at or
+// past the first departure reads lapsed and belongs to decided.
+const queuePendingPredicate = `(cr.status = 'pending' AND agg.first_departure_at > @now)`
+
+// previousRequestsOf counts cr's customer's requests created before cr.
+const previousRequestsOf = `(SELECT count(*) FROM cancellation_requests p
+	WHERE p.user_id = cr.user_id AND (p.created_at, p.id) < (cr.created_at, cr.id))`
+
+func (r *cancellationRequestRepository) queueScope(ctx context.Context, tab enums.CancellationQueueTab, now time.Time) *gorm.DB {
+	q := r.db.Conn(ctx).Table("cancellation_requests cr").
+		Joins("JOIN bookings ON bookings.id = cr.booking_id").
+		Joins(bookingAggregateJoin)
+	if tab == enums.CancellationQueueTabPending {
+		return q.Where(queuePendingPredicate, sql.Named("now", now))
+	}
+	return q.Where("NOT "+queuePendingPredicate, sql.Named("now", now))
+}
+
+func (r *cancellationRequestRepository) ListQueue(ctx context.Context, tab enums.CancellationQueueTab, now time.Time, limit, offset int) ([]CancellationQueueRow, error) {
+	q := r.queueScope(ctx, tab, now).
+		Joins("JOIN users cu ON cu.id = cr.user_id").
+		Joins("LEFT JOIN users du ON du.id = cr.decided_by").
+		Select(`cr.*, agg.first_departure_at, agg.passenger_count,
+			bookings.public_id AS booking_public_id, bookings.reference AS booking_reference, bookings.total AS booking_total,
+			cu.name AS customer_name, cu.email AS customer_email,
+			du.name AS decided_by_name, ` + previousRequestsOf + ` AS previous_requests`)
+	if tab == enums.CancellationQueueTabPending {
+		q = q.Order("agg.first_departure_at, cr.created_at, cr.id")
+	} else {
+		q = q.Order("coalesce(cr.decided_at, agg.first_departure_at) DESC, cr.id DESC")
+	}
+	var out []CancellationQueueRow
+	if err := q.Limit(limit).Offset(offset).Scan(&out).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
+func (r *cancellationRequestRepository) CountQueue(ctx context.Context, tab enums.CancellationQueueTab, now time.Time) (int64, error) {
+	var n int64
+	if err := r.queueScope(ctx, tab, now).Count(&n).Error; err != nil {
+		return 0, mapErr(err)
+	}
+	return n, nil
+}
+
+func (r *cancellationRequestRepository) CustomerHistory(ctx context.Context, cr *models.CancellationRequest, now time.Time) (CancellationCustomerHistory, error) {
+	h := CancellationCustomerHistory{Previous: map[enums.CancellationRequestStatus]int{}}
+	var paid int64
+	err := r.db.Conn(ctx).Model(&models.Booking{}).
+		Where("user_id = ? AND confirmed_at IS NOT NULL", cr.UserID).Count(&paid).Error
+	if err != nil {
+		return h, mapErr(err)
+	}
+	h.PaidBookings = int(paid)
+
+	var rows []struct {
+		Status enums.CancellationRequestStatus `gorm:"column:status"`
+		N      int                             `gorm:"column:n"`
+	}
+	// The CASE is ShownStatus in SQL: pending at or past the first
+	// departure reads lapsed.
+	err = r.db.Conn(ctx).Raw(`
+SELECT CASE WHEN p.status = 'pending' AND fd.first_departure_at <= @now THEN 'lapsed' ELSE p.status END AS status,
+       count(*) AS n
+FROM cancellation_requests p
+JOIN LATERAL (
+	SELECT min(t.departure_at) AS first_departure_at
+	FROM booking_items bi JOIN trips t ON t.id = bi.trip_id
+	WHERE bi.booking_id = p.booking_id) fd ON true
+WHERE p.user_id = @user AND (p.created_at, p.id) < (@createdAt, @id)
+GROUP BY 1`,
+		sql.Named("now", now), sql.Named("user", cr.UserID),
+		sql.Named("createdAt", cr.CreatedAt), sql.Named("id", cr.ID)).Scan(&rows).Error
+	if err != nil {
+		return h, mapErr(err)
+	}
+	for _, row := range rows {
+		h.Previous[row.Status] = row.N
+	}
+	return h, nil
 }

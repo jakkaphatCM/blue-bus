@@ -460,12 +460,18 @@ func cancellationView(e CancellationEligibility, latest *models.CancellationRequ
 		Kind: e.Kind, Allowed: e.Allowed, Reason: e.Reason, Deadline: e.Deadline, RequestDeadline: e.RequestDeadline,
 	}
 	if latest != nil {
-		v.Request = &CancellationRequestView{
-			PublicID: latest.PublicID, Status: latest.ShownStatus(firstDeparture, now), Reason: latest.Reason,
-			Note: latest.Note, CreatedAt: latest.CreatedAt, DecidedAt: latest.DecidedAt, DecisionNote: latest.DecisionNote,
-		}
+		rv := cancellationRequestView(latest, firstDeparture, now)
+		v.Request = &rv
 	}
 	return v
+}
+
+// cancellationRequestView is r with its shown status at now.
+func cancellationRequestView(r *models.CancellationRequest, firstDeparture, now time.Time) CancellationRequestView {
+	return CancellationRequestView{
+		PublicID: r.PublicID, Status: r.ShownStatus(firstDeparture, now), Reason: r.Reason,
+		Note: r.Note, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt, DecisionNote: r.DecisionNote,
+	}
 }
 
 // addPaymentsAndTickets fills the payment and ticket parts of the view.
@@ -573,11 +579,7 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 		}
 		legs := make(map[uint][]BookingListLegView, len(rows))
 		for _, l := range legRows {
-			legs[l.BookingID] = append(legs[l.BookingID], BookingListLegView{
-				LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
-				Origin:      StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
-				Destination: StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
-			})
+			legs[l.BookingID] = append(legs[l.BookingID], bookingListLegView(l))
 		}
 		pendingReq, err := u.cancellationRequests.PendingBookingIDs(ctx, ids, now)
 		if err != nil {
@@ -619,4 +621,12 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 		return nil, apperror.Internal(err)
 	}
 	return res, nil
+}
+
+func bookingListLegView(l repository.BookingListLegRow) BookingListLegView {
+	return BookingListLegView{
+		LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
+		Origin:      StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
+		Destination: StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
+	}
 }

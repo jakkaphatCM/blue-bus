@@ -194,11 +194,12 @@ func newHoldHarness(t *testing.T) *holdHarness {
 		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db),
 		Payments: repository.NewPaymentRepository(db), Clock: now, TTL: 10 * time.Minute,
 	})
-	bookings := usecase.NewBookingUsecase(usecase.BookingDeps{
+	bookingDeps := usecase.BookingDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
 		Tickets: repository.NewTicketRepository(db), CancellationRequests: repository.NewCancellationRequestRepository(db), Clock: now, QRSecret: []byte(cfg.TicketQRSecret),
-	})
+	}
+	bookings := usecase.NewBookingUsecase(bookingDeps)
 	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
@@ -210,6 +211,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	routers.RegisterBookingRoutes(e, handler.NewBookingHandler(bookings), authn)
 	routers.RegisterPaymentRoutes(e, handler.NewPaymentHandler(payments, cfg, now), authn)
 	routers.RegisterTicketRoutes(e, handler.NewTicketHandler(usecase.NewTicketUsecase(usecase.TicketDeps{Bookings: bookings, Clock: now})), authn)
+	routers.RegisterCancellationReviewRoutes(e, handler.NewCancellationReviewHandler(usecase.NewCancellationReviewUsecase(bookingDeps)), authn)
 	return &holdHarness{
 		seatHarness: &seatHarness{t: t, db: db, h: e, cat: testsupport.NewCatalogue(t, db)},
 		auth:        auth,

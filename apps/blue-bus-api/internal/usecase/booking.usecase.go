@@ -207,7 +207,9 @@ type bookingUsecase struct {
 }
 
 // NewBookingUsecase builds the BookingUsecase.
-func NewBookingUsecase(d BookingDeps) BookingUsecase {
+func NewBookingUsecase(d BookingDeps) BookingUsecase { return newBookingUsecase(d) }
+
+func newBookingUsecase(d BookingDeps) *bookingUsecase {
 	return &bookingUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
 		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, cancellationRequests: d.CancellationRequests, now: d.Clock, qrSecret: d.QRSecret,

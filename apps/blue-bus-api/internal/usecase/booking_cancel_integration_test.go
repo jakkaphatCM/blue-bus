@@ -353,3 +353,43 @@ func TestWithdraw_Lapsed(t *testing.T) {
 		t.Errorf("stored status = %s, want pending (lapsed is never stored)", st)
 	}
 }
+
+// Review Focus 4: a success callback that lands after the customer cancelled
+// the unpaid booking ends refund_required and changes nothing else. A cancel
+// is refused while an attempt is pending, so the attempt is inserted after
+// the cancel, as one that slipped past would be.
+func TestCancelBooking_LateSuccessCallback(t *testing.T) {
+	e := newPayEnv(t)
+	if _, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID); err != nil {
+		t.Fatalf("CancelBooking: %v", err)
+	}
+	b := e.bookingRow(t, e.bk1.PublicID)
+	now := e.clk.Now()
+	p := &models.Payment{
+		PublicID: id.New(), BookingID: b.ID, UserID: e.user.ID, IdempotencyKey: "key-" + id.New(),
+		Amount: b.Total, Status: enums.PaymentStatusPending, Outcome: enums.PaymentOutcomeSuccess,
+		CallbackDueAt: now.Add(payDelay), CallbackNextAt: now.Add(payDelay), CreatedAt: now, UpdatedAt: now,
+	}
+	if err := repository.NewPaymentRepository(e.db).Create(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Advance(payDelay)
+
+	e.callback(t, e.pay, PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeSuccess}, "refund_required")
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired || pr.ResolvedAt == nil {
+		t.Errorf("payment status %s resolved_at %v, want refund_required", pr.Status, pr.ResolvedAt)
+	}
+	row := e.bookingRow(t, e.bk1.PublicID)
+	if row.Status != enums.BookingStatusCancelled || row.CancellationReason == nil ||
+		*row.CancellationReason != enums.CancellationReasonCustomer || row.ConfirmedAt != nil {
+		t.Errorf("booking status %s reason %v confirmed_at %v, want cancelled by customer", row.Status, row.CancellationReason, row.ConfirmedAt)
+	}
+	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
+		if st != enums.SeatStateAvailable {
+			t.Errorf("seat %s = %s, want available", seat, st)
+		}
+	}
+	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {
+		t.Errorf("tickets = %d, want 0", n)
+	}
+}

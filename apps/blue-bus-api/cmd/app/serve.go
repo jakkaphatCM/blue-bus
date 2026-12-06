@@ -53,6 +53,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewPaymentHandler,
 					handler.NewTicketHandler,
 					handler.NewSeatStreamHandler,
+					handler.NewCancellationReviewHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
@@ -64,6 +65,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterPaymentRoutes,
 					routers.RegisterTicketRoutes,
 					routers.RegisterSeatStreamRoutes,
+					routers.RegisterCancellationReviewRoutes,
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
@@ -125,6 +127,7 @@ func coreProviders() fx.Option {
 		newTicketDeps,
 		usecase.NewTicketUsecase,
 		usecase.NewSeatStreamUsecase,
+		usecase.NewCancellationReviewUsecase,
 	)
 }
 

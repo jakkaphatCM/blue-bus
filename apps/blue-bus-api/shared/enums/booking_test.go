@@ -78,3 +78,16 @@ func TestCancellationEnums_Valid(t *testing.T) {
 		}
 	}
 }
+
+func TestCancellationQueueTab_Valid(t *testing.T) {
+	for _, s := range []CancellationQueueTab{CancellationQueueTabPending, CancellationQueueTabDecided} {
+		if !s.Valid() {
+			t.Fatalf("CancellationQueueTab %q must be valid", s)
+		}
+	}
+	for _, s := range []CancellationQueueTab{"", "lapsed", "PENDING"} {
+		if s.Valid() {
+			t.Fatalf("CancellationQueueTab %q must be invalid", s)
+		}
+	}
+}
