@@ -21,3 +21,9 @@ func DayNumber(t time.Time) int {
 	y, m, d := t.In(Bangkok).Date()
 	return int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400)
 }
+
+// StartOfDay returns midnight in Bangkok of t's Bangkok calendar date.
+func StartOfDay(t time.Time) time.Time {
+	y, m, d := t.In(Bangkok).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, Bangkok)
+}

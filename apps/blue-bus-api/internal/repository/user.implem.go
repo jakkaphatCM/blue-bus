@@ -22,6 +22,16 @@ func NewUserRepository(db *repo.DB) UserRepository {
 }
 
 func (r *userRepository) Create(ctx context.Context, u *models.User) error {
+	// users_staff_preset_matches_role: staff always has a preset (default
+	// checker), every other role has none.
+	if u.Role == enums.RoleStaff {
+		if u.StaffPreset == nil {
+			def := enums.StaffPresetChecker
+			u.StaffPreset = &def
+		}
+	} else {
+		u.StaffPreset = nil
+	}
 	return mapErr(r.users.Create(ctx, u))
 }
 

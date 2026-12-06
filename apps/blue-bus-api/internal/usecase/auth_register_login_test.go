@@ -532,3 +532,48 @@ func TestLogin_MaxLengthPasswordStillWorks(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCreateUser_StaffPreset(t *testing.T) {
+	supervisor := enums.StaffPresetSupervisor
+	boss := enums.StaffPreset("boss")
+
+	t.Run("supervisor kept for staff", func(t *testing.T) {
+		e := newAuthEnv(t)
+		u, err := e.uc.CreateUser(context.Background(), CreateUserInput{
+			Name: "Staff", Email: "s@example.com", Password: goodPassword, Role: enums.RoleStaff, StaffPreset: &supervisor,
+		})
+		if err != nil {
+			t.Fatalf("CreateUser: %v", err)
+		}
+		if u.StaffPreset == nil || *u.StaffPreset != enums.StaffPresetSupervisor {
+			t.Errorf("StaffPreset = %v, want supervisor", u.StaffPreset)
+		}
+	})
+
+	for name, tc := range map[string]struct {
+		role   enums.Role
+		preset *enums.StaffPreset
+	}{
+		"preset with admin":     {enums.RoleAdmin, &supervisor},
+		"preset with customer":  {enums.RoleCustomer, &supervisor},
+		"unknown preset":        {enums.RoleStaff, &boss},
+		"unknown preset, admin": {enums.RoleAdmin, &boss},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newAuthEnv(t)
+			_, err := e.uc.CreateUser(context.Background(), CreateUserInput{
+				Name: "X", Email: "x@example.com", Password: goodPassword, Role: tc.role, StaffPreset: tc.preset,
+			})
+			ae := asAppError(t, err)
+			if ae.Code != "VALIDATION_FAILED" {
+				t.Fatalf("Code = %q, want VALIDATION_FAILED", ae.Code)
+			}
+			if want := []apperror.FieldError{apperror.InvalidValue("staffPreset")}; !reflect.DeepEqual(ae.Fields, want) {
+				t.Errorf("Fields = %+v, want %+v", ae.Fields, want)
+			}
+			if e.users.count() != 0 {
+				t.Error("no user should be stored")
+			}
+		})
+	}
+}

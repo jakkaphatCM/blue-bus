@@ -31,6 +31,8 @@ type CreateUserInput struct {
 	Email    string
 	Password string
 	Role     enums.Role
+	// StaffPreset is for staff only; nil means the default (checker).
+	StaffPreset *enums.StaffPreset
 }
 
 // RegisterInput is a customer self-registration.
