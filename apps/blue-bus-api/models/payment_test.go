@@ -64,3 +64,20 @@ func TestPaymentSummary(t *testing.T) {
 		})
 	}
 }
+
+func TestPaymentSummary_Refunded(t *testing.T) {
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	cancelled := Booking{Status: enums.BookingStatusCancelled, ExpiresAt: now.Add(-time.Hour)}
+	p := func(s enums.PaymentStatus) Payment { return Payment{Status: s} }
+	for name, ps := range map[string][]Payment{
+		"refunded":                  {p(enums.PaymentStatusRefunded)},
+		"refunded and failed":       {p(enums.PaymentStatusRefunded), p(enums.PaymentStatusFailed)},
+		"refunded, refund_required": {p(enums.PaymentStatusRefundRequired), p(enums.PaymentStatusRefunded)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := PaymentSummary(cancelled, ps, now); got != enums.PaymentStatusRefunded {
+				t.Fatalf("PaymentSummary = %q, want refunded", got)
+			}
+		})
+	}
+}
