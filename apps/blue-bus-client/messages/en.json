@@ -592,7 +592,8 @@
     "blocked": {
       "title": "Request cancellation",
       "pastCutoffTitle": "Requests are closed",
-      "past_cutoff": "Cancellation requests are accepted until 1 day before departure: {deadline}",
+      "past_cutoff": "Cancellation requests are only accepted until 1 day before departure",
+      "past_cutoffUntil": "Cancellation requests are accepted until 1 day before departure: {deadline}",
       "past_cutoff_at_booking": "A booking made within 1 day of departure cannot be cancelled by request",
       "cannotTitle": "Cannot cancel",
       "departed": "The outbound bus has already departed",

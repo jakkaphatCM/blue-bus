@@ -88,12 +88,20 @@ export const CANCELLATION_REASONS: readonly CancellationRequestReason[] = [
 
 export const NOTE_MAX = 500;
 
+/** Characters as the API counts them: code points (runes), not UTF-16 units. */
+export function noteLength(note: string): number {
+  return Array.from(note).length;
+}
+
 export const cancellationRequestSchema = z
   .object({
     reason: z.enum(["change_of_plans", "illness_emergency", "wrong_booking", "other"], {
       error: "cancellation.form.reasonRequired",
     }),
-    note: z.string().trim().max(NOTE_MAX, "cancellation.form.noteTooLong"),
+    note: z
+      .string()
+      .trim()
+      .refine((n) => noteLength(n) <= NOTE_MAX, "cancellation.form.noteTooLong"),
   })
   .superRefine((v, ctx) => {
     if (v.reason === "other" && v.note === "") {

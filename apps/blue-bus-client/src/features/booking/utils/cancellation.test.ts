@@ -1,4 +1,7 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import en from "../../../../messages/en.json";
+import th from "../../../../messages/th.json";
 import type { ApiError } from "@/lib/api-error";
 import type { Booking, Cancellation, CancellationRequest } from "@/types/booking";
 import {
@@ -181,6 +184,12 @@ describe("cancellationRequestSchema", () => {
       "cancellation.form.noteTooLong",
     ]);
   });
+  it("counts code points, not UTF-16 units", () => {
+    expect(msgs({ reason: "other", note: "😀".repeat(500) })).toEqual([]);
+    expect(msgs({ reason: "other", note: "😀".repeat(501) })).toEqual([
+      "cancellation.form.noteTooLong",
+    ]);
+  });
   it("trims the note", () => {
     const r = cancellationRequestSchema.parse({ reason: "wrong_booking", note: "  hi " });
     expect(r.note).toBe("hi");
@@ -229,5 +238,51 @@ describe("cancellationErrorAction", () => {
       refetch: false,
       messageKey: "errors.BOOKING_NOT_FOUND",
     });
+  });
+});
+
+describe("error-path message keys", () => {
+  const reasons = [
+    "payment_in_progress",
+    "checked_in",
+    "departed",
+    "request_rejected",
+    "request_pending",
+    "past_cutoff",
+    "not_cancellable",
+  ];
+  const keys = [
+    ...reasons.map((r) => `cancellation.blocked.${r}`),
+    ...["CANCELLATION_NOT_ALLOWED", "CANCELLATION_REQUEST_NOT_PENDING", "PAYMENT_IN_PROGRESS"].map(
+      (c) => `errors.${c}`,
+    ),
+  ];
+
+  it("are exactly what cancellationErrorAction returns", () => {
+    const got = reasons.map(
+      (r) =>
+        cancellationErrorAction({
+          status: 409,
+          code: "CANCELLATION_NOT_ALLOWED",
+          fields: [{ field: "booking", code: "CANCELLATION_BLOCKED", params: { reason: r } }],
+        }).messageKey,
+    );
+    expect(got).toEqual(keys.slice(0, reasons.length));
+  });
+
+  it.each([
+    ["th", th],
+    ["en", en],
+  ])("format without arguments in %s", (locale, messages) => {
+    const errors: string[] = [];
+    const t = createTranslator({
+      locale,
+      messages,
+      onError: (e) => errors.push(e.message),
+    });
+    for (const key of keys) {
+      expect(t(key as never), key).not.toBe(key);
+    }
+    expect(errors).toEqual([]);
   });
 });
