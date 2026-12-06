@@ -162,6 +162,18 @@ type BookingUsecase interface {
 	// ExpireDueBookings marks pending bookings at or past their deadline as
 	// expired and frees their seats, returning how many it expired.
 	ExpireDueBookings(ctx context.Context) (int, error)
+	// CancelBooking cancels the owner's unpaid booking and frees its seats.
+	// Already cancelled by the customer answers the view again. A confirmed
+	// booking is ErrCancellationRequiresRequest; any other block is
+	// ErrCancellationNotAllowed naming the reason.
+	CancelBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error)
+	// RequestCancellation files a pending cancellation request on the owner's
+	// confirmed booking. A pending one is ErrCancellationRequestExists; any
+	// other block is ErrCancellationNotAllowed naming the reason.
+	RequestCancellation(ctx context.Context, in RequestCancellationInput) (*BookingView, error)
+	// WithdrawCancellationRequest withdraws the owner's pending request, or
+	// answers ErrCancellationRequestNotPending.
+	WithdrawCancellationRequest(ctx context.Context, userID uint, publicID string) (*BookingView, error)
 }
 
 // BookingDeps are the booking usecase's dependencies.

@@ -4,6 +4,7 @@ package repository_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -191,7 +192,11 @@ func TestCancellationRequests_OnePendingPerBooking(t *testing.T) {
 	if err := r.Create(ctx, first); err != nil {
 		t.Fatal(err)
 	}
-	uniqueViolation(t, r.Create(ctx, newReq()), "cancellation_requests_one_pending")
+	err := r.Create(ctx, newReq())
+	uniqueViolation(t, err, "cancellation_requests_one_pending")
+	if !errors.Is(err, repository.ErrCancellationRequestExists) {
+		t.Fatalf("err = %v, want ErrCancellationRequestExists", err)
+	}
 
 	m, err := r.PendingBookingIDs(ctx, []uint{b.ID, 999999}, now)
 	if err != nil || !m[b.ID] || len(m) != 1 {

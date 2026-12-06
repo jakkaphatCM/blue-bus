@@ -13,8 +13,9 @@ import (
 // the row; call them only with a ctx from InTx, after the users and bookings
 // rows and before payments and trip_seats (seat lock order).
 type CancellationRequestRepository interface {
-	// Create inserts r. A second pending request on the booking is a unique
-	// violation (cancellation_requests_one_pending), returned as is.
+	// Create inserts r. A second pending request on the booking violates
+	// cancellation_requests_one_pending: ErrCancellationRequestExists, with the
+	// driver error still wrapped.
 	Create(ctx context.Context, r *models.CancellationRequest) error
 	FindPendingByBookingForUpdate(ctx context.Context, bookingID uint) (*models.CancellationRequest, error)
 	// FindByPublicID does not lock.

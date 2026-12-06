@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm/clause"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
@@ -21,7 +24,12 @@ func NewCancellationRequestRepository(db *repo.DB) CancellationRequestRepository
 }
 
 func (r *cancellationRequestRepository) Create(ctx context.Context, cr *models.CancellationRequest) error {
-	return mapErr(r.db.Conn(ctx).Create(cr).Error)
+	err := r.db.Conn(ctx).Create(cr).Error
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation && pgErr.ConstraintName == "cancellation_requests_one_pending" {
+		return fmt.Errorf("%w: %w", ErrCancellationRequestExists, err)
+	}
+	return mapErr(err)
 }
 
 func (r *cancellationRequestRepository) first(ctx context.Context, lock bool, query string, args ...any) (*models.CancellationRequest, error) {

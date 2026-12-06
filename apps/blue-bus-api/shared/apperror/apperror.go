@@ -81,6 +81,13 @@ var (
 	ErrPaymentInProgress       = New(http.StatusConflict, "PAYMENT_IN_PROGRESS")
 	ErrTicketsNotAvailable     = New(http.StatusConflict, "TICKETS_NOT_AVAILABLE")
 	ErrInvalidSignature        = New(http.StatusUnauthorized, "INVALID_SIGNATURE")
+
+	// ErrCancellationNotAllowed carries one CancellationBlocked field naming why.
+	ErrCancellationNotAllowed        = New(http.StatusConflict, "CANCELLATION_NOT_ALLOWED")
+	ErrCancellationRequiresRequest   = New(http.StatusConflict, "CANCELLATION_REQUIRES_REQUEST")
+	ErrCancellationRequestExists     = New(http.StatusConflict, "CANCELLATION_REQUEST_EXISTS")
+	ErrCancellationRequestNotPending = New(http.StatusConflict, "CANCELLATION_REQUEST_NOT_PENDING")
+	ErrCancellationRequestNotFound   = New(http.StatusNotFound, "CANCELLATION_REQUEST_NOT_FOUND")
 )
 
 // Required reports a missing field.
@@ -163,4 +170,10 @@ func PendingBookingExists(bookingID, reference string) FieldError {
 func PaymentInProgress(bookingID, reference string) FieldError {
 	return FieldError{Field: "replaceBookingId", Code: "PAYMENT_IN_PROGRESS",
 		Params: map[string]any{"bookingId": bookingID, "reference": reference}}
+}
+
+// CancellationBlocked says why a booking cannot be cancelled or a
+// cancellation requested; reason is an enums.CancellationBlock value.
+func CancellationBlocked(reason string) FieldError {
+	return FieldError{Field: "booking", Code: "CANCELLATION_BLOCKED", Params: map[string]any{"reason": reason}}
 }

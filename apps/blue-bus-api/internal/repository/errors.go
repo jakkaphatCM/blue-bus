@@ -37,6 +37,10 @@ var (
 	// ErrReferenceExhausted means CreateWithReference met a booking reference
 	// collision on every attempt.
 	ErrReferenceExhausted = errors.New("repository: booking reference attempts exhausted")
+	// ErrCancellationRequestExists means cancellation_requests_one_pending was
+	// violated: the booking already has a pending request. The driver error
+	// stays wrapped too.
+	ErrCancellationRequestExists = errors.New("repository: cancellation request already pending")
 )
 
 const (
