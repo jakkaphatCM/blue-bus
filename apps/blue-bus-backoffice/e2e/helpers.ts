@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { MAILPIT_URL } from "./env";
+import { API_URL, MAILPIT_URL } from "./env";
 
 export interface Account {
   name: string;
@@ -52,6 +52,12 @@ export const ACCOUNTS = {
     newPassword: "reset-new-pass-456",
     role: "staff",
   },
+  requester: {
+    name: "Rungrat Requester",
+    email: "requester@e2e-bo.bluebus.local",
+    password: "requester-pass-123",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -61,6 +67,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.inactiveStaff,
   ACCOUNTS.customer,
   ACCOUNTS.resetStaff,
+  ACCOUNTS.requester,
 ];
 
 /** Seeded accounts global-setup then deactivates with SQL. */
@@ -131,4 +138,127 @@ export async function latestResetLink(email: string): Promise<string> {
     link = await findResetLink(email);
   }).toPass({ timeout: 15_000 });
   return link;
+}
+
+interface Envelope<T> {
+  data: { item: T; items: T[] };
+}
+
+async function api<T>(
+  method: "GET" | "POST",
+  path: string,
+  {
+    token,
+    body,
+    headers,
+  }: { token?: string; body?: unknown; headers?: Record<string, string> } = {},
+): Promise<Envelope<T>["data"]> {
+  const response = await fetch(`${API_URL}${path}`, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(`${method} ${path}: HTTP ${String(response.status)} ${await response.text()}`);
+  }
+  return ((await response.json()) as Envelope<T>).data;
+}
+
+const bangkokDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+interface Station {
+  id: string;
+  nameTh: string;
+  province: string;
+}
+
+async function stationId(token: string, province: string, nameTh: string): Promise<string> {
+  const { items } = await api<Station>("GET", "/api/v1/stations", { token });
+  const station = items.find((s) => s.province === province && s.nameTh === nameTh);
+  if (!station) throw new Error(`seeded station ${province} (${nameTh}) not found`);
+  return station.id;
+}
+
+interface Booking {
+  id: string;
+  reference: string;
+  status: string;
+}
+
+/**
+ * Drives the API as `account` (a seeded customer) to leave one pending
+ * cancellation request: holds `seat` on the first seeded หมอชิต 2 → อาเขต
+ * trip two Bangkok days ahead (always more than the 24h request cutoff),
+ * books it, pays with a simulated success, waits for the callback to confirm
+ * the booking and asks to cancel it. Returns the booking reference the queue
+ * shows.
+ */
+export async function createPendingCancellationRequest(
+  account: Pick<Account, "email" | "password">,
+  seat: string,
+): Promise<{ reference: string }> {
+  const session = await api<{ accessToken: string }>("POST", "/api/v1/auth/login", {
+    body: { email: account.email, password: account.password, app: "client" },
+  });
+  const token = session.item.accessToken;
+
+  const from = await stationId(token, "กรุงเทพมหานคร", "หมอชิต 2");
+  const to = await stationId(token, "เชียงใหม่", "อาเขต");
+  const date = bangkokDay.format(new Date(Date.now() + 2 * 86_400_000));
+  const trips = await api<{ id: string }>(
+    "GET",
+    `/api/v1/trips?from=${from}&to=${to}&date=${date}`,
+    {
+      token,
+    },
+  );
+  const trip = trips.items[0];
+  if (!trip) throw new Error(`no seeded trip on ${date}`);
+
+  const hold = await api<{ id: string }>("POST", "/api/v1/holds", {
+    token,
+    body: { legs: [{ tripId: trip.id, seatNos: [seat] }] },
+  });
+  const created = await api<Booking>("POST", "/api/v1/bookings", {
+    token,
+    body: {
+      holdId: hold.item.id,
+      contact: { phone: "081-234-5678", email: account.email },
+      passengers: [
+        {
+          fullName: "สมชาย ใจดี",
+          idType: "national_id",
+          idNumber: "1103701234521",
+          seats: [{ tripId: trip.id, seatNo: seat }],
+        },
+      ],
+    },
+  });
+  const bookingPath = `/api/v1/bookings/${created.item.id}`;
+
+  await api("POST", `${bookingPath}/payments`, {
+    token,
+    body: { outcome: "success" },
+    headers: { "Idempotency-Key": `e2e-bo-${created.item.id}` },
+  });
+  // Only the simulator's signed callback confirms the booking.
+  await expect(async () => {
+    const { item } = await api<Booking>("GET", bookingPath, { token });
+    expect(item.status).toBe("confirmed");
+  }).toPass({ timeout: 15_000 });
+
+  await api("POST", `${bookingPath}/cancellation-request`, {
+    token,
+    body: { reason: "change_of_plans" },
+  });
+  return { reference: created.item.reference };
 }
