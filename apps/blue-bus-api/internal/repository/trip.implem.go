@@ -58,6 +58,11 @@ func (r *tripRepository) tripSummaryQuery(ctx context.Context, now time.Time) *g
 		) seats`, SeatStateSQL(now))
 }
 
+func (r *tripRepository) FindByPublicID(ctx context.Context, publicID string) (*models.Trip, error) {
+	t, err := r.trips.First(ctx, func(q *gorm.DB) *gorm.DB { return q.Where("public_id = ?", publicID) })
+	return t, mapErr(err)
+}
+
 func (r *tripRepository) FindSummaryByPublicID(ctx context.Context, publicID string, now time.Time) (*TripSummaryRow, error) {
 	return r.findSummary(ctx, now, "trips.public_id = ?", publicID)
 }
@@ -100,5 +105,16 @@ func (r *tripRepository) SearchBookable(ctx context.Context, q TripSearch, now t
 		Scopes(BookableTrips(now)).
 		Order("trips.departure_at, trips.id").
 		Scan(&rows).Error
+	return rows, mapErr(err)
+}
+
+func (r *tripRepository) ListDepartingBetween(ctx context.Context, from, to time.Time) ([]TripDetailRow, error) {
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Where("trips.departure_at >= ? AND trips.departure_at < ?", from, to).
+		Order("trips.departure_at, trips.id").Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	rows, err := hydrateTrips(r.db.Conn(ctx), trips)
 	return rows, mapErr(err)
 }

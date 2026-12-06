@@ -24,3 +24,19 @@ func TestDayNumber_Epoch(t *testing.T) {
 		t.Fatalf("epoch day = %d, want 0", got)
 	}
 }
+
+func TestStartOfDay(t *testing.T) {
+	tests := []struct {
+		in   time.Time
+		want time.Time
+	}{
+		{time.Date(2026, 12, 6, 16, 59, 59, 0, time.UTC), time.Date(2026, 12, 6, 0, 0, 0, 0, Bangkok)},
+		{time.Date(2026, 12, 6, 17, 0, 0, 0, time.UTC), time.Date(2026, 12, 7, 0, 0, 0, 0, Bangkok)},
+	}
+	for _, tt := range tests {
+		got := StartOfDay(tt.in)
+		if !got.Equal(tt.want) || got.Location() != Bangkok {
+			t.Errorf("StartOfDay(%s) = %s, want %s", tt.in, got, tt.want)
+		}
+	}
+}

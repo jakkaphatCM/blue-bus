@@ -15,6 +15,7 @@ type User struct {
 	GoogleSub    *string `gorm:"column:google_sub" json:"-"`
 	Role         enums.Role
 	Status       enums.UserStatus
+	StaffPreset  *enums.StaffPreset `gorm:"column:staff_preset" json:"-"`
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }

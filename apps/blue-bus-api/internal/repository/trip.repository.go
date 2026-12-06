@@ -22,6 +22,8 @@ type TripRepository interface {
 	// ExistsForBusAt reports whether the bus has a trip departing at exactly
 	// departureAt, whatever its status.
 	ExistsForBusAt(ctx context.Context, busID uint, departureAt time.Time) (bool, error)
+	// FindByPublicID returns the trip row whatever its status, or ErrNotFound.
+	FindByPublicID(ctx context.Context, publicID string) (*models.Trip, error)
 	// FindSummaryByPublicID returns the trip's summary whatever its status,
 	// or ErrNotFound for an unknown trip.
 	FindSummaryByPublicID(ctx context.Context, publicID string, now time.Time) (*TripSummaryRow, error)
@@ -35,6 +37,17 @@ type TripRepository interface {
 	// q.OriginID to q.DestinationID departing in [q.From, q.To), ordered by
 	// departure.
 	SearchBookable(ctx context.Context, q TripSearch, now time.Time) ([]TripSummaryRow, error)
+	// ListDepartingBetween returns every trip, whatever its status, with
+	// from <= departure_at < to, ordered by departure_at, id.
+	ListDepartingBetween(ctx context.Context, from, to time.Time) ([]TripDetailRow, error)
+}
+
+// TripDetailRow is a trip with its origin and destination stations and bus plate.
+type TripDetailRow struct {
+	Trip        models.Trip
+	Origin      models.Station
+	Destination models.Station
+	BusPlate    string
 }
 
 // TripSearch selects trips by route stations and a departure window

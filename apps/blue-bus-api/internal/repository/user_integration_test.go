@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -291,7 +292,7 @@ func TestUserRepo_LinkGoogle_RefusesWhenGuardFails(t *testing.T) {
 			}
 		}},
 		{"staff", func(t *testing.T, u *models.User) {
-			mustExec(t, db, "UPDATE users SET role = 'staff' WHERE id = ?", u.ID)
+			mustExec(t, db, "UPDATE users SET role = 'staff', staff_preset = 'checker' WHERE id = ?", u.ID)
 		}},
 		{"admin", func(t *testing.T, u *models.User) {
 			mustExec(t, db, "UPDATE users SET role = 'admin' WHERE id = ?", u.ID)
@@ -329,5 +330,42 @@ func mustExec(t *testing.T, db *repo.DB, sql string, args ...any) {
 	t.Helper()
 	if err := db.Exec(sql, args...).Error; err != nil {
 		t.Fatalf("exec %q: %v", sql, err)
+	}
+}
+
+func TestUserRepo_CreateStaffDefaultsPreset(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+
+	staff := &models.User{PublicID: id.New(), Name: "S", Email: "s@example.com", Role: enums.RoleStaff, Status: enums.UserStatusActive}
+	if err := users.Create(ctx, staff); err != nil {
+		t.Fatalf("create staff: %v", err)
+	}
+	got, err := users.FindByID(ctx, staff.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.StaffPreset == nil || *got.StaffPreset != enums.StaffPresetChecker {
+		t.Errorf("staff preset = %v, want checker", got.StaffPreset)
+	}
+
+	customer := &models.User{
+		PublicID: id.New(), Name: "C", Email: "c@example.com", Role: enums.RoleCustomer, Status: enums.UserStatusActive,
+		StaffPreset: ptr(enums.StaffPresetSupervisor),
+	}
+	if err := users.Create(ctx, customer); err != nil {
+		t.Fatalf("create customer: %v", err)
+	}
+	got, err = users.FindByID(ctx, customer.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.StaffPreset != nil {
+		t.Errorf("customer preset = %v, want nil", *got.StaffPreset)
+	}
+
+	err = db.Exec("UPDATE users SET staff_preset = NULL WHERE role = 'staff'").Error
+	if err == nil || !strings.Contains(err.Error(), "users_staff_preset_matches_role") {
+		t.Errorf("clearing a staff preset: err = %v, want users_staff_preset_matches_role violation", err)
 	}
 }

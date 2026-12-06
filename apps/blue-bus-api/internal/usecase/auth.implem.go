@@ -134,6 +134,9 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 	if !validRole(in.Role) {
 		fields = append(fields, apperror.InvalidValue("role"))
 	}
+	if in.StaffPreset != nil && (in.Role != enums.RoleStaff || !in.StaffPreset.Valid()) {
+		fields = append(fields, apperror.InvalidValue("staffPreset"))
+	}
 	if len(fields) > 0 {
 		return nil, apperror.Validation(fields...)
 	}
@@ -149,6 +152,7 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 		PasswordHash: &hash,
 		Role:         in.Role,
 		Status:       enums.UserStatusActive,
+		StaffPreset:  in.StaffPreset,
 	}, nil
 }
 

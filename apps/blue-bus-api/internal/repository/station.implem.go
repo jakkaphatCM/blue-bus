@@ -52,3 +52,8 @@ func (r *stationRepository) FindActiveByPublicID(ctx context.Context, publicID s
 	})
 	return s, mapErr(err)
 }
+
+func (r *stationRepository) FindByPublicID(ctx context.Context, publicID string) (*models.Station, error) {
+	s, err := r.stations.First(ctx, func(q *gorm.DB) *gorm.DB { return q.Where("public_id = ?", publicID) })
+	return s, mapErr(err)
+}

@@ -27,6 +27,9 @@ Last updated: 2026-12-03
 - [ ] ATR-03..07: edit, cancel, close/open booking, status changes, list filters.
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
 - [ ] Handlers, routes and OpenAPI.
+- [ ] Staff section on the trip page, on the existing assignment API of feature 22 (show home-station coverage too); grow `GET /admin/trips` (the assignment picker) into the trip list.
+- [ ] Recurring timetable (user expectation, 2026-12-06): buses run the same departure times every day; the Admin sets time + weekdays and trips are created automatically, instead of only one-by-one ATR-01. Home stations need no change either way.
+- [ ] Trip cancel must not rely on assignments being absent for cancelled trips: feature 22 reads trip and station status without a lock when assigning (trips are outside the seat lock order), so an assignment can land on a trip that is being cancelled. Trip cancel does not touch home stations or assignments.
 
 ## Gotchas
 

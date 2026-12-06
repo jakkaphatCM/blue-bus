@@ -20,8 +20,11 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
-func newCreateUserCmd() *cobra.Command {
-	var role, email, name string
+func newCreateUserCmd() *cobra.Command { return newCreateUserCmdWith(runCreateUser) }
+
+// newCreateUserCmdWith builds the command around run so tests can capture the input.
+func newCreateUserCmdWith(run func(*cobra.Command, usecase.CreateUserInput) error) *cobra.Command {
+	var role, email, name, preset string
 	var passwordStdin bool
 
 	cmd := &cobra.Command{
@@ -34,17 +37,23 @@ func newCreateUserCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runCreateUser(cmd, usecase.CreateUserInput{
+			in := usecase.CreateUserInput{
 				Name:     name,
 				Email:    email,
 				Password: password,
 				Role:     enums.Role(role),
-			})
+			}
+			if cmd.Flags().Changed("preset") {
+				p := enums.StaffPreset(preset)
+				in.StaffPreset = &p
+			}
+			return run(cmd, in)
 		},
 	}
 	cmd.Flags().StringVar(&role, "role", "", "customer, admin or staff")
 	cmd.Flags().StringVar(&email, "email", "", "account email")
 	cmd.Flags().StringVar(&name, "name", "", "display name")
+	cmd.Flags().StringVar(&preset, "preset", "", "checker or supervisor (staff only, default checker)")
 	cmd.Flags().BoolVar(&passwordStdin, "password-stdin", false, "read the password from one line of stdin")
 	for _, f := range []string{"role", "email", "name"} {
 		_ = cmd.MarkFlagRequired(f)

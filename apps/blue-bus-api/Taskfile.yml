@@ -81,6 +81,6 @@ tasks:
       - go run ./cmd/app seed {{.CLI_ARGS}}
 
   user:create:
-    desc: "Create a user (usage: task user:create -- --role admin --email a@b.c --name Admin [--password-stdin])"
+    desc: "Create a user (usage: task user:create -- --role admin --email a@b.c --name Admin [--preset checker|supervisor] [--password-stdin])"
     cmds:
       - go run ./cmd/app create-user {{.CLI_ARGS}}
