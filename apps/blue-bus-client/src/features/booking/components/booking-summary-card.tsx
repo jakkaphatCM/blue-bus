@@ -116,6 +116,7 @@ export function BookingSummaryCard({
 }: BookingSummaryCardProps) {
   const t = useTranslations("myBookings");
   const tBooking = useTranslations("booking");
+  const tCxl = useTranslations("cancellation");
   const locale = useTimeLocale();
 
   const storedPending = summary.status === "pending_payment";
@@ -159,6 +160,8 @@ export function BookingSummaryCard({
   }
 
   const hasFoot = model.showTotal || model.action !== null;
+  // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
+  const refundTag = model.refunded && model.action === null;
 
   return (
     <article
@@ -258,6 +261,15 @@ export function BookingSummaryCard({
             </span>
           </div>
         ) : null}
+        {model.requestPending ? (
+          <span
+            data-testid="booking-summary-request-pending"
+            className="inline-flex items-center gap-1.5 self-start text-caption font-semibold text-warn-foreground"
+          >
+            <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warn-strong" />
+            {tCxl("requestPendingBadge")}
+          </span>
+        ) : null}
       </div>
       <div
         className={cn(
@@ -276,6 +288,14 @@ export function BookingSummaryCard({
               </span>
             ) : null}
             <SummaryActionLink action={model.action} bookingId={summary.id} />
+            {refundTag ? (
+              <span
+                data-testid="booking-summary-refunded"
+                className="text-caption font-semibold text-muted"
+              >
+                {tCxl("refunded")}
+              </span>
+            ) : null}
           </div>
         ) : null}
         {note !== null ? (

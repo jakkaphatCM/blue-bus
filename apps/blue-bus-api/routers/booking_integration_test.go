@@ -172,3 +172,44 @@ func TestHoldRoutes_PendingBookingExists(t *testing.T) {
 		t.Errorf("replaced booking still current: %s", r.Raw)
 	}
 }
+
+func TestBookingRoutes_CancellationShape(t *testing.T) {
+	h := newHoldHarness(t)
+	tok := h.token("c@example.com", enums.RoleCustomer)
+	bookingID := confirmedBooking(t, h, tok)
+
+	get := func() map[string]any {
+		r := h.do(http.MethodGet, "/api/v1/bookings/"+bookingID, tok, nil)
+		if r.Status != http.StatusOK {
+			t.Fatalf("get = %d %s", r.Status, r.Raw)
+		}
+		return r.Body.Data.Item
+	}
+	item := get()
+	for _, k := range []string{"cancelledAt", "cancellationReason"} {
+		if v, ok := item[k]; !ok || v != nil {
+			t.Errorf("%s = %v (present %v), want null", k, v, ok)
+		}
+	}
+	c, _ := item["cancellation"].(map[string]any)
+	for _, k := range []string{"kind", "allowed", "reason", "deadline", "requestDeadline", "request"} {
+		if _, ok := c[k]; !ok {
+			t.Errorf("cancellation.%s missing: %v", k, c)
+		}
+	}
+	if c["kind"] != "request" || c["requestDeadline"] == nil || c["request"] != nil {
+		t.Errorf("cancellation = %v", c)
+	}
+
+	h.pendingRequest(bookingID)
+	c, _ = get()["cancellation"].(map[string]any)
+	req, _ := c["request"].(map[string]any)
+	for _, k := range []string{"id", "status", "reason", "note", "createdAt", "decidedAt", "decisionNote"} {
+		if _, ok := req[k]; !ok {
+			t.Errorf("cancellation.request.%s missing: %v", k, req)
+		}
+	}
+	if c["reason"] != "request_pending" || c["allowed"] != false || req["status"] != "pending" {
+		t.Errorf("with request: %v", c)
+	}
+}

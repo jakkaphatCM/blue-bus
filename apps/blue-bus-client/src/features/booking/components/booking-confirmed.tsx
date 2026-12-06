@@ -5,6 +5,7 @@ import { Alert } from "@/components/alert";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock } from "@/lib/bangkok-time";
 import type { Booking } from "@/types/booking";
+import { formatStamp } from "../utils/cancellation";
 import { money } from "./price-lines";
 
 /** BKG-06: "ชำระเงินสำเร็จ การจองได้รับการยืนยันเมื่อ 14:58 น." (M4, D4). */
@@ -20,10 +21,34 @@ export function ConfirmedAlert({ booking, className }: { booking: Booking; class
   );
 }
 
-/** "ชำระแล้ว ฿1,100.00" with the confirmation time. */
+/**
+ * "ชำระแล้ว ฿1,100.00" with the confirmation time; once an approved
+ * cancellation refunded it, "คืนเงินแล้ว (จำลอง)" with the refunded amount (C4).
+ */
 export function PaidSummary({ booking }: { booking: Booking }) {
   const t = useTranslations("payment");
+  const tCxl = useTranslations("cancellation");
   const locale = useTimeLocale();
+  if (booking.paymentStatus === "refunded") {
+    const refunded = booking.payments.find((p) => p.status === "refunded");
+    const paidAt = booking.confirmedAt
+      ? tCxl("approved.paidAt", { time: formatStamp(booking.confirmedAt, locale) })
+      : null;
+    return (
+      <>
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-lead font-semibold">{tCxl("refunded")}</span>
+          <span data-testid="booking-refunded" className="text-heading font-bold tabular-nums">
+            {money(refunded?.amount ?? booking.total)}
+          </span>
+        </div>
+        <span className="text-caption text-muted tabular-nums">
+          {paidAt ? `${paidAt} · ` : null}
+          {tCxl("noRealTransfer")}
+        </span>
+      </>
+    );
+  }
   return (
     <>
       <div className="flex items-baseline justify-between gap-3">

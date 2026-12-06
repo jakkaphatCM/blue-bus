@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
 
 type listBody struct {
@@ -115,5 +116,31 @@ func TestBookingList_OtherUserNotListed(t *testing.T) {
 		if _, l := h.list(b, "?tab="+tab); len(l.Data.Items) != 0 {
 			t.Errorf("user B %s = %v, want none", tab, l.Data.Items)
 		}
+	}
+}
+
+// pendingRequest inserts a pending cancellation request for the booking.
+func (h *holdHarness) pendingRequest(bookingID string) {
+	h.t.Helper()
+	err := h.db.Exec(`INSERT INTO cancellation_requests (public_id, booking_id, user_id, reason, status)
+		SELECT ?, id, user_id, 'change_of_plans', 'pending' FROM bookings WHERE public_id = ?`, id.New(), bookingID).Error
+	if err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestBookingList_CancellationRequestPending(t *testing.T) {
+	h := newHoldHarness(t)
+	tok := h.token("c@example.com", enums.RoleCustomer)
+	bookingID := confirmedBooking(t, h, tok)
+
+	_, b := h.list(tok, "?tab=upcoming")
+	if len(b.Data.Items) != 1 || b.Data.Items[0]["cancellationRequestPending"] != false {
+		t.Fatalf("before request: %v", b.Data.Items)
+	}
+	h.pendingRequest(bookingID)
+	_, b = h.list(tok, "?tab=upcoming")
+	if len(b.Data.Items) != 1 || b.Data.Items[0]["cancellationRequestPending"] != true {
+		t.Fatalf("with request: %v", b.Data.Items)
 	}
 }

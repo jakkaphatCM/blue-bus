@@ -5,6 +5,7 @@ import (
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 type ticketRepository struct {
@@ -30,4 +31,11 @@ func (r *ticketRepository) ListByBooking(ctx context.Context, bookingID uint) ([
 		return nil, mapErr(err)
 	}
 	return out, nil
+}
+
+func (r *ticketRepository) CancelByBooking(ctx context.Context, bookingID uint) (int64, error) {
+	res := r.db.Conn(ctx).Model(&models.Ticket{}).
+		Where("booking_id = ? AND status <> ?", bookingID, enums.TicketStatusCancelled).
+		Update("status", enums.TicketStatusCancelled)
+	return res.RowsAffected, mapErr(res.Error)
 }

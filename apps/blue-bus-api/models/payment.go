@@ -46,14 +46,19 @@ func (p Payment) ShownStatus(b Booking, now time.Time) enums.PaymentStatus {
 // PaymentSummary is the booking-level payment status, and the only Go
 // definition of it. ps is the booking's attempts, newest first.
 func PaymentSummary(b Booking, ps []Payment, now time.Time) enums.PaymentStatus {
-	refund := false
+	refund, refunded := false, false
 	for _, p := range ps {
 		switch p.Status {
 		case enums.PaymentStatusSucceeded:
 			return enums.PaymentStatusSucceeded
+		case enums.PaymentStatusRefunded:
+			refunded = true
 		case enums.PaymentStatusRefundRequired:
 			refund = true
 		}
+	}
+	if refunded {
+		return enums.PaymentStatusRefunded
 	}
 	if refund {
 		return enums.PaymentStatusRefundRequired

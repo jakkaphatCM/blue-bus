@@ -1,9 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Booking } from "@/types/booking";
-import { createBooking, downloadTicketsPdf, fetchBooking, listBookings } from "./bookings-api";
+import {
+  cancelBooking,
+  createBooking,
+  downloadTicketsPdf,
+  fetchBooking,
+  listBookings,
+  requestCancellation,
+  withdrawCancellationRequest,
+} from "./bookings-api";
 
-const { post, get } = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
-vi.mock("@/service/api", () => ({ api: { post, get } }));
+const { post, get, del } = vi.hoisted(() => ({
+  post: vi.fn(),
+  get: vi.fn(),
+  del: vi.fn(),
+}));
+vi.mock("@/service/api", () => ({ api: { post, get, delete: del } }));
 
 const booking = { id: "B1", reference: "ZVE4MJ" } as Booking;
 const envelope = { data: { apiVersion: "1.0.0", data: { kind: "booking", item: booking } } };
@@ -12,6 +24,7 @@ const body = { holdId: "H1", contact: { phone: "0812345678", email: "a@b.co" }, 
 beforeEach(() => {
   post.mockReset();
   get.mockReset();
+  del.mockReset();
 });
 
 describe("bookings api", () => {
@@ -63,5 +76,26 @@ describe("bookings api", () => {
       data: { data: { items: [], pagination: { nextPage: null } } },
     });
     await expect(listBookings("upcoming", 1)).resolves.toMatchObject({ nextPage: null });
+  });
+});
+
+describe("cancellation api", () => {
+  it("cancels an unpaid booking", async () => {
+    post.mockResolvedValue(envelope);
+    await expect(cancelBooking("B 1")).resolves.toEqual(booking);
+    expect(post).toHaveBeenCalledWith("/api/v1/bookings/B%201/cancel");
+  });
+
+  it("sends a cancellation request", async () => {
+    post.mockResolvedValue(envelope);
+    const body = { reason: "other" as const, note: "why" };
+    await expect(requestCancellation("B1", body)).resolves.toEqual(booking);
+    expect(post).toHaveBeenCalledWith("/api/v1/bookings/B1/cancellation-request", body);
+  });
+
+  it("withdraws the request", async () => {
+    del.mockResolvedValue(envelope);
+    await expect(withdrawCancellationRequest("B1")).resolves.toEqual(booking);
+    expect(del).toHaveBeenCalledWith("/api/v1/bookings/B1/cancellation-request");
   });
 });

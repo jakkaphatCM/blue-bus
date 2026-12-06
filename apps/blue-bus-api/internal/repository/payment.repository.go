@@ -21,6 +21,12 @@ type PaymentRepository interface {
 	// FindByPublicID does not lock.
 	FindByPublicID(ctx context.Context, publicID string) (*models.Payment, error)
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Payment, error)
+	// FindSucceededByBookingForUpdate locks the booking's succeeded attempt.
+	// Call it only with a ctx from InTx, after bookings and before trip_seats.
+	FindSucceededByBookingForUpdate(ctx context.Context, bookingID uint) (*models.Payment, error)
+	// MarkRefunded moves succeeded to refunded and sets updated_at = at;
+	// resolved_at stays as it was.
+	MarkRefunded(ctx context.Context, id uint, at time.Time) error
 	// Resolve sets status and resolved_at.
 	Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error
 	// ListByBooking lists the booking's attempts, newest first.

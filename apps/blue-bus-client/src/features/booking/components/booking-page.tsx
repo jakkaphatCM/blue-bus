@@ -13,6 +13,7 @@ import { formatPhone } from "@/lib/format-phone";
 import { cn } from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types/booking";
 import { useBooking } from "../api/use-bookings";
+import { useRequestDeadline } from "../hooks/use-request-deadline";
 import {
   BOOKING_BADGE,
   bookingNotice,
@@ -21,7 +22,11 @@ import {
   seatsHref,
   shownBookingStatus,
 } from "../utils/booking-display";
+import { cancellationCard, showsPayWarning } from "../utils/cancellation";
 import { BookingLoadError, BookingLoading } from "./booking-states";
+import { CancellationBanner } from "./cancellation-banner";
+import { CancellationCard, UnpaidCancel } from "./cancellation-card";
+import { CancellationPayWarning } from "./cancellation-pay-warning";
 import { ConfirmedAlert, PaidSummary, RefundAlert } from "./booking-confirmed";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { displayBookingStatus, lastArrivalOf } from "../utils/booking-list";
@@ -65,7 +70,7 @@ function ReferenceCard({
         data-testid="booking-reference"
         className={cn(
           "col-span-2 row-start-2 text-[1.875rem] leading-tight font-bold tracking-[0.12em] tabular-nums lg:col-span-1",
-          status === "expired" && "text-faint",
+          (status === "expired" || status === "cancelled") && "text-faint",
         )}
       >
         {booking.reference}
@@ -82,10 +87,15 @@ function ReferenceCard({
 interface BookingDetailsProps {
   booking: Booking;
   receivedAt: number;
+  /** Reload the booking (a cancellation dialog learnt it is out of date, the request deadline passed). */
+  onRefetch: () => void;
 }
 
-/** M3/D3 while pending, M4/D4 once expired; other statuses keep only the summary. */
-function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
+/**
+ * M3/D3 while pending, M4/D4 once expired, the cancellation views (feature
+ * 15) while pending, confirmed or cancelled; other statuses keep only the summary.
+ */
+function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps) {
   const t = useTranslations("booking");
   const tPay = useTranslations("payment");
   const locale = useTimeLocale();
@@ -95,6 +105,8 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
       ? { expiresAt: booking.expiresAt, serverTime: booking.serverTime, receivedAt }
       : null,
   );
+  // Re-renders at the request deadline, so the card and the pay warning follow it.
+  const serverNow = useRequestDeadline(booking, receivedAt, onRefetch);
   if (pendingStored && !countdown) return <BookingLoading />;
 
   const status = shownBookingStatus(booking.status, countdown?.tone ?? null);
@@ -102,7 +114,12 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
   const pending = status === "pending_payment";
   const expired = status === "expired";
   const confirmed = status === "confirmed";
+  const cancelled = status === "cancelled";
+  const inactive = expired || cancelled;
   const notice = bookingNotice(booking);
+  const card = cancellationCard(booking, serverNow);
+  // The orange "awaiting review" banner takes the confirmed alert's place (C3/CD1).
+  const requestPending = confirmed && card.view === "pending";
   const awaiting = isAwaitingResult(booking);
   const deadline = formatClock(booking.expiresAt, locale);
   const docName = (type: string) => (type === "passport" ? t("passport") : t("nationalId"));
@@ -110,7 +127,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
     key: String(passenger.position),
     seatNos,
     name: passenger.fullName,
-    detail: expired
+    detail: inactive
       ? undefined
       : t("idMasked", { type: docName(passenger.idType), last4: passenger.idLast4 }),
   }));
@@ -125,9 +142,10 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-6 lg:gap-y-5">
       {/* D4: full width above both columns; M4: right under the reference card. */}
-      {confirmed && notice === "confirmed" ? (
+      {confirmed && notice === "confirmed" && !requestPending ? (
         <ConfirmedAlert booking={booking} className="max-lg:-order-1 lg:basis-full" />
       ) : null}
+      <CancellationBanner booking={booking} card={card} className="max-lg:-order-1 lg:basis-full" />
       {/* Below lg both columns are `display: contents`: one flat column where
           the reference and the timer are moved up with `order` (M3). */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
@@ -146,7 +164,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
           ))}
           <div className="h-px bg-line" />
           <div className={cn(confirmed && "max-lg:hidden")}>
-            <PassengerList items={passengers} muted={expired} />
+            <PassengerList items={passengers} muted={inactive} />
           </div>
           {confirmed ? (
             <>
@@ -210,6 +228,7 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
                 totalClassName="text-2xl"
               />
             </section>
+            {showsPayWarning(booking, serverNow) ? <CancellationPayWarning /> : null}
             <Link
               href={`/bookings/${encodeURIComponent(booking.id)}/pay`}
               data-testid="booking-pay"
@@ -217,6 +236,13 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
             >
               {awaiting ? tPay("viewStatus") : t("pay", { amount: money(booking.total) })}
             </Link>
+            {card.view === "unpaid" ? (
+              <UnpaidCancel
+                booking={booking}
+                awaiting={card.awaiting || awaiting}
+                onRefetch={onRefetch}
+              />
+            ) : null}
             <PaymentAttempts payments={booking.payments} />
           </>
         ) : null}
@@ -236,6 +262,30 @@ function BookingDetails({ booking, receivedAt }: BookingDetailsProps) {
               ) : null}
             </section>
             <TicketsCard booking={booking} />
+            {/* A travelled booking reads "completed": the badge says it, no card. */}
+            {badgeStatus === "confirmed" ? (
+              <CancellationCard booking={booking} card={card} onRefetch={onRefetch} />
+            ) : null}
+          </>
+        ) : null}
+        {cancelled ? (
+          <>
+            {booking.paymentStatus === "refunded" ? (
+              <section className={CARD}>
+                <PaidSummary booking={booking} />
+              </section>
+            ) : null}
+            {booking.tickets.length > 0 ? <TicketsCard booking={booking} /> : null}
+            {/* Never paid (C8): the seats were released, so offer new ones. */}
+            {booking.confirmedAt === null && firstTrip ? (
+              <Link
+                href={seatsHref(firstTrip.id)}
+                data-testid="booking-reselect"
+                className={buttonVariants({ intent: "primary", size: "lg", block: true })}
+              >
+                {t("pickNewSeats")}
+              </Link>
+            ) : null}
           </>
         ) : null}
         {expired ? (
@@ -271,7 +321,13 @@ export function BookingPage({ bookingId }: { bookingId: string }) {
 
   let body;
   if (query.data) {
-    body = <BookingDetails booking={query.data} receivedAt={query.dataUpdatedAt} />;
+    body = (
+      <BookingDetails
+        booking={query.data}
+        receivedAt={query.dataUpdatedAt}
+        onRefetch={() => void query.refetch()}
+      />
+    );
   } else if (query.isError) {
     body = <BookingLoadError error={query.error} onRetry={() => void query.refetch()} />;
   } else {

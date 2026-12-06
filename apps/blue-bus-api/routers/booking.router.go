@@ -63,4 +63,46 @@ func RegisterBookingRoutes(e *engine.Engine, h *handler.BookingHandler, authn *m
 		errorOut(http.StatusForbidden),
 		errorOut(http.StatusNotFound),
 	)
+	g.POST("/:bookingId/cancel", h.Cancel).Doc(
+		engine.Summary("Cancel one of the caller's unpaid bookings"),
+		engine.Description("Frees the seats and sets the booking cancelled with cancellationReason customer. Repeating it on a booking the customer already cancelled answers 200 with the booking. "+
+			"A confirmed booking is CANCELLATION_REQUIRES_REQUEST; any other refusal is CANCELLATION_NOT_ALLOWED with fields[0] {field: booking, code: CANCELLATION_BLOCKED, params.reason} (e.g. payment_in_progress, not_cancellable). "+
+			"An unknown booking, or another customer's, is BOOKING_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BookingPath](),
+		engine.Out[responseForm.BookingEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/:bookingId/cancellation-request", h.RequestCancellation).Doc(
+		engine.Summary("Ask to cancel one of the caller's confirmed bookings"),
+		engine.Description("Files a pending cancellation request for an Admin to decide; allowed until 24 hours before the first departure. "+
+			"reason is required (change_of_plans, illness_emergency, wrong_booking, other); note is trimmed, at most 500 characters and required for other. Field errors come back as VALIDATION_FAILED with fields[]. "+
+			"A request already pending is CANCELLATION_REQUEST_EXISTS; any other refusal is CANCELLATION_NOT_ALLOWED with fields[0].params.reason (e.g. past_cutoff, request_rejected, departed, checked_in, not_cancellable). "+
+			"An unknown booking, or another customer's, is BOOKING_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.CancellationRequestRequest](),
+		engine.Out[responseForm.BookingEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.DELETE("/:bookingId/cancellation-request", h.WithdrawCancellationRequest).Doc(
+		engine.Summary("Withdraw the caller's pending cancellation request"),
+		engine.Description("Allowed until the first departure, also after the request deadline. No pending request (none, already decided, or lapsed at departure) is CANCELLATION_REQUEST_NOT_PENDING. "+
+			"An unknown booking, or another customer's, is BOOKING_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BookingPath](),
+		engine.Out[responseForm.BookingEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
 }

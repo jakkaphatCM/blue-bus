@@ -53,6 +53,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewPaymentHandler,
 					handler.NewTicketHandler,
 					handler.NewSeatStreamHandler,
+					handler.NewCancellationReviewHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
@@ -64,6 +65,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterPaymentRoutes,
 					routers.RegisterTicketRoutes,
 					routers.RegisterSeatStreamRoutes,
+					routers.RegisterCancellationReviewRoutes,
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
@@ -113,6 +115,7 @@ func coreProviders() fx.Option {
 		repository.NewBookingRepository,
 		repository.NewPaymentRepository,
 		repository.NewTicketRepository,
+		repository.NewCancellationRequestRepository,
 
 		// usecases
 		usecase.NewAuthUsecase,
@@ -124,6 +127,7 @@ func coreProviders() fx.Option {
 		newTicketDeps,
 		usecase.NewTicketUsecase,
 		usecase.NewSeatStreamUsecase,
+		usecase.NewCancellationReviewUsecase,
 	)
 }
 
@@ -165,10 +169,11 @@ func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips rep
 func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
 	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	cancellationRequests repository.CancellationRequestRepository,
 	c clock.Clock, cfg *config.Config) usecase.BookingDeps {
 	return usecase.BookingDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
-		Payments: payments, Tickets: tickets, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
+		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 }
 

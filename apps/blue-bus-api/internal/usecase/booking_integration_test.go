@@ -852,3 +852,106 @@ func TestCreateHold_ReplacesExpiredDespitePending(t *testing.T) {
 		t.Errorf("booking status = %s, want expired", s)
 	}
 }
+
+func TestCreateHold_ReplacedBookingRecordsReason(t *testing.T) {
+	t.Run("live pending booking is cancelled as replaced", func(t *testing.T) {
+		e := newHoldEnv(t)
+		trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+		u := e.customer(t, "a@example.com")
+		b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+
+		if _, err := e.holdWith(t.Context(), u, b.PublicID, leg(trip, "2A")); err != nil {
+			t.Fatalf("CreateHold with consent: %v", err)
+		}
+		row := e.bookingRow(t, b.PublicID)
+		if row.Status != enums.BookingStatusCancelled {
+			t.Fatalf("status = %s, want cancelled", row.Status)
+		}
+		if row.CancellationReason == nil || *row.CancellationReason != enums.CancellationReasonReplaced {
+			t.Errorf("cancellation_reason = %v, want replaced", row.CancellationReason)
+		}
+		if row.CancelledAt == nil || !row.CancelledAt.Equal(e.clk.Now()) {
+			t.Errorf("cancelled_at = %v, want the hold's now %v", row.CancelledAt, e.clk.Now())
+		}
+	})
+	t.Run("booking past its deadline is expired with no reason", func(t *testing.T) {
+		e := newHoldEnv(t)
+		trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+		u := e.customer(t, "a@example.com")
+		b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+
+		e.clk.Advance(holdTTL)
+		if _, err := e.holdWith(t.Context(), u, b.PublicID, leg(trip, "2A")); err != nil {
+			t.Fatalf("CreateHold: %v", err)
+		}
+		row := e.bookingRow(t, b.PublicID)
+		if row.Status != enums.BookingStatusExpired {
+			t.Fatalf("status = %s, want expired", row.Status)
+		}
+		if row.CancellationReason != nil || row.CancelledAt != nil {
+			t.Errorf("expired booking has reason %v / cancelled_at %v, want both NULL", row.CancellationReason, row.CancelledAt)
+		}
+	})
+}
+
+func TestGetBooking_CancellationBlock(t *testing.T) {
+	e := newPayEnv(t)
+	dep := e.trip.DepartureAt
+	deadline := dep.Add(-repository.CancellationRequestCutoff)
+
+	// Pending booking: unpaid cancel, request deadline still reported (C11).
+	v, err := e.bk.GetBooking(t.Context(), e.user.ID, e.bk1.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := v.Cancellation
+	if c.Kind != enums.CancellationKindCancel || !c.Allowed || c.Request != nil || !c.RequestDeadline.Equal(deadline) || c.Deadline != nil {
+		t.Fatalf("pending: %+v", c)
+	}
+	if v.CancelledAt != nil || v.CancellationReason != nil {
+		t.Errorf("pending booking shows cancelled fields: %v %v", v.CancelledAt, v.CancellationReason)
+	}
+
+	// Confirmed, far from departure: a request is allowed with a deadline.
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	e.clk.Advance(payDelay)
+	e.callback(t, e.pay, successCallback(p), "succeeded")
+	// holdNow+2h departure is inside 24h, so move the departure out first.
+	if err := e.db.Exec("UPDATE trips SET departure_at = ?, arrival_at = ? WHERE id = ?",
+		e.clk.Now().Add(72*time.Hour), e.clk.Now().Add(76*time.Hour), e.trip.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	var first time.Time
+	if err := e.db.Raw("SELECT departure_at FROM trips WHERE id = ?", e.trip.ID).Scan(&first).Error; err != nil {
+		t.Fatal(err)
+	}
+	deadline = first.Add(-repository.CancellationRequestCutoff)
+	v, err = e.bk.GetBooking(t.Context(), e.user.ID, e.bk1.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = v.Cancellation
+	if c.Kind != enums.CancellationKindRequest || !c.Allowed || c.Deadline == nil || !c.Deadline.Equal(deadline) ||
+		!c.RequestDeadline.Equal(deadline) || c.Request != nil {
+		t.Fatalf("confirmed: %+v", c)
+	}
+
+	// A pending request replaces the offer with the request itself.
+	req := &models.CancellationRequest{
+		PublicID: id.New(), BookingID: e.bookingRow(t, e.bk1.PublicID).ID, UserID: e.user.ID,
+		Reason: enums.CancellationRequestReasonChangeOfPlans, Status: enums.CancellationRequestStatusPending,
+		CreatedAt: e.clk.Now(), UpdatedAt: e.clk.Now(),
+	}
+	if err := repository.NewCancellationRequestRepository(e.db).Create(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+	v, err = e.bk.GetBooking(t.Context(), e.user.ID, e.bk1.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = v.Cancellation
+	if c.Allowed || c.Reason != enums.CancellationBlockRequestPending || c.Request == nil ||
+		c.Request.Status != enums.CancellationRequestStatusPending || c.Request.PublicID != req.PublicID {
+		t.Fatalf("with request: %+v", c)
+	}
+}

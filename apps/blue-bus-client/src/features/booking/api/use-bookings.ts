@@ -10,7 +10,13 @@ import { holdKeys, writeCurrentHold } from "@/hooks/use-current-hold";
 import { parseApiError } from "@/lib/api-error";
 import { isAwaitingResult, latestPayment } from "@/lib/booking-payment";
 import { clockOffsetMs } from "@/lib/countdown";
-import type { Booking, BookingSnapshot, BookingSummary, BookingTab } from "@/types/booking";
+import type {
+  Booking,
+  BookingSnapshot,
+  BookingSummary,
+  BookingTab,
+  CancellationRequestReason,
+} from "@/types/booking";
 import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 import { shouldPollForLateResult } from "../utils/payment-state";
@@ -19,7 +25,14 @@ import {
   isSummaryAwaiting,
   type BookingListItem,
 } from "../utils/booking-list";
-import { createBooking, fetchBooking, listBookings } from "./bookings-api";
+import {
+  cancelBooking,
+  createBooking,
+  fetchBooking,
+  listBookings,
+  requestCancellation,
+  withdrawCancellationRequest,
+} from "./bookings-api";
 import { createPayment } from "./payments-api";
 
 function retryable(error: unknown): boolean {
@@ -212,5 +225,49 @@ export function useCreatePayment(bookingId: string) {
     mutationFn: ({ body, idempotencyKey }: { body: CreatePaymentBody; idempotencyKey: string }) =>
       createPayment(bookingId, body, idempotencyKey),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.detail(bookingId) }),
+  });
+}
+
+/**
+ * The cache after a cancellation mutation answered: the booking itself, and
+ * the list and current booking refetched (a cancelled one is no longer current).
+ */
+export async function applyCancellationResult(
+  queryClient: QueryClient,
+  id: string,
+  booking: Booking,
+): Promise<void> {
+  queryClient.setQueryData(bookingKeys.detail(id), booking);
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: [...bookingKeys.all, "list"] }),
+    queryClient.invalidateQueries({ queryKey: bookingKeys.current() }),
+  ]);
+}
+
+/** Cancels an unpaid booking. */
+export function useCancelBooking(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => cancelBooking(id),
+    onSuccess: (booking) => applyCancellationResult(queryClient, id, booking),
+  });
+}
+
+/** Sends a cancellation request for a paid booking. */
+export function useRequestCancellation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: CancellationRequestReason; note?: string }) =>
+      requestCancellation(id, body),
+    onSuccess: (booking) => applyCancellationResult(queryClient, id, booking),
+  });
+}
+
+/** Withdraws the pending cancellation request. */
+export function useWithdrawCancellationRequest(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => withdrawCancellationRequest(id),
+    onSuccess: (booking) => applyCancellationResult(queryClient, id, booking),
   });
 }

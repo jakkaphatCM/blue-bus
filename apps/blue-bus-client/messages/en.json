@@ -106,7 +106,12 @@
     "BOOKING_NOT_PAYABLE": "This booking can no longer be paid. It may have expired or already been confirmed.",
     "PAYMENT_IN_PROGRESS": "A payment for this booking is already waiting for its result. Please wait a moment.",
     "INVALID_SIGNATURE": "The payment result signature is not valid.",
-    "TICKETS_NOT_AVAILABLE": "There are no tickets for this booking yet."
+    "TICKETS_NOT_AVAILABLE": "There are no tickets for this booking yet.",
+    "CANCELLATION_NOT_ALLOWED": "This booking can no longer be cancelled.",
+    "CANCELLATION_REQUIRES_REQUEST": "A paid booking needs a cancellation request.",
+    "CANCELLATION_REQUEST_EXISTS": "A cancellation request has already been sent.",
+    "CANCELLATION_REQUEST_NOT_PENDING": "This cancellation request is no longer awaiting review.",
+    "CANCELLATION_REQUEST_NOT_FOUND": "Cancellation request not found."
   },
   "fieldErrors": {
     "REQUIRED": "Required",
@@ -429,7 +434,7 @@
       "failed": "Failed",
       "expired": "Timed out",
       "refund_required": "Refund required",
-      "refunded": "Refunded"
+      "refunded": "Refunded (simulated)"
     },
     "confirmedTitle": "Payment successful",
     "confirmedBody": "The booking was confirmed at {time}.",
@@ -524,5 +529,101 @@
     "emptyHistoryTitle": "No booking history",
     "emptyHistoryBody": "Travelled trips and expired or cancelled bookings appear here.",
     "backToList": "My bookings"
+  },
+  "cancellation": {
+    "refunded": "Refunded (simulated)",
+    "noRealTransfer": "No real money is transferred",
+    "requestPendingBadge": "Cancellation request under review",
+    "card": {
+      "title": "Request cancellation",
+      "deadlineLabel": "You can send a request until",
+      "deadlineNote": "(1 day before the outbound bus departs)",
+      "review": "Staff review the request before cancelling and refunding. Your tickets stay valid in the meantime.",
+      "wholeBooking": "This cancels the whole booking, outbound and return",
+      "open": "Request cancellation"
+    },
+    "form": {
+      "title": "Request cancellation of {reference}",
+      "reasonLabel": "Why do you want to cancel?",
+      "noteLabel": "More details",
+      "noteOptional": "(optional)",
+      "noteRequiredLabel": "Details",
+      "notePlaceholder": "Tell staff the reason",
+      "noteCounter": "{count} / {max}",
+      "reasonRequired": "Choose a reason",
+      "noteRequired": "Add details when you choose \"Other\"",
+      "noteTooLong": "Details are longer than {max} characters",
+      "consequence": "If approved, all {tickets} tickets stop working and {total} becomes \"Refunded (simulated)\". No real money is transferred.",
+      "submit": "Send request",
+      "cancel": "Don't send"
+    },
+    "reasons": {
+      "change_of_plans": "Change of plans",
+      "illness_emergency": "Illness or emergency",
+      "wrong_booking": "Booked the wrong date or trip",
+      "other": "Other (give details)"
+    },
+    "pending": {
+      "banner": "Cancellation request under review",
+      "bannerSince": "Sent {time}. Your tickets stay valid in the meantime.",
+      "cardTitle": "Your cancellation request",
+      "reason": "Reason",
+      "note": "Details",
+      "lapseNote": "If staff have not reviewed it by the time the outbound bus departs ({departure}), the request lapses and your booking stays as it is.",
+      "withdraw": "Withdraw request"
+    },
+    "withdraw": {
+      "title": "Withdraw the request?",
+      "body": "The request period has ended ({deadline}). Once withdrawn you cannot request cancellation of this booking again, and it stays valid for travel.",
+      "confirm": "Withdraw",
+      "keep": "Keep request"
+    },
+    "approved": {
+      "banner": "Booking cancelled",
+      "body": "Staff approved the request on {time}. All tickets are void and the seats have been released.",
+      "paidAt": "Paid {time}"
+    },
+    "rejected": {
+      "title": "Cancellation request not approved",
+      "decidedAt": "Reviewed by staff on {time}",
+      "noteLabel": "Reason from staff",
+      "body": "Your booking is still valid for travel, and you cannot send another cancellation request for it."
+    },
+    "blocked": {
+      "title": "Request cancellation",
+      "pastCutoffTitle": "Requests are closed",
+      "past_cutoff": "Cancellation requests are only accepted until 1 day before departure",
+      "past_cutoffUntil": "Cancellation requests are accepted until 1 day before departure: {deadline}",
+      "past_cutoff_at_booking": "A booking made within 1 day of departure cannot be cancelled by request",
+      "cannotTitle": "Cannot cancel",
+      "departed": "The outbound bus has already departed",
+      "checked_in": "A passenger has already checked in",
+      "lapsedTitle": "Cancellation request lapsed",
+      "lapsed": "The outbound bus departed before staff reviewed the request, so the booking stays confirmed.",
+      "payment_in_progress": "You can cancel once the payment result is known",
+      "request_rejected": "The cancellation request for this booking was not approved. You cannot send another.",
+      "request_pending": "A cancellation request has already been sent and is awaiting review",
+      "not_cancellable": "This booking cannot be cancelled"
+    },
+    "unpaid": {
+      "link": "Cancel this booking",
+      "awaiting": "You can cancel once the payment result is known",
+      "confirmTitle": "Cancel booking {reference}?",
+      "confirmBody": "Seats {seats} are released to others right away and this booking can no longer be paid.",
+      "confirm": "Cancel booking",
+      "keep": "Keep booking"
+    },
+    "cancelled": {
+      "customerTitle": "You cancelled this booking",
+      "customerBody": "On {time}. Seats {seats} have been released.",
+      "replacedTitle": "This booking was cancelled",
+      "replacedBody": "On {time}, because you chose new seats instead. Seats {seats} have been released.",
+      "adminTitle": "This booking was cancelled by staff",
+      "adminBody": "On {time}. Seats {seats} have been released."
+    },
+    "payWarning": {
+      "title": "This booking cannot be cancelled after payment",
+      "body": "Less than 1 day remains before departure"
+    }
   }
 }

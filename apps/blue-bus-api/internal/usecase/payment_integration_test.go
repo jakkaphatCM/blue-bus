@@ -811,7 +811,7 @@ func TestBookingReads_OneSnapshot(t *testing.T) {
 				Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
 				Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
 				Bookings: bookings, Payments: repository.NewPaymentRepository(e.db),
-				Tickets: repository.NewTicketRepository(e.db), Clock: e.clk.Now,
+				Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db), Clock: e.clk.Now,
 			})
 
 			v, err := read(reader, e)

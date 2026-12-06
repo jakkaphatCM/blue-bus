@@ -79,6 +79,24 @@ func (r *tripSeatRepository) BookByHold(ctx context.Context, holdID uint) (int64
 	return res.RowsAffected, mapErr(res.Error)
 }
 
+func (r *tripSeatRepository) LockByBooking(ctx context.Context, bookingID uint) ([]models.TripSeat, error) {
+	var rows []models.TripSeat
+	err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id IN (?)", r.db.Conn(ctx).Table("booking_items").Select("trip_seat_id").Where("booking_id = ?", bookingID)).
+		Order("trip_id, bus_seat_id").Find(&rows).Error
+	return rows, mapErr(err)
+}
+
+func (r *tripSeatRepository) ReleaseBooked(ctx context.Context, seatIDs []uint) (int64, error) {
+	if len(seatIDs) == 0 {
+		return 0, nil
+	}
+	res := r.db.Conn(ctx).Model(&models.TripSeat{}).
+		Where("id IN ? AND status = ?", seatIDs, enums.SeatStatusBooked).
+		Update("status", enums.SeatStatusAvailable)
+	return res.RowsAffected, mapErr(res.Error)
+}
+
 func (r *tripSeatRepository) SeatsOfHold(ctx context.Context, holdID uint) ([]models.TripSeat, error) {
 	var rows []models.TripSeat
 	err := r.db.Conn(ctx).Where("hold_id = ?", holdID).Order("trip_id, row_no, col_no").Find(&rows).Error

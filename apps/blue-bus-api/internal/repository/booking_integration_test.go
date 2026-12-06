@@ -21,6 +21,16 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
 
+// setStatus sets a fixture's status; a cancelled booking also needs the reason
+// the database CHECK demands.
+func setStatus(b *models.Booking, status enums.BookingStatus) {
+	b.Status = status
+	if status == enums.BookingStatusCancelled {
+		reason, at := enums.CancellationReasonReplaced, time.Now()
+		b.CancellationReason, b.CancelledAt = &reason, &at
+	}
+}
+
 // bookingFor builds a pending booking on a fresh converted hold (the hold is
 // inactive so a user can own several without tripping holds_one_active_per_user).
 func bookingFor(t *testing.T, db *repo.DB, userID uint, ref string, expiresAt time.Time) *models.Booking {
@@ -57,7 +67,7 @@ func TestBookingRepo_ReferenceCollisionRetries(t *testing.T) {
 	r := repository.NewBookingRepository(db)
 
 	first := bookingFor(t, db, u.ID, "AAAAAA", time.Now().Add(time.Hour))
-	first.Status = enums.BookingStatusCancelled
+	setStatus(first, enums.BookingStatusCancelled)
 	if err := r.CreateWithReference(ctx, first, fixedRef("AAAAAA"), 3); err != nil {
 		t.Fatalf("first: %v", err)
 	}
@@ -71,7 +81,7 @@ func TestBookingRepo_ReferenceCollisionRetries(t *testing.T) {
 	}
 
 	third := bookingFor(t, db, u.ID, "", time.Now().Add(time.Hour))
-	third.Status = enums.BookingStatusCancelled
+	setStatus(third, enums.BookingStatusCancelled)
 	err := db.InTx(ctx, func(ctx context.Context) error {
 		if err := r.CreateWithReference(ctx, third, fixedRef("AAAAAA"), 3); !errors.Is(err, repository.ErrReferenceExhausted) {
 			t.Fatalf("exhausted: err = %v", err)
@@ -101,7 +111,7 @@ func TestBookingRepo_OnePendingPerUser(t *testing.T) {
 		t.Fatalf("second pending: err = %v, want 23505 bookings_one_pending_per_user", err)
 	}
 
-	if err := r.SetStatus(ctx, first.ID, enums.BookingStatusCancelled); err != nil {
+	if err := r.MarkCancelled(ctx, first.ID, enums.CancellationReasonReplaced, time.Now()); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	third := bookingFor(t, db, u.ID, "", exp)
@@ -136,7 +146,7 @@ func TestBookingRepo_ListDueBoundary(t *testing.T) {
 	mk := func(email, ref string, exp time.Time, status enums.BookingStatus) *models.Booking {
 		u := newUser(t, db, email)
 		b := bookingFor(t, db, u.ID, "", exp)
-		b.Status = status
+		setStatus(b, status)
 		if err := r.CreateWithReference(ctx, b, fixedRef(ref), 3); err != nil {
 			t.Fatalf("create %s: %v", ref, err)
 		}
@@ -219,7 +229,7 @@ func bookingWithLegs(t *testing.T, db *repo.DB, cat *testsupport.Catalogue, user
 	t.Helper()
 	ctx := t.Context()
 	b := bookingFor(t, db, userID, ref, expiresAt)
-	b.Status = status
+	setStatus(b, status)
 	if !createdAt.IsZero() {
 		b.CreatedAt = createdAt
 	}
@@ -458,5 +468,47 @@ func TestBookingRepo_ListLegs(t *testing.T) {
 	}
 	if legs[1].OriginNameTH != "B" || l.TripPublicID == "" || l.OriginPublicID == "" || !l.DepartureAt.Equal(now.Add(time.Hour)) {
 		t.Errorf("leg fields = %+v / %+v", l, legs[1])
+	}
+}
+
+// The harness cannot step versions, so this checks the end state the backfill
+// leaves: a cancelled booking must carry a reason, and only a cancelled one may.
+func TestMigration000015_CancellationReasonMatchesStatus(t *testing.T) {
+	db, ctx := setup(t)
+	u := newUser(t, db, "a@example.com")
+	r := repository.NewBookingRepository(db)
+	b := bookingFor(t, db, u.ID, "", time.Now().Add(time.Hour))
+	if err := r.CreateWithReference(ctx, b, fixedRef("AAAAAA"), 3); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	cases := []struct {
+		name string
+		sql  string
+	}{
+		{"cancelled without reason", "UPDATE bookings SET status = 'cancelled' WHERE id = ?"},
+		{"reason without cancelled", "UPDATE bookings SET cancellation_reason = 'replaced' WHERE id = ?"},
+		{"unknown reason", "UPDATE bookings SET status = 'cancelled', cancellation_reason = 'nope' WHERE id = ?"},
+	}
+	for _, c := range cases {
+		err := db.Conn(ctx).Exec(c.sql, b.ID).Error
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+			t.Errorf("%s: err = %v, want a 23514 check violation", c.name, err)
+		}
+	}
+
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	if err := r.MarkCancelled(ctx, b.ID, enums.CancellationReasonReplaced, at); err != nil {
+		t.Fatalf("MarkCancelled: %v", err)
+	}
+	got, err := r.FindByID(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("FindByID: %v", err)
+	}
+	if got.Status != enums.BookingStatusCancelled || got.CancellationReason == nil ||
+		*got.CancellationReason != enums.CancellationReasonReplaced ||
+		got.CancelledAt == nil || !got.CancelledAt.Equal(at) {
+		t.Errorf("after MarkCancelled: %+v", got)
 	}
 }

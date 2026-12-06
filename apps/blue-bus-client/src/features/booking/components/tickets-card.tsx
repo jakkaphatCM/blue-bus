@@ -9,12 +9,19 @@ import { TICKET_BADGE, ticketGroups } from "../utils/booking-display";
 import { SeatChip } from "./seat-chip";
 import { TicketsDownload } from "./tickets-download";
 
-/** BKG-06: one row per ticket (passenger and seat per leg); the links to the e-ticket page and its PDF (M6, D2). */
+const CANCELLED_BADGE = "border-divider bg-neutral-subtle text-muted";
+
+/**
+ * BKG-06: one row per ticket (passenger and seat per leg); the links to the
+ * e-ticket page and its PDF (M6, D2). A cancelled booking lists its tickets
+ * as cancelled with no links (C4).
+ */
 export function TicketsCard({ booking }: { booking: Booking }) {
   const t = useTranslations("payment");
   const tBooking = useTranslations("booking");
   const groups = ticketGroups(booking);
   const multiLeg = booking.legs.length > 1;
+  const cancelled = booking.status === "cancelled";
   return (
     <section
       data-testid="tickets-card"
@@ -42,13 +49,14 @@ export function TicketsCard({ booking }: { booking: Booking }) {
                 className="flex items-center justify-between gap-3 text-lead"
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <SeatChip seatNo={seatNo} />
-                  <span className="truncate">{name}</span>
+                  <SeatChip seatNo={seatNo} muted={cancelled} />
+                  <span className={cn("truncate", cancelled && "text-faint")}>{name}</span>
                 </span>
                 <span
                   className={cn(
                     "flex-none rounded-full border px-2.5 py-1 text-caption font-semibold",
-                    TICKET_BADGE[ticket.status],
+                    // A cancelled booking's whole list is greyed out (C4), not red.
+                    cancelled ? CANCELLED_BADGE : TICKET_BADGE[ticket.status],
                   )}
                 >
                   {t(`ticketStatus.${ticket.status}`)}
@@ -58,14 +66,18 @@ export function TicketsCard({ booking }: { booking: Booking }) {
           </ul>
         </div>
       ))}
-      <Link
-        href={`/bookings/${encodeURIComponent(booking.id)}/tickets`}
-        data-testid="view-ticket"
-        className={cn(buttonVariants({ size: "lg", block: true }), "font-semibold")}
-      >
-        {t("viewTicket")}
-      </Link>
-      <TicketsDownload booking={booking} hint={false} testId="download-tickets" />
+      {cancelled ? null : (
+        <>
+          <Link
+            href={`/bookings/${encodeURIComponent(booking.id)}/tickets`}
+            data-testid="view-ticket"
+            className={cn(buttonVariants({ size: "lg", block: true }), "font-semibold")}
+          >
+            {t("viewTicket")}
+          </Link>
+          <TicketsDownload booking={booking} hint={false} testId="download-tickets" />
+        </>
+      )}
     </section>
   );
 }

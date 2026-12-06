@@ -53,6 +53,51 @@ export interface Ticket {
   qrToken: string | null;
 }
 
+/** Why a booking was cancelled (`cancellationReason`). */
+export type CancellationReason = "customer" | "replaced" | "request_approved" | "admin";
+
+export type CancellationRequestReason =
+  "change_of_plans" | "illness_emergency" | "wrong_booking" | "other";
+
+/** `lapsed` is shown-only: the bus left before anyone decided. */
+export type CancellationRequestStatus =
+  "pending" | "approved" | "rejected" | "withdrawn" | "lapsed";
+
+/** Why cancelling (or requesting) is refused now. */
+export type CancellationBlock =
+  | "payment_in_progress"
+  | "checked_in"
+  | "departed"
+  | "request_rejected"
+  | "request_pending"
+  | "past_cutoff"
+  | "not_cancellable";
+
+/** `cancel` = unpaid booking, outright; `request` = paid booking, needs admin approval. */
+export type CancellationKind = "cancel" | "request";
+
+export interface CancellationRequest {
+  id: string;
+  status: CancellationRequestStatus;
+  reason: CancellationRequestReason;
+  note: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
+export interface Cancellation {
+  kind: CancellationKind | null;
+  allowed: boolean;
+  reason: CancellationBlock | null;
+  /** Set only while a request can still be sent. */
+  deadline: string | null;
+  /** Always first departure minus 24h. */
+  requestDeadline: string;
+  /** The newest request. */
+  request: CancellationRequest | null;
+}
+
 /**
  * A booking (`POST /bookings`, `GET /bookings/current`, `GET /bookings/{id}`).
  * Times are RFC 3339; `serverTime` is the API's now when it answered.
@@ -72,6 +117,9 @@ export interface Booking {
   paymentStatus: PaymentStatus;
   confirmedAt: string | null;
   tickets: Ticket[];
+  cancelledAt: string | null;
+  cancellationReason: CancellationReason | null;
+  cancellation: Cancellation;
 }
 
 /** The current booking as cached on the client, with when it arrived (device clock). */
@@ -109,4 +157,6 @@ export interface BookingSummary {
   paymentStatus: PaymentStatus;
   latestPaymentStatus: PaymentStatus | null;
   legs: BookingSummaryLeg[];
+  /** A request is pending and the first departure is still ahead. */
+  cancellationRequestPending: boolean;
 }

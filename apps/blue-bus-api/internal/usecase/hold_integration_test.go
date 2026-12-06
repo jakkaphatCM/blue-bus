@@ -76,15 +76,16 @@ func newHoldEnv(t *testing.T) *holdEnv {
 		TTL:      holdTTL,
 	})
 	bk := NewBookingUsecase(BookingDeps{
-		Tx:       db,
-		Users:    users,
-		Trips:    trips,
-		Seats:    seats,
-		Holds:    holds,
-		Bookings: bookings,
-		Payments: repository.NewPaymentRepository(db),
-		Tickets:  repository.NewTicketRepository(db),
-		Clock:    clk.Now,
+		Tx:                   db,
+		Users:                users,
+		Trips:                trips,
+		Seats:                seats,
+		Holds:                holds,
+		Bookings:             bookings,
+		Payments:             repository.NewPaymentRepository(db),
+		Tickets:              repository.NewTicketRepository(db),
+		CancellationRequests: repository.NewCancellationRequestRepository(db),
+		Clock:                clk.Now,
 	})
 	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc, bk: bk}
 }

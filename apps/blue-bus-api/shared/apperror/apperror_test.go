@@ -66,3 +66,25 @@ func TestPaymentErrors(t *testing.T) {
 		t.Fatalf("%+v", f)
 	}
 }
+
+func TestCancellationErrors(t *testing.T) {
+	for _, c := range []struct {
+		e      *apperror.AppError
+		status int
+		code   string
+	}{
+		{apperror.ErrCancellationNotAllowed, 409, "CANCELLATION_NOT_ALLOWED"},
+		{apperror.ErrCancellationRequiresRequest, 409, "CANCELLATION_REQUIRES_REQUEST"},
+		{apperror.ErrCancellationRequestExists, 409, "CANCELLATION_REQUEST_EXISTS"},
+		{apperror.ErrCancellationRequestNotPending, 409, "CANCELLATION_REQUEST_NOT_PENDING"},
+		{apperror.ErrCancellationRequestNotFound, 404, "CANCELLATION_REQUEST_NOT_FOUND"},
+	} {
+		if c.e.Status != c.status || c.e.Code != c.code {
+			t.Fatalf("%+v", c.e)
+		}
+	}
+	f := apperror.CancellationBlocked("past_cutoff")
+	if f.Field != "booking" || f.Code != "CANCELLATION_BLOCKED" || f.Params["reason"] != "past_cutoff" {
+		t.Fatalf("%+v", f)
+	}
+}

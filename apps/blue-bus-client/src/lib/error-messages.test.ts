@@ -18,6 +18,18 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey("INVALID_SIGNATURE")).toBe("errors.INVALID_SIGNATURE");
   });
 
+  it("knows the cancellation codes", () => {
+    for (const code of [
+      "CANCELLATION_NOT_ALLOWED",
+      "CANCELLATION_REQUIRES_REQUEST",
+      "CANCELLATION_REQUEST_EXISTS",
+      "CANCELLATION_REQUEST_NOT_PENDING",
+      "CANCELLATION_REQUEST_NOT_FOUND",
+    ]) {
+      expect(errorMessageKey(code)).toBe(`errors.${code}`);
+    }
+  });
+
   it("maps an unknown code to the generic error", () => {
     expect(errorMessageKey("SOMETHING_NEW")).toBe("errors.INTERNAL_SERVER_ERROR");
   });

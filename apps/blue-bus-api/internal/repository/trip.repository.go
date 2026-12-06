@@ -83,6 +83,10 @@ func SeatStateSQL(now time.Time) clause.Expr {
 // least the maximum seat hold TTL, so a hold can never outlive departure.
 const BookingCutoff = 15 * time.Minute
 
+// CancellationRequestCutoff is how long before the first departure a customer
+// may no longer ask to cancel a confirmed booking.
+const CancellationRequestCutoff = 24 * time.Hour
+
 // BookableTrips is the only definition of a bookable trip: scheduled, open
 // for booking and departing strictly after now + BookingCutoff (a departure
 // exactly at the cutoff is closed). Features that list or book

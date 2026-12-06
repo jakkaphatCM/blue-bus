@@ -21,9 +21,13 @@ type Booking struct {
 	ContactEmail string
 	ExpiresAt    time.Time
 	ConfirmedAt  *time.Time `gorm:"column:confirmed_at"`
-	Total        decimal.Decimal
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// CancelledAt and CancellationReason are set together, and only while
+	// Status is cancelled (a database CHECK enforces it).
+	CancelledAt        *time.Time                `gorm:"column:cancelled_at"`
+	CancellationReason *enums.CancellationReason `gorm:"column:cancellation_reason"`
+	Total              decimal.Decimal
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 func (Booking) TableName() string { return "bookings" }

@@ -69,6 +69,16 @@ export function bookingFixture(): Booking {
     paymentStatus: "pending",
     confirmedAt: null,
     tickets: [],
+    cancelledAt: null,
+    cancellationReason: null,
+    cancellation: {
+      kind: "cancel",
+      allowed: true,
+      reason: null,
+      deadline: null,
+      requestDeadline: "2026-12-02T01:00:00Z",
+      request: null,
+    },
   };
 }
 
@@ -143,6 +153,7 @@ export function summaryFixture(overrides: Partial<BookingSummary> = {}): Booking
     total: "1300.00",
     paymentStatus: "pending",
     latestPaymentStatus: null,
+    cancellationRequestPending: false,
     legs: [
       {
         legIndex: 0,

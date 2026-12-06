@@ -11,4 +11,7 @@ type TicketRepository interface {
 	CreateMany(ctx context.Context, ts []models.Ticket) error
 	// ListByBooking lists the booking's tickets ordered by booking_item_id.
 	ListByBooking(ctx context.Context, bookingID uint) ([]models.Ticket, error)
+	// CancelByBooking sets every non-cancelled ticket of the booking to
+	// cancelled and returns how many it changed.
+	CancelByBooking(ctx context.Context, bookingID uint) (int64, error)
 }

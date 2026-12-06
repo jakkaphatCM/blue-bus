@@ -410,7 +410,68 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 	}
 	v := bookingView(b, ps, items, trips, now)
 	addPaymentsAndTickets(v, b, payments, ps, items, tickets, u.qrSecret, now)
+	facts, latest, err := u.cancellationFacts(ctx, b, payments, now)
+	if err != nil {
+		return nil, err
+	}
+	v.CancelledAt, v.CancellationReason = b.CancelledAt, b.CancellationReason
+	v.Cancellation = cancellationView(cancellationEligibility(facts, now), latest, facts.FirstDeparture, now)
 	return v, nil
+}
+
+// cancellationFacts reads what cancellationEligibility needs, plus the
+// booking's newest request (nil when none). It takes no locks; write paths
+// call it under their own, after the row locks.
+func (u *bookingUsecase) cancellationFacts(ctx context.Context, b *models.Booking, payments []models.Payment,
+	now time.Time) (CancellationFacts, *models.CancellationRequest, error) {
+	f, err := u.bookings.CancellationFacts(ctx, b.ID)
+	if err != nil {
+		return CancellationFacts{}, nil, apperror.Internal(err)
+	}
+	rejected, err := u.cancellationRequests.HasRejected(ctx, b.ID)
+	if err != nil {
+		return CancellationFacts{}, nil, apperror.Internal(err)
+	}
+	latest, err := u.cancellationRequests.LatestByBooking(ctx, b.ID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		latest = nil
+	case err != nil:
+		return CancellationFacts{}, nil, apperror.Internal(err)
+	}
+	facts := CancellationFacts{
+		Status: b.StatusAt(now), FirstDeparture: f.FirstDeparture,
+		AnyTripDeparted: f.AnyTripDeparted, AnyTicketUsed: f.AnyTicketUsed,
+		HasRejectedRequest: rejected,
+		PendingRequest: latest != nil && latest.Status == enums.CancellationRequestStatusPending &&
+			latest.ShownStatus(f.FirstDeparture, now) == enums.CancellationRequestStatusPending,
+	}
+	for _, p := range payments {
+		if p.Status == enums.PaymentStatusPending {
+			facts.HasPendingPayment = true
+			break
+		}
+	}
+	return facts, latest, nil
+}
+
+func cancellationView(e CancellationEligibility, latest *models.CancellationRequest, firstDeparture, now time.Time) CancellationView {
+	v := CancellationView{
+		Kind: e.Kind, Allowed: e.Allowed, Reason: e.Reason, Deadline: e.Deadline, RequestDeadline: e.RequestDeadline,
+	}
+	if latest != nil {
+		rv := cancellationRequestView(latest, firstDeparture, now)
+		v.Request = &rv
+	}
+	return v
+}
+
+// cancellationRequestView is r with its shown status at now.
+func cancellationRequestView(r *models.CancellationRequest, firstDeparture, now time.Time) CancellationRequestView {
+	return CancellationRequestView{
+		PublicID: r.PublicID, Status: r.ShownStatus(firstDeparture, now), Reason: r.Reason,
+		Note: r.Note, CreatedAt: r.CreatedAt, DecidedAt: r.DecidedAt, DecisionNote: r.DecisionNote,
+	}
 }
 
 // addPaymentsAndTickets fills the payment and ticket parts of the view.
@@ -518,11 +579,11 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 		}
 		legs := make(map[uint][]BookingListLegView, len(rows))
 		for _, l := range legRows {
-			legs[l.BookingID] = append(legs[l.BookingID], BookingListLegView{
-				LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
-				Origin:      StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
-				Destination: StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
-			})
+			legs[l.BookingID] = append(legs[l.BookingID], bookingListLegView(l))
+		}
+		pendingReq, err := u.cancellationRequests.PendingBookingIDs(ctx, ids, now)
+		if err != nil {
+			return apperror.Internal(err)
 		}
 		pays := make(map[uint][]models.Payment, len(rows))
 		for _, p := range payRows {
@@ -538,6 +599,8 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 				PassengerCount: rows[i].PassengerCount, Total: b.Total,
 				PaymentStatus: models.PaymentSummary(*b, ps, now),
 				Legs:          legs[b.ID],
+
+				CancellationRequestPending: pendingReq[b.ID],
 			}
 			if item.Legs == nil {
 				item.Legs = []BookingListLegView{}
@@ -558,4 +621,12 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 		return nil, apperror.Internal(err)
 	}
 	return res, nil
+}
+
+func bookingListLegView(l repository.BookingListLegRow) BookingListLegView {
+	return BookingListLegView{
+		LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
+		Origin:      StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
+		Destination: StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
+	}
 }

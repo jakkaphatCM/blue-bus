@@ -2,6 +2,7 @@
 
 Spec: [features/14-my-booking.md](../features/14-my-booking.md)
 Last updated: 2026-12-06
+Status: done, merged (PR #13)
 
 ## Status
 
@@ -27,7 +28,7 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 
 ## Open items / next steps
 
-- [ ] Cancellation reason to tell a replaced booking apart from a customer-cancelled one: feature 15.
+- [x] Cancellation reason to tell a replaced booking apart from a customer-cancelled one: done in feature 15 (`cancellation_reason`).
 - [ ] `completed` is set by feature 20; until then "เดินทางแล้ว" is derived (M1).
 
 ## Gotchas

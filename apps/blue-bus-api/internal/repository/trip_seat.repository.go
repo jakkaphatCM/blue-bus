@@ -46,6 +46,13 @@ type TripSeatRepository interface {
 	// held_until, returning how many it changed. Callers hold the LockByHold
 	// lock (seat lock order).
 	BookByHold(ctx context.Context, holdID uint) (int64, error)
+	// LockByBooking locks the booking's rows (via booking_items.trip_seat_id)
+	// in one SELECT ... FOR UPDATE ordered by (trip_id, bus_seat_id). Call it
+	// only with a ctx from InTx, in seat lock order.
+	LockByBooking(ctx context.Context, bookingID uint) ([]models.TripSeat, error)
+	// ReleaseBooked turns exactly these rows from booked to available and
+	// returns how many it changed. Callers hold the LockByBooking lock.
+	ReleaseBooked(ctx context.Context, seatIDs []uint) (int64, error)
 	// SeatsOfHold lists the hold's rows ordered by trip_id, row_no, col_no.
 	// No lock.
 	SeatsOfHold(ctx context.Context, holdID uint) ([]models.TripSeat, error)
