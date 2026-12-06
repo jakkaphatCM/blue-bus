@@ -541,7 +541,39 @@
         "dismiss": "Dismiss result"
       },
       "withRefresh": "{message} The list was updated.",
-      "conflictText": "This bus has another slot at an overlapping time: {slot}"
+      "conflictText": "This bus has another slot at an overlapping time: {slot}",
+      "buses": {
+        "summary": {
+          "label": "Bus summary",
+          "total": "{count, plural, one {# bus} other {# buses}}",
+          "used": "With slots {count}",
+          "idle": "No slots {count}",
+          "inactive": "Inactive {count}"
+        },
+        "filters": {
+          "label": "Filter buses",
+          "idleOnly": "Only buses without slots"
+        },
+        "shown": "Showing {shown} of {total} · sorted by plate, inactive buses last",
+        "noBuses": "There are no buses yet",
+        "noMatch": "No bus matches the filters",
+        "idleBadge": "No slots",
+        "inactiveBadge": "Inactive",
+        "idleBox": "This bus is not used by any slot, so its whole week is free. Pick it when adding or editing a slot in the \"By route\" view.",
+        "inactiveBox": "This bus is inactive: it has no slots and cannot be chosen for a new slot or trip",
+        "slots": "Slots of bus {plate}",
+        "gapCount": "{count, plural, one {# day} other {# days}} without a trip",
+        "edit": "Edit",
+        "hint": "The timeline counts slots only (not one-off trips). Switched-off slots are hatched and do not count in trips/week.",
+        "timeline": {
+          "label": "Weekly timeline of bus {plate}",
+          "day": "{day}: {times}",
+          "empty": "{day}: no slots",
+          "from": "from {time}",
+          "spill": "continues from yesterday until {time}",
+          "off": "{time} (off)"
+        }
+      }
     }
   }
 }

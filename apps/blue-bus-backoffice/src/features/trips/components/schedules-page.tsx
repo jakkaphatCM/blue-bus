@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { useAdminRoutes, useSchedules } from "../api/use-schedules";
 import type { AdminRoute, Schedule, SyncReport } from "../types";
 import { groupByOriginProvince } from "../utils/provinces";
+import { BusUsageView } from "./bus-usage-view";
 import { ConfirmSlotDialog } from "./confirm-slot-dialog";
 import { ProvincePanel } from "./province-panel";
 import { ProvinceSelect } from "./province-select";
@@ -74,7 +75,9 @@ export function SchedulesPage({ province, view }: { province?: string; view: Sch
         <p className="text-sm text-muted">{t("subtitle", { days: HORIZON_DAYS })}</p>
       </div>
       <ViewSwitch view={view} province={province} />
-      {view === "buses" ? null : (
+      {view === "buses" ? (
+        <BusUsageView />
+      ) : (
         <div
           aria-busy={!loaded && !schedules.isError && !routes.isError}
           className="flex flex-col gap-4"
