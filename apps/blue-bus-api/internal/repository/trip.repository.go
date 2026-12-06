@@ -35,6 +35,17 @@ type TripRepository interface {
 	// q.OriginID to q.DestinationID departing in [q.From, q.To), ordered by
 	// departure.
 	SearchBookable(ctx context.Context, q TripSearch, now time.Time) ([]TripSummaryRow, error)
+	// ListDepartingBetween returns every trip, whatever its status, with
+	// from <= departure_at < to, ordered by departure_at, id.
+	ListDepartingBetween(ctx context.Context, from, to time.Time) ([]TripDetailRow, error)
+}
+
+// TripDetailRow is a trip with its origin and destination stations and bus plate.
+type TripDetailRow struct {
+	Trip        models.Trip
+	Origin      models.Station
+	Destination models.Station
+	BusPlate    string
 }
 
 // TripSearch selects trips by route stations and a departure window

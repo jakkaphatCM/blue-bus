@@ -102,3 +102,14 @@ func (r *tripRepository) SearchBookable(ctx context.Context, q TripSearch, now t
 		Scan(&rows).Error
 	return rows, mapErr(err)
 }
+
+func (r *tripRepository) ListDepartingBetween(ctx context.Context, from, to time.Time) ([]TripDetailRow, error) {
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Where("trips.departure_at >= ? AND trips.departure_at < ?", from, to).
+		Order("trips.departure_at, trips.id").Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	rows, err := hydrateTrips(r.db.Conn(ctx), trips)
+	return rows, mapErr(err)
+}

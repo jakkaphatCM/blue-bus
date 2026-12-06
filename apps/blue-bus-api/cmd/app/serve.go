@@ -116,6 +116,7 @@ func coreProviders() fx.Option {
 		repository.NewPaymentRepository,
 		repository.NewTicketRepository,
 		repository.NewCancellationRequestRepository,
+		repository.NewStaffAccessRepository,
 
 		// usecases
 		usecase.NewAuthUsecase,
