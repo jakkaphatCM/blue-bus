@@ -11,7 +11,7 @@ Last updated: 2026-12-06
 | Client | done | `/bookings` with two tabs, cards, user-menu link, back link on the booking page, shared "เดินทางแล้ว" status. |
 | Backoffice | n/a | Admin booking view: feature 21. |
 
-Checks: the payment E2E extension and the browser check at 390/1280/2560px are pending; the controller updates this note after running them.
+Checks (2026-12-06): `pnpm e2e` 13/13 (payment spec now walks menu → my bookings → tickets → history), run before the final fix wave. Browser check on the dev stack at 390/1280/2560px and in `en` against every mockup frame (M1–M8, D1/D2): pending countdown to zero moves the card to history within a second, awaiting button, round trip mid-journey with long labels at 390px, a travelled card and badge (trip time edited temporarily and restored), empty states, menu and back link. `pnpm build` passes (`/bookings` is dynamic).
 
 ## Decisions
 
@@ -38,7 +38,9 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 - Each listed booking is paired with the `receivedAt` of its own page (`BookingListItem`), so a card's countdown pairs its `serverTime` with the response it came from.
 - The "จองเมื่อ" line uses `formatDate` + `formatClock` (as in the mockup, no weekday).
 - A pending card that expired on screen (countdown reached zero) shows `myBookings.expiredAt` ("หมดเวลาชำระเมื่อ …"); the server only moves it to history on the next refetch.
-- `.playwright-mcp/` is not git-ignored; never stage it.
+- The API writes times in whole seconds (`formatTime`), so `expiresAt` reaches the client up to 1s early and a countdown can hit zero before the server deadline. The card therefore asks for the refetch 1s after zero and asks again for every new response while it still reads pending (`shouldReportExpiry`); a once-only guard left the card stuck in upcoming.
+- "Paid" for the muted rule (M5) is `paymentStatus` in `succeeded`, `refund_required`, `refunded`: a success callback after the deadline leaves an `expired` booking `refund_required`, and that customer was charged, so the card shows its total.
+- The list polls every second while any card awaits a payment result (`bookingListRefetchInterval`), like the booking page.
 
 ## Key files
 
