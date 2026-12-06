@@ -6,6 +6,17 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey("INVALID_CREDENTIALS")).toBe("errors.INVALID_CREDENTIALS");
   });
 
+  it.each([
+    "STAFF_NOT_FOUND",
+    "STAFF_INACTIVE",
+    "STATION_NOT_FOUND",
+    "STATION_NOT_ASSIGNABLE",
+    "TRIP_NOT_FOUND",
+    "TRIP_NOT_ASSIGNABLE",
+  ])("maps the staff assignment code %s to its errors key", (code) => {
+    expect(errorMessageKey(code)).toBe(`errors.${code}`);
+  });
+
   it("maps an unknown code to the generic error", () => {
     expect(errorMessageKey("SOMETHING_NEW")).toBe("errors.INTERNAL_SERVER_ERROR");
   });

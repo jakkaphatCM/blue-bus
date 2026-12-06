@@ -106,7 +106,11 @@ export function AddTripDialog({ member, onClose }: { member: StaffMember; onClos
         </div>
       </div>
       <div aria-busy={trips.isFetching} className="flex min-h-0 flex-1 flex-col gap-3.5">
-        {date === "" ? null : trips.isPending ? (
+        {date === "" ? (
+          <p className="rounded-xl border border-line px-3.5 py-6 text-center text-sm text-muted">
+            {t("pickDate")}
+          </p>
+        ) : trips.isPending ? (
           <div aria-hidden="true" className="h-56 animate-pulse rounded-xl border border-line" />
         ) : trips.isError ? (
           <Alert tone="error">
@@ -144,6 +148,7 @@ export function AddTripDialog({ member, onClose }: { member: StaffMember; onClos
                     trip={trip}
                     locale={locale}
                     pending={pendingIds.has(trip.id)}
+                    disabled={member.status === "inactive"}
                     onAssign={() => void onAssign(trip)}
                   />
                 ))}

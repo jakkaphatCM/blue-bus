@@ -45,12 +45,14 @@ function StationRow({
   locale,
   home,
   pending,
+  disabled,
   onAdd,
 }: {
   station: StationOption;
   locale: Locale;
   home: boolean;
   pending: boolean;
+  disabled: boolean;
   onAdd: () => void;
 }) {
   const t = useTranslations("staff.stationPicker");
@@ -71,7 +73,7 @@ function StationRow({
         <Button
           intent="outline"
           size="sm"
-          disabled={pending}
+          disabled={pending || disabled}
           aria-busy={pending}
           aria-label={t("addLabel", { station: label })}
           onClick={onAdd}
@@ -125,7 +127,7 @@ export function AddStationDialog({
 
   // Alphabetical by label (province first), as the mockup lists them.
   const shown = stations.data
-    ? filterStations(stations.data, query, locale).sort((a, b) =>
+    ? [...filterStations(stations.data, query, locale)].sort((a, b) =>
         stationLabel(a, locale).localeCompare(stationLabel(b, locale), locale),
       )
     : [];
@@ -183,6 +185,7 @@ export function AddStationDialog({
                 locale={locale}
                 home={home.has(station.id)}
                 pending={pendingIds.has(station.id)}
+                disabled={member.status === "inactive"}
                 onAdd={() => void onAdd(station)}
               />
             ))}

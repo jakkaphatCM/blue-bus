@@ -18,11 +18,19 @@ export interface TripPickerRowProps {
   locale: Locale;
   /** This row's assign call is running: spinner, button disabled. */
   pending: boolean;
+  /** The staff member is inactive: nothing can be assigned. */
+  disabled?: boolean;
   onAssign: () => void;
 }
 
 /** One trip of the picker's day (S4, S10); what it offers comes from `pickerRowState`. */
-export function TripPickerRow({ trip, locale, pending, onAssign }: TripPickerRowProps) {
+export function TripPickerRow({
+  trip,
+  locale,
+  pending,
+  disabled = false,
+  onAssign,
+}: TripPickerRowProps) {
   const t = useTranslations("staff.tripPicker");
   const tTrips = useTranslations("staff.trips");
   const state = pickerRowState(trip);
@@ -47,7 +55,7 @@ export function TripPickerRow({ trip, locale, pending, onAssign }: TripPickerRow
           <Button
             intent="outline"
             size="sm"
-            disabled={pending}
+            disabled={pending || disabled}
             aria-busy={pending}
             aria-label={t("assignLabel", { time, route })}
             data-testid="trip-picker-assign"
