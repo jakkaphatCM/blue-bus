@@ -18,6 +18,7 @@ Design: `.context/plans/2026-12-06-03-cancellation-design.md`, decisions C1-C12 
 ## Open items / next steps
 
 - [ ] Features 21 (admin cancel) and 20 (trip cancel) must settle a pending request when they cancel a confirmed booking.
+- [ ] The whole-row link on the backoffice queue table relies on `position: relative` on `<tr>`; check once in Safari (older WebKit did not treat `<tr>` as a containing block).
 - [ ] `passenger-list.tsx` logs a duplicate-key warning on round trips with equal seat numbers (pre-existing).
 
 ## Gotchas

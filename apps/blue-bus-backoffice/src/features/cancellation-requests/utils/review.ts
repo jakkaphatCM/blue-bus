@@ -74,6 +74,11 @@ export function previousRows(
     .map((status) => ({ status, count: previous[status] }));
 }
 
+/** Approving is blocked once a passenger has checked in (the API answers CANCELLATION_NOT_ALLOWED). */
+export function canApprove(tickets: readonly Ticket[]): boolean {
+  return ticketSummary(tickets).state !== "checked_in";
+}
+
 /** Only a pending request takes a decision; the API shows a lapsed one as `lapsed`. */
 export function isDecidable(request: CancellationRequest): boolean {
   return request.status === "pending";

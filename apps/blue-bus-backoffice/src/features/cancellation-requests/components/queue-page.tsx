@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useCancellationCount, useCancellationQueue } from "../api/use-cancellation-requests";
 import type { CancellationTab } from "../types";
 import type { StaleNotice } from "../utils/decision";
+import { flattenPages } from "../utils/queue";
 import { QueueCard } from "./queue-card";
 import { QueueTable } from "./queue-table";
 
@@ -97,7 +98,7 @@ export function QueuePage({
 }) {
   const t = useTranslations("cancellations");
   const query = useCancellationQueue(tab);
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = flattenPages(query.data?.pages ?? []);
 
   return (
     <div data-testid="cancellation-queue" className="flex flex-1 flex-col gap-4">
@@ -116,7 +117,10 @@ export function QueuePage({
               <Button
                 intent="outline"
                 size="sm"
-                onClick={() => void (query.data ? query.fetchNextPage() : query.refetch())}
+                // Retry what failed: the next page, or a refetch (initial load or background refresh).
+                onClick={() =>
+                  void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+                }
               >
                 {t("retry")}
               </Button>

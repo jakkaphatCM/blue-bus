@@ -6,7 +6,7 @@ import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import type { CancellationQueueItem, CancellationTab } from "../types";
 import { formatDateTime, formatDepartureTime, routeLabel } from "../utils/format";
-import { decidedBy, departureUrgency } from "../utils/queue";
+import { decidedAtOf, decidedBy, departureUrgency } from "../utils/queue";
 import { HistoryBadge, ResultBadge } from "./queue-badges";
 
 type Locale = "th" | "en";
@@ -30,7 +30,7 @@ function DecidedByCell({ item, locale }: { item: CancellationQueueItem; locale: 
   const by = decidedBy(item.request.status, item.decidedByName);
   return (
     <>
-      {item.request.decidedAt ? formatDateTime(item.request.decidedAt, locale) : "—"}
+      {decidedAtOf(item) ? formatDateTime(decidedAtOf(item) ?? "", locale) : "—"}
       <br />
       {by === null ? "—" : by.kind === "customer" ? t("customer") : t("admin", { name: by.name })}
     </>

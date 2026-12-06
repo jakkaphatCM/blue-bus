@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatCurrency } from "@/lib/format-currency";
 import type { CancellationQueueItem, CancellationTab } from "../types";
 import { formatDateTime, routeLabel } from "../utils/format";
-import { decidedBy } from "../utils/queue";
+import { decidedAtOf, decidedBy } from "../utils/queue";
 import { HistoryBadge, ResultBadge } from "./queue-badges";
 import { DepartureLine } from "./queue-table";
 
@@ -55,7 +55,7 @@ export function QueueCard({ item, tab }: { item: CancellationQueueItem; tab: Can
             {pending
               ? formatDateTime(item.request.createdAt, locale)
               : [
-                  item.request.decidedAt ? formatDateTime(item.request.decidedAt, locale) : null,
+                  decidedAtOf(item) ? formatDateTime(decidedAtOf(item) ?? "", locale) : null,
                   by === null
                     ? null
                     : by.kind === "customer"

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CancellationRequestStatus } from "../types";
+import type { CancellationQueueItem, CancellationRequestStatus } from "../types";
 
 const HOUR_MS = 3_600_000;
 
@@ -54,3 +54,30 @@ export const rejectNoteSchema = z
     if (length === 0) ctx.addIssue({ code: "custom", message: "REQUIRED" });
     else if (length > REJECT_NOTE_MAX) ctx.addIssue({ code: "custom", message: "TOO_LONG" });
   });
+
+/** Flatten loaded pages; offset paging can repeat a request across pages, so keep the first. */
+export function flattenPages(
+  pages: readonly { items: CancellationQueueItem[] }[],
+): CancellationQueueItem[] {
+  const seen = new Set<string>();
+  const out: CancellationQueueItem[] = [];
+  for (const { items } of pages) {
+    for (const item of items) {
+      if (seen.has(item.request.id)) continue;
+      seen.add(item.request.id);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+/**
+ * The "เมื่อ" of a decided row: when it was decided, or for a lapsed request
+ * (nobody decided) the first departure, the moment it lapsed.
+ */
+export function decidedAtOf(
+  item: Pick<CancellationQueueItem, "request" | "firstLeg">,
+): string | null {
+  if (item.request.status === "lapsed") return item.firstLeg.trip.departureAt;
+  return item.request.decidedAt;
+}

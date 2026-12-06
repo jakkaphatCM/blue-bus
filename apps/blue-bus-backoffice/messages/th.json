@@ -128,7 +128,6 @@
     },
     "passengers": "{count} คน",
     "roundTrip": "ไป-กลับ",
-    "tickets": "{count} ใบ",
     "reasons": {
       "change_of_plans": "เปลี่ยนแผนการเดินทาง",
       "illness_emergency": "เจ็บป่วยหรือมีเหตุฉุกเฉิน",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BookingLeg, CancellationRequest, Payment, Ticket } from "../types";
 import {
+  canApprove,
   firstDeparture,
   isDecidable,
   legSeats,
@@ -146,5 +147,16 @@ describe("isDecidable", () => {
     for (const status of ["approved", "rejected", "withdrawn", "lapsed"] as const) {
       expect(isDecidable(request(status)), status).toBe(false);
     }
+  });
+});
+
+describe("canApprove", () => {
+  it("is blocked once a ticket is used", () => {
+    expect(canApprove([ticket("valid"), ticket("used")])).toBe(false);
+  });
+  it("is allowed otherwise", () => {
+    expect(canApprove([])).toBe(true);
+    expect(canApprove([ticket("valid"), ticket("valid")])).toBe(true);
+    expect(canApprove([ticket("cancelled")])).toBe(true);
   });
 });

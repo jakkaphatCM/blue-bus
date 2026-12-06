@@ -15,6 +15,7 @@ import { staleQueueHref, type DecisionExit } from "../utils/decision";
 import { formatDateTime, formatDepartureTime, formatMonthYear, routeLabel } from "../utils/format";
 import { decidedBy } from "../utils/queue";
 import {
+  canApprove,
   firstDeparture,
   isDecidable,
   legSeats,
@@ -160,7 +161,11 @@ function BookingCard({ review, locale }: { review: CancellationReview; locale: L
     ? t("detail.paymentLine", {
         amount: formatCurrency(Number(paid.amount)),
         status: t(`detail.paymentStatus.${paid.status}`),
-        time: paid.resolvedAt ? formatDateTime(paid.resolvedAt, locale) : "",
+        // A refunded attempt shows the refund moment (the cancellation), not the payment time.
+        time: (() => {
+          const at = paid.status === "refunded" ? booking.cancelledAt : paid.resolvedAt;
+          return at ? formatDateTime(at, locale) : "";
+        })(),
       }).trim()
     : `${formatCurrency(Number(booking.total))} · ${t(`detail.paymentStatus.${booking.paymentStatus}`)}`;
   return (
@@ -312,6 +317,7 @@ export function ReviewPage({ requestId }: { requestId: string }) {
 
   const review = query.data;
   const decidable = isDecidable(review.request);
+  const approvable = canApprove(review.booking.tickets);
   const close = () => {
     setOpen(null);
   };
@@ -353,12 +359,18 @@ export function ReviewPage({ requestId }: { requestId: string }) {
                 block
                 size="lg"
                 data-testid="review-approve"
+                disabled={!approvable}
                 onClick={() => {
                   setOpen("approve");
                 }}
               >
                 {t("approve.action")}
               </Button>
+              {approvable ? null : (
+                <p className="text-sm text-warn-foreground" data-testid="review-approve-blocked">
+                  {t("blocked.checked_in")}
+                </p>
+              )}
               <Button
                 block
                 size="lg"
@@ -383,8 +395,11 @@ export function ReviewPage({ requestId }: { requestId: string }) {
           role="group"
           aria-label={t("detail.actions")}
           data-testid="review-sticky-actions"
-          className="fixed inset-x-0 bottom-0 z-20 flex gap-2.5 border-t border-line bg-surface px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap gap-x-2.5 gap-y-2 border-t border-line bg-surface px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden"
         >
+          {approvable ? null : (
+            <p className="w-full text-sm text-warn-foreground">{t("blocked.checked_in")}</p>
+          )}
           <Button
             size="lg"
             intent="danger-outline"
@@ -398,6 +413,7 @@ export function ReviewPage({ requestId }: { requestId: string }) {
           <Button
             size="lg"
             className="flex-1"
+            disabled={!approvable}
             onClick={() => {
               setOpen("approve");
             }}

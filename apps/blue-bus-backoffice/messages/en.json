@@ -128,7 +128,6 @@
     },
     "passengers": "{count, plural, one {# passenger} other {# passengers}}",
     "roundTrip": "round trip",
-    "tickets": "{count, plural, one {# ticket} other {# tickets}}",
     "reasons": {
       "change_of_plans": "Change of plans",
       "illness_emergency": "Illness or emergency",
@@ -190,10 +189,10 @@
       "rejectShort": "Reject",
       "ticketState": {
         "none": "No tickets yet",
-        "all_valid": "{count} · all valid (nobody has checked in)",
-        "all_cancelled": "{count} · all cancelled",
-        "checked_in": "{count} · {used} checked in",
-        "partly_valid": "{count} · {valid} valid"
+        "all_valid": "{count, plural, one {# ticket} other {# tickets}} · all valid (nobody has checked in)",
+        "all_cancelled": "{count, plural, one {# ticket} other {# tickets}} · all cancelled",
+        "checked_in": "{count, plural, one {# ticket} other {# tickets}} · {used} checked in",
+        "partly_valid": "{count, plural, one {# ticket} other {# tickets}} · {valid} valid"
       },
       "paymentLine": "{amount} · {status} {time}",
       "paymentStatus": {

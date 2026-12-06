@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { decidedBy, departureUrgency, historyBadge, rejectNoteSchema } from "./queue";
+import type { CancellationQueueItem } from "../types";
+import {
+  decidedAtOf,
+  decidedBy,
+  departureUrgency,
+  flattenPages,
+  historyBadge,
+  rejectNoteSchema,
+} from "./queue";
 
 const NOW = "2026-12-06T10:00:00Z";
 const at = (ms: number) => new Date(Date.parse(NOW) + ms).toISOString();
@@ -74,5 +82,42 @@ describe("rejectNoteSchema", () => {
   });
   it("trims", () => {
     expect(rejectNoteSchema.parse("  ok  ")).toBe("ok");
+  });
+});
+
+const queueItem = (
+  id: string,
+  status: string,
+  decidedAt: string | null,
+  departureAt = "2026-12-07T13:00:00Z",
+) =>
+  ({
+    request: { id, status, decidedAt },
+    firstLeg: { trip: { departureAt } },
+  }) as unknown as CancellationQueueItem;
+
+describe("flattenPages", () => {
+  it("keeps the first of a request repeated across pages", () => {
+    const a = queueItem("a", "pending", null);
+    const b = queueItem("b", "pending", null);
+    expect(
+      flattenPages([{ items: [a, b] }, { items: [b, queueItem("c", "pending", null)] }]),
+    ).toEqual([a, b, queueItem("c", "pending", null)]);
+  });
+  it("is empty without pages", () => {
+    expect(flattenPages([])).toEqual([]);
+  });
+});
+
+describe("decidedAtOf", () => {
+  it("is the decision time for a decided request", () => {
+    expect(decidedAtOf(queueItem("a", "approved", "2026-12-06T01:00:00Z"))).toBe(
+      "2026-12-06T01:00:00Z",
+    );
+  });
+  it("is the first departure for a lapsed request", () => {
+    expect(decidedAtOf(queueItem("a", "lapsed", null, "2026-12-07T13:00:00Z"))).toBe(
+      "2026-12-07T13:00:00Z",
+    );
   });
 });
