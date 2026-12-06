@@ -9,7 +9,7 @@ Last updated: 2026-12-06
 | --- | --- | --- |
 | API | done, merged (PR #17) | Presets, home stations, per-trip assignment, minimal staff list, `StaffTripScope` / `CanAccessTrip`, `--preset` on `user:create`. |
 | Client | n/a | |
-| Backoffice | done (PR pending, `feat/backoffice-staff-assignment`) | Staff list `/admin/staff`, staff page `/admin/staff/[staffId]` (preset, home stations, trips). Browser checks done at 1280 and 390 against S1-S10. One E2E spec (`e2e/staff-assignment.spec.ts`). |
+| Backoffice | done, merged (PR #18) | Staff list `/admin/staff`, staff page `/admin/staff/[staffId]` (preset, home stations, trips). Browser checks done at 1280 and 390 against S1-S10. One E2E spec (`e2e/staff-assignment.spec.ts`). |
 
 ## Decisions
 
