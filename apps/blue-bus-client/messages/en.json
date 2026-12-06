@@ -517,6 +517,7 @@
     "bookedAt": "Booked {time}",
     "expiredAt": "Payment window closed at {time}",
     "loadMore": "Load more",
+    "loadMoreError": "Could not load more bookings. Try again.",
     "emptyUpcomingTitle": "No upcoming trips",
     "emptyUpcomingBody": "Search for a trip and book your seats. Past bookings are under History.",
     "searchTrips": "Search trips",

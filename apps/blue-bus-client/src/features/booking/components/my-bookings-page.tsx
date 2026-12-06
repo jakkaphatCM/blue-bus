@@ -78,15 +78,27 @@ function BookingList({ tab }: { tab: BookingTab }) {
           ))}
         </div>
         {query.hasNextPage ? (
-          <Button
-            intent="outline"
-            data-testid="bookings-load-more"
-            disabled={query.isFetchingNextPage}
-            onClick={() => void query.fetchNextPage()}
-            className="self-center rounded-full border-divider px-5.5 text-lead font-semibold"
-          >
-            {t("loadMore")}
-          </Button>
+          <div className="flex flex-col items-center gap-2">
+            {/* A failed page keeps the button: clicking it again retries. */}
+            {query.isFetchNextPageError && !query.isFetchingNextPage ? (
+              <p
+                role="alert"
+                data-testid="bookings-load-more-error"
+                className="text-center text-sm text-danger"
+              >
+                {t("loadMoreError")}
+              </p>
+            ) : null}
+            <Button
+              intent="outline"
+              data-testid="bookings-load-more"
+              disabled={query.isFetchingNextPage}
+              onClick={() => void query.fetchNextPage()}
+              className="rounded-full border-divider px-5.5 text-lead font-semibold"
+            >
+              {t("loadMore")}
+            </Button>
+          </div>
         ) : null}
       </>
     );

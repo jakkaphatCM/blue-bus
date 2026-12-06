@@ -14,7 +14,11 @@ import type { Booking, BookingSnapshot, BookingSummary, BookingTab } from "@/typ
 import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 import { shouldPollForLateResult } from "../utils/payment-state";
-import { flattenBookingPages, type BookingListItem } from "../utils/booking-list";
+import {
+  flattenBookingPages,
+  isSummaryAwaiting,
+  type BookingListItem,
+} from "../utils/booking-list";
 import { createBooking, fetchBooking, listBookings } from "./bookings-api";
 import { createPayment } from "./payments-api";
 
@@ -136,8 +140,21 @@ function selectBookingList(data: {
 }
 
 /**
+ * The poll interval for the list: like `useBooking`'s, while any listed
+ * booking still awaits its payment result, so its "view status" card turns
+ * paid or failed by itself.
+ */
+export function bookingListRefetchInterval(
+  data: { pages: { items: BookingSummary[] }[] } | undefined,
+): typeof AWAITING_POLL_MS | false {
+  if (!data) return false;
+  return data.pages.some((p) => p.items.some(isSummaryAwaiting)) ? AWAITING_POLL_MS : false;
+}
+
+/**
  * The customer's bookings for one tab, a page at a time ("ดูเพิ่ม"). Always
- * refetched on mount so a booking that moved tab is not stale. `data` is a
+ * refetched on mount so a booking that moved tab is not stale, and polled
+ * while a booking awaits its payment result (`bookingListRefetchInterval`). `data` is a
  * list of `{ summary, receivedAt }`, de-duplicated by booking id, where
  * `receivedAt` is when that booking's own page arrived.
  */
@@ -151,6 +168,7 @@ export function useBookingList(tab: BookingTab) {
     retry: (failures, error) => failures < 1 && retryable(error),
     staleTime: 0,
     refetchOnMount: "always",
+    refetchInterval: (query) => bookingListRefetchInterval(query.state.data),
     select: selectBookingList,
   });
 }
