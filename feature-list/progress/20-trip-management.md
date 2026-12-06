@@ -7,7 +7,7 @@ Last updated: 2026-12-06
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | part 1 done (timetable) | Part 1 (slots, generation, reconcile, admin lists, one-off trip create, seed from slots) is done on branch `feat/trip-timetable-api`. Parts 2 and 3 are open. |
+| API | part 1 done, merged (PR #19) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Parts 2 and 3 are open. |
 | Client | n/a | |
 | Backoffice | not started | |
 
