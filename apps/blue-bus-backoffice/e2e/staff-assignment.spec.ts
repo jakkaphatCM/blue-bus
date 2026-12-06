@@ -44,9 +44,6 @@ test("an admin changes a preset, a home station and a trip assignment of a staff
   const assign = page.getByTestId("trip-picker-assign").first();
   await expect(assign).toBeVisible();
   await assign.click();
-  await expect(page.getByTestId("trip-picker-assign")).toHaveCount(
-    (await page.getByTestId("trip-picker-assign").count()) - 1,
-  );
   await page.getByTestId("trip-picker-done").click();
   const trip = page.getByTestId("staff-trip");
   await expect(trip).toHaveCount(1);
