@@ -40,6 +40,35 @@ type TripRepository interface {
 	// ListDepartingBetween returns every trip, whatever its status, with
 	// from <= departure_at < to, ordered by departure_at, id.
 	ListDepartingBetween(ctx context.Context, from, to time.Time) ([]TripDetailRow, error)
+
+	// ScheduleTripsAfter returns the slot's scheduled trips with
+	// departure_at > now, ordered by departure_at.
+	ScheduleTripsAfter(ctx context.Context, scheduleID uint, now time.Time) ([]models.Trip, error)
+	// LockByIDs locks the trip rows (FOR UPDATE ORDER BY id). Reconcile calls
+	// it after TripSeatRepository.LockByTrips.
+	LockByIDs(ctx context.Context, ids []uint) error
+	// Activity reports each trip's live business, history, seats sold and
+	// assigned staff names, with one query per concern. Every id has an entry.
+	Activity(ctx context.Context, tripIDs []uint, now time.Time) (map[uint]TripActivity, error)
+	// Delete removes the trip (its trip_seats cascade); history returns
+	// ErrReferenced.
+	Delete(ctx context.Context, id uint) error
+	// CancelAndDetach sets the trip cancelled and clears schedule_id and
+	// service_date, freeing the slot-day key.
+	CancelAndDetach(ctx context.Context, id uint) error
+	// UpdatePrice changes the trip's price.
+	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
+	// ScheduleDays returns the slots' trips with from <= service_date <= to,
+	// any status, keyed by schedule id and then "YYYY-MM-DD".
+	ScheduleDays(ctx context.Context, scheduleIDs []uint, from, to time.Time) (map[uint]map[string]models.Trip, error)
+	// ExistsScheduleDay reports whether the slot has a trip for the date.
+	ExistsScheduleDay(ctx context.Context, scheduleID uint, serviceDate time.Time) (bool, error)
+	// OverlappingTrips returns the non-cancelled trips of the buses whose
+	// range overlaps [from, to).
+	OverlappingTrips(ctx context.Context, busIDs []uint, from, to time.Time) ([]TripDetailRow, error)
+	// ListDay returns the trips matching q, any status, ordered by
+	// departure_at, id.
+	ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error)
 }
 
 // TripDetailRow is a trip with its origin and destination stations and bus plate.
@@ -125,4 +154,33 @@ func OpenForBooking() repo.Scope {
 	return func(q *gorm.DB) *gorm.DB {
 		return q.Where("trips.status = ? AND trips.booking_open", enums.TripStatusScheduled)
 	}
+}
+
+// TripActivity is what a trip has attached, for reconcile and the trip list.
+type TripActivity struct {
+	// Live: a confirmed booking, a pending booking before its deadline or a
+	// seat hold before its deadline (the StatusAt and SeatStateSQL rules).
+	Live bool
+	// History: any booking_items row or staff assignment; blocks a delete.
+	History   bool
+	SeatsSold int
+	// Staff holds the names of the staff assigned to the trip.
+	Staff []string
+}
+
+// AdminTripQuery filters the admin trip list: departures in [From, To).
+type AdminTripQuery struct {
+	From, To       time.Time
+	OriginProvince *string
+	RouteID        *uint
+	Status         *enums.TripStatus
+}
+
+// AdminTripRow is a trip detail row plus what the admin list shows.
+type AdminTripRow struct {
+	TripDetailRow
+	RouteID          uint
+	SeatsSold        int
+	Capacity         int
+	SchedulePublicID *string
 }

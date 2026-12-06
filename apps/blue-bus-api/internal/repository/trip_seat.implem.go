@@ -102,3 +102,12 @@ func (r *tripSeatRepository) SeatsOfHold(ctx context.Context, holdID uint) ([]mo
 	err := r.db.Conn(ctx).Where("hold_id = ?", holdID).Order("trip_id, row_no, col_no").Find(&rows).Error
 	return rows, mapErr(err)
 }
+
+func (r *tripSeatRepository) LockByTrips(ctx context.Context, tripIDs []uint) error {
+	if len(tripIDs) == 0 {
+		return nil
+	}
+	var ids []uint
+	return mapErr(r.db.Conn(ctx).Model(&models.TripSeat{}).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("trip_id IN ?", tripIDs).Order("trip_id, bus_seat_id").Pluck("id", &ids).Error)
+}

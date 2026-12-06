@@ -4,10 +4,12 @@ import (
 	"context"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 type busRepository struct {
@@ -47,4 +49,28 @@ func (r *busRepository) FindByPlate(ctx context.Context, plate string) (*models.
 		return q.Where("plate_number = ?", plate)
 	})
 	return b, mapErr(err)
+}
+
+func (r *busRepository) FindByPublicID(ctx context.Context, id string) (*models.Bus, error) {
+	b, err := r.buses.First(ctx, func(q *gorm.DB) *gorm.DB { return q.Where("public_id = ?", id) })
+	return b, mapErr(err)
+}
+
+func (r *busRepository) ListAll(ctx context.Context, status *enums.CatalogueStatus) ([]models.Bus, error) {
+	out, err := r.buses.Find(ctx, func(q *gorm.DB) *gorm.DB {
+		if status != nil {
+			q = q.Where("status = ?", *status)
+		}
+		return q.Order("plate_number, id")
+	})
+	return out, mapErr(err)
+}
+
+func (r *busRepository) LockNoKeyUpdate(ctx context.Context, ids []uint) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	var locked []uint
+	return mapErr(r.db.Conn(ctx).Model(&models.Bus{}).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
+		Where("id IN ?", ids).Order("id").Pluck("id", &locked).Error)
 }

@@ -113,6 +113,7 @@ func coreProviders() fx.Option {
 		repository.NewBusRepository,
 		repository.NewTripRepository,
 		repository.NewTripSeatRepository,
+		repository.NewTripScheduleRepository,
 		repository.NewHoldRepository,
 		repository.NewBookingRepository,
 		repository.NewPaymentRepository,

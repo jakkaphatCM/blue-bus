@@ -4,7 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
@@ -117,4 +119,228 @@ func (r *tripRepository) ListDepartingBetween(ctx context.Context, from, to time
 	}
 	rows, err := hydrateTrips(r.db.Conn(ctx), trips)
 	return rows, mapErr(err)
+}
+
+func (r *tripRepository) ScheduleTripsAfter(ctx context.Context, scheduleID uint, now time.Time) ([]models.Trip, error) {
+	out, err := r.trips.Find(ctx, func(q *gorm.DB) *gorm.DB {
+		return q.Where("schedule_id = ? AND status = ? AND departure_at > ?", scheduleID, enums.TripStatusScheduled, now).
+			Order("departure_at, id")
+	})
+	return out, mapErr(err)
+}
+
+func (r *tripRepository) LockByIDs(ctx context.Context, ids []uint) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	var locked []uint
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id IN ?", ids).Order("id").Pluck("id", &locked).Error)
+}
+
+func (r *tripRepository) Activity(ctx context.Context, tripIDs []uint, now time.Time) (map[uint]TripActivity, error) {
+	out := make(map[uint]TripActivity, len(tripIDs))
+	for _, id := range tripIDs {
+		out[id] = TripActivity{}
+	}
+	if len(tripIDs) == 0 {
+		return out, nil
+	}
+	conn := r.db.Conn(ctx)
+
+	var items []struct {
+		TripID uint
+		Live   bool
+	}
+	err := conn.Table("booking_items").
+		Select(`booking_items.trip_id,
+			bool_or(bookings.status = 'confirmed' OR (bookings.status = 'pending_payment' AND bookings.expires_at > ?)) AS live`, now).
+		Joins("JOIN bookings ON bookings.id = booking_items.booking_id").
+		Where("booking_items.trip_id IN ?", tripIDs).Group("booking_items.trip_id").Scan(&items).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	for _, it := range items {
+		a := out[it.TripID]
+		a.History, a.Live = true, a.Live || it.Live
+		out[it.TripID] = a
+	}
+
+	var held []uint
+	err = conn.Table("trip_seats").Where("trip_id IN ? AND hold_id IS NOT NULL AND held_until > ?", tripIDs, now).
+		Distinct().Pluck("trip_id", &held).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	for _, id := range held {
+		a := out[id]
+		a.Live = true
+		out[id] = a
+	}
+
+	var sold []struct {
+		TripID uint
+		N      int
+	}
+	err = conn.Table("trip_seats").Select("trip_id, count(*) AS n").
+		Where("trip_id IN ? AND status = ?", tripIDs, enums.SeatStatusBooked).Group("trip_id").Scan(&sold).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	for _, s := range sold {
+		a := out[s.TripID]
+		a.SeatsSold = s.N
+		out[s.TripID] = a
+	}
+
+	var staff []struct {
+		TripID uint
+		Name   string
+	}
+	err = conn.Table("trip_staff_assignments").Select("trip_staff_assignments.trip_id, users.name").
+		Joins("JOIN users ON users.id = trip_staff_assignments.user_id").
+		Where("trip_staff_assignments.trip_id IN ?", tripIDs).Order("users.name, users.id").Scan(&staff).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	for _, s := range staff {
+		a := out[s.TripID]
+		a.History = true
+		a.Staff = append(a.Staff, s.Name)
+		out[s.TripID] = a
+	}
+	return out, nil
+}
+
+func (r *tripRepository) Delete(ctx context.Context, id uint) error {
+	return mapErr(r.trips.DeleteByID(ctx, id))
+}
+
+func (r *tripRepository) CancelAndDetach(ctx context.Context, id uint) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).
+		Updates(map[string]any{"status": enums.TripStatusCancelled, "schedule_id": nil, "service_date": nil}).Error)
+}
+
+func (r *tripRepository) UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("price", price).Error)
+}
+
+func (r *tripRepository) ScheduleDays(ctx context.Context, scheduleIDs []uint, from, to time.Time) (map[uint]map[string]models.Trip, error) {
+	out := make(map[uint]map[string]models.Trip)
+	if len(scheduleIDs) == 0 {
+		return out, nil
+	}
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Where("schedule_id IN ? AND service_date >= ? AND service_date <= ?",
+		scheduleIDs, from.Format("2006-01-02"), to.Format("2006-01-02")).Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	for _, t := range trips {
+		if t.ScheduleID == nil || t.ServiceDate == nil {
+			continue
+		}
+		days := out[*t.ScheduleID]
+		if days == nil {
+			days = make(map[string]models.Trip)
+			out[*t.ScheduleID] = days
+		}
+		days[t.ServiceDate.Format("2006-01-02")] = t
+	}
+	return out, nil
+}
+
+func (r *tripRepository) ExistsScheduleDay(ctx context.Context, scheduleID uint, serviceDate time.Time) (bool, error) {
+	n, err := r.trips.Count(ctx, func(q *gorm.DB) *gorm.DB {
+		return q.Where("schedule_id = ? AND service_date = ?", scheduleID, serviceDate.Format("2006-01-02"))
+	})
+	return n > 0, mapErr(err)
+}
+
+func (r *tripRepository) OverlappingTrips(ctx context.Context, busIDs []uint, from, to time.Time) ([]TripDetailRow, error) {
+	if len(busIDs) == 0 {
+		return nil, nil
+	}
+	var trips []models.Trip
+	err := r.db.Conn(ctx).
+		Where("bus_id IN ? AND status <> ? AND tstzrange(departure_at, arrival_at) && tstzrange(?::timestamptz, ?::timestamptz)",
+			busIDs, enums.TripStatusCancelled, from, to).
+		Order("departure_at, id").Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	rows, err := hydrateTrips(r.db.Conn(ctx), trips)
+	return rows, mapErr(err)
+}
+
+func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error) {
+	db := r.db.Conn(ctx).Model(&models.Trip{}).
+		Where("trips.departure_at >= ? AND trips.departure_at < ?", q.From, q.To)
+	if q.OriginProvince != nil {
+		db = db.Where(`trips.route_id IN (SELECT routes.id FROM routes JOIN stations o ON o.id = routes.origin_station_id
+			WHERE o.province = ?)`, *q.OriginProvince)
+	}
+	if q.RouteID != nil {
+		db = db.Where("trips.route_id = ?", *q.RouteID)
+	}
+	if q.Status != nil {
+		db = db.Where("trips.status = ?", *q.Status)
+	}
+	var trips []models.Trip
+	if err := db.Order("trips.departure_at, trips.id").Find(&trips).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	if len(trips) == 0 {
+		return nil, nil
+	}
+	details, err := hydrateTrips(r.db.Conn(ctx), trips)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	ids := make([]uint, len(trips))
+	var scheduleIDs []uint
+	for i, t := range trips {
+		ids[i] = t.ID
+		if t.ScheduleID != nil {
+			scheduleIDs = append(scheduleIDs, *t.ScheduleID)
+		}
+	}
+	var counts []struct {
+		TripID   uint
+		Capacity int
+		Sold     int
+	}
+	err = r.db.Conn(ctx).Table("trip_seats").
+		Select("trip_id, count(*) AS capacity, count(*) FILTER (WHERE status = 'booked') AS sold").
+		Where("trip_id IN ?", ids).Group("trip_id").Scan(&counts).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	countByTrip := make(map[uint]struct{ capacity, sold int }, len(counts))
+	for _, c := range counts {
+		countByTrip[c.TripID] = struct{ capacity, sold int }{c.Capacity, c.Sold}
+	}
+	publicByID := map[uint]string{}
+	if len(scheduleIDs) > 0 {
+		var ss []models.TripSchedule
+		if err := r.db.Conn(ctx).Select("id, public_id").Where("id IN ?", scheduleIDs).Find(&ss).Error; err != nil {
+			return nil, mapErr(err)
+		}
+		for _, s := range ss {
+			publicByID[s.ID] = s.PublicID
+		}
+	}
+	out := make([]AdminTripRow, len(details))
+	for i, d := range details {
+		row := AdminTripRow{TripDetailRow: d, RouteID: d.Trip.RouteID}
+		c := countByTrip[d.Trip.ID]
+		row.SeatsSold, row.Capacity = c.sold, c.capacity
+		if d.Trip.ScheduleID != nil {
+			if pid, ok := publicByID[*d.Trip.ScheduleID]; ok {
+				row.SchedulePublicID = &pid
+			}
+		}
+		out[i] = row
+	}
+	return out, nil
 }
