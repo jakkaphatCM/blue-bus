@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { type ApiError } from "@/lib/api-error";
+import {
+  bangkokDateKey,
+  formatClock,
+  formatDate,
+  formatTripDate,
+  formatTripDay,
+  type TimeLocale,
+} from "@/lib/bangkok-time";
 import { clockOffsetMs } from "@/lib/countdown";
 import { errorMessageKey } from "@/lib/error-messages";
 import type {
@@ -12,6 +20,55 @@ import type {
 /** The API's now: the booking's `serverTime` plus the time since it arrived (device clock). */
 export function serverNowMs(booking: Booking, receivedAt: number, nowMs = Date.now()): number {
   return nowMs + clockOffsetMs(booking.serverTime, receivedAt);
+}
+
+/** The longest delay `setTimeout` keeps (2^31 - 1 ms, about 24.8 days); longer ones fire at once. */
+export const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * How long until `deadlineIso` on the server's clock, for one timer that
+ * re-renders the cancellation card there; null once it is reached. Capped at
+ * `MAX_TIMER_MS`: an early wake-up simply re-arms.
+ */
+export function deadlineDelayMs(deadlineIso: string, serverNow: number): number | null {
+  const ms = Date.parse(deadlineIso) - serverNow;
+  return ms > 0 ? Math.min(ms, MAX_TIMER_MS) : null;
+}
+
+/** The booking's first departure: the earliest over its legs. */
+export function firstDepartureOf(booking: Booking): string {
+  let first = "";
+  let firstMs = Infinity;
+  for (const leg of booking.legs) {
+    const ms = Date.parse(leg.trip.departureAt);
+    if (ms < firstMs) {
+      firstMs = ms;
+      first = leg.trip.departureAt;
+    }
+  }
+  return first;
+}
+
+// Thai copy writes "น." after a clock time; the cancellation strings leave it to the value.
+const CLOCK_SUFFIX: Record<TimeLocale, string> = { th: " น.", en: "" };
+
+function withClock(date: string, iso: string, locale: TimeLocale): string {
+  return `${date} ${formatClock(iso, locale)}${CLOCK_SUFFIX[locale]}`;
+}
+
+/** A deadline. th "ศ. 11 ธ.ค. 2569 20:00 น."; en "Fri, 11 Dec 2026 20:00". */
+export function formatDeadline(iso: string, locale: TimeLocale): string {
+  return withClock(formatTripDate(iso, locale), iso, locale);
+}
+
+/** When something happened. th "6 ธ.ค. 2569 14:35 น."; en "6 Dec 2026 14:35". */
+export function formatStamp(iso: string, locale: TimeLocale): string {
+  return withClock(formatDate(bangkokDateKey(new Date(iso)), locale), iso, locale);
+}
+
+/** A departure, without the year. th "ส. 12 ธ.ค. 20:00 น."; en "Sat, 12 Dec 20:00". */
+export function formatDeparture(iso: string, locale: TimeLocale): string {
+  return withClock(formatTripDay(iso, locale), iso, locale);
 }
 
 export type CancellationCard =
@@ -136,7 +193,10 @@ export function cancellationErrorAction(error: ApiError): CancellationErrorActio
             : errorMessageKey("CANCELLATION_NOT_ALLOWED"),
       };
     }
+    // The booking moved on (paid meanwhile, request decided or gone).
     case "CANCELLATION_REQUEST_NOT_PENDING":
+    case "CANCELLATION_REQUIRES_REQUEST":
+    case "CANCELLATION_REQUEST_NOT_FOUND":
     case "PAYMENT_IN_PROGRESS":
       return { refetch: true, messageKey: errorMessageKey(error.code) };
     default:

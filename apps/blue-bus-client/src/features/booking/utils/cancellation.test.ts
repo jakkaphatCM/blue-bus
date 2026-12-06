@@ -9,10 +9,16 @@ import {
   cancellationCard,
   cancellationErrorAction,
   cancellationRequestSchema,
+  deadlineDelayMs,
+  firstDepartureOf,
+  formatDeadline,
+  formatDeparture,
+  formatStamp,
+  MAX_TIMER_MS,
   serverNowMs,
   showsPayWarning,
 } from "./cancellation";
-import { bookingFixture } from "./test-fixtures";
+import { bookingFixture, roundTripTicketsFixture } from "./test-fixtures";
 
 const DEADLINE = "2026-12-02T01:00:00Z";
 const DEADLINE_MS = Date.parse(DEADLINE);
@@ -224,15 +230,17 @@ describe("cancellationErrorAction", () => {
       messageKey: "errors.CANCELLATION_NOT_ALLOWED",
     });
   });
-  it.each(["CANCELLATION_REQUEST_NOT_PENDING", "PAYMENT_IN_PROGRESS"])(
-    "refetches on %s",
-    (code) => {
-      expect(cancellationErrorAction(err(code))).toEqual({
-        refetch: true,
-        messageKey: `errors.${code}`,
-      });
-    },
-  );
+  it.each([
+    "CANCELLATION_REQUEST_NOT_PENDING",
+    "PAYMENT_IN_PROGRESS",
+    "CANCELLATION_REQUIRES_REQUEST",
+    "CANCELLATION_REQUEST_NOT_FOUND",
+  ])("refetches on %s", (code) => {
+    expect(cancellationErrorAction(err(code))).toEqual({
+      refetch: true,
+      messageKey: `errors.${code}`,
+    });
+  });
   it("leaves other errors to the message only", () => {
     expect(cancellationErrorAction(err("BOOKING_NOT_FOUND"))).toEqual({
       refetch: false,
@@ -253,9 +261,13 @@ describe("error-path message keys", () => {
   ];
   const keys = [
     ...reasons.map((r) => `cancellation.blocked.${r}`),
-    ...["CANCELLATION_NOT_ALLOWED", "CANCELLATION_REQUEST_NOT_PENDING", "PAYMENT_IN_PROGRESS"].map(
-      (c) => `errors.${c}`,
-    ),
+    ...[
+      "CANCELLATION_NOT_ALLOWED",
+      "CANCELLATION_REQUEST_NOT_PENDING",
+      "PAYMENT_IN_PROGRESS",
+      "CANCELLATION_REQUIRES_REQUEST",
+      "CANCELLATION_REQUEST_NOT_FOUND",
+    ].map((c) => `errors.${c}`),
   ];
 
   it("are exactly what cancellationErrorAction returns", () => {
@@ -284,5 +296,44 @@ describe("error-path message keys", () => {
       expect(t(key as never), key).not.toBe(key);
     }
     expect(errors).toEqual([]);
+  });
+});
+
+describe("cancellation time formats", () => {
+  // 2026-12-11 20:00 in Bangkok (a Friday).
+  const iso = "2026-12-11T13:00:00Z";
+
+  it("writes a deadline with weekday, year and time", () => {
+    expect(formatDeadline(iso, "th")).toBe("ศ. 11 ธ.ค. 2569 20:00 น.");
+    expect(formatDeadline(iso, "en")).toBe("Fri, 11 Dec 2026 20:00");
+  });
+  it("writes a stamp with date, year and time", () => {
+    expect(formatStamp(iso, "th")).toBe("11 ธ.ค. 2569 20:00 น.");
+    expect(formatStamp(iso, "en")).toBe("11 Dec 2026 20:00");
+  });
+  it("writes a departure with weekday and time, no year", () => {
+    expect(formatDeparture(iso, "th")).toBe("ศ. 11 ธ.ค. 20:00 น.");
+    expect(formatDeparture(iso, "en")).toBe("Fri, 11 Dec 20:00");
+  });
+});
+
+describe("firstDepartureOf", () => {
+  it("is the earliest departure over the legs, whatever their order", () => {
+    const b = roundTripTicketsFixture();
+    const reversed = { ...b, legs: [...b.legs].reverse() };
+    expect(firstDepartureOf(reversed)).toBe("2026-12-03T01:00:00Z");
+  });
+});
+
+describe("deadlineDelayMs", () => {
+  it("is the time left until the deadline on the server clock", () => {
+    expect(deadlineDelayMs(DEADLINE, DEADLINE_MS - 1500)).toBe(1500);
+  });
+  it("is null once the deadline is reached or passed", () => {
+    expect(deadlineDelayMs(DEADLINE, DEADLINE_MS)).toBeNull();
+    expect(deadlineDelayMs(DEADLINE, DEADLINE_MS + 1)).toBeNull();
+  });
+  it("is capped at the longest delay setTimeout accepts", () => {
+    expect(deadlineDelayMs(DEADLINE, DEADLINE_MS - 40 * 86_400_000)).toBe(MAX_TIMER_MS);
   });
 });
