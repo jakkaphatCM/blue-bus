@@ -4,11 +4,12 @@ Role key: U = User, A = Admin, S = Staff. Priority: P0 critical, P1 important, P
 
 | ID | Feature and description | Role | Priority | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| CXL-01 | **Cancel confirmed booking.** Customer cancels within the allowed window. | U | P0 | Allowed until 2 hours before the first leg departs. After confirmation the booking is Cancelled, seats are free on live maps and tickets are invalid. | MYB-03, SSE-01 |
+| CXL-01 | **Request cancellation of a confirmed booking.** Customer requests cancellation; an Admin approves before anything changes. | U | P0 | Requests are accepted until 1 day before the first leg departs. While the request is pending tickets and seats are unchanged. When an Admin approves, the booking is Cancelled, seats are free on live maps, tickets are invalid and the payment shows Refunded (simulated). A request still pending at departure lapses and the booking stays Confirmed. The customer can withdraw a pending request. | MYB-03, SSE-01 |
 | CXL-02 | **Cancel pending booking.** Abandon an unpaid booking. | U | P0 | Hold is released immediately and the booking shows Cancelled. | BKG-03 |
-| CXL-03 | **Cancellation rules display.** Explain why a booking cannot be cancelled. | U | P0 | Ineligible bookings show the reason: past cutoff, departed, already checked in, or already cancelled. | CXL-01 |
+| CXL-03 | **Cancellation rules display.** Explain why a booking cannot be cancelled. | U | P0 | Ineligible bookings show the reason: past cutoff, departed, already checked in, already cancelled, request pending, request rejected (final) or request lapsed. A booking made inside the last day warns before payment that it cannot be cancelled afterwards. | CXL-01 |
 | CXL-04 | **Round-trip cancellation.** Cancel the whole booking only. | U | P0 | Both legs cancel together. Once the outbound has departed the booking cannot be cancelled. | CXL-01, RT-04 |
-| CXL-05 | **Simulated refund status.** Paid bookings show a refund state after cancellation. | U, A | P1 | Payment status becomes "Refunded (simulated)". No money movement is implied anywhere in the UI. | CXL-01, PAY-06 |
-| CXL-06 | **Admin cancels a booking.** Cancel on a customer's behalf. | A | P1 | Same effects as CXL-01 without the cutoff rule. The booking records that Admin cancelled it. | ABK-04 |
+| CXL-05 | **Simulated refund status.** Paid bookings show a refund state after cancellation. | U, A | P1 | Payment status becomes "Refunded (simulated)" when the Admin approves the request. No money movement is implied anywhere in the UI. | CXL-01, PAY-06 |
+| CXL-06 | **Admin cancels a booking.** Moved to feature 21 (admin booking management). | A | P1 | See feature 21. | ABK-04 |
+| CXL-07 | **Admin reviews cancellation requests.** Queue of pending requests with a decision. | A | P0 | Admin sees reason, note, the customer's earlier requests and paid bookings; approves, or rejects with a required note the customer sees. Staff cannot decide. An Admin can decide until the first leg departs. | CXL-01 |
 
-Simplified approach: one fixed cutoff rule; refund is shown as a status only.
+Simplified approach: one fixed cutoff rule; refund is shown as a status only. Reasons come from a fixed list (change of plans, illness or emergency, wrong booking, other) plus an optional note, required for other.

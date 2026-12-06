@@ -22,11 +22,23 @@ Rules: a seat has one state at a time. A hold past its deadline counts as Availa
 | (none) | Pending Payment | Customer confirms passenger details on a live hold |
 | Pending Payment | Confirmed | Payment success processed before the deadline |
 | Pending Payment | Expired | Deadline passes without successful payment |
-| Pending Payment | Cancelled | Customer abandons, or Admin cancels the trip |
-| Confirmed | Cancelled | Customer or Admin cancels, or Admin cancels the trip |
+| Pending Payment | Cancelled | Customer cancels it at once (abandons or replaces it), or Admin cancels the trip |
+| Confirmed | Cancelled | Admin approves the customer's cancellation request, or Admin cancels, or Admin cancels the trip |
 | Confirmed | Completed | Trip (last leg for round trips) is marked Completed |
 
 Rules: Expired, Cancelled and Completed are final. A round-trip booking has one status covering both legs.
+
+## Cancellation request (a paid booking)
+
+| From | To | Trigger |
+| --- | --- | --- |
+| (none) | Pending | Customer requests, until 1 day before the first leg departs |
+| Pending | Approved | Admin approves; the booking becomes Cancelled and the payment Refunded (simulated) |
+| Pending | Rejected | Admin rejects with a note; final, no new request for that booking |
+| Pending | Withdrawn | Customer withdraws; may request again before the cutoff |
+| Pending | Lapsed | First leg departs undecided (derived from time); the booking stays Confirmed |
+
+Rules: while a request is Pending, tickets and seats are unchanged. One pending request per booking.
 
 ## Payment
 
