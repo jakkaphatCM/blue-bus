@@ -5,7 +5,7 @@ import { NAV_ITEMS, visibleNavItems, type NavItem } from "./nav-items";
 describe("visibleNavItems", () => {
   it("admin sees only admin modules that exist", () => {
     const items = visibleNavItems(createAbilityFor({ role: "admin" }));
-    expect(items.map((i) => i.href)).toEqual(["/admin"]);
+    expect(items.map((i) => i.href)).toEqual(["/admin", "/admin/cancellations"]);
   });
 
   it("staff sees only staff modules that exist", () => {

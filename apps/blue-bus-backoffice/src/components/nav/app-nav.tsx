@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useCancellationCount } from "@/features/cancellation-requests";
 import { useAbility } from "@/lib/casl";
 import { cn } from "@/lib/utils";
 import { visibleNavItems } from "./nav-items";
@@ -36,6 +37,23 @@ function ModuleIcon() {
   );
 }
 
+/** Pending cancellation requests; renders nothing at 0 or while the count is not allowed or loaded. */
+function CancellationBadge() {
+  const t = useTranslations("cancellations");
+  const { data } = useCancellationCount();
+  const count = data?.pending ?? 0;
+  if (count <= 0) return null;
+  return (
+    <span
+      data-testid="nav-badge-CancellationRequest"
+      aria-label={t("badge", { count })}
+      className="ml-auto min-w-6 flex-none rounded-full bg-red-600 px-2 text-center text-xs font-semibold text-white"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 export function AppNav() {
   const ability = useAbility();
   const pathname = usePathname();
@@ -63,6 +81,7 @@ export function AppNav() {
               >
                 {isHome ? <HomeIcon /> : <ModuleIcon />}
                 {t(item.labelKey)}
+                {item.subject === "CancellationRequest" ? <CancellationBadge /> : null}
               </Link>
             </li>
           );

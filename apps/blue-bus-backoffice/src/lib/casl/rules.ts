@@ -12,7 +12,7 @@ export function defineRulesFor(user: { role: Role }): Rules {
         { action: "read", subject: "AdminArea" },
         {
           action: "manage",
-          subject: ["Bus", "Route", "Station", "Trip", "Booking", "Staff"],
+          subject: ["Bus", "Route", "Station", "Trip", "Booking", "CancellationRequest", "Staff"],
         },
         { action: "read", subject: "Manifest" },
       ];

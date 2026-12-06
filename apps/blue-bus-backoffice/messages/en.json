@@ -15,6 +15,7 @@
     "Station": "Stations",
     "Trip": "Trips",
     "Booking": "Bookings",
+    "CancellationRequest": "Cancellation requests",
     "Staff": "Staff",
     "Manifest": "Passenger manifest",
     "CheckIn": "Check-in (scan QR)"
@@ -85,7 +86,10 @@
     "UNAUTHORIZED": "Sign in to continue",
     "FORBIDDEN": "You do not have permission to do this",
     "BAD_REQUEST": "The request failed. Try again",
-    "INTERNAL_SERVER_ERROR": "Something went wrong. Try again in a moment"
+    "INTERNAL_SERVER_ERROR": "Something went wrong. Try again in a moment",
+    "CANCELLATION_NOT_ALLOWED": "This booking can no longer be cancelled.",
+    "CANCELLATION_REQUEST_NOT_PENDING": "This request is no longer waiting for review.",
+    "CANCELLATION_REQUEST_NOT_FOUND": "Cancellation request not found."
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -93,5 +97,115 @@
     "TOO_SHORT": "At least {min} characters",
     "TOO_LONG": "No more than {max} characters",
     "INVALID_VALUE": "Invalid value"
+  },
+  "cancellations": {
+    "title": "Cancellation requests",
+    "subtitle": "Review requests to cancel paid bookings. Approving cancels the booking, frees the seats and records a (simulated) refund.",
+    "tabs": {
+      "pending": "Pending",
+      "decided": "Decided",
+      "label": "Cancellation request tabs"
+    },
+    "badge": "{count} requests pending",
+    "columns": {
+      "booking": "Booking",
+      "customer": "Customer",
+      "trip": "Trip",
+      "total": "Total",
+      "reason": "Reason",
+      "history": "History",
+      "sentAt": "Sent",
+      "result": "Result",
+      "decidedAt": "When / by"
+    },
+    "history": {
+      "first": "First request",
+      "count": "Asked {count} times"
+    },
+    "urgency": {
+      "hours": "in {n} h",
+      "days": "in {n} days"
+    },
+    "passengers": "{count} passengers",
+    "roundTrip": "round trip",
+    "tickets": "{count} tickets",
+    "reasons": {
+      "change_of_plans": "Change of plans",
+      "illness_emergency": "Illness or emergency",
+      "wrong_booking": "Wrong date or trip",
+      "other": "Other"
+    },
+    "result": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn by customer",
+      "lapsed": "Lapsed (bus left before review)"
+    },
+    "decidedBy": {
+      "customer": "by customer",
+      "admin": "by {name}"
+    },
+    "empty": {
+      "pending": "No requests waiting for review",
+      "decided": "No decided requests yet"
+    },
+    "loadMore": "Load more",
+    "loadError": "Could not load the list",
+    "retry": "Try again",
+    "back": "Cancellation requests",
+    "detail": {
+      "title": "Cancellation request {reference}",
+      "request": "Customer's request",
+      "sentAt": "Sent",
+      "decideUntil": "Decide by",
+      "decideUntilNote": "{time} (outbound departure)",
+      "reason": "Reason",
+      "note": "Details",
+      "booking": "Booking",
+      "passengers": "Passengers",
+      "tickets": "Tickets",
+      "payment": "Payment",
+      "customer": "Customer",
+      "name": "Name",
+      "email": "Email",
+      "memberSince": "Member since",
+      "paidBookings": "Paid bookings",
+      "previous": "Earlier cancellation requests (before this one)",
+      "previousApproved": "Approved",
+      "previousRejected": "Rejected",
+      "previousWithdrawn": "Withdrawn",
+      "previousLapsed": "Lapsed",
+      "decision": "Decision",
+      "decisionNote": "Reason given to the customer"
+    },
+    "approve": {
+      "action": "Approve, cancel and refund",
+      "title": "Approve cancellation request {reference}?",
+      "line1": "The booking becomes \"Cancelled\" and all {count} tickets stop working.",
+      "line2": "Seats {seats} are released to other customers at once.",
+      "line3": "The total {total} becomes \"Refunded (simulated)\".",
+      "irreversible": "Cannot be undone · no real money moves",
+      "confirm": "Approve, cancel and refund",
+      "cancel": "Do not approve"
+    },
+    "reject": {
+      "action": "Reject request",
+      "title": "Reject cancellation request {reference}",
+      "body": "The booking stays confirmed and the customer cannot request to cancel it again.",
+      "note": "Reason (the customer will see this)",
+      "placeholder": "For example: repeated cancel-and-rebook requests",
+      "required": "Please give a reason",
+      "confirm": "Reject request",
+      "cancel": "Cancel"
+    },
+    "stale": {
+      "title": "Request {reference} cannot be decided",
+      "body": "The request changed while the page was open (the customer withdrew it, the bus left, or someone decided first). The list has been reloaded."
+    },
+    "blocked": {
+      "checked_in": "A passenger has already checked in",
+      "departed": "The outbound trip has already departed"
+    }
   }
 }

@@ -10,6 +10,7 @@ export type Subjects =
   | "Station"
   | "Trip"
   | "Booking"
+  | "CancellationRequest"
   | "Staff"
   | "Manifest"
   | "CheckIn"
