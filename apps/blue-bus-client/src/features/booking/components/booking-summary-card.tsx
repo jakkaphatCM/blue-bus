@@ -6,7 +6,15 @@ import { useEffect, useRef } from "react";
 import { buttonVariants } from "@/components/button";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
-import { bangkokDateKey, formatClock, formatDate, formatTripDate } from "@/lib/bangkok-time";
+import {
+  bangkokDateKey,
+  dayOffset,
+  formatClock,
+  formatDate,
+  formatDateTile,
+  formatTripDate,
+  formatTripDay,
+} from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { BookingSummary, BookingTab } from "@/types/booking";
@@ -137,6 +145,7 @@ export function BookingSummaryCard({
 
   const id = encodeURIComponent(summary.id);
   const legs = [...summary.legs].sort((a, b) => a.legIndex - b.legIndex);
+  const tile = formatDateTile(legs[0]?.trip.departureAt ?? summary.firstDepartureAt, locale);
   const passengers = t("passengers", { count: summary.passengerCount });
   const createdAt = `${formatDate(bangkokDateKey(new Date(summary.createdAt)), locale)} ${formatClock(summary.createdAt, locale)}`;
 
@@ -181,34 +190,60 @@ export function BookingSummaryCard({
             {tBooking(`status.${model.status}`)}
           </span>
         </div>
-        <div className="flex flex-col gap-2">
-          {legs.map((leg) => (
-            <div key={leg.trip.id} className="flex flex-col gap-0.5">
-              {legs.length > 1 ? (
-                <span className="text-xs font-semibold text-muted">
-                  {leg.legIndex === 0 ? tBooking("outbound") : tBooking("return")}
-                </span>
-              ) : null}
-              <span
-                className={cn(
-                  "text-lead leading-[1.45] font-semibold wrap-break-word",
-                  model.muted && "text-faint",
-                )}
-              >
-                {stationLabel(leg.trip.origin, locale)} →{" "}
-                {stationLabel(leg.trip.destination, locale)}
-              </span>
-              <span
-                className={cn(
-                  "text-base font-semibold text-ink tabular-nums",
-                  model.muted && "font-medium text-faint",
-                )}
-              >
-                {formatTripDate(leg.trip.departureAt, locale)} ·{" "}
-                {formatClock(leg.trip.departureAt, locale)}
-              </span>
-            </div>
-          ))}
+        <div className="flex items-start gap-3.5">
+          <div
+            data-testid="booking-summary-date"
+            className={cn(
+              "flex w-14.5 flex-none flex-col items-center rounded-xl bg-brand-subtle px-1 pt-1.5 pb-1.75 leading-[1.15] text-brand-subtle-foreground",
+              model.muted && "bg-line/70 text-faint",
+            )}
+          >
+            <span className="text-xs font-semibold">{tile.weekday}</span>
+            <span className="text-[1.625rem] font-bold tabular-nums">{tile.day}</span>
+            <span className="text-xs font-semibold whitespace-nowrap">{tile.monthYear}</span>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {legs.map((leg) => {
+              const { departureAt, arrivalAt } = leg.trip;
+              const days = dayOffset(departureAt, arrivalAt);
+              // The tile shows the first departure; a round trip dates each leg,
+              // with the year only when it differs from the tile's.
+              const legDate =
+                legs.length > 1
+                  ? formatDateTile(departureAt, locale).year === tile.year
+                    ? formatTripDay(departureAt, locale)
+                    : formatTripDate(departureAt, locale)
+                  : null;
+              return (
+                <div key={leg.trip.id} className="flex flex-col gap-0.5">
+                  {legs.length > 1 ? (
+                    <span className="text-xs font-semibold text-muted">
+                      {leg.legIndex === 0 ? tBooking("outbound") : tBooking("return")}
+                    </span>
+                  ) : null}
+                  <span
+                    className={cn(
+                      "text-lead leading-[1.45] font-semibold wrap-break-word",
+                      model.muted && "text-faint",
+                    )}
+                  >
+                    {stationLabel(leg.trip.origin, locale)} →{" "}
+                    {stationLabel(leg.trip.destination, locale)}
+                  </span>
+                  <span
+                    className={cn("text-sm text-muted tabular-nums", model.muted && "text-faint")}
+                  >
+                    <span className={cn("font-semibold text-ink", model.muted && "text-faint")}>
+                      {legDate !== null ? `${legDate} · ` : null}
+                      {formatClock(departureAt, locale)}
+                    </span>{" "}
+                    → {formatClock(arrivalAt, locale)}
+                    {days > 0 ? ` (+${String(days)})` : null}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
         {model.showCountdown && countdown ? (
           <div className="flex items-center gap-2 rounded-field border border-warn-border bg-warn-subtle px-3 py-2.5 text-sm text-warn-foreground lg:min-w-60 lg:self-start">

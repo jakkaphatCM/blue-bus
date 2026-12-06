@@ -23,6 +23,7 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 - M4: one list endpoint with a `tab` parameter; the server sorts a booking into a tab with its own `now`, orders and pages in SQL, and returns a light summary — rejected: returning full bookings (signs every QR, unbounded, device clock picks the tab) and two endpoints (same as one, more routes).
 - M5: never-paid bookings (`expired`, replaced `cancelled`) stay in history with their own status but render muted, with no total and no action — MYB-02 asks for them, and trips actually taken should stand out.
 - M6: history is ordered by `created_at` desc, then `id` desc, not by travel date — otherwise an unpaid booking for next week sits above yesterday's trip and the order shifts as time passes.
+- Card date (agreed with the user 2026-12-06, option B2 of `.context/mockups/my-booking/date-options.html`): the first departure sits in a calendar tile (weekday / day / month with a short year, th "ธ.ค. 69", en "Dec ’26" — the apostrophe keeps it from reading as a day); a round trip dates each leg in its time line, with the year only when it differs from the tile's.
 
 ## Open items / next steps
 
