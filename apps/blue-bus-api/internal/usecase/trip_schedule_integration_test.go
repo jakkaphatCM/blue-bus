@@ -746,6 +746,43 @@ func TestGenerate_OverlapBecomesGap(t *testing.T) {
 	}
 }
 
+// createCounter counts the inserts a TripRepository is asked to make.
+type createCounter struct {
+	repository.TripRepository
+	creates int
+}
+
+func (c *createCounter) Create(ctx context.Context, t *models.Trip) error {
+	c.creates++
+	return c.TripRepository.Create(ctx, t)
+}
+
+// A day the bus is already busy is found by the look-up, so no INSERT is
+// attempted (a failed one would be logged with a stack trace).
+func TestGenerate_BusyDayAttemptsNoInsert(t *testing.T) {
+	e := newTTEnv(t)
+	bus := e.cat.Buses[0]
+	e.cat.Trip(t, e.cat.RouteBA, bangkok(9, 9, 0), func(tr *models.Trip) { tr.BusID = bus.ID })
+	s := e.cat.Schedule(t, e.cat.RouteAB, bus, "08:00", 120, everyDay, "850", true)
+
+	counter := &createCounter{TripRepository: e.trips}
+	uc := NewTripScheduleUsecase(TripScheduleDeps{
+		Tx: e.db, Schedules: e.schedules, Trips: counter, Seats: repository.NewTripSeatRepository(e.db),
+		Buses: repository.NewBusRepository(e.db), Routes: repository.NewRouteRepository(e.db),
+		Clock: func() time.Time { return ttNow }, Log: zap.NewNop(),
+	})
+	res, err := uc.GenerateSchedule(t.Context(), s.ID, ttNow, 14)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Created != 13 || res.Skipped[enums.ScheduleGapBusBusy] != 1 || res.Failed != 0 {
+		t.Fatalf("result = %+v", res)
+	}
+	if counter.creates != 13 {
+		t.Fatalf("Create called %d times, want 13 (none for the busy day)", counter.creates)
+	}
+}
+
 // lockSlotThen holds the slot FOR UPDATE, applies edit and saves it, runs
 // GenerateSchedule while the lock is held, then commits. It returns what the
 // generation produced.

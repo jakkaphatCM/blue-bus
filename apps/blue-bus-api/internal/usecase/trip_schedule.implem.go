@@ -564,6 +564,21 @@ func (u *tripScheduleUsecase) generateOne(ctx context.Context, scheduleID uint, 
 			skip = enums.ScheduleGapRouteInactive
 			return nil
 		}
+		// Look first so an expected clash is not a failed (and logged) INSERT;
+		// the ErrTripBusOverlap case below still covers a concurrent insert.
+		busy, err := u.d.Trips.OverlappingTrips(ctx, []uint{s.BusID}, occ.DepartureAt, occ.ArrivalAt)
+		if err != nil {
+			return err
+		}
+		if len(busy) > 0 {
+			// A concurrent run may just have made this very trip: then the
+			// day is filled, not a gap.
+			if taken, err := u.d.Trips.ExistsScheduleDay(ctx, s.ID, occ.ServiceDate); err != nil || taken {
+				return err
+			}
+			skip = enums.ScheduleGapBusBusy
+			return nil
+		}
 		y, m, d := occ.ServiceDate.Date()
 		serviceDate := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 		trip := &models.Trip{
