@@ -54,8 +54,9 @@ function BookingList({ tab }: { tab: BookingTab }) {
   const queryClient = useQueryClient();
   const query = useBookingList(tab);
 
-  // A pending card ran out: the server already reads it expired, so both tabs
-  // and the current booking (the resume banner) are stale.
+  // A pending card ran out (a second ago, so the server's deadline has passed
+  // too): both tabs and the current booking (the resume banner) are stale. A
+  // refetch that still reads it pending makes the card ask again.
   const onExpired = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: [...bookingKeys.all, "list"] });
     void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });

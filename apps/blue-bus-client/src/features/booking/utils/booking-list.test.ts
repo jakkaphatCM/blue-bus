@@ -6,6 +6,7 @@ import {
   isSummaryAwaiting,
   lastArrivalOf,
   parseBookingTab,
+  shouldReportExpiry,
   summaryCardModel,
 } from "./booking-list";
 import { roundTripTicketsFixture, summaryFixture } from "./test-fixtures";
@@ -68,6 +69,20 @@ describe("isNeverPaid", () => {
     for (const paymentStatus of ["pending", "expired", "failed"] as const) {
       expect(isNeverPaid(summaryFixture({ status: "expired", paymentStatus }))).toBe(true);
     }
+  });
+});
+
+describe("shouldReportExpiry", () => {
+  it("reports once per response while the countdown is out", () => {
+    expect(shouldReportExpiry(true, null, "r1")).toBe(true);
+    expect(shouldReportExpiry(true, "r1", "r1")).toBe(false);
+  });
+  it("re-arms when a fresh response for the booking arrives", () => {
+    expect(shouldReportExpiry(true, "r1", "r2")).toBe(true);
+  });
+  it("never reports while the countdown is still running", () => {
+    expect(shouldReportExpiry(false, null, "r1")).toBe(false);
+    expect(shouldReportExpiry(false, "r1", "r2")).toBe(false);
   });
 });
 

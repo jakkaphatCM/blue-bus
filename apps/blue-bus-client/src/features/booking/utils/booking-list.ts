@@ -96,6 +96,24 @@ export function flattenBookingPages(
   return out;
 }
 
+/** How long after a card's countdown runs out before the list is refetched. */
+export const EXPIRY_REFETCH_DELAY_MS = 1000;
+
+/**
+ * Whether a card whose countdown ran out should ask for a refetch. `responseKey`
+ * names the response the card is showing, `reportedKey` the one it last asked
+ * about: a refetch that still reads the booking pending (the countdown can run
+ * out up to a second before the server's deadline, since the API sends whole
+ * seconds) brings a new key, so the card asks again instead of staying stuck.
+ */
+export function shouldReportExpiry(
+  countdownExpired: boolean,
+  reportedKey: string | null,
+  responseKey: string,
+): boolean {
+  return countdownExpired && reportedKey !== responseKey;
+}
+
 export type SummaryAction = "pay" | "awaiting" | "tickets" | null;
 
 export interface SummaryCardModel {

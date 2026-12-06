@@ -10,7 +10,12 @@ import { bangkokDateKey, formatClock, formatDate, formatTripDate } from "@/lib/b
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { BookingSummary, BookingTab } from "@/types/booking";
-import { summaryCardModel, type SummaryAction } from "../utils/booking-list";
+import {
+  EXPIRY_REFETCH_DELAY_MS,
+  shouldReportExpiry,
+  summaryCardModel,
+  type SummaryAction,
+} from "../utils/booking-list";
 import { BOOKING_BADGE, joinFilled } from "../utils/booking-display";
 import { money } from "./price-lines";
 
@@ -19,7 +24,10 @@ export interface BookingSummaryCardProps {
   tab: BookingTab;
   /** `Date.now()` when this booking's own page arrived; pairs with its `serverTime`. */
   receivedAt: number;
-  /** Called once when a pending booking's countdown reaches zero. */
+  /**
+   * Called a moment after a pending booking's countdown reaches zero, once per
+   * response that still reads it pending.
+   */
   onExpired: () => void;
 }
 
@@ -113,12 +121,19 @@ export function BookingSummaryCard({
   // Ran out while on screen (M3): the list refetches so it moves to history.
   const expiredHere = storedPending && countdownExpired;
 
-  const reported = useRef(false);
+  // Asked once per response, a moment after zero: the countdown can run out
+  // before the server's deadline (the API sends whole seconds), so a refetch
+  // that still reads the booking pending re-arms this and asks again a second
+  // later. The timer is not cleared when a newer response lands (the awaiting
+  // poll refetches every second and would starve it) or on unmount: a late
+  // refetch is harmless.
+  const responseKey = `${String(receivedAt)}|${summary.serverTime}`;
+  const reportedKey = useRef<string | null>(null);
   useEffect(() => {
-    if (!expiredHere || reported.current) return;
-    reported.current = true;
-    onExpired();
-  }, [expiredHere, onExpired]);
+    if (!shouldReportExpiry(expiredHere, reportedKey.current, responseKey)) return;
+    reportedKey.current = responseKey;
+    setTimeout(onExpired, EXPIRY_REFETCH_DELAY_MS);
+  }, [expiredHere, responseKey, onExpired]);
 
   const id = encodeURIComponent(summary.id);
   const legs = [...summary.legs].sort((a, b) => a.legIndex - b.legIndex);
