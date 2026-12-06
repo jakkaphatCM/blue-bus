@@ -108,7 +108,7 @@ export function TripFilters({
             <Link
               href={tripListHref({ ...query, date: today })}
               data-testid="trip-date-today"
-              className="rounded-full border border-brand/30 px-2 py-px text-xs font-semibold text-brand hover:bg-brand-subtle"
+              className="flex items-center rounded-full border border-brand/30 px-2 py-px text-xs font-semibold text-brand hover:bg-brand-subtle max-lg:min-h-touch max-lg:px-3"
             >
               {t("date.goToday")}
             </Link>
@@ -155,7 +155,7 @@ export function TripFilters({
           const label = routeLabel(r.origin, r.destination, locale);
           return (
             <option key={r.id} value={r.id}>
-              {r.status === "active" ? label : t("filters.routeInactive", { route: label })}
+              {r.usable ? label : t("filters.routeInactive", { route: label })}
             </option>
           );
         })}

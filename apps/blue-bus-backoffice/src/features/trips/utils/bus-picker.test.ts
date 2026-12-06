@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminBus, SlotConflict } from "../types";
-import { closesPicker, pickerBuses } from "./bus-picker";
+import { closesPicker, pickerBuses, searchKeyAction } from "./bus-picker";
 
 const conflict = { scheduleId: "x" } as SlotConflict;
 
@@ -76,5 +76,13 @@ describe("closesPicker", () => {
   it("closes on Enter or Escape from the list", () => {
     expect(closesPicker({ kind: "key", key: "Enter" })).toBe(true);
     expect(closesPicker({ kind: "key", key: "Escape" })).toBe(true);
+  });
+});
+
+describe("searchKeyAction", () => {
+  it("swallows Enter, closes on Escape, ignores other keys", () => {
+    expect(searchKeyAction("Enter")).toBe("swallow");
+    expect(searchKeyAction("Escape")).toBe("close");
+    expect(searchKeyAction("a")).toBe("none");
   });
 });

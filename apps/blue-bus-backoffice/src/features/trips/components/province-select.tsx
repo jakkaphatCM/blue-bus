@@ -8,7 +8,7 @@ import { ChevronIcon, SearchIcon } from "./icons";
 import { ProvinceList, WarningBadge, type ProvinceListProps } from "./province-panel";
 
 /**
- * T7: below md the province panel is a full-width select at the top
+ * T7: below xl the province panel is a full-width select at the top
  * ("จังหวัดต้นทาง: กรุงเทพมหานคร ▾", with the count and ⚠). It opens the same
  * searchable list with the same two sections; picking closes it.
  */

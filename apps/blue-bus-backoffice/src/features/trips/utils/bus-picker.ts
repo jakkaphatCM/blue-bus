@@ -33,6 +33,13 @@ export function pickerBuses(
   return { free, busy };
 }
 
+/** What a key does in the plate search box: Enter is swallowed, Escape closes only the list. */
+export function searchKeyAction(key: string): "none" | "swallow" | "close" {
+  if (key === "Enter") return "swallow";
+  if (key === "Escape") return "close";
+  return "none";
+}
+
 export type PickerEvent = { kind: "click"; detail: number } | { kind: "key"; key: string };
 
 /**

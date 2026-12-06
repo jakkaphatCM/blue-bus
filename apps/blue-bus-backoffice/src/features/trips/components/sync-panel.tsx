@@ -79,7 +79,7 @@ export function SyncPanel({ sync, onDismiss }: { sync: SyncState; onDismiss: () 
                     </span>
                     <Link
                       href={tripsHref(k.date, routeId)}
-                      className="font-semibold whitespace-nowrap"
+                      className="flex items-center font-semibold whitespace-nowrap max-lg:min-h-touch"
                     >
                       {t("viewTrips")}
                     </Link>

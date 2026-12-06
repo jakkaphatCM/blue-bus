@@ -11,12 +11,12 @@ const VIEWS: readonly SchedulesView[] = ["routes", "buses"];
 export function schedulesHref(params: { view?: SchedulesView; province?: string }): string {
   const q = new URLSearchParams();
   if (params.view === "buses") q.set("view", "buses");
-  if (params.province && params.view !== "buses") q.set("province", params.province);
+  if (params.province) q.set("province", params.province);
   const s = q.toString();
   return s ? `/admin/schedules?${s}` : "/admin/schedules";
 }
 
-/** "ตามเส้นทาง | ตามรถ" under the title, kept in the URL (`?view=buses`). */
+/** "ตามเส้นทาง | ตามรถ" under the title, kept in the URL (`?view=buses`); the province stays in the URL across both. */
 export function ViewSwitch({ view, province }: { view: SchedulesView; province?: string }) {
   const t = useTranslations("trips.schedules.view");
   return (

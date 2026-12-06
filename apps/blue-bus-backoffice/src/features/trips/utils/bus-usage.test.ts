@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BusUsage } from "../types";
-import { filterUsage, sortUsage, summarizeUsage } from "./bus-usage";
+import { busesWithActiveSlots, filterUsage, sortUsage, summarizeUsage } from "./bus-usage";
 
 function usage(
   plate: string,
@@ -82,5 +82,15 @@ describe("filterUsage", () => {
     const r = filterUsage(all, { type: "all", idleOnly: false, query: " 10 01 " });
     expect(r).toHaveLength(1);
     expect(filterUsage(all, { type: "all", idleOnly: false, query: "10-1002" })).toHaveLength(1);
+  });
+});
+
+describe("busesWithActiveSlots", () => {
+  it("ignores switched-off slots, like isIdle", () => {
+    const set = busesWithActiveSlots([
+      { active: true, bus: { id: "a" } },
+      { active: false, bus: { id: "b" } },
+    ]);
+    expect([...set]).toEqual(["a"]);
   });
 });

@@ -130,6 +130,12 @@ export function SlotRow({ schedule, onEdit, onDisable, onDelete, onEnabled }: Sl
   const text = useScheduleText();
   const update = useUpdateSchedule(schedule.id);
   const [error, setError] = useState<string | null>(null);
+  // A failed enable's message goes when the slot changes (refetch or edit).
+  const [errorFor, setErrorFor] = useState(schedule);
+  if (errorFor !== schedule) {
+    setErrorFor(schedule);
+    setError(null);
+  }
   const muted = !schedule.active;
   const time = schedule.departureTime;
   const busy = update.isPending;

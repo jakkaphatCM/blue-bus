@@ -6,6 +6,7 @@ import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { useAdminRoutes, useSchedules } from "../api/use-schedules";
 import type { AdminRoute, Schedule, SyncReport } from "../types";
+import { busesWithActiveSlots } from "../utils/bus-usage";
 import { groupByOriginProvince } from "../utils/provinces";
 import { BusUsageView } from "./bus-usage-view";
 import { ConfirmSlotDialog } from "./confirm-slot-dialog";
@@ -59,7 +60,7 @@ export function SchedulesPage({ province, view }: { province?: string; view: Sch
   for (const s of schedules.data ?? []) {
     byRoute.set(s.route.id, [...(byRoute.get(s.route.id) ?? []), s]);
   }
-  const busesWithSlots = new Set((schedules.data ?? []).map((s) => s.bus.id));
+  const busesWithSlots = busesWithActiveSlots(schedules.data ?? []);
   const shownSync = sync?.province === selected ? sync : null;
   const hrefFor = (p: string) => schedulesHref({ province: p });
 

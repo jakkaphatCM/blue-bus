@@ -8,7 +8,13 @@ import { cn } from "@/lib/utils";
 import { useBusUsage } from "../api/use-buses";
 import { useSchedules } from "../api/use-schedules";
 import type { Schedule } from "../types";
-import { filterUsage, sortUsage, summarizeUsage, type UsageTypeFilter } from "../utils/bus-usage";
+import {
+  busesWithActiveSlots,
+  filterUsage,
+  sortUsage,
+  summarizeUsage,
+  type UsageTypeFilter,
+} from "../utils/bus-usage";
 import { BusUsageCard } from "./bus-usage-card";
 import { SearchIcon } from "./icons";
 import { SlotDialog } from "./slot-dialog";
@@ -66,7 +72,7 @@ export function BusUsageView() {
   const summary = summarizeUsage(all);
   const shown = sortUsage(filterUsage(all, { type, idleOnly, query }));
   const byId = new Map((schedules.data ?? []).map((s) => [s.id, s]));
-  const busesWithSlots = new Set((schedules.data ?? []).map((s) => s.bus.id));
+  const busesWithSlots = busesWithActiveSlots(schedules.data ?? []);
 
   return (
     <div

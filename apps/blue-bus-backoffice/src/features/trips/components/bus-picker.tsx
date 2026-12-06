@@ -13,6 +13,7 @@ import {
   busConflictCount,
   closesPicker,
   pickerBuses,
+  searchKeyAction,
   type BusTypeFilter,
 } from "../utils/bus-picker";
 import { weekdaysLabel } from "../utils/timetable";
@@ -93,7 +94,7 @@ export function BusPicker({
   const searchId = useId();
   const name = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(value === null);
+  const [open, setOpen] = useState(false);
   const [type, setType] = useState<BusTypeFilter>("all");
   const [query, setQuery] = useState("");
   const complete = probe !== undefined && isProbeComplete(probe);
@@ -254,6 +255,17 @@ export function BusPicker({
                 autoComplete="off"
                 placeholder={t("search")}
                 data-testid="bus-search"
+                onKeyDown={(e) => {
+                  const action = searchKeyAction(e.key);
+                  if (action === "none") return;
+                  // Enter must not submit the dialog's form; Esc closes only
+                  // the list, not the dialog.
+                  e.preventDefault();
+                  if (action === "close") {
+                    e.stopPropagation();
+                    close();
+                  }
+                }}
                 onChange={(e) => {
                   setQuery(e.target.value);
                 }}

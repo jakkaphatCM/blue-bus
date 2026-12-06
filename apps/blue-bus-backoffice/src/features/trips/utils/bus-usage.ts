@@ -22,6 +22,13 @@ export function isIdle(u: BusUsage): boolean {
   return u.bus.status === "active" && !u.slots.some((s) => s.active);
 }
 
+/** Buses with at least one active slot: the rest read "ยังไม่มีรอบ" in the picker. */
+export function busesWithActiveSlots(
+  schedules: readonly { active: boolean; bus: { id: string } }[],
+): Set<string> {
+  return new Set(schedules.filter((s) => s.active).map((s) => s.bus.id));
+}
+
 export function summarizeUsage(usages: BusUsage[]): UsageSummary {
   const inactive = usages.filter((u) => u.bus.status === "inactive").length;
   const idle = usages.filter(isIdle).length;

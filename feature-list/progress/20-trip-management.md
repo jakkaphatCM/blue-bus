@@ -25,8 +25,7 @@ Last updated: 2026-12-06
 - 2026-12-06: Slot edit reconcile is "option 2": keep any trip with live business (confirmed booking or live hold), update price in place for a price-only change, cancel and detach when only history blocks a delete, otherwise delete. Chosen over delete-and-recreate so open seat maps, public IDs and assignments survive a price edit.
 - 2026-12-06: Generation is a rolling window (approach ก): the worker fills `ScheduleHorizonDays` (14) hourly, and a slot save reconciles and generates that slot at once. Chosen over generating on demand or a fixed far horizon.
 - 2026-12-06 (C10 superseded): the seed no longer runs in one transaction. Catalogue, slots and adoption of matching unlinked trips (adoption spans `max(--days, ScheduleHorizonDays)` = 14 days, the worker's window, so a short `--days` run leaves no old trip for the worker to report as `bus_busy`) commit first, then `Generate` runs with `--days` capped at `seed.MaxDays`, because `InTx` joins without a savepoint and one expected overlap would abort everything.
-- 2026-12-06: Backoffice slot page is province master-detail (pick a province, then its routes), because a flat route list of 20+ is unusable; a bus availability probe (`GET /admin/buses?...`) and a usage view (`GET /admin/buses/usage`) help pick a free bus.
-- 2026-12-06 (backoffice): The timetable page is a province master-detail with a search box and the provinces that need attention (outdated slots, shown with a warning mark) pinned on top; the panel shows from 1280px, a select below that. Chosen because 20+ routes in one list are unusable.
+- 2026-12-06 (backoffice): The timetable page is a province master-detail with a search box and the provinces that need attention (slots with gaps, shown with a warning mark) pinned on top; the panel shows from 1280px, a select below that. Chosen because 20+ routes in one list are unusable.
 - 2026-12-06 (backoffice): The bus picker asks the availability probe once departure, arrival and weekdays are complete and lists free buses first ("ว่าง"), busy ones disabled with the clash reason; the bus being edited stays pickable. A second view, "ตามรถ", shows each bus's usage timeline.
 - 2026-12-06 (backoffice): Per-module sidebar icons (inline SVG, no new dependency) were added at the user's request.
 - 2026-12-06 (backoffice): Utils return structured data (counts, weekdays, clash reasons) and components format the copy through next-intl, so the th/en text lives only in `messages/`.
@@ -58,8 +57,8 @@ Last updated: 2026-12-06
 - `ServiceDate` reads back as UTC midnight; compare as `YYYY-MM-DD` strings, never as instants (see `tripDay` in `trip_schedule.implem.go`).
 - Fixtures: `len(seed.Slots())` slots (2 per service, 23 services = 46), 35 buses, VIP plates `11-11NN`.
 
-- Bus picker (backoffice): it starts open while no bus is chosen, so the first click on its trigger closes it; a screen-reader click selects but leaves it open; Space selects without closing.
-- The trip filter date is a native date input, so it shows a CE year even in Thai.
+- Bus picker (backoffice): it starts closed and the trigger opens it; a screen-reader click selects but leaves it open; Space selects without closing.
+- The create-trip dialog's date is a native date input, so it shows a CE year even in Thai (the list filter is a ‹ › stepper).
 - A switched-off slot's spill into the next day has an aria-label without "(off)".
 - The demo seed never produces idle, off or kept slot states; check those by hand or with an E2E that creates them.
 - Backoffice E2E (`e2e/trip-timetable.spec.ts`) adds a daily 02:00 slot on the first usable route, so it deletes any 02:00 slot it finds there first.

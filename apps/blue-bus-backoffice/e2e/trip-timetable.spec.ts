@@ -23,6 +23,9 @@ test("an admin adds, switches off and deletes a daily timetable slot", async ({ 
     .filter({ has: page.locator('button:not([disabled])[data-testid^="route-add-"]') })
     .first();
   await expect(group).toBeVisible();
+  const province =
+    (await page.getByTestId("province-detail").locator("h2").first().textContent()) ?? "";
+  const schedulesUrl = `/admin/schedules?province=${encodeURIComponent(province)}`;
   const groupTestId = await group.getAttribute("data-testid");
   expect(groupTestId).toBeTruthy();
   const routeId = (groupTestId ?? "").replace("route-group-", "");
@@ -60,7 +63,7 @@ test("an admin adds, switches off and deletes a daily timetable slot", async ({ 
   await expect(row.getByTestId("trip-source")).toHaveText("ตารางเดินรถ");
 
   // Switch the slot off: its unbooked trips go.
-  await page.goto("/admin/schedules");
+  await page.goto(schedulesUrl);
   const slot = page
     .getByTestId(`route-group-${routeId}`)
     .locator("li[data-active]")
@@ -75,7 +78,7 @@ test("an admin adds, switches off and deletes a daily timetable slot", async ({ 
   await expect(page.getByTestId("trip-row").filter({ hasText: "02:00" })).toHaveCount(0);
 
   // Delete the slot.
-  await page.goto("/admin/schedules");
+  await page.goto(schedulesUrl);
   const left = page
     .getByTestId(`route-group-${routeId}`)
     .locator("li[data-active]")

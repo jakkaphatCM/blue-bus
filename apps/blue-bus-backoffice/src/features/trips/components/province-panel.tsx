@@ -163,7 +163,7 @@ export function ProvinceList({
   );
 }
 
-/** T1 left panel "จังหวัดต้นทาง" (md and up). */
+/** T1 left panel "จังหวัดต้นทาง" (xl and up). */
 export function ProvincePanel(props: Omit<ProvinceListProps, "onPick" | "autoFocusSearch">) {
   const t = useTranslations("trips.schedules.province");
   const headingId = useId();
