@@ -77,6 +77,17 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 		if err != nil {
 			return apperror.Internal(err)
 		}
+		// A trip cancelled or closed while we waited on the seat lock must not
+		// gain a hold: re-check bookability now that the seats are ours.
+		for i := range trips {
+			ok, err := u.trips.IsBookable(ctx, trips[i].TripID, now)
+			if err != nil {
+				return apperror.Internal(err)
+			}
+			if !ok {
+				return withField(apperror.ErrTripNotBookable, fmt.Sprintf(legTripIDField, i))
+			}
+		}
 		byKey := make(map[repository.SeatKey]*models.TripSeat, len(locked))
 		for i := range locked {
 			r := &locked[i]

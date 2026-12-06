@@ -74,6 +74,7 @@ func newServeCmd() *cobra.Command {
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
+					worker.RunTripGenerator,
 					realtime.RunListener,
 
 					// must stay last: starts serving after every route is registered
