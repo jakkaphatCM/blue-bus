@@ -18,6 +18,9 @@ type BusRepository interface {
 	// FindByPlate matches the exact, already normalized plate and returns
 	// ErrNotFound when no bus matches.
 	FindByPlate(ctx context.Context, plate string) (*models.Bus, error)
+	// Rename sets the bus's plate (already normalized) in place, keeping its
+	// ID and trips. A plate clash returns ErrPlateTaken.
+	Rename(ctx context.Context, b *models.Bus, plate string) error
 	// FindByID returns ErrNotFound for an unknown bus.
 	FindByID(ctx context.Context, id uint) (*models.Bus, error)
 	// FindByPublicID returns ErrNotFound for an unknown bus.

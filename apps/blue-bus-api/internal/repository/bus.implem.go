@@ -51,6 +51,14 @@ func (r *busRepository) FindByPlate(ctx context.Context, plate string) (*models.
 	return b, mapErr(err)
 }
 
+func (r *busRepository) Rename(ctx context.Context, b *models.Bus, plate string) error {
+	if err := r.buses.Updates(ctx, b, map[string]any{"plate_number": plate}); err != nil {
+		return mapErr(err)
+	}
+	b.PlateNumber = plate
+	return nil
+}
+
 func (r *busRepository) FindByID(ctx context.Context, id uint) (*models.Bus, error) {
 	b, err := r.buses.First(ctx, func(q *gorm.DB) *gorm.DB { return q.Where("id = ?", id) })
 	return b, mapErr(err)

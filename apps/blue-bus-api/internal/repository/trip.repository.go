@@ -59,6 +59,15 @@ type TripRepository interface {
 	// DetachSchedule clears schedule_id and service_date on every trip of the
 	// slot, whatever its status, so the slot row can be deleted.
 	DetachSchedule(ctx context.Context, scheduleID uint) error
+	// AdoptForSchedule links a scheduled trip that has no slot (schedule_id
+	// IS NULL) with exactly this route, bus and departure to the slot's day.
+	// It does nothing, returning false, when there is no such trip or the
+	// slot already has a trip that day. serviceDate is the Bangkok date.
+	AdoptForSchedule(ctx context.Context, scheduleID uint, serviceDate time.Time, routeID, busID uint, departureAt time.Time) (bool, error)
+	// CloseBooking sets booking_open = false on the trip. It leaves the seats
+	// alone: a hold granted earlier still converts (OpenForBooking is the
+	// confirm-time check, CreateHold re-checks IsBookable under the seat lock).
+	CloseBooking(ctx context.Context, id uint) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
 	// ScheduleDays returns the slots' trips with from <= service_date <= to,

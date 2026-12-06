@@ -226,6 +226,23 @@ func (r *tripRepository) DetachSchedule(ctx context.Context, scheduleID uint) er
 		Updates(map[string]any{"schedule_id": nil, "service_date": nil}).Error)
 }
 
+func (r *tripRepository) AdoptForSchedule(ctx context.Context, scheduleID uint, serviceDate time.Time,
+	routeID, busID uint, departureAt time.Time) (bool, error) {
+	res := r.db.Conn(ctx).Exec(`UPDATE trips SET schedule_id = ?, service_date = ?, updated_at = now()
+WHERE schedule_id IS NULL AND status = ? AND route_id = ? AND bus_id = ? AND departure_at = ?
+AND NOT EXISTS (SELECT 1 FROM trips t WHERE t.schedule_id = ? AND t.service_date = ?)`,
+		scheduleID, serviceDate.Format("2006-01-02"), enums.TripStatusScheduled, routeID, busID, departureAt,
+		scheduleID, serviceDate.Format("2006-01-02"))
+	if res.Error != nil {
+		return false, mapErr(res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+func (r *tripRepository) CloseBooking(ctx context.Context, id uint) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("booking_open", false).Error)
+}
+
 func (r *tripRepository) UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("price", price).Error)
 }

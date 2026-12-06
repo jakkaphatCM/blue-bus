@@ -1,13 +1,13 @@
 package seed
 
 import (
-	"sort"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
-	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/timetable"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 func TestFixtures_Consistent(t *testing.T) {
@@ -155,22 +155,49 @@ func TestFixtures_Consistent(t *testing.T) {
 	}
 }
 
-func TestFixtures_NoOverlapPerBus(t *testing.T) {
-	now := time.Date(2026, 12, 2, 0, 0, 0, 0, clock.Bangkok)
-	trips, err := Plan(now, 14)
-	if err != nil {
-		t.Fatal(err)
+func TestFixtures_NoBusConflicts(t *testing.T) {
+	slots := Slots()
+	if len(slots) != 2*len(Services) {
+		t.Fatalf("slots = %d, want %d", len(slots), 2*len(Services))
 	}
-	byPlate := map[string][]PlannedTrip{}
-	for _, tr := range trips {
-		byPlate[tr.Plate] = append(byPlate[tr.Plate], tr)
+	all, _ := timetable.FromISO([]int{1, 2, 3, 4, 5, 6, 7})
+	byPlate := map[string][]timetable.Slot{}
+	for _, s := range slots {
+		byPlate[s.Plate] = append(byPlate[s.Plate], timetable.Slot{
+			DepartureMinute: int(s.Departure / time.Minute),
+			DurationMinutes: int(s.Duration / time.Minute),
+			Weekdays:        all,
+		})
 	}
 	for plate, list := range byPlate {
-		sort.Slice(list, func(i, j int) bool { return list[i].DepartureAt.Before(list[j].DepartureAt) })
-		for i := 1; i < len(list); i++ {
-			if list[i-1].ArrivalAt.After(list[i].DepartureAt) {
-				t.Fatalf("bus %q overlaps: %v arrives after %v departs", plate, list[i-1].ArrivalAt, list[i].DepartureAt)
+		for i := range list {
+			for j := i + 1; j < len(list); j++ {
+				if timetable.Conflicts(list[i], list[j]) {
+					t.Fatalf("bus %q: slots %d and %d conflict", plate, i, j)
+				}
 			}
 		}
+	}
+	if c := Slots()[ClosedSlotIndex()]; c.Plate != Services[ClosedService].Buses[0] || c.Departure != Services[ClosedService].OutDep {
+		t.Fatalf("closed slot = %+v", c)
+	}
+}
+
+func TestFixtures_VIPPlatesRenamedFromFormerClass(t *testing.T) {
+	n := 0
+	for _, b := range Buses {
+		if b.Type != enums.BusTypeVIP {
+			if len(b.FormerPlates) != 0 {
+				t.Fatalf("standard bus %q has former plates", b.Plate)
+			}
+			continue
+		}
+		n++
+		if !strings.HasPrefix(b.Plate, "11-11") || len(b.FormerPlates) != 1 || !strings.HasPrefix(b.FormerPlates[0], "30-30") {
+			t.Fatalf("vip bus %q former %v", b.Plate, b.FormerPlates)
+		}
+	}
+	if n != 15 || Buses[20].Plate != "11-1101 กรุงเทพมหานคร" || Buses[20].FormerPlates[0] != "30-3001 กรุงเทพมหานคร" {
+		t.Fatalf("vip buses = %d, first %+v", n, Buses[20])
 	}
 }
