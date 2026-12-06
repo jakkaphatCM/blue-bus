@@ -198,7 +198,12 @@ export function BookingSummaryCard({
                 {stationLabel(leg.trip.origin, locale)} →{" "}
                 {stationLabel(leg.trip.destination, locale)}
               </span>
-              <span className="text-sm text-muted tabular-nums">
+              <span
+                className={cn(
+                  "text-base font-semibold text-ink tabular-nums",
+                  model.muted && "font-medium text-faint",
+                )}
+              >
                 {formatTripDate(leg.trip.departureAt, locale)} ·{" "}
                 {formatClock(leg.trip.departureAt, locale)}
               </span>
