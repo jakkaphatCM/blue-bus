@@ -111,10 +111,14 @@ function RequestCard({
       }),
     ]);
   }
-  const by = decidedBy(request.status, null);
+  const by = decidedBy(request.status, request.decidedByName);
   const decidedAt = [
     request.decidedAt ? formatDateTime(request.decidedAt, locale) : null,
-    by?.kind === "customer" ? t("decidedBy.customer") : null,
+    by === null
+      ? null
+      : by.kind === "customer"
+        ? t("decidedBy.customer")
+        : t("decidedBy.admin", { name: by.name }),
   ]
     .filter(Boolean)
     .join(" · ");

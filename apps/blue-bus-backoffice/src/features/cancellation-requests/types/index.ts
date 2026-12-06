@@ -166,8 +166,14 @@ export interface CancellationCustomer {
   previous: Record<CancellationRequestStatus, number>;
 }
 
+/** The reviewed request; the decider's name is for Admins only (not on the customer's booking view). */
+export interface ReviewRequest extends CancellationRequest {
+  /** The deciding Admin's name; null for pending, withdrawn and lapsed requests. */
+  decidedByName: string | null;
+}
+
 export interface CancellationReview {
-  request: CancellationRequest;
+  request: ReviewRequest;
   booking: ReviewBooking;
   customer: CancellationCustomer;
 }

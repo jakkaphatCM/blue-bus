@@ -99,6 +99,40 @@ func requireApproved(t *testing.T, e *reviewEnv, at time.Time) {
 	}
 }
 
+// requireDecidedBy checks the review's decider name; want "" means none.
+func requireDecidedBy(t *testing.T, got *string, want string) {
+	t.Helper()
+	switch {
+	case want == "" && got != nil:
+		t.Errorf("decidedByName = %q, want none", *got)
+	case want != "" && (got == nil || *got != want):
+		t.Errorf("decidedByName = %v, want %q", got, want)
+	}
+}
+
+// Nobody decided a pending request; a withdrawn one was decided by the
+// customer, so it has no Admin name either.
+func TestGetReview_DecidedByNone(t *testing.T) {
+	e := newReviewEnv(t)
+	v, err := e.rv.Get(t.Context(), e.reqID)
+	if err != nil {
+		t.Fatalf("Get pending: %v", err)
+	}
+	requireDecidedBy(t, v.DecidedByName, "")
+
+	if _, err := e.withdraw(t.Context()); err != nil {
+		t.Fatalf("withdraw: %v", err)
+	}
+	v, err = e.rv.Get(t.Context(), e.reqID)
+	if err != nil {
+		t.Fatalf("Get withdrawn: %v", err)
+	}
+	if v.Request.Status != enums.CancellationRequestStatusWithdrawn {
+		t.Fatalf("status = %s, want withdrawn", v.Request.Status)
+	}
+	requireDecidedBy(t, v.DecidedByName, "")
+}
+
 func TestApprove_CancelsAndRefunds(t *testing.T) {
 	e := newReviewEnv(t)
 	// Past the 24h request cutoff, still before departure: approval is
@@ -112,6 +146,12 @@ func TestApprove_CancelsAndRefunds(t *testing.T) {
 	}
 	if v.Request.Status != enums.CancellationRequestStatusApproved || v.Request.PublicID != e.reqID || v.Request.DecidedAt == nil {
 		t.Errorf("request view = %+v", v.Request)
+	}
+	requireDecidedBy(t, v.DecidedByName, "Admin Somsri")
+	if g, err := e.rv.Get(t.Context(), e.reqID); err != nil {
+		t.Fatalf("Get after approve: %v", err)
+	} else {
+		requireDecidedBy(t, g.DecidedByName, "Admin Somsri")
 	}
 	b := v.Booking
 	if b == nil || b.Status != enums.BookingStatusCancelled || b.CancellationReason == nil ||
@@ -303,6 +343,12 @@ func TestReject(t *testing.T) {
 	}
 	if v.Request.Status != enums.CancellationRequestStatusRejected || v.Request.DecisionNote == nil || *v.Request.DecisionNote != note {
 		t.Errorf("request view = %+v", v.Request)
+	}
+	requireDecidedBy(t, v.DecidedByName, "Admin Somsri")
+	if g, err := e.rv.Get(t.Context(), e.reqID); err != nil {
+		t.Fatalf("Get after reject: %v", err)
+	} else {
+		requireDecidedBy(t, g.DecidedByName, "Admin Somsri")
 	}
 	r := e.requestRow(t, e.reqID)
 	if r.Status != enums.CancellationRequestStatusRejected || r.DecidedBy == nil || *r.DecidedBy != e.admin.ID ||

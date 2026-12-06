@@ -58,10 +58,13 @@ type CancellationCustomerView struct {
 
 // CancellationReviewView is one request as an Admin reviews it: the request
 // (shown status), the full booking and the customer, read at one moment.
+// DecidedByName is the deciding Admin's name, nil for pending, withdrawn and
+// lapsed requests (as on CancellationQueueItem).
 type CancellationReviewView struct {
-	Request  CancellationRequestView
-	Booking  *BookingView
-	Customer CancellationCustomerView
+	Request       CancellationRequestView
+	DecidedByName *string
+	Booking       *BookingView
+	Customer      CancellationCustomerView
 }
 
 // CancellationReviewUsecase lets an Admin review customers' cancellation
