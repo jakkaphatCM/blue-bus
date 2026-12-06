@@ -4,6 +4,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -355,16 +356,46 @@ func TestSchedule_ConcurrentSavesSameBus(t *testing.T) {
 		e.input(e.cat.RouteAB, bus, "08:00", 120, everyDay, "850", true),
 		e.input(e.cat.RouteBA, bus, "09:00", 120, everyDay, "850", true),
 	}
+
+	// Hold the bus row in a side transaction so both saves queue on the
+	// slot write's bus lock, then let them through together.
+	locked, release := make(chan struct{}), make(chan struct{})
+	txErr := make(chan error, 1)
+	go func() {
+		txErr <- e.db.InTx(context.Background(), func(ctx context.Context) error {
+			if err := repository.NewBusRepository(e.db).LockNoKeyUpdate(ctx, []uint{bus.ID}); err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+
 	errs := make([]error, len(ins))
+	done := make(chan struct{})
 	var wg sync.WaitGroup
 	for i := range ins {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _, errs[i] = e.uc.Create(t.Context(), e.admin.ID, ins[i])
+			_, _, errs[i] = e.uc.Create(context.Background(), e.admin.ID, ins[i])
 		}()
 	}
-	wg.Wait()
+	go func() { wg.Wait(); close(done) }()
+	time.Sleep(300 * time.Millisecond)
+	select {
+	case <-done:
+		t.Fatal("saves did not wait for the bus lock")
+	default:
+	}
+	close(release)
+	if err := <-txErr; err != nil {
+		t.Fatalf("side tx: %v", err)
+	}
+	<-done
+
 	ok, conflicts := 0, 0
 	for _, err := range errs {
 		switch {
@@ -383,6 +414,38 @@ func TestSchedule_ConcurrentSavesSameBus(t *testing.T) {
 	e.db.Table("trip_schedules").Count(&n)
 	if n != 1 {
 		t.Fatalf("slots = %d, want 1", n)
+	}
+}
+
+// failingViews makes the post-commit view read fail.
+type failingViews struct {
+	repository.TripScheduleRepository
+}
+
+func (failingViews) ListAll(context.Context, *uint) ([]repository.ScheduleRow, error) {
+	return nil, errors.New("view read failed")
+}
+
+func TestSchedule_SaveSurvivesViewFailure(t *testing.T) {
+	e := newTTEnv(t)
+	uc := NewTripScheduleUsecase(TripScheduleDeps{
+		Tx: e.db, Schedules: failingViews{e.schedules}, Trips: e.trips, Seats: repository.NewTripSeatRepository(e.db),
+		Buses: repository.NewBusRepository(e.db), Routes: repository.NewRouteRepository(e.db),
+		Clock: func() time.Time { return ttNow }, Log: zap.NewNop(),
+	})
+	v, rep, err := uc.Create(t.Context(), e.admin.ID, e.input(e.cat.RouteAB, e.cat.Buses[0], "22:30", 600, everyDay, "850", true))
+	if err != nil {
+		t.Fatalf("create after commit answered %v", err)
+	}
+	if rep.Created != 15 { // 22:30 today is still ahead
+		t.Fatalf("report = %+v", rep)
+	}
+	if v.PublicID == "" || v.DepartureTime != "22:30" || v.ArrivalTime != "08:30" || !v.ArrivesNextDay ||
+		v.Price.StringFixed(2) != "850.00" || v.Route.PublicID != e.cat.RouteAB.PublicID || v.Bus.PublicID != e.cat.Buses[0].PublicID {
+		t.Fatalf("fallback view = %+v", v)
+	}
+	if len(e.slotTrips(t, e.slot(t, v.PublicID).ID)) != 15 {
+		t.Fatal("slot or trips not saved")
 	}
 }
 

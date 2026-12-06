@@ -311,7 +311,9 @@ func applySpec(s *models.TripSchedule, spec scheduleSpec, busID uint) {
 
 // afterSave runs once the slot write has committed: it generates the slot's
 // trips, then reads its view. Generation must not join the write's
-// transaction (InTx has no savepoints).
+// transaction (InTx has no savepoints). The write has persisted by now, so
+// nothing here may turn the answer into an error: failures are logged and
+// the view falls back to what the saved row alone can tell.
 func (u *tripScheduleUsecase) afterSave(ctx context.Context, slot models.TripSchedule, rep *SyncReport) (*ScheduleView, *SyncReport, error) {
 	now := u.d.Clock()
 	res, err := u.GenerateSchedule(ctx, slot.ID, now, repository.ScheduleHorizonDays)
@@ -334,10 +336,32 @@ func (u *tripScheduleUsecase) afterSave(ctx context.Context, slot models.TripSch
 		return errors.New("saved slot missing from its route's list")
 	})
 	if err != nil {
-		return nil, nil, keepAppError(err)
+		u.d.Log.Error("read slot view after save", zap.String("scheduleId", slot.PublicID), zap.Error(err))
+		return u.savedView(ctx, slot), rep, nil
 	}
 	rep.Skipped = v.Gaps
 	return v, rep, nil
+}
+
+// savedView builds a slot's view from its saved row, adding the route and
+// bus when they can still be read. It has no gaps or outdated trips.
+func (u *tripScheduleUsecase) savedView(ctx context.Context, s models.TripSchedule) *ScheduleView {
+	v := &ScheduleView{
+		PublicID: s.PublicID, DurationMinutes: s.DurationMinutes, Price: s.Price, Active: s.Active,
+		Weekdays: timetable.Weekdays(s.Weekdays).ISO(), TripsPerWeek: timetable.Weekdays(s.Weekdays).Count(),
+		Gaps: []Gap{}, OutdatedTrips: []OutdatedTrip{},
+	}
+	if spec, err := slotOf(s); err == nil {
+		end, nextDay := endClock(spec)
+		v.DepartureTime, v.ArrivalTime, v.ArrivesNextDay = timetable.FormatClock(spec.DepartureMinute), timetable.FormatClock(end), nextDay
+	}
+	if rr, err := u.d.Routes.FindByID(ctx, s.RouteID); err == nil {
+		v.Route = RouteRef{PublicID: rr.Route.PublicID, Origin: stationRef(rr.Origin), Destination: stationRef(rr.Destination), Active: rr.Usable()}
+	}
+	if b, err := u.d.Buses.FindByID(ctx, s.BusID); err == nil {
+		v.Bus = BusRef{PublicID: b.PublicID, Plate: b.PlateNumber, Type: b.BusType, Capacity: b.Capacity, Status: b.Status}
+	}
+	return v
 }
 
 // reconcile brings the slot's future scheduled trips in line with s (its new
