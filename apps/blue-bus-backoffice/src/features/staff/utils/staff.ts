@@ -1,6 +1,7 @@
+import type { ApiError } from "@/lib/api-error";
 import type { Locale } from "@/lib/format-date";
 import { routeLabel, stationLabel } from "@/lib/station-label";
-import type { PickerTrip, StaffMember, StationOption } from "../types";
+import type { NotAssignableReason, PickerTrip, StaffMember, StationOption } from "../types";
 
 export type PickerRowState = "assign" | "assigned" | "covered" | "unavailable";
 
@@ -55,4 +56,28 @@ export function todayInBangkok(now: Date): string {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+}
+
+/**
+ * How a failed write reads in the UI: a trip that is no longer assignable names
+ * its reason; anything else is the translated code. A 404/409 means the data
+ * changed under us, so the (already refetched) list counts as updated.
+ */
+export type WriteErrorView =
+  | { kind: "notAssignable"; reason: NotAssignableReason }
+  | { kind: "code"; code: string; refreshed: boolean };
+
+const REASONS: readonly NotAssignableReason[] = ["cancelled", "completed", "past"];
+
+export function writeErrorView(error: ApiError): WriteErrorView {
+  if (error.code === "TRIP_NOT_ASSIGNABLE") {
+    const reason = error.fields[0]?.params?.reason;
+    const known = REASONS.find((r) => r === reason);
+    if (known) return { kind: "notAssignable", reason: known };
+  }
+  return {
+    kind: "code",
+    code: error.code,
+    refreshed: error.status === 404 || error.status === 409,
+  };
 }

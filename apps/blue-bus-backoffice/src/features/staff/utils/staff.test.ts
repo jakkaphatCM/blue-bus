@@ -6,6 +6,7 @@ import {
   homeStationSummary,
   pickerRowState,
   todayInBangkok,
+  writeErrorView,
 } from "./staff";
 
 const st = (nameTh: string, province: string, nameEn: string | null = null) => ({
@@ -115,5 +116,48 @@ describe("todayInBangkok", () => {
   it("rolls over at Bangkok midnight", () => {
     expect(todayInBangkok(new Date("2026-12-06T17:30:00Z"))).toBe("2026-12-07");
     expect(todayInBangkok(new Date("2026-12-06T16:30:00Z"))).toBe("2026-12-06");
+  });
+});
+
+describe("writeErrorView", () => {
+  it("names the reason when a trip is no longer assignable", () => {
+    expect(
+      writeErrorView({
+        status: 409,
+        code: "TRIP_NOT_ASSIGNABLE",
+        fields: [{ field: "tripId", code: "TRIP_NOT_ASSIGNABLE", params: { reason: "cancelled" } }],
+      }),
+    ).toEqual({ kind: "notAssignable", reason: "cancelled" });
+  });
+
+  it("falls back to the code when the reason is missing or unknown", () => {
+    expect(writeErrorView({ status: 409, code: "TRIP_NOT_ASSIGNABLE", fields: [] })).toEqual({
+      kind: "code",
+      code: "TRIP_NOT_ASSIGNABLE",
+      refreshed: true,
+    });
+    expect(
+      writeErrorView({
+        status: 409,
+        code: "TRIP_NOT_ASSIGNABLE",
+        fields: [{ field: "tripId", code: "X", params: { reason: "gone" } }],
+      }),
+    ).toMatchObject({ kind: "code" });
+  });
+
+  it("marks 404 and 409 as refreshed and other failures as not", () => {
+    expect(writeErrorView({ status: 404, code: "STATION_NOT_FOUND", fields: [] })).toEqual({
+      kind: "code",
+      code: "STATION_NOT_FOUND",
+      refreshed: true,
+    });
+    expect(writeErrorView({ status: 409, code: "STAFF_INACTIVE", fields: [] })).toMatchObject({
+      refreshed: true,
+    });
+    expect(writeErrorView({ status: 0, code: "INTERNAL_SERVER_ERROR", fields: [] })).toEqual({
+      kind: "code",
+      code: "INTERNAL_SERVER_ERROR",
+      refreshed: false,
+    });
   });
 });

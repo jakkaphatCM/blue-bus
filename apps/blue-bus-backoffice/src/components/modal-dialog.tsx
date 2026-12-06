@@ -13,6 +13,11 @@ export interface ModalDialogProps {
   labelledBy: string;
   describedBy?: string;
   testId: string;
+  /**
+   * Extra classes on the `<dialog>`, e.g. a wider modal or a full-height sheet;
+   * `open:flex open:flex-col` lets a list inside scroll instead of the dialog.
+   */
+  className?: string;
   children: ReactNode;
 }
 
@@ -32,6 +37,7 @@ export function ModalDialog({
   labelledBy,
   describedBy,
   testId,
+  className,
   children,
 }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -107,9 +113,13 @@ export function ModalDialog({
         "m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 text-ink backdrop:bg-ink/45",
         // Centred modal.
         "lg:m-auto lg:max-h-[calc(100dvh-4rem)] lg:w-125 lg:max-w-[calc(100vw-4rem)] lg:rounded-2xl lg:shadow-xl",
+        className,
       )}
     >
-      <div className="flex flex-col gap-3.5 px-5 pt-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:p-6">
+      {/* With `open:flex open:flex-col` on the dialog (a long list), the content
+          fills it and may shrink so a list inside can scroll on its own; the
+          space below the content in a fixed-height sheet is then not backdrop. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-5 pt-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:p-6">
         <span
           aria-hidden="true"
           className="h-1 w-10 flex-none self-center rounded-full bg-divider lg:hidden"
