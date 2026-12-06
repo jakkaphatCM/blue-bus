@@ -191,7 +191,12 @@ func (u *staffAdminUsecase) AssignTrip(ctx context.Context, adminID uint, staffI
 			e.Fields = []apperror.FieldError{apperror.TripNotAssignable(reason)}
 			return &e
 		}
-		if err := u.d.Access.AssignTrip(ctx, staff.ID, trip.ID, adminID, now); err != nil {
+		// The trip was read without a lock, so it may be deleted before the
+		// insert: the foreign key then refuses it.
+		switch err := u.d.Access.AssignTrip(ctx, staff.ID, trip.ID, adminID, now); {
+		case errors.Is(err, repository.ErrReferenced):
+			return apperror.ErrTripNotFound
+		case err != nil:
 			return err
 		}
 		row, err := u.d.Access.FindTripAssignment(ctx, staff.ID, trip.ID)
@@ -224,40 +229,6 @@ func (u *staffAdminUsecase) UnassignTrip(ctx context.Context, staffID, tripID st
 		return u.d.Access.UnassignTrip(ctx, row.User.ID, trip.ID)
 	})
 	return keepAppErrorNil(err)
-}
-
-func (u *staffAdminUsecase) TripsForDay(ctx context.Context, date string, staffID string) ([]PickerTripView, error) {
-	var day time.Time
-	switch d, err := time.ParseInLocation(searchDateLayout, date, clock.Bangkok); {
-	case date == "":
-		return nil, apperror.Validation(apperror.Required("date"))
-	case err != nil:
-		return nil, apperror.Validation(apperror.InvalidValue("date"))
-	default:
-		day = d
-	}
-	var out []PickerTripView
-	err := u.d.Tx.InReadSnapshot(ctx, func(ctx context.Context) error {
-		now := u.d.Clock()
-		var staffUserID uint
-		if staffID != "" {
-			row, err := u.findStaff(ctx, staffID, clock.StartOfDay(now))
-			if err != nil {
-				return err
-			}
-			staffUserID = row.User.ID
-		}
-		rows, err := u.d.Trips.ListDepartingBetween(ctx, day, day.AddDate(0, 0, 1))
-		if err != nil {
-			return err
-		}
-		out, err = pickerViews(ctx, u.d.Access, staffUserID, rows, now)
-		return err
-	})
-	if err != nil {
-		return nil, keepAppError(err)
-	}
-	return out, nil
 }
 
 // pickerViews turns trip rows into picker items. With a staff user it also

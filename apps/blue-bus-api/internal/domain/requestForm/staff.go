@@ -41,9 +41,3 @@ type StaffTripPath struct {
 	StaffID string `path:"staffId" description:"Staff user public ID"`
 	TripID  string `path:"tripId" description:"Trip public ID"`
 }
-
-// AdminTripsQuery is the query of GET /api/v1/admin/trips.
-type AdminTripsQuery struct {
-	Date    string `query:"date" description:"Required. YYYY-MM-DD in Asia/Bangkok" example:"2026-12-03"`
-	StaffID string `query:"staffId" description:"Optional staff user public ID; fills assigned and coveredByHomeStation"`
-}

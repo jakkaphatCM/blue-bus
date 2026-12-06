@@ -254,7 +254,12 @@ func TestStaffAdminRoutes_NoInternalIDs(t *testing.T) {
 						t.Errorf("%s.id = %#v, want a 26-char ULID", path, c)
 					}
 				}
-				if strings.HasSuffix(k, "Id") || strings.HasSuffix(k, "ID") || k == "userId" {
+				if k == "routeId" || k == "scheduleId" {
+					// Public-ID references the Admin trip list names by design.
+					if s, ok := c.(string); c != nil && (!ok || len(s) != 26) {
+						t.Errorf("%s.%s = %#v, want a 26-char ULID or null", path, k, c)
+					}
+				} else if strings.HasSuffix(k, "Id") || strings.HasSuffix(k, "ID") || k == "userId" {
 					t.Errorf("%s.%s: internal id key", path, k)
 				}
 				walk(path+"."+k, c)

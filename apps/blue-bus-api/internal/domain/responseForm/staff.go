@@ -137,13 +137,3 @@ type TripAssignmentListEnvelope struct {
 	APIVersion string                 `json:"apiVersion" example:"1.0.0"`
 	Data       TripAssignmentListData `json:"data"`
 }
-
-type PickerTripListData struct {
-	Kind  string               `json:"kind" example:"admin.trip"`
-	Items []PickerTripResponse `json:"items"`
-}
-
-type PickerTripListEnvelope struct {
-	APIVersion string             `json:"apiVersion" example:"1.0.0"`
-	Data       PickerTripListData `json:"data"`
-}

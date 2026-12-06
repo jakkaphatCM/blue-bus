@@ -69,7 +69,7 @@ type StaffAccessRepository interface {
 // qualified with "trips.", under the same rules as BookableTrips.
 //
 // The trip picker's CoveredByHomeStation and Assigned hints in
-// StaffAdminUsecase.TripsForDay mirror this rule in Go and must be updated
+// TripAdminUsecase.TripsForDay mirror this rule in Go and must be updated
 // alongside it.
 func StaffTripScope(user models.User) repo.Scope {
 	return func(q *gorm.DB) *gorm.DB {
