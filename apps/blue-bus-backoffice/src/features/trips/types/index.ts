@@ -1,5 +1,6 @@
 // Mirrors apps/blue-bus-api responseForm/trip_admin.go and requestForm/trip_admin.go.
 import type { StationRef } from "@/lib/station-label";
+import type { Pagination } from "@/types/api";
 
 export type { StationRef };
 
@@ -201,6 +202,15 @@ export interface TripFilters {
   routeId?: string;
   status?: TripStatus;
   staffId?: string;
+  /** 1-based; the API pages only when this is set. */
+  page?: number;
+  perPage?: number;
+}
+
+/** One page of the admin trip list. */
+export interface TripPage {
+  items: AdminTrip[];
+  pagination: Pagination;
 }
 
 /** `fields[0].params` of a SCHEDULE_BUS_CONFLICT field error. */

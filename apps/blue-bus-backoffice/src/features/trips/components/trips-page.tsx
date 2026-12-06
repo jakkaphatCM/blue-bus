@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
+import { Pager } from "@/components/pager";
 import { useBuses } from "../api/use-buses";
 import { useAdminRoutes } from "../api/use-schedules";
 import { useTripsForDay } from "../api/use-trips";
@@ -12,6 +13,7 @@ import type { AdminTrip, BusType } from "../types";
 import {
   changeProvince,
   routesOfProvince,
+  TRIPS_PER_PAGE,
   tripListHref,
   type TripListQuery,
 } from "../utils/trip-list";
@@ -55,15 +57,26 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
     originProvince: effective.province,
     routeId: effective.routeId,
     status: effective.status,
+    page: effective.page ?? 1,
+    perPage: TRIPS_PER_PAGE,
   });
 
   const go = (next: TripListQuery) => {
     router.replace(tripListHref(next));
   };
   const busTypes = new Map<string, BusType>((buses.data ?? []).map((b) => [b.plate, b.type]));
-  const list: AdminTrip[] = trips.data ?? [];
+  const list: AdminTrip[] = trips.data?.items ?? [];
+  const total = trips.data?.pagination.total;
+  const lastPage = trips.data?.pagination.lastPage ?? 1;
+  const page = effective.page ?? 1;
   const filtered = Boolean(effective.province ?? effective.routeId ?? effective.status);
   const usable = (routes.data ?? []).filter((r) => r.usable);
+
+  // A page past the end (a stale link, or the list shrank): go to the last one.
+  const pastEnd = trips.data !== undefined && page > lastPage && total !== undefined && total > 0;
+  useEffect(() => {
+    if (pastEnd) router.replace(tripListHref({ ...effective, page: lastPage }));
+  }, [pastEnd, router, effective, lastPage]);
 
   return (
     <div data-testid="trips-page" className="flex flex-1 flex-col gap-4">
@@ -86,7 +99,7 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
         query={effective}
         today={today}
         routes={routes.data}
-        count={trips.data ? list.length : undefined}
+        count={total}
         onChange={go}
         onProvince={(province) => {
           go(changeProvince(effective, province, routes.data ?? []));
@@ -108,7 +121,7 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
               </Button>
             </div>
           </Alert>
-        ) : !trips.data ? (
+        ) : !trips.data || pastEnd ? (
           <Skeleton />
         ) : list.length === 0 ? (
           <div
@@ -129,6 +142,18 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
                 <TripCard key={trip.id} trip={trip} type={busTypes.get(trip.busPlate)} />
               ))}
             </ul>
+            <Pager
+              page={page}
+              lastPage={lastPage}
+              href={(p) => tripListHref({ ...effective, page: p })}
+              testIdPrefix="trip-pager"
+              labels={{
+                nav: t("pager.label"),
+                prev: t("pager.prev"),
+                next: t("pager.next"),
+                status: t("pager.status", { page, last: lastPage }),
+              }}
+            />
           </>
         )}
       </div>

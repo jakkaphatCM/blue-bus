@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { Select } from "@/components/select";
 import { formatTripDate, type Locale } from "@/lib/format-date";
 import { routeLabel } from "@/lib/station-label";
-import { cn } from "@/lib/utils";
 import type { AdminRoute, TripStatus } from "../types";
 import {
+  changeFilters,
   dayInstant,
   originProvinces,
   routesOfProvince,
@@ -16,9 +17,6 @@ import {
 } from "../utils/trip-list";
 
 const STATUSES: readonly TripStatus[] = ["scheduled", "departed", "completed", "cancelled"];
-
-const control =
-  "min-h-touch rounded-field border border-line-strong bg-surface px-3 text-sm text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 function FilterSelect({
   label,
@@ -34,17 +32,18 @@ function FilterSelect({
   children: React.ReactNode;
 }) {
   return (
-    <select
+    <Select
       aria-label={label}
       data-testid={testId}
       value={value}
       onChange={(e) => {
         onChange(e.target.value);
       }}
-      className={cn(control, "max-md:w-full md:max-w-72")}
+      wrapperClassName="max-md:w-full md:w-60"
+      className="text-sm text-ink-soft"
     >
       {children}
-    </select>
+    </Select>
   );
 }
 
@@ -86,7 +85,7 @@ export function TripFilters({
         data-testid="trip-date-stepper"
       >
         <Link
-          href={tripListHref({ ...query, date: shiftDate(query.date, -1) })}
+          href={tripListHref(changeFilters(query, { date: shiftDate(query.date, -1) }))}
           aria-label={t("date.prev")}
           className={arrow}
           data-testid="trip-date-prev"
@@ -106,7 +105,7 @@ export function TripFilters({
             </span>
           ) : (
             <Link
-              href={tripListHref({ ...query, date: today })}
+              href={tripListHref(changeFilters(query, { date: today }))}
               data-testid="trip-date-today"
               className="flex items-center rounded-full border border-brand/30 px-2 py-px text-xs font-semibold text-brand hover:bg-brand-subtle max-lg:min-h-touch max-lg:px-3"
             >
@@ -115,7 +114,7 @@ export function TripFilters({
           )}
         </span>
         <Link
-          href={tripListHref({ ...query, date: shiftDate(query.date, 1) })}
+          href={tripListHref(changeFilters(query, { date: shiftDate(query.date, 1) }))}
           aria-label={t("date.next")}
           className={arrow}
           data-testid="trip-date-next"
@@ -147,7 +146,7 @@ export function TripFilters({
         testId="trip-filter-route"
         value={query.routeId ?? ""}
         onChange={(v) => {
-          onChange({ ...query, routeId: v === "" ? undefined : v });
+          onChange(changeFilters(query, { routeId: v === "" ? undefined : v }));
         }}
       >
         <option value="">{t("filters.allRoutes")}</option>
@@ -165,7 +164,7 @@ export function TripFilters({
         testId="trip-filter-status"
         value={query.status ?? ""}
         onChange={(v) => {
-          onChange({ ...query, status: STATUSES.find((s) => s === v) });
+          onChange(changeFilters(query, { status: STATUSES.find((s) => s === v) }));
         }}
       >
         <option value="">{t("filters.allStatuses")}</option>

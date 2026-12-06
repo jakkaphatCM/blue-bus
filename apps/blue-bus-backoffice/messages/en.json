@@ -648,6 +648,12 @@
         "invalidPrice": "Price must be above 0 with at most 2 decimals",
         "busRefreshed": "The bus list was updated. Choose another bus and try again.",
         "routeRefreshed": "The route list was updated."
+      },
+      "pager": {
+        "label": "Pagination",
+        "prev": "Previous",
+        "next": "Next",
+        "status": "Page {page} of {last}"
       }
     }
   }

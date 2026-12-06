@@ -25,6 +25,7 @@ export async function TripsRoute({
       province: firstParam(params.province),
       routeId: firstParam(params.routeId),
       status: firstParam(params.status),
+      page: firstParam(params.page),
     },
     today,
   );

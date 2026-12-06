@@ -1,0 +1,29 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { Pager } from "./pager";
+
+const labels = { nav: "หน้า", prev: "ก่อนหน้า", next: "ถัดไป", status: "หน้า 2 จาก 3" };
+const href = (page: number) => `/x?page=${String(page)}`;
+
+describe("Pager", () => {
+  it("links to the neighbouring pages and shows the status", () => {
+    const out = renderToStaticMarkup(<Pager page={2} lastPage={3} href={href} labels={labels} />);
+    expect(out).toContain('href="/x?page=1"');
+    expect(out).toContain('href="/x?page=3"');
+    expect(out).toContain("หน้า 2 จาก 3");
+  });
+  it("turns the missing neighbour into a disabled, link-less control", () => {
+    const first = renderToStaticMarkup(<Pager page={1} lastPage={3} href={href} labels={labels} />);
+    expect(first).not.toContain("page=0");
+    expect(first).toContain('aria-disabled="true"');
+    expect(first).toContain('href="/x?page=2"');
+    const last = renderToStaticMarkup(<Pager page={3} lastPage={3} href={href} labels={labels} />);
+    expect(last).not.toContain("page=4");
+    expect(last).toContain('aria-disabled="true"');
+  });
+  it("renders nothing for a single page", () => {
+    expect(renderToStaticMarkup(<Pager page={1} lastPage={1} href={href} labels={labels} />)).toBe(
+      "",
+    );
+  });
+});

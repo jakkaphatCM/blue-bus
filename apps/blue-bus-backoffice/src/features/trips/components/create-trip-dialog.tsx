@@ -7,6 +7,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
+import { Select } from "@/components/select";
 import { TextField } from "@/components/text-field";
 import { errorMessageKey, fieldErrorMessageKey } from "@/features/auth";
 import { parseApiError } from "@/lib/api-error";
@@ -152,8 +153,6 @@ export function CreateTripDialog({
   const priceError = fieldText("price", errors.price?.message);
   const dateError = fieldText("date", errors.date?.message);
   const route = register("routeId");
-  const field =
-    "min-h-field rounded-field border border-line-strong bg-surface px-3.5 text-base text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-brand";
 
   return (
     <ModalDialog
@@ -190,12 +189,11 @@ export function CreateTripDialog({
             <label htmlFor={routeId} className="text-sm font-semibold">
               {t("route")}
             </label>
-            <select
+            <Select
               id={routeId}
               data-testid="trip-route"
               aria-invalid={routeError ? true : undefined}
               aria-describedby={routeError ? routeErrorId : undefined}
-              className={cn(field, routeError && "border-danger-strong")}
               {...route}
               onChange={(e) => {
                 clearErrors("routeId");
@@ -212,7 +210,7 @@ export function CreateTripDialog({
                   {routeLabel(r.origin, r.destination, locale)}
                 </option>
               ))}
-            </select>
+            </Select>
             {routes.length === 0 ? (
               <p className="text-caption text-muted">{t("noRoutes")}</p>
             ) : null}

@@ -4,7 +4,8 @@ import { createTrip, listTrips } from "./trips-api";
 import { tripsKeys } from "./keys";
 import { retryPolicy } from "./retry";
 
-export function useTripsForDay(filters: TripFilters) {
+/** One page of a day's trips (page 1 when `page` is left out). */
+export function useTripsForDay(filters: TripFilters & { page: number }) {
   return useQuery({
     queryKey: tripsKeys.day(filters),
     queryFn: () => listTrips(filters),

@@ -3,13 +3,18 @@ import type { AdminRoute, AdminTrip, TripStatus } from "../types";
 const TRIP_STATUSES: readonly TripStatus[] = ["scheduled", "departed", "completed", "cancelled"];
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** The list's URL state: `?date=&province=&routeId=&status=`. */
+/** Rows per page of the list. */
+export const TRIPS_PER_PAGE = 20;
+
+/** The list's URL state: `?date=&province=&routeId=&status=&page=`. */
 export interface TripListQuery {
   /** YYYY-MM-DD, Asia/Bangkok. */
   date: string;
   province?: string;
   routeId?: string;
   status?: TripStatus;
+  /** From 2; page 1 is no `page` at all. */
+  page?: number;
 }
 
 const bangkokDate = (d: Date) =>
@@ -47,19 +52,33 @@ function clean(value: string | undefined): string | undefined {
 
 /** The URL's raw values as a query: a bad date becomes today, unknown statuses and blanks are dropped. */
 export function parseListQuery(
-  raw: { date?: string; province?: string; routeId?: string; status?: string },
+  raw: { date?: string; province?: string; routeId?: string; status?: string; page?: string },
   today: string,
 ): TripListQuery {
   const date = clean(raw.date);
   const status = TRIP_STATUSES.find((s) => s === raw.status);
   const province = clean(raw.province);
   const routeId = clean(raw.routeId);
+  const page = parsePage(raw.page);
   return {
     date: date !== undefined && isDate(date) ? date : today,
     ...(province ? { province } : {}),
     ...(routeId ? { routeId } : {}),
     ...(status ? { status } : {}),
+    ...(page ? { page } : {}),
   };
+}
+
+/** A whole page number from 2 up (to the API's limit); page 1, blanks and junk are no page. */
+function parsePage(value: string | undefined): number | undefined {
+  if (value === undefined || !/^\d{1,7}$/.test(value)) return undefined;
+  const n = Number(value);
+  return n >= 2 && n <= 1_000_000 ? n : undefined;
+}
+
+/** A new filter or date starts again from the first page. */
+export function changeFilters(query: TripListQuery, patch: Partial<TripListQuery>): TripListQuery {
+  return { ...query, ...patch, page: undefined };
 }
 
 export function tripListHref(query: TripListQuery): string {
@@ -67,6 +86,7 @@ export function tripListHref(query: TripListQuery): string {
   if (query.province) params.set("province", query.province);
   if (query.routeId) params.set("routeId", query.routeId);
   if (query.status) params.set("status", query.status);
+  if (query.page && query.page > 1) params.set("page", String(query.page));
   return `/admin/trips?${params.toString()}`;
 }
 

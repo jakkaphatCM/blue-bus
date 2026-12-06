@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AdminRoute, AdminTrip } from "../types";
 import {
   arrivesNextDay,
+  changeFilters,
   changeProvince,
   originProvinces,
   parseListQuery,
@@ -48,6 +49,48 @@ describe("parseListQuery", () => {
   it("accepts only known statuses", () => {
     expect(parseListQuery({ status: "cancelled" }, today).status).toBe("cancelled");
     expect(parseListQuery({ status: "open" }, today).status).toBeUndefined();
+  });
+});
+
+describe("page in the URL", () => {
+  const today = "2026-12-06";
+  it("parses a positive integer page and drops everything else", () => {
+    expect(parseListQuery({ page: "3" }, today).page).toBe(3);
+    for (const bad of ["0", "-1", "x", "1.5", "", " ", "1e3", "9999999999"]) {
+      expect(parseListQuery({ page: bad }, today).page).toBeUndefined();
+    }
+  });
+  it("treats page 1 as no page", () => {
+    expect(parseListQuery({ page: "1" }, today).page).toBeUndefined();
+  });
+  it("writes page only from the second page", () => {
+    expect(tripListHref({ date: "2026-12-08", page: 2 })).toBe(
+      "/admin/trips?date=2026-12-08&page=2",
+    );
+    expect(tripListHref({ date: "2026-12-08", page: 1 })).toBe("/admin/trips?date=2026-12-08");
+    expect(tripListHref({ date: "2026-12-08", status: "cancelled", page: 3 })).toBe(
+      "/admin/trips?date=2026-12-08&status=cancelled&page=3",
+    );
+  });
+  it("goes back to page 1 when the date, province, route or status changes", () => {
+    const q = { date: "2026-12-06", routeId: "a", page: 4 };
+    expect(changeFilters(q, { date: "2026-12-07" })).toEqual({ date: "2026-12-07", routeId: "a" });
+    expect(changeFilters(q, { status: "cancelled" })).toEqual({
+      date: "2026-12-06",
+      routeId: "a",
+      status: "cancelled",
+    });
+    expect(changeFilters(q, { routeId: undefined })).toEqual({ date: "2026-12-06" });
+  });
+  it("goes back to page 1 when the province changes", () => {
+    const routes = [route("a", "เชียงใหม่")];
+    expect(
+      changeProvince({ date: "2026-12-06", routeId: "a", page: 4 }, "เชียงใหม่", routes),
+    ).toEqual({
+      date: "2026-12-06",
+      province: "เชียงใหม่",
+      routeId: "a",
+    });
   });
 });
 

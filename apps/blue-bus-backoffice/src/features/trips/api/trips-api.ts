@@ -1,5 +1,5 @@
 import { api } from "@/service/api";
-import type { ItemEnvelope } from "@/types/api";
+import type { ItemEnvelope, PageEnvelope } from "@/types/api";
 import type {
   AdminBus,
   AdminRoute,
@@ -12,6 +12,7 @@ import type {
   SlotProbe,
   SyncReport,
   TripFilters,
+  TripPage,
   TripProbe,
 } from "../types";
 
@@ -97,12 +98,14 @@ export async function listBusUsage(): Promise<BusUsage[]> {
   return res.data.data.items;
 }
 
-export async function listTrips(filters: TripFilters): Promise<AdminTrip[]> {
+/** One page of a day's trips: the filters must carry `page`, which makes the API answer with pagination. */
+export async function listTrips(filters: TripFilters & { page: number }): Promise<TripPage> {
   const params = Object.fromEntries(
     Object.entries(filters).filter(([, v]) => v !== undefined && v !== ""),
   );
-  const res = await api.get<ListEnvelope<AdminTrip>>(`${BASE}/trips`, { params });
-  return res.data.data.items;
+  const res = await api.get<PageEnvelope<AdminTrip>>(`${BASE}/trips`, { params });
+  const { items, pagination } = res.data.data;
+  return { items, pagination };
 }
 
 export async function createTrip(input: CreateTripInput): Promise<AdminTrip> {
