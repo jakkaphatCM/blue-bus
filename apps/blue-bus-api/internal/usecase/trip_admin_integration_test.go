@@ -38,7 +38,7 @@ func newTAEnv(t *testing.T) *taEnv {
 	}
 }
 
-func busByPlate(t *testing.T, views []AdminBusView, b *models.Bus) AdminBusView {
+func findBus(t *testing.T, views []AdminBusView, b *models.Bus) AdminBusView {
 	t.Helper()
 	for _, v := range views {
 		if v.PublicID == b.PublicID {
@@ -71,7 +71,7 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			conflicts := busByPlate(t, got, bus).SlotConflicts
+			conflicts := findBus(t, got, bus).SlotConflicts
 			_, _, saveErr := e.uc.Create(ctx, e.admin.ID, e.input(e.cat.RouteBA, bus, p.DepartureTime, p.DurationMinutes, p.Weekdays, "700", true))
 			saved := saveErr == nil
 			if saveErr != nil {
@@ -88,7 +88,7 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 				}
 			}
 			// Other buses are free and the slice is non-nil when probing.
-			if o := busByPlate(t, got, e.cat.Buses[1]); o.SlotConflicts == nil || len(o.SlotConflicts) != 0 || o.TripConflicts != nil {
+			if o := findBus(t, got, e.cat.Buses[1]); o.SlotConflicts == nil || len(o.SlotConflicts) != 0 || o.TripConflicts != nil {
 				t.Fatalf("free bus = %+v", o)
 			}
 			if saved { // keep the bus's slots as they were for the next probe
@@ -101,7 +101,7 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 	t.Run("exclude hides the slot itself", func(t *testing.T) {
 		p := SlotProbe{DepartureTime: "09:00", DurationMinutes: 120, Weekdays: []int{2}, ExcludeScheduleID: existing.PublicID}
 		got, err := e.ta.Buses(ctx, BusQuery{Slot: &p})
-		if err != nil || len(busByPlate(t, got, bus).SlotConflicts) != 0 {
+		if err != nil || len(findBus(t, got, bus).SlotConflicts) != 0 {
 			t.Fatalf("got %+v, err %v", got, err)
 		}
 	})
@@ -128,12 +128,18 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 			"both":          {Slot: &ok, Trip: &trip},
 			"partial slot":  {Slot: &SlotProbe{DepartureTime: "09:00"}},
 			"bad time":      {Slot: &SlotProbe{DepartureTime: "9am", DurationMinutes: 60, Weekdays: []int{1}}},
+			"zero trip":     {Trip: &TripProbe{}},
 			"reversed trip": {Trip: &TripProbe{DepartureAt: trip.ArrivalAt, ArrivalAt: trip.DepartureAt}},
 		} {
 			_, err := e.ta.Buses(ctx, q)
 			if ae := asAppError(t, err); ae.Code != "VALIDATION_FAILED" {
 				t.Errorf("%s: err = %v", name, err)
 			}
+		}
+		_, err := e.ta.Buses(ctx, BusQuery{Trip: &TripProbe{}})
+		if ae := asAppError(t, err); len(ae.Fields) != 2 || ae.Fields[0].Field != "departureAt" || ae.Fields[0].Code != "REQUIRED" ||
+			ae.Fields[1].Field != "arrivalAt" || ae.Fields[1].Code != "REQUIRED" {
+			t.Errorf("zero trip probe fields = %+v", ae.Fields)
 		}
 	})
 
@@ -161,7 +167,7 @@ func TestBuses_TripProbe(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return busByPlate(t, got, bus)
+		return findBus(t, got, bus)
 	}
 	v := probe(bangkok(8, 9, 0), bangkok(8, 13, 0)) // overlaps 08-10 only; touches 14-16 not; cancelled 12-14 ignored
 	if len(v.TripConflicts) != 1 || v.TripConflicts[0].TripID != inRange.PublicID ||
@@ -323,6 +329,11 @@ func TestCreateTrip_Rules(t *testing.T) {
 	past := in
 	past.DepartureAt, past.ArrivalAt = rfc(bangkok(6, 8, 0)), rfc(bangkok(6, 9, 0))
 	_, err := e.ta.CreateTrip(ctx, past)
+	fieldOf(err, "departureAt", "DATE_IN_PAST")
+
+	now := in
+	now.DepartureAt, now.ArrivalAt = rfc(ttNow), rfc(ttNow.Add(time.Hour))
+	_, err = e.ta.CreateTrip(ctx, now)
 	fieldOf(err, "departureAt", "DATE_IN_PAST")
 
 	back := in

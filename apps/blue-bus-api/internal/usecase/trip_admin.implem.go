@@ -72,39 +72,25 @@ func validateProbes(q BusQuery) (*slotProbe, error) {
 	}
 	switch {
 	case q.Slot != nil:
-		p := q.Slot
+		slot, fields := validateSlotFields(q.Slot.DepartureTime, q.Slot.DurationMinutes, q.Slot.Weekdays)
+		if len(fields) > 0 {
+			return nil, apperror.Validation(fields...)
+		}
+		return &slotProbe{slot: slot, excludeID: q.Slot.ExcludeScheduleID}, nil
+	case q.Trip != nil:
 		var fields []apperror.FieldError
-		var sp slotProbe
-		switch {
-		case p.DepartureTime == "":
-			fields = append(fields, apperror.Required("departureTime"))
-		case !clockPattern.MatchString(p.DepartureTime):
-			fields = append(fields, apperror.InvalidValue("departureTime"))
-		default:
-			m, err := timetable.ParseClock(p.DepartureTime)
-			if err != nil {
-				fields = append(fields, apperror.InvalidValue("departureTime"))
-			}
-			sp.slot.DepartureMinute = m
+		if q.Trip.DepartureAt.IsZero() {
+			fields = append(fields, apperror.Required("departureAt"))
 		}
-		if p.DurationMinutes < 1 || p.DurationMinutes > 1439 {
-			fields = append(fields, apperror.InvalidValue("durationMinutes"))
+		if q.Trip.ArrivalAt.IsZero() {
+			fields = append(fields, apperror.Required("arrivalAt"))
 		}
-		sp.slot.DurationMinutes = p.DurationMinutes
-		if len(p.Weekdays) == 0 {
-			fields = append(fields, apperror.Required("weekdays"))
-		} else if w, err := timetable.FromISO(p.Weekdays); err != nil {
-			fields = append(fields, apperror.InvalidValue("weekdays"))
-		} else {
-			sp.slot.Weekdays = w
+		if len(fields) == 0 && !q.Trip.ArrivalAt.After(q.Trip.DepartureAt) {
+			fields = append(fields, apperror.InvalidValue("arrivalAt"))
 		}
 		if len(fields) > 0 {
 			return nil, apperror.Validation(fields...)
 		}
-		sp.excludeID = p.ExcludeScheduleID
-		return &sp, nil
-	case q.Trip != nil && (q.Trip.DepartureAt.IsZero() || q.Trip.ArrivalAt.IsZero() || !q.Trip.ArrivalAt.After(q.Trip.DepartureAt)):
-		return nil, apperror.Validation(apperror.InvalidValue("arrivalAt"))
 	}
 	return nil, nil
 }
@@ -366,7 +352,7 @@ func (u *tripAdminUsecase) CreateTrip(ctx context.Context, in CreateTripInput) (
 			*f.to, *f.ok = t, true
 		}
 	}
-	if okDep && dep.Before(now) {
+	if okDep && !dep.After(now) {
 		fields = append(fields, apperror.DateInPast("departureAt"))
 	}
 	if okDep && okArr && !arr.After(dep) {

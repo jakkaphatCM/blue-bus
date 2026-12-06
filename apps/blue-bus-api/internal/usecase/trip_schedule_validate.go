@@ -36,6 +36,37 @@ func parsePrice(s string) (decimal.Decimal, bool) {
 	return d, true
 }
 
+// validateSlotFields checks the three fields that define a weekly slot's
+// shape. A slot save and a bus slot probe both use it, so they cannot drift.
+func validateSlotFields(departureTime string, durationMinutes int, weekdays []int) (timetable.Slot, []apperror.FieldError) {
+	var slot timetable.Slot
+	var fields []apperror.FieldError
+	switch {
+	case departureTime == "":
+		fields = append(fields, apperror.Required("departureTime"))
+	case !clockPattern.MatchString(departureTime):
+		fields = append(fields, apperror.InvalidValue("departureTime"))
+	default:
+		m, err := timetable.ParseClock(departureTime)
+		if err != nil {
+			fields = append(fields, apperror.InvalidValue("departureTime"))
+		}
+		slot.DepartureMinute = m
+	}
+	if durationMinutes < 1 || durationMinutes > 1439 {
+		fields = append(fields, apperror.InvalidValue("durationMinutes"))
+	}
+	slot.DurationMinutes = durationMinutes
+	if len(weekdays) == 0 {
+		fields = append(fields, apperror.Required("weekdays"))
+	} else if w, err := timetable.FromISO(weekdays); err != nil {
+		fields = append(fields, apperror.InvalidValue("weekdays"))
+	} else {
+		slot.Weekdays = w
+	}
+	return slot, fields
+}
+
 // validateScheduleInput checks every field and reports all problems at once.
 // slotRouteID is "" for a create (routeId required) and the slot's route
 // public ID for an update (routeId optional but must match).
@@ -50,31 +81,9 @@ func validateScheduleInput(in ScheduleInput, slotRouteID string) (scheduleSpec, 
 		fields = append(fields, apperror.InvalidValue("routeId"))
 	}
 
-	switch {
-	case in.DepartureTime == "":
-		fields = append(fields, apperror.Required("departureTime"))
-	case !clockPattern.MatchString(in.DepartureTime):
-		fields = append(fields, apperror.InvalidValue("departureTime"))
-	default:
-		m, err := timetable.ParseClock(in.DepartureTime)
-		if err != nil {
-			fields = append(fields, apperror.InvalidValue("departureTime"))
-		}
-		out.slot.DepartureMinute = m
-	}
-
-	if in.DurationMinutes < 1 || in.DurationMinutes > 1439 {
-		fields = append(fields, apperror.InvalidValue("durationMinutes"))
-	}
-	out.slot.DurationMinutes = in.DurationMinutes
-
-	if len(in.Weekdays) == 0 {
-		fields = append(fields, apperror.Required("weekdays"))
-	} else if w, err := timetable.FromISO(in.Weekdays); err != nil {
-		fields = append(fields, apperror.InvalidValue("weekdays"))
-	} else {
-		out.slot.Weekdays = w
-	}
+	slot, slotFields := validateSlotFields(in.DepartureTime, in.DurationMinutes, in.Weekdays)
+	out.slot = slot
+	fields = append(fields, slotFields...)
 
 	if in.BusID == "" {
 		fields = append(fields, apperror.Required("busId"))
