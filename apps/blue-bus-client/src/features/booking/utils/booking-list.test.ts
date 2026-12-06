@@ -57,6 +57,18 @@ describe("isNeverPaid", () => {
     );
     expect(isNeverPaid(summaryFixture({ status: "confirmed" }))).toBe(false);
   });
+  it("is false for an expired or cancelled booking that was charged and is owed a refund", () => {
+    for (const status of ["expired", "cancelled"] as const) {
+      for (const paymentStatus of ["succeeded", "refund_required", "refunded"] as const) {
+        expect(isNeverPaid(summaryFixture({ status, paymentStatus }))).toBe(false);
+      }
+    }
+  });
+  it("is true for an expired booking whose payment never went through", () => {
+    for (const paymentStatus of ["pending", "expired", "failed"] as const) {
+      expect(isNeverPaid(summaryFixture({ status: "expired", paymentStatus }))).toBe(true);
+    }
+  });
 });
 
 describe("isSummaryAwaiting", () => {
@@ -167,6 +179,28 @@ describe("summaryCardModel", () => {
       showTotal: false,
       showCountdown: false,
     });
+  });
+  it("shows the total of an expired or cancelled booking owed a refund, with no action", () => {
+    for (const status of ["expired", "cancelled"] as const) {
+      const s = summaryFixture({ status, paymentStatus: "refund_required" });
+      expect(summaryCardModel(s, "history", false)).toEqual({
+        status,
+        muted: false,
+        action: null,
+        showTotal: true,
+        showCountdown: false,
+      });
+    }
+  });
+  it("keeps muting an expired booking whose payment expired, failed or never started", () => {
+    for (const paymentStatus of ["expired", "failed", "pending"] as const) {
+      const s = summaryFixture({ status: "expired", paymentStatus, latestPaymentStatus: null });
+      expect(summaryCardModel(s, "history", false)).toMatchObject({
+        muted: true,
+        showTotal: false,
+        action: null,
+      });
+    }
   });
   it("does not mute a cancelled booking that was paid", () => {
     const s = summaryFixture({ status: "cancelled", paymentStatus: "succeeded" });

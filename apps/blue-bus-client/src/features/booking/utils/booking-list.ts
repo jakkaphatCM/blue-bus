@@ -41,12 +41,19 @@ export function lastArrivalOf(booking: Booking): string {
   return latest;
 }
 
+// The customer was charged: a success callback after the deadline leaves the
+// booking expired (or cancelled) with `refund_required`, and that money is
+// still theirs to see.
+const PAID: ReadonlySet<PaymentStatus> = new Set(["succeeded", "refund_required", "refunded"]);
+
 function neverPaid(status: BookingStatus, paymentStatus: PaymentStatus): boolean {
-  if (status === "expired") return true;
-  return status === "cancelled" && paymentStatus !== "succeeded" && paymentStatus !== "refunded";
+  return (status === "expired" || status === "cancelled") && !PAID.has(paymentStatus);
 }
 
-/** Expired, or cancelled without ever being paid: nothing to charge or show a total for. */
+/**
+ * Expired or cancelled without ever being charged (no succeeded, refund-owed
+ * or refunded payment): nothing to show a total for.
+ */
 export function isNeverPaid(s: BookingSummary): boolean {
   return neverPaid(s.status, s.paymentStatus);
 }
