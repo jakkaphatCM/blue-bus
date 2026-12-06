@@ -25,6 +25,9 @@ func TestParseBookingList(t *testing.T) {
 		{"page text", "upcoming", "x", "", "", 0, 0, []apperror.FieldError{fe("page", "INVALID_VALUE")}},
 		{"perPage over", "upcoming", "", "51", "", 0, 0, []apperror.FieldError{fe("perPage", "INVALID_VALUE")}},
 		{"perPage zero", "upcoming", "", "0", "", 0, 0, []apperror.FieldError{fe("perPage", "INVALID_VALUE")}},
+		{"page max", "upcoming", "1000000", "", enums.BookingTabUpcoming, 1000000, 10, nil},
+		{"page over max", "upcoming", "1000001", "", "", 0, 0, []apperror.FieldError{fe("page", "INVALID_VALUE")}},
+		{"page overflow", "upcoming", "9223372036854775807", "10", "", 0, 0, []apperror.FieldError{fe("page", "INVALID_VALUE")}},
 		{"all bad", "all", "-1", "99", "", 0, 0, []apperror.FieldError{fe("tab", "INVALID_VALUE"), fe("page", "INVALID_VALUE"), fe("perPage", "INVALID_VALUE")}},
 	}
 	for _, tt := range tests {

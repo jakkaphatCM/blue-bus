@@ -10,6 +10,8 @@ import (
 const (
 	defaultBookingPerPage = 10
 	maxBookingPerPage     = 50
+	// maxBookingPage keeps (page-1)*perPage far from overflow.
+	maxBookingPage = 1_000_000
 )
 
 func invalidValue(field string) apperror.FieldError {
@@ -27,7 +29,7 @@ func parseBookingList(tab, page, perPage string) (enums.BookingTab, int, int, []
 	case !t.Valid():
 		errs = append(errs, invalidValue("tab"))
 	}
-	pg, perr := parseIntIn(page, 1, 1, int(^uint(0)>>1))
+	pg, perr := parseIntIn(page, 1, 1, maxBookingPage)
 	if perr {
 		errs = append(errs, invalidValue("page"))
 	}
