@@ -151,8 +151,9 @@ export function BusPicker({
             }}
             onKeyDown={(e) => {
               if (!closesPicker({ kind: "key", key: e.key })) return;
-              // Enter must not submit the dialog's form.
+              // Enter must not submit the dialog's form; Esc closes only the list.
               e.preventDefault();
+              e.stopPropagation();
               close();
             }}
             className="sr-only"
@@ -256,7 +257,7 @@ export function BusPicker({
                 placeholder={t("search")}
                 data-testid="bus-search"
                 onKeyDown={(e) => {
-                  const action = searchKeyAction(e.key);
+                  const action = searchKeyAction(e.key, e.nativeEvent.isComposing);
                   if (action === "none") return;
                   // Enter must not submit the dialog's form; Esc closes only
                   // the list, not the dialog.

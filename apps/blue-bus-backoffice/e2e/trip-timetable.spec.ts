@@ -44,6 +44,7 @@ test("an admin adds, switches off and deletes a daily timetable slot", async ({ 
   await dialog.locator("#slot-departure").fill("02:00");
   await dialog.locator("#slot-arrival").fill("03:00");
   await dialog.getByTestId("slot-price").fill("500");
+  await dialog.getByTestId("bus-picker-trigger").click();
   const freeBus = dialog.locator('[data-testid^="bus-option-"][data-busy="false"]').first();
   await expect(freeBus).toBeVisible();
   await freeBus.click();

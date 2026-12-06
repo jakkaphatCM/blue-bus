@@ -84,5 +84,7 @@ describe("searchKeyAction", () => {
     expect(searchKeyAction("Enter")).toBe("swallow");
     expect(searchKeyAction("Escape")).toBe("close");
     expect(searchKeyAction("a")).toBe("none");
+    expect(searchKeyAction("Enter", true)).toBe("none");
+    expect(searchKeyAction("Escape", true)).toBe("none");
   });
 });

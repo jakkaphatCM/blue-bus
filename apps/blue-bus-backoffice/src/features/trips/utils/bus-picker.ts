@@ -34,7 +34,9 @@ export function pickerBuses(
 }
 
 /** What a key does in the plate search box: Enter is swallowed, Escape closes only the list. */
-export function searchKeyAction(key: string): "none" | "swallow" | "close" {
+export function searchKeyAction(key: string, composing = false): "none" | "swallow" | "close" {
+  // Enter/Esc while a Thai IME composes belong to the IME.
+  if (composing) return "none";
   if (key === "Enter") return "swallow";
   if (key === "Escape") return "close";
   return "none";
