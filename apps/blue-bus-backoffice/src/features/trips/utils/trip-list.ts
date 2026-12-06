@@ -3,8 +3,9 @@ import type { AdminRoute, AdminTrip, TripStatus } from "../types";
 const TRIP_STATUSES: readonly TripStatus[] = ["scheduled", "departed", "completed", "cancelled"];
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Rows per page of the list. */
+/** Rows per page when the URL says nothing, and the sizes the list offers. */
 export const TRIPS_PER_PAGE = 20;
+export const PER_PAGE_OPTIONS: readonly number[] = [10, 20, 50, 100];
 
 /** The list's URL state: `?date=&province=&routeId=&status=&page=`. */
 export interface TripListQuery {
@@ -15,6 +16,8 @@ export interface TripListQuery {
   status?: TripStatus;
   /** From 2; page 1 is no `page` at all. */
   page?: number;
+  /** One of PER_PAGE_OPTIONS other than 20 (the default is no `perPage`). */
+  perPage?: number;
 }
 
 const bangkokDate = (d: Date) =>
@@ -52,7 +55,14 @@ function clean(value: string | undefined): string | undefined {
 
 /** The URL's raw values as a query: a bad date becomes today, unknown statuses and blanks are dropped. */
 export function parseListQuery(
-  raw: { date?: string; province?: string; routeId?: string; status?: string; page?: string },
+  raw: {
+    date?: string;
+    province?: string;
+    routeId?: string;
+    status?: string;
+    page?: string;
+    perPage?: string;
+  },
   today: string,
 ): TripListQuery {
   const date = clean(raw.date);
@@ -60,12 +70,14 @@ export function parseListQuery(
   const province = clean(raw.province);
   const routeId = clean(raw.routeId);
   const page = parsePage(raw.page);
+  const perPage = PER_PAGE_OPTIONS.find((n) => String(n) === raw.perPage);
   return {
     date: date !== undefined && isDate(date) ? date : today,
     ...(province ? { province } : {}),
     ...(routeId ? { routeId } : {}),
     ...(status ? { status } : {}),
     ...(page ? { page } : {}),
+    ...(perPage && perPage !== TRIPS_PER_PAGE ? { perPage } : {}),
   };
 }
 
@@ -87,6 +99,8 @@ export function tripListHref(query: TripListQuery): string {
   if (query.routeId) params.set("routeId", query.routeId);
   if (query.status) params.set("status", query.status);
   if (query.page && query.page > 1) params.set("page", String(query.page));
+  if (query.perPage && query.perPage !== TRIPS_PER_PAGE)
+    params.set("perPage", String(query.perPage));
   return `/admin/trips?${params.toString()}`;
 }
 
@@ -111,6 +125,7 @@ export function changeProvince(
   const rest: TripListQuery = {
     date: query.date,
     ...(query.status ? { status: query.status } : {}),
+    ...(query.perPage ? { perPage: query.perPage } : {}),
   };
   const { routeId } = query;
   const keep = routeId && routesOfProvince(routes, province).some((r) => r.id === routeId);

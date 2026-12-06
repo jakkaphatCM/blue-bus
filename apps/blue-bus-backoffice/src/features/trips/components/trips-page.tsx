@@ -6,14 +6,17 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { Pager } from "@/components/pager";
+import { Select } from "@/components/select";
 import { cn } from "@/lib/utils";
 import { useBuses } from "../api/use-buses";
 import { useAdminRoutes } from "../api/use-schedules";
 import { useTripsForDay } from "../api/use-trips";
 import type { AdminTrip, BusType } from "../types";
 import {
+  changeFilters,
   changeProvince,
   routesOfProvince,
+  PER_PAGE_OPTIONS,
   TRIPS_PER_PAGE,
   tripListHref,
   type TripListQuery,
@@ -53,13 +56,14 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
     !routesOfProvince(routes.data, query.province).some((r) => r.id === query.routeId)
       ? { ...query, routeId: undefined }
       : query;
+  const perPage = effective.perPage ?? TRIPS_PER_PAGE;
   const trips = useTripsForDay({
     date: effective.date,
     originProvince: effective.province,
     routeId: effective.routeId,
     status: effective.status,
     page: effective.page ?? 1,
-    perPage: TRIPS_PER_PAGE,
+    perPage,
   });
 
   const go = (next: TripListQuery) => {
@@ -149,6 +153,33 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
                 <TripCard key={trip.id} trip={trip} type={busTypes.get(trip.busPlate)} />
               ))}
             </ul>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+              <span data-testid="trip-range" className="text-sm text-muted tabular-nums">
+                {t("range", {
+                  from: (page - 1) * perPage + 1,
+                  to: (page - 1) * perPage + list.length,
+                  total: total ?? list.length,
+                })}
+              </span>
+              <label className="flex items-center gap-2 text-sm text-muted">
+                {t("perPage.label")}
+                <Select
+                  data-testid="trip-per-page"
+                  value={String(perPage)}
+                  onChange={(e) => {
+                    go(changeFilters(effective, { perPage: Number(e.target.value) }));
+                  }}
+                  wrapperClassName="w-24"
+                  className="h-11 text-sm text-ink-soft"
+                >
+                  {PER_PAGE_OPTIONS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </div>
             <Pager
               page={page}
               lastPage={lastPage}
@@ -159,6 +190,7 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
                 prev: t("pager.prev"),
                 next: t("pager.next"),
                 status: t("pager.status", { page, last: lastPage }),
+                page: (n) => t("pager.page", { page: n }),
               }}
             />
           </>

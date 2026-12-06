@@ -653,8 +653,13 @@
         "label": "แบ่งหน้า",
         "prev": "ก่อนหน้า",
         "next": "ถัดไป",
-        "status": "หน้า {page} จาก {last}"
-      }
+        "status": "หน้า {page} จาก {last}",
+        "page": "หน้า {page}"
+      },
+      "perPage": {
+        "label": "แสดงต่อหน้า"
+      },
+      "range": "{from}–{to} จาก {total} เที่ยว"
     }
   }
 }

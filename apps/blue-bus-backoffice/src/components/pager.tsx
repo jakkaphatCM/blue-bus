@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { pageItems } from "./page-items";
 
 export interface PagerLabels {
   /** The nav landmark's accessible name. */
   nav: string;
   prev: string;
   next: string;
-  /** Already formatted, e.g. "หน้า 2 จาก 3". */
+  /** Already formatted, e.g. "หน้า 2 จาก 3"; shown on small screens in place of the numbers. */
   status: string;
+  /** Accessible name of a numbered link, e.g. "หน้า 3". */
+  page: (page: number) => string;
 }
 
 export interface PagerProps {
@@ -66,10 +69,42 @@ export function Pager({ page, lastPage, href, labels, testIdPrefix = "pager" }: 
       <span
         aria-live="polite"
         data-testid={`${testIdPrefix}-status`}
-        className="text-sm text-muted tabular-nums"
+        className="text-sm text-muted tabular-nums md:sr-only"
       >
         {labels.status}
       </span>
+      <ol className="flex items-center gap-1 max-md:hidden">
+        {pageItems(page, lastPage).map((it, i) => (
+          <li key={`${String(it)}-${String(i)}`}>
+            {it === "…" ? (
+              <span aria-hidden="true" className="px-1.5 text-muted">
+                …
+              </span>
+            ) : it === page ? (
+              <span
+                aria-current="page"
+                aria-label={labels.page(it)}
+                data-testid={`${testIdPrefix}-page-${String(it)}`}
+                className={cn(
+                  control,
+                  "border-brand bg-brand-subtle font-semibold text-brand-subtle-foreground hover:bg-brand-subtle",
+                )}
+              >
+                {it}
+              </span>
+            ) : (
+              <Link
+                href={href(it)}
+                aria-label={labels.page(it)}
+                data-testid={`${testIdPrefix}-page-${String(it)}`}
+                className={cn(control, "border-transparent bg-transparent")}
+              >
+                {it}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
       {item(page + 1, page < lastPage, labels.next, "next")}
     </nav>
   );

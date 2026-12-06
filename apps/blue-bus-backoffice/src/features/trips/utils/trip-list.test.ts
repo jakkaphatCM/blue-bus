@@ -94,6 +94,37 @@ describe("page in the URL", () => {
   });
 });
 
+describe("perPage in the URL", () => {
+  const today = "2026-12-06";
+  it("accepts the offered sizes and omits the default", () => {
+    for (const n of [10, 50, 100])
+      expect(parseListQuery({ perPage: String(n) }, today).perPage).toBe(n);
+    for (const bad of ["20", "0", "25", "x", "", "1000", "-10"]) {
+      expect(parseListQuery({ perPage: bad }, today).perPage).toBeUndefined();
+    }
+  });
+  it("writes perPage only when it is not 20", () => {
+    expect(tripListHref({ date: "2026-12-08", perPage: 50, page: 2 })).toBe(
+      "/admin/trips?date=2026-12-08&page=2&perPage=50",
+    );
+    expect(tripListHref({ date: "2026-12-08", perPage: 20 })).toBe("/admin/trips?date=2026-12-08");
+  });
+  it("resets to page 1 on a new size, and a filter change keeps the size", () => {
+    const q = { date: "2026-12-06", perPage: 50, page: 3 };
+    expect(changeFilters(q, { perPage: 10 })).toEqual({ date: "2026-12-06", perPage: 10 });
+    expect(changeFilters(q, { status: "cancelled" })).toEqual({
+      date: "2026-12-06",
+      perPage: 50,
+      status: "cancelled",
+    });
+    expect(changeProvince(q, "เชียงใหม่", [])).toEqual({
+      date: "2026-12-06",
+      province: "เชียงใหม่",
+      perPage: 50,
+    });
+  });
+});
+
 describe("tripListHref", () => {
   it("lists only the filters that are set", () => {
     expect(tripListHref({ date: "2026-12-08", routeId: "r1" })).toBe(

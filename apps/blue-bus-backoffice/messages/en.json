@@ -653,8 +653,13 @@
         "label": "Pagination",
         "prev": "Previous",
         "next": "Next",
-        "status": "Page {page} of {last}"
-      }
+        "status": "Page {page} of {last}",
+        "page": "Page {page}"
+      },
+      "perPage": {
+        "label": "Per page"
+      },
+      "range": "{from}–{to} of {total} trips"
     }
   }
 }

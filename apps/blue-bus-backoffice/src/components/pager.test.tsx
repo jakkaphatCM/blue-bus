@@ -2,10 +2,25 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Pager } from "./pager";
 
-const labels = { nav: "หน้า", prev: "ก่อนหน้า", next: "ถัดไป", status: "หน้า 2 จาก 3" };
+const labels = {
+  nav: "หน้า",
+  prev: "ก่อนหน้า",
+  next: "ถัดไป",
+  status: "หน้า 2 จาก 3",
+  page: (n: number) => `หน้า ${String(n)}`,
+};
 const href = (page: number) => `/x?page=${String(page)}`;
 
 describe("Pager", () => {
+  it("numbers the pages, marks the current one and collapses gaps", () => {
+    const out = renderToStaticMarkup(<Pager page={6} lastPage={12} href={href} labels={labels} />);
+    expect(out).toContain('aria-current="page"');
+    expect(out.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(out).toContain('href="/x?page=5"');
+    expect(out).toContain('href="/x?page=12"');
+    expect(out).not.toContain('href="/x?page=9"');
+    expect(out).toContain("…");
+  });
   it("links to the neighbouring pages and shows the status", () => {
     const out = renderToStaticMarkup(<Pager page={2} lastPage={3} href={href} labels={labels} />);
     expect(out).toContain('href="/x?page=1"');
