@@ -18,6 +18,12 @@
   --color-line: #e2e8f0;
   --color-line-strong: #94a3b8;
   --color-divider: #cbd5e1;
+  /* Timetable mockup greys: panel headers, read-only fields, secondary text. */
+  --color-surface-muted: #f8fafc;
+  --color-surface-sunken: #f1f5f9;
+  --color-ink-soft: #334155;
+  --color-faint: #64748b;
+  --color-disabled: #94a3b8;
 
   --color-danger: #b91c1c;
   --color-danger-strong: #dc2626;

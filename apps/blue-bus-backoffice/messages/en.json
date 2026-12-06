@@ -396,6 +396,15 @@
         "5": "Fri",
         "6": "Sat",
         "7": "Sun"
+      },
+      "chip": {
+        "1": "Mo",
+        "2": "Tu",
+        "3": "We",
+        "4": "Th",
+        "5": "Fr",
+        "6": "Sa",
+        "7": "Su"
       }
     },
     "bus": {
@@ -404,6 +413,135 @@
         "vip": "VIP"
       },
       "seats": "{count} seats"
+    },
+    "schedules": {
+      "title": "Timetable",
+      "subtitle": "Trips are created automatically {days} days ahead",
+      "view": {
+        "label": "View",
+        "routes": "By route",
+        "buses": "By bus"
+      },
+      "loadError": "Could not load the timetable",
+      "retry": "Try again",
+      "noRoutes": "There are no routes yet, so no slots can be set up",
+      "province": {
+        "label": "Origin province",
+        "search": "Search provinces",
+        "pinned": "Needs attention",
+        "all": "All (A–Z)",
+        "slots": "{count, plural, one {# slot} other {# slots}}",
+        "noSlots": "No slots yet",
+        "warnings": "{count, plural, one {# slot has} other {# slots have}} days without a trip",
+        "noMatch": "No province matches",
+        "current": "Origin province:",
+        "summary": "{routes, plural, one {# route} other {# routes}} · {slots, plural, one {# slot} other {# slots}}"
+      },
+      "route": {
+        "counts": "{total, plural, one {# slot} other {# slots}} · {active} on",
+        "noSlots": "No slots yet",
+        "inactive": "Route inactive",
+        "add": "Add slot",
+        "addFor": "Add slot to {route}",
+        "empty": "This route has no slots yet, so no trips are created automatically",
+        "inactiveEmpty": "Activate this route before adding slots"
+      },
+      "slot": {
+        "nextDay": "(+1 day)",
+        "perWeek": "{count, plural, one {# trip} other {# trips}}/week",
+        "on": "Active",
+        "off": "Off",
+        "toggle": "Slot {time} active",
+        "edit": "Edit slot {time}",
+        "delete": "Delete slot {time}",
+        "gaps": "{count, plural, one {# day} other {# days}} without a trip: {dates} ({reason})",
+        "outdated": "{count, plural, one {# trip runs} other {# trips run}} the old way because of bookings: {items}",
+        "outdatedItem": "{when} ({reasons})"
+      },
+      "gapReason": {
+        "bus_busy": "the bus has another trip then",
+        "bus_inactive": "the bus is inactive",
+        "route_inactive": "the route is inactive",
+        "pending": "waiting to be created"
+      },
+      "outdatedReason": {
+        "bus": "old bus",
+        "time": "old time",
+        "price": "old price",
+        "weekday": "day no longer in the slot",
+        "inactive": "slot switched off"
+      },
+      "dialog": {
+        "addTitle": "Add slot",
+        "editTitle": "Edit slot",
+        "close": "Close",
+        "route": "Route",
+        "departure": "Departs",
+        "arrival": "Arrives",
+        "nextDay": "(+1 day) arrives the next day",
+        "weekdays": "Days of operation",
+        "everyDay": "Every day",
+        "bus": "Bus",
+        "price": "Price (THB)",
+        "status": "Status",
+        "editNote": "Trips without bookings in the next {days} days will follow the new slot. Trips with bookings are kept.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "weekdaysRequired": "Choose at least one day",
+        "busRequired": "Choose a bus",
+        "sameTime": "Arrival must differ from departure",
+        "invalidPrice": "Price must be above 0 with at most 2 decimals",
+        "conflict": "Bus <plate></plate> has another slot at an overlapping time: {slot}",
+        "busRefreshed": "The bus list was updated. Choose another bus and save again."
+      },
+      "picker": {
+        "choose": "Choose a bus",
+        "type": "Bus type",
+        "all": "All",
+        "search": "Search plate",
+        "free": "Free",
+        "freeFor": "Free · {when}",
+        "busy": "Busy",
+        "noProbe": "Active buses",
+        "current": "This slot's current bus",
+        "selected": "Selected",
+        "idle": "No slots yet",
+        "clashSlot": "Clashes with {route} {time} {weekdays}",
+        "clashTrip": "Clashes with trip {route} {time}",
+        "more": "and {count} more",
+        "footSlot": "Active buses only · \"Free\" = no overlap with that bus's active slots on the days and times entered (switched-off slots don't count) · Busy buses can't be chosen",
+        "footTrip": "Active buses only · \"Free\" = no other non-cancelled trip overlaps this time · Busy buses can't be chosen",
+        "footNoProbe": "Enter the times and days first to see which buses are free",
+        "loadError": "Could not load the buses",
+        "empty": "No bus found",
+        "selectedBusy": "The chosen bus is busy on the days and times entered"
+      },
+      "confirm": {
+        "disableTitle": "Switch this slot off?",
+        "deleteTitle": "Delete this slot permanently?",
+        "body": "Trips without bookings will be removed. Trips with bookings stay.",
+        "deleteHint": "Kept trips become one-off trips in the trip list.",
+        "disable": "Switch off",
+        "delete": "Delete slot",
+        "cancel": "Cancel"
+      },
+      "sync": {
+        "created": "Slot added",
+        "saved": "Saved",
+        "enabled": "Slot switched on",
+        "disabled": "Slot switched off",
+        "deleted": "Slot deleted",
+        "counts": "{created, plural, one {# trip} other {# trips}} created · {removed, plural, one {# trip} other {# trips}} removed",
+        "repriced": "{count, plural, one {# trip} other {# trips}} repriced",
+        "kept": "Kept as before because of bookings ({count})",
+        "keptItem": "{when} · {sold} sold · {reasons}",
+        "viewTrips": "View in trip list ›",
+        "skipped": "Not created ({count})",
+        "unassigned": "Staff to reassign ({count})",
+        "dismiss": "Dismiss result"
+      },
+      "withRefresh": "{message} The list was updated.",
+      "conflictText": "This bus has another slot at an overlapping time: {slot}"
     }
   }
 }
