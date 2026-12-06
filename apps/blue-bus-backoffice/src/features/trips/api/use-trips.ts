@@ -1,0 +1,23 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CreateTripInput, TripFilters } from "../types";
+import { createTrip, listTrips } from "./trips-api";
+import { tripsKeys } from "./keys";
+import { retryPolicy } from "./retry";
+
+export function useTripsForDay(filters: TripFilters) {
+  return useQuery({
+    queryKey: tripsKeys.day(filters),
+    queryFn: () => listTrips(filters),
+    enabled: filters.date !== "",
+    retry: retryPolicy,
+    staleTime: 0,
+  });
+}
+
+export function useCreateTrip() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateTripInput) => createTrip(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
+  });
+}

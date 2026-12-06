@@ -13,6 +13,7 @@
     "Bus": "Buses",
     "Route": "Routes",
     "Station": "Stations",
+    "Schedule": "Timetable",
     "Trip": "Trips",
     "Booking": "Bookings",
     "CancellationRequest": "Cancellation requests",
@@ -95,14 +96,23 @@
     "STATION_NOT_FOUND": "Station not found",
     "STATION_NOT_ASSIGNABLE": "This station is deactivated and cannot be a home station",
     "TRIP_NOT_FOUND": "Trip not found",
-    "TRIP_NOT_ASSIGNABLE": "This trip is cancelled or already past and cannot be assigned"
+    "TRIP_NOT_ASSIGNABLE": "This trip is cancelled or already past and cannot be assigned",
+    "SCHEDULE_NOT_FOUND": "This timetable slot was not found. It may have been deleted.",
+    "SCHEDULE_BUS_CONFLICT": "This bus has another slot that overlaps this one",
+    "ROUTE_NOT_FOUND": "Route not found",
+    "ROUTE_INACTIVE": "This route or one of its stations is inactive",
+    "BUS_NOT_FOUND": "Bus not found",
+    "BUS_INACTIVE": "This bus is inactive",
+    "TRIP_BUS_OVERLAP": "This bus has another trip that overlaps this time"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
     "INVALID_EMAIL": "Enter a valid email address",
     "TOO_SHORT": "At least {min} characters",
     "TOO_LONG": "No more than {max} characters",
-    "INVALID_VALUE": "Invalid value"
+    "INVALID_VALUE": "Invalid value",
+    "DATE_IN_PAST": "Must be in the future",
+    "SCHEDULE_BUS_CONFLICT": "This bus is already used in an overlapping slot"
   },
   "cancellations": {
     "title": "Cancellation requests",

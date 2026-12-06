@@ -35,3 +35,13 @@ describe("casl rules", () => {
     expect(ability.can("manage", "all")).toBe(false);
   });
 });
+
+describe("schedule rules", () => {
+  it("only admin manages the timetable and trips", () => {
+    expect(createAbilityFor({ role: "admin" }).can("manage", "Schedule")).toBe(true);
+    expect(createAbilityFor({ role: "admin" }).can("manage", "Trip")).toBe(true);
+    expect(createAbilityFor({ role: "staff" }).can("read", "Schedule")).toBe(false);
+    expect(createAbilityFor({ role: "staff" }).can("manage", "Trip")).toBe(false);
+    expect(createAbilityFor({ role: "staff" }).can("read", "Trip")).toBe(true);
+  });
+});
