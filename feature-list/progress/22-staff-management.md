@@ -7,7 +7,7 @@ Last updated: 2026-12-06
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done (PR pending, `feat/staff-assignment-api`) | Presets, home stations, per-trip assignment, minimal staff list, `StaffTripScope` / `CanAccessTrip`, `--preset` on `user:create`. |
+| API | done, merged (PR #17) | Presets, home stations, per-trip assignment, minimal staff list, `StaffTripScope` / `CanAccessTrip`, `--preset` on `user:create`. |
 | Client | n/a | |
 | Backoffice | not started | PR 2, Tasks 6-9 of `.context/plans/2026-12-06-06-staff-assignment.md`. |
 
