@@ -177,7 +177,40 @@
       "previousWithdrawn": "Withdrawn",
       "previousLapsed": "Lapsed",
       "decision": "Decision",
-      "decisionNote": "Reason given to the customer"
+      "decisionNote": "Reason given to the customer",
+      "outbound": "Outbound",
+      "return": "Return",
+      "legLine": "{time} · seats {seats}",
+      "previousPending": "Pending",
+      "decidedAt": "Decided",
+      "loadError": "Could not load the request",
+      "notFoundBody": "This request may no longer exist, or the link is wrong.",
+      "actions": "Decide the request",
+      "approveShort": "Approve",
+      "rejectShort": "Reject",
+      "ticketState": {
+        "none": "No tickets yet",
+        "all_valid": "{count} · all valid (nobody has checked in)",
+        "all_cancelled": "{count} · all cancelled",
+        "checked_in": "{count} · {used} checked in",
+        "partly_valid": "{count} · {valid} valid"
+      },
+      "paymentLine": "{amount} · {status} {time}",
+      "paymentStatus": {
+        "pending": "awaiting result",
+        "succeeded": "paid",
+        "failed": "failed",
+        "expired": "expired",
+        "refund_required": "refund required",
+        "refunded": "refunded (simulated)"
+      },
+      "bookingStatus": {
+        "pending_payment": "Awaiting payment",
+        "confirmed": "Confirmed",
+        "expired": "Expired",
+        "cancelled": "Cancelled",
+        "completed": "Travelled"
+      }
     },
     "approve": {
       "action": "Approve, cancel and refund",
@@ -187,7 +220,8 @@
       "line3": "The total {total} becomes \"Refunded (simulated)\".",
       "irreversible": "Cannot be undone · no real money moves",
       "confirm": "Approve, cancel and refund",
-      "cancel": "Do not approve"
+      "cancel": "Cancel",
+      "and": "and"
     },
     "reject": {
       "action": "Reject request",
@@ -197,11 +231,13 @@
       "placeholder": "For example: repeated cancel-and-rebook requests",
       "required": "Please give a reason",
       "confirm": "Reject request",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "counter": "{count}/{max}"
     },
     "stale": {
       "title": "Request {reference} cannot be decided",
-      "body": "The request changed while the page was open (the customer withdrew it, the bus left, or someone decided first). The list has been reloaded."
+      "body": "The request changed while the page was open (the customer withdrew it, the bus left, or someone decided first). The list has been reloaded.",
+      "dismiss": "Dismiss"
     },
     "blocked": {
       "checked_in": "A passenger has already checked in",

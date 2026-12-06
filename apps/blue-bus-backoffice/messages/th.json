@@ -177,7 +177,40 @@
       "previousWithdrawn": "ถอนเอง",
       "previousLapsed": "ตกไป",
       "decision": "ผลการตัดสิน",
-      "decisionNote": "เหตุผลที่แจ้งลูกค้า"
+      "decisionNote": "เหตุผลที่แจ้งลูกค้า",
+      "outbound": "เที่ยวไป",
+      "return": "เที่ยวกลับ",
+      "legLine": "{time} · ที่นั่ง {seats}",
+      "previousPending": "รอตรวจ",
+      "decidedAt": "ตัดสินเมื่อ",
+      "loadError": "โหลดคำขอไม่สำเร็จ",
+      "notFoundBody": "คำขอนี้อาจไม่มีอยู่แล้ว หรือลิงก์ไม่ถูกต้อง",
+      "actions": "ตัดสินคำขอ",
+      "approveShort": "อนุมัติ",
+      "rejectShort": "ปฏิเสธ",
+      "ticketState": {
+        "none": "ยังไม่มีตั๋ว",
+        "all_valid": "{count} ใบ · ใช้งานได้ทั้งหมด (ยังไม่มีใครเช็กอิน)",
+        "all_cancelled": "{count} ใบ · ยกเลิกแล้วทั้งหมด",
+        "checked_in": "{count} ใบ · เช็กอินแล้ว {used} ใบ",
+        "partly_valid": "{count} ใบ · ใช้งานได้ {valid} ใบ"
+      },
+      "paymentLine": "{amount} · {status} {time}",
+      "paymentStatus": {
+        "pending": "รอผล",
+        "succeeded": "สำเร็จ",
+        "failed": "ไม่สำเร็จ",
+        "expired": "หมดเวลา",
+        "refund_required": "ต้องคืนเงิน",
+        "refunded": "คืนเงินแล้ว (จำลอง)"
+      },
+      "bookingStatus": {
+        "pending_payment": "รอชำระเงิน",
+        "confirmed": "ยืนยันแล้ว",
+        "expired": "หมดเวลา",
+        "cancelled": "ยกเลิกแล้ว",
+        "completed": "เดินทางแล้ว"
+      }
     },
     "approve": {
       "action": "อนุมัติ ยกเลิกและคืนเงิน",
@@ -187,7 +220,8 @@
       "line3": "ยอด {total} จะเป็น \"คืนเงินแล้ว (จำลอง)\"",
       "irreversible": "ย้อนกลับไม่ได้ · ไม่มีการโอนเงินจริง",
       "confirm": "อนุมัติ ยกเลิกและคืนเงิน",
-      "cancel": "ไม่อนุมัติ"
+      "cancel": "ยกเลิก",
+      "and": "และ"
     },
     "reject": {
       "action": "ปฏิเสธคำขอ",
@@ -197,11 +231,13 @@
       "placeholder": "เช่น ขอยกเลิกและจองใหม่ซ้ำหลายครั้ง",
       "required": "กรุณาระบุเหตุผล",
       "confirm": "ปฏิเสธคำขอ",
-      "cancel": "ยกเลิก"
+      "cancel": "ยกเลิก",
+      "counter": "{count}/{max}"
     },
     "stale": {
       "title": "ตัดสินคำขอ {reference} ไม่ได้",
-      "body": "คำขอเปลี่ยนไประหว่างเปิดหน้า (ลูกค้าถอนคำขอ รถออกแล้ว หรือมีคนตัดสินไปก่อน) รายการโหลดใหม่แล้ว"
+      "body": "คำขอเปลี่ยนไประหว่างเปิดหน้า (ลูกค้าถอนคำขอ รถออกแล้ว หรือมีคนตัดสินไปก่อน) รายการโหลดใหม่แล้ว",
+      "dismiss": "ปิด"
     },
     "blocked": {
       "checked_in": "มีผู้โดยสารเช็กอินขึ้นรถแล้ว",

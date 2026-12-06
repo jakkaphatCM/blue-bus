@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, formatDepartureTime, routeLabel, stationLabel } from "./format";
+import {
+  formatDateTime,
+  formatDepartureTime,
+  formatMonthYear,
+  routeLabel,
+  stationLabel,
+} from "./format";
 
 const station = (nameTh: string, province: string, nameEn: string | null = null) => ({
   id: "x",
@@ -44,5 +50,18 @@ describe("stationLabel", () => {
     expect(routeLabel(station("หมอชิต 2", "กรุงเทพมหานคร"), station("บขส. 3", "ขอนแก่น"))).toBe(
       "กรุงเทพมหานคร (หมอชิต 2) → ขอนแก่น (บขส. 3)",
     );
+  });
+});
+
+describe("formatMonthYear", () => {
+  it("shows the Bangkok month and Buddhist year in Thai", () => {
+    expect(formatMonthYear("2026-08-01T03:00:00Z")).toBe("ส.ค. 2569");
+  });
+  it("honours the en locale", () => {
+    expect(formatMonthYear("2026-08-01T03:00:00Z", "en")).toBe("Aug 2026");
+  });
+  it("uses the Bangkok month at the month boundary", () => {
+    // 17:30Z on 31 Jul is 00:30 on 1 Aug in Bangkok.
+    expect(formatMonthYear("2026-07-31T17:30:00Z", "en")).toBe("Aug 2026");
   });
 });

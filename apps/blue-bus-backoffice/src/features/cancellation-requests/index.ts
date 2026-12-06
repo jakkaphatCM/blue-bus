@@ -16,4 +16,6 @@ export {
   type DecidedBy,
   type DepartureUrgency,
 } from "./utils/queue";
+export { parseStaleNotice, type StaleNotice, type StaleReason } from "./utils/decision";
 export { QueuePage } from "./components/queue-page";
+export { ReviewPage } from "./components/review-page";

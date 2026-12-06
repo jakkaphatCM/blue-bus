@@ -63,3 +63,12 @@ export function routeLabel(
 ): string {
   return `${stationLabel(origin, locale)} → ${stationLabel(destination, locale)}`;
 }
+
+/** "ส.ค. 2569" / "Aug 2026" in Asia/Bangkok (member since). */
+export function formatMonthYear(iso: string, locale: Locale = "th"): string {
+  return new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", {
+    timeZone: TZ,
+    month: "short",
+    year: "numeric",
+  }).format(new Date(iso));
+}
