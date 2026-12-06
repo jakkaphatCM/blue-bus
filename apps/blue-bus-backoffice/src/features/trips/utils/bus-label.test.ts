@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { busLabel, splitPlate } from "./bus-label";
+import { tEn, tTh } from "./test-translate";
 
 describe("splitPlate", () => {
   it("splits at the first space", () => {
@@ -14,12 +15,17 @@ describe("splitPlate", () => {
 });
 
 describe("busLabel", () => {
-  it("shows plate, type and capacity", () => {
-    expect(busLabel({ plate: "10-1003 กรุงเทพมหานคร", type: "vip", capacity: 30 })).toBe(
-      "10-1003 กรุงเทพมหานคร · VIP · 30 ที่นั่ง",
+  it("shows plate, type and seats in Thai", () => {
+    expect(busLabel({ plate: "10-1003 กรุงเทพมหานคร", type: "standard", capacity: 40 }, tTh)).toBe(
+      "10-1003 กรุงเทพมหานคร · มาตรฐาน · 40 ที่",
     );
-    expect(busLabel({ plate: "30-1234", type: "standard", capacity: 40 })).toBe(
-      "30-1234 · มาตรฐาน · 40 ที่นั่ง",
+    expect(busLabel({ plate: "30-1234", type: "vip", capacity: 30 }, tTh)).toBe(
+      "30-1234 · VIP · 30 ที่",
+    );
+  });
+  it("shows them in English", () => {
+    expect(busLabel({ plate: "10-1003 กรุงเทพมหานคร", type: "standard", capacity: 40 }, tEn)).toBe(
+      "10-1003 กรุงเทพมหานคร · Standard · 40 seats",
     );
   });
 });

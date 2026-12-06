@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SyncReport } from "../types";
+import { tEn, tTh } from "./test-translate";
 import {
   arrivalOf,
   syncSummary,
@@ -7,6 +8,7 @@ import {
   toDuration,
   tripsPerWeek,
   weekdaysLabel,
+  weekdaysPattern,
 } from "./timetable";
 
 describe("toDuration", () => {
@@ -33,15 +35,26 @@ describe("arrivalOf", () => {
   });
 });
 
+describe("weekdaysPattern", () => {
+  it("classifies the days", () => {
+    expect(weekdaysPattern([1, 2, 3, 4, 5, 6, 7]).kind).toBe("all");
+    expect(weekdaysPattern([5, 4, 3, 2, 1]).kind).toBe("weekdays");
+    expect(weekdaysPattern([7, 1, 4])).toEqual({ kind: "days", days: [1, 4, 7] });
+  });
+});
+
 describe("weekdaysLabel", () => {
   it("says every day", () => {
-    expect(weekdaysLabel([1, 2, 3, 4, 5, 6, 7])).toBe("ทุกวัน");
+    expect(weekdaysLabel([1, 2, 3, 4, 5, 6, 7], tTh)).toBe("ทุกวัน");
+    expect(weekdaysLabel([1, 2, 3, 4, 5, 6, 7], tEn)).toBe("Every day");
   });
   it("says Monday to Friday", () => {
-    expect(weekdaysLabel([5, 4, 3, 2, 1])).toBe("จ.–ศ.");
+    expect(weekdaysLabel([5, 4, 3, 2, 1], tTh)).toBe("จ.–ศ.");
+    expect(weekdaysLabel([5, 4, 3, 2, 1], tEn)).toBe("Mon–Fri");
   });
   it("joins the rest in week order", () => {
-    expect(weekdaysLabel([7, 1, 4])).toBe("จ. พฤ. อา.");
+    expect(weekdaysLabel([7, 1, 4], tTh)).toBe("จ. พฤ. อา.");
+    expect(weekdaysLabel([7, 1, 4], tEn)).toBe("Mon Thu Sun");
   });
 });
 
@@ -80,22 +93,16 @@ describe("syncSummary", () => {
     skipped: [],
     unassigned: [],
   };
-  it("says nothing changed", () => {
-    expect(syncSummary(empty)).toMatchObject({
-      headline: "ไม่มีการเปลี่ยนแปลงเที่ยวรถ",
-      attention: false,
-    });
+  it("has no attention when nothing needs a look", () => {
+    expect(syncSummary({ ...empty, created: 3 })).toMatchObject({ created: 3, attention: false });
   });
-  it("lists what changed and flags attention", () => {
+  it("flags skipped days", () => {
     const s = syncSummary({
       ...empty,
-      created: 12,
       removed: 2,
       repriced: 1,
       skipped: [{ date: "2026-12-12", reason: "bus_busy" }],
     });
-    expect(s.headline).toBe("สร้าง 12 เที่ยว · ลบ 2 เที่ยว · ปรับราคา 1 เที่ยว");
-    expect(s.attention).toBe(true);
-    expect(s.skippedCount).toBe(1);
+    expect(s).toMatchObject({ removed: 2, repriced: 1, skippedCount: 1, attention: true });
   });
 });

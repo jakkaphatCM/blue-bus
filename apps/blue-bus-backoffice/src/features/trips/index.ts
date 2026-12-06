@@ -17,7 +17,10 @@ export {
   toDuration,
   tripsPerWeek,
   weekdaysLabel,
+  weekdaysPattern,
   type SyncSummary,
+  type Translate,
+  type WeekdaysPattern,
   type TimelineSegment,
 } from "./utils/timetable";
 export {

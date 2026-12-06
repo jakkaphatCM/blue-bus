@@ -383,5 +383,27 @@
       "withRefresh": "{message}. The list was updated."
     },
     "notFoundBody": "This account may not be a staff account, or the link is wrong."
+  },
+  "trips": {
+    "weekdays": {
+      "all": "Every day",
+      "monToFri": "Mon–Fri",
+      "short": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      }
+    },
+    "bus": {
+      "type": {
+        "standard": "Standard",
+        "vip": "VIP"
+      },
+      "seats": "{count} seats"
+    }
   }
 }

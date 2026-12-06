@@ -30,14 +30,31 @@ export function arrivalOf(dep: string, minutes: number): { time: string; nextDay
   };
 }
 
-const DAY_NAMES = ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."];
+/** Message lookup as next-intl's `t` offers it; kept loose so helpers stay testable. */
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-/** "ทุกวัน", "จ.–ศ." or the days in week order ("จ. พฤ. อา."). ISO weekdays, 1 = Monday. */
-export function weekdaysLabel(days: number[]): string {
+export interface WeekdaysPattern {
+  kind: "all" | "weekdays" | "days";
+  /** Distinct ISO weekdays (1 = Monday), in week order. */
+  days: number[];
+}
+
+/** Every day, Monday to Friday, or the listed days. */
+export function weekdaysPattern(days: number[]): WeekdaysPattern {
   const sorted = [...new Set(days)].sort((a, b) => a - b);
-  if (sorted.length === 7) return "ทุกวัน";
-  if (sorted.length === 5 && sorted.every((d, i) => d === i + 1)) return "จ.–ศ.";
-  return sorted.map((d) => DAY_NAMES[d - 1] ?? "").join(" ");
+  if (sorted.length === 7) return { kind: "all", days: sorted };
+  if (sorted.length === 5 && sorted.every((d, i) => d === i + 1)) {
+    return { kind: "weekdays", days: sorted };
+  }
+  return { kind: "days", days: sorted };
+}
+
+/** "ทุกวัน" / "จ.–ศ." / "จ. พฤ. อา." (or the English forms), via `trips.weekdays.*`. */
+export function weekdaysLabel(days: number[], t: Translate): string {
+  const p = weekdaysPattern(days);
+  if (p.kind === "all") return t("trips.weekdays.all");
+  if (p.kind === "weekdays") return t("trips.weekdays.monToFri");
+  return p.days.map((d) => t(`trips.weekdays.short.${String(d)}`)).join(" ");
 }
 
 export function tripsPerWeek(days: number[]): number {
@@ -71,7 +88,6 @@ export function timelineSegments(dep: string, minutes: number, days: number[]): 
 }
 
 export interface SyncSummary {
-  headline: string;
   created: number;
   removed: number;
   repriced: number;
@@ -82,17 +98,12 @@ export interface SyncSummary {
   attention: boolean;
 }
 
-/** What a slot write did, in one Thai line, plus the counts the result dialog needs. */
+/** The counts of what a slot write did; the dialog words them. */
 export function syncSummary(report: SyncReport): SyncSummary {
-  const parts: string[] = [];
-  if (report.created > 0) parts.push(`สร้าง ${String(report.created)} เที่ยว`);
-  if (report.removed > 0) parts.push(`ลบ ${String(report.removed)} เที่ยว`);
-  if (report.repriced > 0) parts.push(`ปรับราคา ${String(report.repriced)} เที่ยว`);
   const keptCount = report.kept.length;
   const skippedCount = report.skipped.length;
   const unassignedCount = report.unassigned.length;
   return {
-    headline: parts.length > 0 ? parts.join(" · ") : "ไม่มีการเปลี่ยนแปลงเที่ยวรถ",
     created: report.created,
     removed: report.removed,
     repriced: report.repriced,
