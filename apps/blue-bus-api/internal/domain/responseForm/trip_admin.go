@@ -39,7 +39,7 @@ func NewAdminRouteResponse(v usecase.AdminRouteView) AdminRouteResponse {
 // BusRefResponse names a bus.
 type BusRefResponse struct {
 	ID       string `json:"id"`
-	Plate    string `json:"plate" example:"30-1234"`
+	Plate    string `json:"plate" example:"11-1101 กรุงเทพมหานคร"`
 	Type     string `json:"type" enums:"standard,vip" example:"standard"`
 	Capacity int    `json:"capacity" example:"40"`
 	Status   string `json:"status" enums:"active,inactive" example:"active"`
@@ -190,7 +190,7 @@ type TripConflictResponse struct {
 // slot mode and tripConflicts in trip mode, null otherwise.
 type AdminBusResponse struct {
 	ID            string                 `json:"id"`
-	Plate         string                 `json:"plate" example:"30-1234"`
+	Plate         string                 `json:"plate" example:"10-1003 กรุงเทพมหานคร"`
 	Type          string                 `json:"type" enums:"standard,vip" example:"standard"`
 	Layout        string                 `json:"layout" enums:"2-2,2-1" example:"2-2"`
 	Capacity      int                    `json:"capacity" example:"40"`

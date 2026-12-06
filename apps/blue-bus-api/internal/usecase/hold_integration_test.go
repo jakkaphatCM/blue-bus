@@ -1064,7 +1064,7 @@ func TestCreateHold_RecheckAfterLock(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		var n int
-		if err := e.db.Raw("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'").Scan(&n).Error; err != nil {
+		if err := e.db.Raw("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database() AND pid <> pg_backend_pid()").Scan(&n).Error; err != nil {
 			t.Fatal(err)
 		}
 		if n > 0 {

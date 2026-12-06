@@ -449,6 +449,43 @@ func TestSchedule_SaveSurvivesViewFailure(t *testing.T) {
 	}
 }
 
+// cancelAfterWrite cancels the request context once a transaction commits, as
+// a client abort between the slot write and the generation would.
+type cancelAfterWrite struct {
+	TxRunner
+	cancel context.CancelFunc
+}
+
+func (c cancelAfterWrite) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	err := c.TxRunner.InTx(ctx, fn)
+	c.cancel()
+	return err
+}
+
+func TestSchedule_ClientAbortAfterCommitStillGenerates(t *testing.T) {
+	e := newTTEnv(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	uc := NewTripScheduleUsecase(TripScheduleDeps{
+		Tx: cancelAfterWrite{e.db, cancel}, Schedules: e.schedules, Trips: e.trips, Seats: repository.NewTripSeatRepository(e.db),
+		Buses: repository.NewBusRepository(e.db), Routes: repository.NewRouteRepository(e.db),
+		Clock: func() time.Time { return ttNow }, Log: zap.NewNop(),
+	})
+	v, rep, err := uc.Create(ctx, e.admin.ID, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true))
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("test did not cancel the context")
+	}
+	if rep.Created != 14 {
+		t.Fatalf("report = %+v", rep)
+	}
+	if n := len(e.slotTrips(t, e.slot(t, v.PublicID).ID)); n != 14 {
+		t.Fatalf("trips = %d, want 14", n)
+	}
+}
+
 func TestReconcile_PriceOnlyInPlace(t *testing.T) {
 	e := newTTEnv(t)
 	v, _ := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true))

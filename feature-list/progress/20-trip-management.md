@@ -30,8 +30,8 @@ Last updated: 2026-12-06
 
 ## Open items / next steps
 
-- [ ] Part 2: trip page and edit (ATR-03) with a schedule-override flag (e.g. `trips.schedule_override`), set by any hand edit or close-booking, which reconcile step 1 must skip (the seed's re-close of Service 7 is such an edit); status changes; open/close booking; cancel (lock order users -> holds -> bookings -> cancellation_requests -> payments -> trip_seats, settle pending `cancellation_requests` in the same transaction, use `MarkCancelled`, a hand-cancelled trip must keep its slot-day key); delete; trip list filters.
-- [ ] Part 3: ATR-07.
+- [ ] Part 2: trip page and edit (ATR-03) with a schedule-override flag (e.g. `trips.schedule_override`), set by any hand edit or close-booking, which reconcile step 1 must skip (the seed's re-close of Service 7 is such an edit); status changes; open/close booking; cancel (lock order users -> holds -> bookings -> cancellation_requests -> payments -> trip_seats, settle pending `cancellation_requests` in the same transaction, use `MarkCancelled`, a hand-cancelled trip must keep its slot-day key); delete; trip list filters. Close-booking must lock the trip's `trip_seats` in the seat lock order first (`CloseBooking` is seed-only and lock-free; `CreateHold` re-checks `IsBookable` after `LockForHold`, which now exists, but only works if the closer locks seats); closing makes confirm and payment refuse existing holds (`OpenForBooking`).
+- [ ] Part 3: ATR-07. Decide whether admin-blocked seats count as live business or history in `TripRepository.Activity`; otherwise reconcile could delete a trip whose only state is blocked seats.
 - [ ] Later: bus position and turnaround between legs (not modelled).
 - [ ] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (PR 2).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
@@ -58,9 +58,10 @@ Last updated: 2026-12-06
 
 - `apps/blue-bus-api/migrations/000008_create_trips.up.sql`
 - `apps/blue-bus-api/internal/repository/trip.repository.go` (`BookableTrips`)
-- `apps/blue-bus-api/internal/seed/` (`fixtures.go`, `plan.go`)
+- `apps/blue-bus-api/internal/seed/` (`fixtures.go`, `slots.go`)
 - `apps/blue-bus-api/cmd/app/seed.go`
 - `apps/blue-bus-api/migrations/000017_*` (`trip_schedules`)
+- `apps/blue-bus-api/internal/usecase/trip_schedule*.go`, `trip_admin*.go`
 - `apps/blue-bus-api/internal/usecase/trip_schedule.implem.go` (reconcile, generate), `trip_admin.implem.go`
 - `apps/blue-bus-api/internal/timetable/` (weekday and conflict maths)
 - `apps/blue-bus-api/internal/worker/trip_generator.go`

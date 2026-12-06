@@ -64,9 +64,12 @@ type TripRepository interface {
 	// It does nothing, returning false, when there is no such trip or the
 	// slot already has a trip that day. serviceDate is the Bangkok date.
 	AdoptForSchedule(ctx context.Context, scheduleID uint, serviceDate time.Time, routeID, busID uint, departureAt time.Time) (bool, error)
-	// CloseBooking sets booking_open = false on the trip. It leaves the seats
-	// alone: a hold granted earlier still converts (OpenForBooking is the
-	// confirm-time check, CreateHold re-checks IsBookable under the seat lock).
+	// CloseBooking sets booking_open = false on the trip. It is seed-only and
+	// lock-free: it takes no trip_seats lock. A real close-booking path
+	// (feature 20 part 2, ATR-05) must first lock the trip's trip_seats in
+	// the seat lock order, because CreateHold's re-check of IsBookable after
+	// LockForHold depends on it. Closing also makes confirm and payment refuse
+	// holds granted earlier (OpenForBooking requires booking_open).
 	CloseBooking(ctx context.Context, id uint) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error

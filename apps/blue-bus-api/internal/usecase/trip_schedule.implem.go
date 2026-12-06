@@ -313,8 +313,11 @@ func applySpec(s *models.TripSchedule, spec scheduleSpec, busID uint) {
 // trips, then reads its view. Generation must not join the write's
 // transaction (InTx has no savepoints). The write has persisted by now, so
 // nothing here may turn the answer into an error: failures are logged and
-// the view falls back to what the saved row alone can tell.
+// the view falls back to what the saved row alone can tell. It detaches from
+// the request's cancellation: a client that aborts after the commit must not
+// leave the slot's window half generated until the hourly worker.
 func (u *tripScheduleUsecase) afterSave(ctx context.Context, slot models.TripSchedule, rep *SyncReport) (*ScheduleView, *SyncReport, error) {
+	ctx = context.WithoutCancel(ctx)
 	now := u.d.Clock()
 	res, err := u.GenerateSchedule(ctx, slot.ID, now, repository.ScheduleHorizonDays)
 	if err != nil {
