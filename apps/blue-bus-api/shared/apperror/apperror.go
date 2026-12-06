@@ -88,6 +88,13 @@ var (
 	ErrCancellationRequestExists     = New(http.StatusConflict, "CANCELLATION_REQUEST_EXISTS")
 	ErrCancellationRequestNotPending = New(http.StatusConflict, "CANCELLATION_REQUEST_NOT_PENDING")
 	ErrCancellationRequestNotFound   = New(http.StatusNotFound, "CANCELLATION_REQUEST_NOT_FOUND")
+
+	ErrStaffNotFound        = New(http.StatusNotFound, "STAFF_NOT_FOUND")
+	ErrStaffInactive        = New(http.StatusConflict, "STAFF_INACTIVE")
+	ErrStationNotFound      = New(http.StatusNotFound, "STATION_NOT_FOUND")
+	ErrStationNotAssignable = New(http.StatusConflict, "STATION_NOT_ASSIGNABLE")
+	// ErrTripNotAssignable carries one TripNotAssignable field naming why.
+	ErrTripNotAssignable = New(http.StatusConflict, "TRIP_NOT_ASSIGNABLE")
 )
 
 // Required reports a missing field.
@@ -176,4 +183,10 @@ func PaymentInProgress(bookingID, reference string) FieldError {
 // cancellation requested; reason is an enums.CancellationBlock value.
 func CancellationBlocked(reason string) FieldError {
 	return FieldError{Field: "booking", Code: "CANCELLATION_BLOCKED", Params: map[string]any{"reason": reason}}
+}
+
+// TripNotAssignable says why a trip cannot be assigned to a staff member;
+// reason is cancelled, completed or past.
+func TripNotAssignable(reason string) FieldError {
+	return FieldError{Field: "trip", Code: "TRIP_NOT_ASSIGNABLE", Params: map[string]any{"reason": reason}}
 }

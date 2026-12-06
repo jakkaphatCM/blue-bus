@@ -22,6 +22,8 @@ type TripRepository interface {
 	// ExistsForBusAt reports whether the bus has a trip departing at exactly
 	// departureAt, whatever its status.
 	ExistsForBusAt(ctx context.Context, busID uint, departureAt time.Time) (bool, error)
+	// FindByPublicID returns the trip row whatever its status, or ErrNotFound.
+	FindByPublicID(ctx context.Context, publicID string) (*models.Trip, error)
 	// FindSummaryByPublicID returns the trip's summary whatever its status,
 	// or ErrNotFound for an unknown trip.
 	FindSummaryByPublicID(ctx context.Context, publicID string, now time.Time) (*TripSummaryRow, error)

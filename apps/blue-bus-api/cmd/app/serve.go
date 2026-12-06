@@ -129,6 +129,8 @@ func coreProviders() fx.Option {
 		usecase.NewTicketUsecase,
 		usecase.NewSeatStreamUsecase,
 		usecase.NewCancellationReviewUsecase,
+		newStaffAdminDeps,
+		usecase.NewStaffAdminUsecase,
 	)
 }
 
@@ -176,6 +178,12 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
 		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
 	}
+}
+
+// newStaffAdminDeps builds the staff admin usecase's dependencies.
+func newStaffAdminDeps(tx usecase.TxRunner, users repository.UserRepository, access repository.StaffAccessRepository,
+	stations repository.StationRepository, trips repository.TripRepository, c clock.Clock) usecase.StaffAdminDeps {
+	return usecase.StaffAdminDeps{Tx: tx, Users: users, Access: access, Stations: stations, Trips: trips, Clock: c}
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the

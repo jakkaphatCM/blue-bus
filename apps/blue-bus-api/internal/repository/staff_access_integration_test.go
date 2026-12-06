@@ -385,3 +385,25 @@ func TestStaffAccess_ScopeComposesWithBookableTrips(t *testing.T) {
 		}
 	}
 }
+
+func TestFindByPublicID_AnyStatus(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, time.Now().UTC().Add(48*time.Hour), func(tr *models.Trip) { tr.Status = enums.TripStatusCancelled })
+	mustExec(t, db, "UPDATE stations SET status = 'inactive' WHERE id = ?", cat.StationA.ID)
+
+	st, err := repository.NewStationRepository(db).FindByPublicID(ctx, cat.StationA.PublicID)
+	if err != nil || st.ID != cat.StationA.ID {
+		t.Fatalf("station = %v, %v; want inactive station found", st, err)
+	}
+	tr, err := repository.NewTripRepository(db).FindByPublicID(ctx, trip.PublicID)
+	if err != nil || tr.ID != trip.ID || tr.Status != enums.TripStatusCancelled {
+		t.Fatalf("trip = %v, %v; want cancelled trip found", tr, err)
+	}
+	if _, err := repository.NewStationRepository(db).FindByPublicID(ctx, id.New()); err != repository.ErrNotFound {
+		t.Fatalf("unknown station err = %v, want ErrNotFound", err)
+	}
+	if _, err := repository.NewTripRepository(db).FindByPublicID(ctx, id.New()); err != repository.ErrNotFound {
+		t.Fatalf("unknown trip err = %v, want ErrNotFound", err)
+	}
+}
