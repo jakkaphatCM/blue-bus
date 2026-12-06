@@ -89,7 +89,13 @@
     "INTERNAL_SERVER_ERROR": "Something went wrong. Try again in a moment",
     "CANCELLATION_NOT_ALLOWED": "This booking can no longer be cancelled.",
     "CANCELLATION_REQUEST_NOT_PENDING": "This request is no longer waiting for review.",
-    "CANCELLATION_REQUEST_NOT_FOUND": "Cancellation request not found."
+    "CANCELLATION_REQUEST_NOT_FOUND": "Cancellation request not found.",
+    "STAFF_NOT_FOUND": "Staff member not found",
+    "STAFF_INACTIVE": "This staff account is deactivated, so home stations and trips cannot be added",
+    "STATION_NOT_FOUND": "Station not found",
+    "STATION_NOT_ASSIGNABLE": "This station is deactivated and cannot be a home station",
+    "TRIP_NOT_FOUND": "Trip not found",
+    "TRIP_NOT_ASSIGNABLE": "This trip is cancelled or already past and cannot be assigned"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -242,5 +248,130 @@
       "checked_in": "A passenger has already checked in",
       "departed": "The outbound trip has already departed"
     }
+  },
+  "staff": {
+    "title": "Staff",
+    "subtitle": "Set permissions, home stations and the trips a checker may work",
+    "back": "Staff",
+    "statusTabs": {
+      "label": "Staff status",
+      "active": "Active",
+      "inactive": "Deactivated"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Deactivated"
+    },
+    "preset": {
+      "checker": "Checker",
+      "supervisor": "Supervisor"
+    },
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "preset": "Permission",
+      "homeStations": "Home stations",
+      "extraTrips": "Extra trips"
+    },
+    "homeSummary": {
+      "all": "All stations",
+      "none": "None",
+      "noneCard": "No home stations",
+      "allCard": "Works every trip"
+    },
+    "empty": "No staff in this status yet",
+    "loadMore": "Load more",
+    "loadError": "Could not load the data",
+    "retry": "Try again",
+    "inactiveNotice": "This account is deactivated, so home stations and extra trips cannot be added. Existing ones are kept and can be removed.",
+    "presetSection": {
+      "title": "Permission",
+      "checkerHint": "Works only trips departing from a home station and trips assigned on top",
+      "checkerHintShort": "Only trips from a home station and assigned trips",
+      "supervisorHint": "Works every trip",
+      "appliesNow": "Applies to the staff member's next request, no sign-out needed",
+      "save": "Save",
+      "savedSupervisor": "Saved: {name} is now a Supervisor and works every trip",
+      "supervisorNote": "A Supervisor already works every trip. The home stations and extra trips below are kept and apply again if switched back to Checker.",
+      "savedChecker": "Saved: {name} is now a Checker and works only trips from a home station and assigned trips"
+    },
+    "homeStations": {
+      "title": "Home stations",
+      "hint": "Works every trip departing from these stations, new trips included, with no day-by-day assigning",
+      "add": "+ Add station",
+      "addShort": "+ Add",
+      "remove": "Remove station {station}",
+      "empty": "No home stations",
+      "removeTitle": "Remove home station {station}?",
+      "removeBody": "{name} will no longer be able to work trips departing from this station, except trips assigned separately.",
+      "removeConfirm": "Remove",
+      "cancel": "Cancel",
+      "addLabel": "Add a home station"
+    },
+    "stationPicker": {
+      "title": "Add a home station for {name}",
+      "search": "Search province or station",
+      "placeholder": "e.g. Chiang Mai",
+      "add": "Add",
+      "alreadyHome": "Home station",
+      "empty": "No station matches",
+      "done": "Done",
+      "addLabel": "Add {station}",
+      "loadError": "Could not load the stations"
+    },
+    "trips": {
+      "title": "Extra assigned trips",
+      "hint": "For trips not departing from a home station, such as helping at another station or riding along on that trip",
+      "add": "+ Add trip",
+      "addShort": "+ Add",
+      "scopeLabel": "Trip period",
+      "upcoming": "Upcoming",
+      "past": "Past",
+      "emptyUpcoming": "No extra trips assigned in this period",
+      "emptyPast": "No extra trips assigned in this period",
+      "bus": "Bus {plate}",
+      "assignedBy": "Assigned by {name} {at}",
+      "cancelled": "Cancelled",
+      "cancelledAfter": "This trip was cancelled after it was assigned",
+      "remove": "Remove",
+      "removeTitle": "Remove {name} from this trip?",
+      "removeBody": "A Checker will no longer be able to open the passenger list or check in on this trip.",
+      "removeConfirm": "Remove",
+      "cancel": "Cancel",
+      "loadMore": "Load more",
+      "addLabel": "Add a trip",
+      "removeLabel": "Remove trip {time} {route}",
+      "removeLine": "{date} {time} · {route}"
+    },
+    "tripPicker": {
+      "title": "Assign an extra trip to {name}",
+      "date": "Departure date",
+      "search": "Search route or station",
+      "placeholder": "e.g. Chiang Mai",
+      "count": "{count, plural, one {# trip} other {# trips}} on the selected day",
+      "countFiltered": "{shown} of {total} trips",
+      "empty": "No trips on the selected day",
+      "noMatch": "No trip matches",
+      "pickDate": "Select a departure date",
+      "assign": "Assign",
+      "assigned": "✓ Assigned",
+      "covered": "Covered by a home station",
+      "cancelledUnavailable": "Cancelled, cannot be assigned",
+      "completedUnavailable": "Completed, cannot be assigned",
+      "pastUnavailable": "Already past, cannot be assigned",
+      "arrivalNote": "Trips that arrive at a home station are not covered, because check-in happens at the origin.",
+      "done": "Done",
+      "assignLabel": "Assign {time} {route}",
+      "loadError": "Could not load the trips of the selected day",
+      "notAssignable": {
+        "cancelled": "Trip {time} {route} is cancelled and cannot be assigned",
+        "completed": "Trip {time} {route} is completed and cannot be assigned",
+        "past": "Trip {time} {route} has already left and cannot be assigned"
+      }
+    },
+    "errors": {
+      "withRefresh": "{message}. The list was updated."
+    },
+    "notFoundBody": "This account may not be a staff account, or the link is wrong."
   }
 }

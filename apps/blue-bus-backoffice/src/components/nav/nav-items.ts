@@ -22,7 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
     labelKey: "nav.CancellationRequest",
     href: "/admin/cancellations",
   },
-  { subject: "Staff", action: "manage", labelKey: "nav.Staff", href: null },
+  { subject: "Staff", action: "manage", labelKey: "nav.Staff", href: "/admin/staff" },
   { subject: "Manifest", action: "read", labelKey: "nav.Manifest", href: null },
   { subject: "CheckIn", action: "manage", labelKey: "nav.CheckIn", href: null },
 ];

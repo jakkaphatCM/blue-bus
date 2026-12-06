@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import type { CancellationQueueItem, CancellationTab } from "../types";
-import { formatDateTime, formatDepartureTime, routeLabel } from "../utils/format";
+import { formatDateTime, formatDepartureTime } from "@/lib/format-date";
+import { routeLabel } from "@/lib/station-label";
 import { decidedAtOf, decidedBy, departureUrgency } from "../utils/queue";
 import { HistoryBadge, ResultBadge } from "./queue-badges";
 

@@ -2,7 +2,7 @@
 // anything else gets a generic message, so a crafted `?error=` value is never
 // echoed and a new API code never shows a raw key.
 
-const API_ERROR_CODES = new Set([
+export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "VALIDATION_FAILED",
   "INVALID_CREDENTIALS",
   "ACCOUNT_DISABLED",
@@ -15,6 +15,12 @@ const API_ERROR_CODES = new Set([
   "CANCELLATION_NOT_ALLOWED",
   "CANCELLATION_REQUEST_NOT_PENDING",
   "CANCELLATION_REQUEST_NOT_FOUND",
+  "STAFF_NOT_FOUND",
+  "STAFF_INACTIVE",
+  "STATION_NOT_FOUND",
+  "STATION_NOT_ASSIGNABLE",
+  "TRIP_NOT_FOUND",
+  "TRIP_NOT_ASSIGNABLE",
 ]);
 
 const FIELD_ERROR_CODES = new Set([

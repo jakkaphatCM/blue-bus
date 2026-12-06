@@ -1,21 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { API_ERROR_CODES } from "@/features/auth/server";
 import en from "./en.json";
 import th from "./th.json";
-
-const API_ERROR_CODES = [
-  "VALIDATION_FAILED",
-  "INVALID_CREDENTIALS",
-  "ACCOUNT_DISABLED",
-  "REFRESH_TOKEN_INVALID",
-  "RESET_TOKEN_INVALID",
-  "UNAUTHORIZED",
-  "FORBIDDEN",
-  "BAD_REQUEST",
-  "INTERNAL_SERVER_ERROR",
-  "CANCELLATION_NOT_ALLOWED",
-  "CANCELLATION_REQUEST_NOT_PENDING",
-  "CANCELLATION_REQUEST_NOT_FOUND",
-] as const;
 
 const FIELD_ERROR_CODES = [
   "REQUIRED",

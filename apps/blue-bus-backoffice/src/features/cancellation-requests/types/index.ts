@@ -1,4 +1,5 @@
 // Mirrors apps/blue-bus-api responseForm (cancellation_review.go, booking.go).
+import type { StationRef } from "@/lib/station-label";
 
 export type CancellationTab = "pending" | "decided";
 
@@ -19,12 +20,7 @@ export interface CancellationRequest {
   decisionNote: string | null;
 }
 
-export interface StationRef {
-  id: string;
-  nameTh: string;
-  nameEn: string | null;
-  province: string;
-}
+export type { StationRef };
 
 export interface QueueLeg {
   legIndex: number;
