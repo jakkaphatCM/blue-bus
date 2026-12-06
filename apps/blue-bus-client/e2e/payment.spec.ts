@@ -70,7 +70,11 @@ test.describe("payment", () => {
     await page.goBack();
     await page.getByTestId("bookings-tab-history").click();
     await expect(page).toHaveURL(/tab=history/);
-    await expect(page.getByTestId("bookings-tab-history")).toBeVisible();
+    await expect(page.getByTestId("bookings-tab-history")).toHaveAttribute("aria-current", "page");
+    // Wait until the list has settled before asserting the card is absent.
+    await expect(
+      page.getByTestId("booking-summary").or(page.getByTestId("bookings-empty")).first(),
+    ).toBeVisible();
     await expect(page.getByTestId("booking-summary").filter({ hasText: reference })).toHaveCount(0);
   });
 });
