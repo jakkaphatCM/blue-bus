@@ -96,6 +96,10 @@ func SeatStateSQL(now time.Time) clause.Expr {
 // least the maximum seat hold TTL, so a hold can never outlive departure.
 const BookingCutoff = 15 * time.Minute
 
+// ScheduleHorizonDays is how many days ahead (Bangkok dates, today included
+// plus this many) trips are generated from the timetable.
+const ScheduleHorizonDays = 14
+
 // CancellationRequestCutoff is how long before the first departure a customer
 // may no longer ask to cancel a confirmed booking.
 const CancellationRequestCutoff = 24 * time.Hour
