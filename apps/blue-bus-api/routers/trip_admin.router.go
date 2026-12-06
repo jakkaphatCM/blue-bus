@@ -54,7 +54,7 @@ func RegisterTripAdminRoutes(e *engine.Engine, h *handler.TripAdminHandler, auth
 		engine.Description("Replaces everything but the route, reconciles the slot's future trips, then generates. routeId may be left out; one that differs is VALIDATION_FAILED. "+
 			"The on/off toggle sends the full body with active flipped. An unknown slot is SCHEDULE_NOT_FOUND. "+slotRules),
 		tags,
-		engine.In[requestForm.ScheduleRequest](),
+		engine.In[requestForm.UpdateScheduleRequest](),
 		engine.Out[responseForm.ScheduleSyncEnvelope](http.StatusOK),
 		errorOut(http.StatusBadRequest),
 		errorOut(http.StatusUnauthorized),

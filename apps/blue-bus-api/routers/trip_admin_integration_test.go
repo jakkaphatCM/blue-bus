@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/swaggest/openapi-go/openapi3"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
@@ -230,5 +233,41 @@ func TestTripsRoute_CreateOneOff(t *testing.T) {
 	r = h.do(http.MethodPost, adminBase+"/trips", admin, body)
 	if r.Status != http.StatusConflict || r.Body.Error.Code != "TRIP_BUS_OVERLAP" {
 		t.Fatalf("overlap = %d %s", r.Status, r.Raw)
+	}
+}
+
+func TestTripAdminRoutes_OpenAPISpec(t *testing.T) {
+	h := newHoldHarness(t)
+	e, ok := h.h.(*engine.Engine)
+	if !ok {
+		t.Fatalf("harness handler is %T, want *engine.Engine", h.h)
+	}
+	spec, err := e.OpenAPI(engine.DocsInfo{Title: "test", Version: "0"})
+	if err != nil {
+		t.Fatalf("build spec: %v", err)
+	}
+	paramNames := func(ps []openapi3.ParameterOrRef) []string {
+		var out []string
+		for _, p := range ps {
+			if p.Parameter != nil && p.Parameter.In == openapi3.ParameterInPath {
+				out = append(out, p.Parameter.Name)
+			}
+		}
+		return out
+	}
+
+	create, ok := spec.Paths.MapOfPathItemValues["/api/v1/admin/schedules"].MapOfOperationValues["post"]
+	if !ok {
+		t.Fatal("POST /api/v1/admin/schedules is not documented")
+	}
+	if got := paramNames(create.Parameters); len(got) != 0 {
+		t.Errorf("POST /schedules path params = %v, want none", got)
+	}
+	update, ok := spec.Paths.MapOfPathItemValues["/api/v1/admin/schedules/{scheduleId}"].MapOfOperationValues["put"]
+	if !ok {
+		t.Fatal("PUT /api/v1/admin/schedules/{scheduleId} is not documented")
+	}
+	if got := paramNames(update.Parameters); len(got) != 1 || got[0] != "scheduleId" {
+		t.Errorf("PUT /schedules/{scheduleId} path params = %v, want [scheduleId]", got)
 	}
 }

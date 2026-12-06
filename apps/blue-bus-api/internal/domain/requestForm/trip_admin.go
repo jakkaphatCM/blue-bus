@@ -4,8 +4,6 @@ package requestForm
 // the route cannot change: routeId may be left out or repeat the slot's route.
 // Shape only: the usecase validates the values.
 type ScheduleRequest struct {
-	ScheduleID string `json:"-" path:"scheduleId" description:"Slot public ID (PUT only)"`
-
 	RouteID         string `json:"routeId" description:"Route public ID. Required on POST" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
 	DepartureTime   string `json:"departureTime" description:"HH:MM, Asia/Bangkok wall-clock time" example:"08:00"`
 	DurationMinutes int    `json:"durationMinutes" description:"1 to 1439" example:"150"`
@@ -18,6 +16,13 @@ type ScheduleRequest struct {
 // SchedulePath is a slot in a path.
 type SchedulePath struct {
 	ScheduleID string `path:"scheduleId" description:"Slot public ID"`
+}
+
+// UpdateScheduleRequest documents PUT /api/v1/admin/schedules/{scheduleId}:
+// the slot in the path plus the ScheduleRequest body.
+type UpdateScheduleRequest struct {
+	SchedulePath
+	ScheduleRequest
 }
 
 // ScheduleListQuery is the query of GET /api/v1/admin/schedules.
