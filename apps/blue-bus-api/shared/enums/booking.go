@@ -30,3 +30,14 @@ const (
 )
 
 func (t IDDocType) Valid() bool { return t == IDDocNationalID || t == IDDocPassport }
+
+// BookingTab picks a page of "my bookings": trips still ahead (and a payment
+// still open), or everything else.
+type BookingTab string
+
+const (
+	BookingTabUpcoming BookingTab = "upcoming"
+	BookingTabHistory  BookingTab = "history"
+)
+
+func (t BookingTab) Valid() bool { return t == BookingTabUpcoming || t == BookingTabHistory }

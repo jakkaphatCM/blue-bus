@@ -27,3 +27,16 @@ func TestIDDocTypeValid(t *testing.T) {
 		}
 	}
 }
+
+func TestBookingTab_Valid(t *testing.T) {
+	for _, s := range []BookingTab{BookingTabUpcoming, BookingTabHistory} {
+		if !s.Valid() {
+			t.Fatalf("BookingTab %q must be valid", s)
+		}
+	}
+	for _, s := range []BookingTab{"", "UPCOMING"} {
+		if s.Valid() {
+			t.Fatalf("BookingTab %q must be invalid", s)
+		}
+	}
+}

@@ -8,6 +8,31 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
+// BookingListRow is one booking of a list page with its trip aggregates.
+type BookingListRow struct {
+	models.Booking
+	FirstDepartureAt time.Time `gorm:"column:first_departure_at"`
+	LastArrivalAt    time.Time `gorm:"column:last_arrival_at"`
+	PassengerCount   int       `gorm:"column:passenger_count"`
+}
+
+// BookingListLegRow is one leg of a listed booking (stations with province).
+type BookingListLegRow struct {
+	BookingID           uint      `gorm:"column:booking_id"`
+	LegIndex            int       `gorm:"column:leg_index"`
+	TripPublicID        string    `gorm:"column:trip_public_id"`
+	DepartureAt         time.Time `gorm:"column:departure_at"`
+	ArrivalAt           time.Time `gorm:"column:arrival_at"`
+	OriginPublicID      string    `gorm:"column:origin_public_id"`
+	OriginNameTH        string    `gorm:"column:origin_name_th"`
+	OriginNameEN        *string   `gorm:"column:origin_name_en"`
+	OriginProvince      string    `gorm:"column:origin_province"`
+	DestinationPublicID string    `gorm:"column:destination_public_id"`
+	DestinationNameTH   string    `gorm:"column:destination_name_th"`
+	DestinationNameEN   *string   `gorm:"column:destination_name_en"`
+	DestinationProvince string    `gorm:"column:destination_province"`
+}
+
 // BookingRepository reads and writes bookings. Lookups that match nothing
 // return ErrNotFound. The ForUpdate lookups lock the row; call them only with
 // a ctx from InTx, after the users and holds rows (seat lock order).
@@ -47,4 +72,13 @@ type BookingRepository interface {
 	// leg, then bus order (row, then column, like a hold's seats), so 2A comes
 	// before 10A.
 	Details(ctx context.Context, bookingID uint) ([]models.BookingPassenger, []models.BookingItem, error)
+	// ListByUser pages the user's bookings of one tab at now (upcoming: a live
+	// pending booking, or a confirmed one whose last arrival is still ahead;
+	// history: every other). Order: upcoming pending first, then first
+	// departure, then id; history newest created first, then id. No locks: run
+	// it with CountByUser and ListLegs inside InReadSnapshot.
+	ListByUser(ctx context.Context, userID uint, tab enums.BookingTab, now time.Time, limit, offset int) ([]BookingListRow, error)
+	CountByUser(ctx context.Context, userID uint, tab enums.BookingTab, now time.Time) (int64, error)
+	// ListLegs returns one row per (booking, leg_index), ordered by booking_id, leg_index.
+	ListLegs(ctx context.Context, bookingIDs []uint) ([]BookingListLegRow, error)
 }

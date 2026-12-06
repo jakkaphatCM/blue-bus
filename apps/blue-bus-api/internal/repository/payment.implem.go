@@ -66,6 +66,18 @@ func (r *paymentRepository) ListByBooking(ctx context.Context, bookingID uint) (
 	return out, nil
 }
 
+func (r *paymentRepository) ListByBookings(ctx context.Context, bookingIDs []uint) ([]models.Payment, error) {
+	if len(bookingIDs) == 0 {
+		return nil, nil
+	}
+	var out []models.Payment
+	err := r.db.Conn(ctx).Where("booking_id IN ?", bookingIDs).Order("booking_id, created_at DESC, id DESC").Find(&out).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
 func (r *paymentRepository) ClaimDueCallbacks(ctx context.Context, now time.Time, lease time.Duration, maxAttempts, limit int) ([]models.Payment, error) {
 	var out []models.Payment
 	err := r.db.Conn(ctx).Raw(`

@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
@@ -126,4 +128,73 @@ func (r *bookingRepository) Details(ctx context.Context, bookingID uint) ([]mode
 		return nil, nil, mapErr(err)
 	}
 	return ps, items, nil
+}
+
+// bookingAggregateJoin adds each booking's trip aggregates as agg. It never
+// yields a null row: a booking always has items.
+const bookingAggregateJoin = `JOIN LATERAL (
+	SELECT min(t.departure_at) AS first_departure_at,
+	       max(t.arrival_at) AS last_arrival_at,
+	       count(DISTINCT bi.passenger_id) AS passenger_count
+	FROM booking_items bi JOIN trips t ON t.id = bi.trip_id
+	WHERE bi.booking_id = bookings.id) agg ON true`
+
+// upcomingPredicate is the upcoming tab; history is its negation. It agrees
+// with models.Booking.StatusAt: expires_at == now is expired.
+const upcomingPredicate = `((bookings.status = 'pending_payment' AND bookings.expires_at > @now)
+	OR (bookings.status = 'confirmed' AND agg.last_arrival_at > @now))`
+
+func (r *bookingRepository) listScope(ctx context.Context, userID uint, tab enums.BookingTab, now time.Time) *gorm.DB {
+	q := r.db.Conn(ctx).Table("bookings").Joins(bookingAggregateJoin).Where("bookings.user_id = ?", userID)
+	if tab == enums.BookingTabUpcoming {
+		return q.Where(upcomingPredicate, sql.Named("now", now))
+	}
+	return q.Where("NOT "+upcomingPredicate, sql.Named("now", now))
+}
+
+func (r *bookingRepository) ListByUser(ctx context.Context, userID uint, tab enums.BookingTab, now time.Time, limit, offset int) ([]BookingListRow, error) {
+	q := r.listScope(ctx, userID, tab, now).
+		Select("bookings.*, agg.first_departure_at, agg.last_arrival_at, agg.passenger_count")
+	if tab == enums.BookingTabUpcoming {
+		q = q.Order("(bookings.status = 'pending_payment') DESC, agg.first_departure_at, bookings.id")
+	} else {
+		q = q.Order("bookings.created_at DESC, bookings.id DESC")
+	}
+	var out []BookingListRow
+	if err := q.Limit(limit).Offset(offset).Scan(&out).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
+func (r *bookingRepository) CountByUser(ctx context.Context, userID uint, tab enums.BookingTab, now time.Time) (int64, error) {
+	var n int64
+	if err := r.listScope(ctx, userID, tab, now).Count(&n).Error; err != nil {
+		return 0, mapErr(err)
+	}
+	return n, nil
+}
+
+func (r *bookingRepository) ListLegs(ctx context.Context, bookingIDs []uint) ([]BookingListLegRow, error) {
+	if len(bookingIDs) == 0 {
+		return nil, nil
+	}
+	var out []BookingListLegRow
+	err := r.db.Conn(ctx).Raw(`
+		SELECT DISTINCT ON (bi.booking_id, bi.leg_index)
+			bi.booking_id, bi.leg_index,
+			t.public_id AS trip_public_id, t.departure_at, t.arrival_at,
+			o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en, o.province AS origin_province,
+			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en, d.province AS destination_province
+		FROM booking_items bi
+		JOIN trips t ON t.id = bi.trip_id
+		JOIN routes r ON r.id = t.route_id
+		JOIN stations o ON o.id = r.origin_station_id
+		JOIN stations d ON d.id = r.destination_station_id
+		WHERE bi.booking_id IN ?
+		ORDER BY bi.booking_id, bi.leg_index`, bookingIDs).Scan(&out).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
 }

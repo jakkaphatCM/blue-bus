@@ -235,3 +235,40 @@ func TestTripSeatRepo_BookByHold(t *testing.T) {
 		t.Fatalf("booked total = %d, want 2", c)
 	}
 }
+
+func TestPaymentRepo_ListByBookings(t *testing.T) {
+	db, _ := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	u := newUser(t, db, "pay-many@example.com")
+	now := fixedNow
+	leg := legSpec{cat.RouteAB, now.Add(time.Hour), now.Add(3 * time.Hour)}
+	b1 := bookingWithLegs(t, db, cat, u.ID, "PAYM01", enums.BookingStatusConfirmed, now, time.Time{}, 1, leg)
+	b2 := bookingWithLegs(t, db, cat, u.ID, "PAYM02", enums.BookingStatusConfirmed, now, time.Time{}, 1, leg)
+	var want []uint
+	mk := func(b *models.Booking, key string, age time.Duration) uint {
+		p := &models.Payment{
+			PublicID: id.New(), BookingID: b.ID, UserID: u.ID, IdempotencyKey: key,
+			Amount: decimal.RequireFromString("650.00"), Status: enums.PaymentStatusFailed, Outcome: enums.PaymentOutcomeFailure,
+			CallbackDueAt: now, CallbackNextAt: now, CreatedAt: now.Add(-age), UpdatedAt: now,
+		}
+		if err := db.Conn(t.Context()).Create(p).Error; err != nil {
+			t.Fatalf("payment: %v", err)
+		}
+		return p.ID
+	}
+	old1, new1 := mk(b1, "k1", 2*time.Hour), mk(b1, "k2", time.Hour)
+	old2, new2 := mk(b2, "k3", 2*time.Hour), mk(b2, "k4", time.Hour)
+	want = []uint{new1, old1, new2, old2}
+
+	got, err := repository.NewPaymentRepository(db).ListByBookings(t.Context(), []uint{b2.ID, b1.ID})
+	if err != nil || len(got) != 4 {
+		t.Fatalf("ListByBookings = %d rows, err %v", len(got), err)
+	}
+	ids := make([]uint, len(got))
+	for i, p := range got {
+		ids[i] = p.ID
+	}
+	if !eqIDs(ids, want) {
+		t.Errorf("order = %v, want %v (by booking, newest first)", ids, want)
+	}
+}
