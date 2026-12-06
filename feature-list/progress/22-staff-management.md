@@ -9,7 +9,7 @@ Last updated: 2026-12-06
 | --- | --- | --- |
 | API | done, merged (PR #17) | Presets, home stations, per-trip assignment, minimal staff list, `StaffTripScope` / `CanAccessTrip`, `--preset` on `user:create`. |
 | Client | n/a | |
-| Backoffice | not started | PR 2, Tasks 6-9 of `.context/plans/2026-12-06-06-staff-assignment.md`. |
+| Backoffice | done (PR pending, `feat/backoffice-staff-assignment`) | Staff list `/admin/staff`, staff page `/admin/staff/[staffId]` (preset, home stations, trips). Browser checks done at 1280 and 390 against S1-S10. One E2E spec (`e2e/staff-assignment.spec.ts`). |
 
 ## Decisions
 
@@ -22,7 +22,7 @@ Design: `.context/plans/2026-12-06-05-staff-assignment-design.md`.
 
 ## Open items / next steps
 
-- [ ] Backoffice PR 2 (Tasks 6-9 of `.context/plans/2026-12-06-06-staff-assignment.md`).
+- [ ] Accepted backoffice gaps (frontend-review found no blocking items): focus lands on body after a remove/add; "เสร็จสิ้น" closes while a row is pending; success `role="status"` is inserted together with its content; `aria-live` wraps whole lists; hard-coded hex colours in staff components; no Testing Library installed (component test uses `renderToStaticMarkup`); the list page mounts both table and cards; the date input is the native `<input type="date">`; station chip remove button is 32px, below the touch token.
 - [ ] 23: add `staffPreset` to the login/me payload and the Auth.js session; the dashboard lists trips through `StaffTripScope`.
 - [ ] 13/24/25: every staff endpoint for a trip calls `CanAccessTrip` after the role check.
 - [ ] 20: trip-side staff section; trip cancel does not touch home stations or assignments.
