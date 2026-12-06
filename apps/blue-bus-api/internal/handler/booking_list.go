@@ -14,10 +14,6 @@ const (
 	maxBookingPage = 1_000_000
 )
 
-func invalidValue(field string) apperror.FieldError {
-	return apperror.FieldError{Field: field, Code: "INVALID_VALUE"}
-}
-
 // parseBookingList validates the list query, one field error per bad field.
 // An empty page or perPage means the default.
 func parseBookingList(tab, page, perPage string) (enums.BookingTab, int, int, []apperror.FieldError) {
@@ -27,15 +23,15 @@ func parseBookingList(tab, page, perPage string) (enums.BookingTab, int, int, []
 	case tab == "":
 		errs = append(errs, apperror.Required("tab"))
 	case !t.Valid():
-		errs = append(errs, invalidValue("tab"))
+		errs = append(errs, apperror.InvalidValue("tab"))
 	}
 	pg, perr := parseIntIn(page, 1, 1, maxBookingPage)
 	if perr {
-		errs = append(errs, invalidValue("page"))
+		errs = append(errs, apperror.InvalidValue("page"))
 	}
 	pp, perr := parseIntIn(perPage, defaultBookingPerPage, 1, maxBookingPerPage)
 	if perr {
-		errs = append(errs, invalidValue("perPage"))
+		errs = append(errs, apperror.InvalidValue("perPage"))
 	}
 	if len(errs) > 0 {
 		return "", 0, 0, errs

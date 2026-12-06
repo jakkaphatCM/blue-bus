@@ -125,8 +125,9 @@ type BookingUsecase interface {
 	// CurrentBooking returns the user's pending booking inside its deadline,
 	// or nil, nil when there is none. It takes no locks.
 	CurrentBooking(ctx context.Context, userID uint) (*BookingView, error)
-	// ListBookings returns one page of the user's bookings in a tab, newest
-	// first, read in one snapshot at one now. It takes no locks.
+	// ListBookings returns one page of the user's bookings in a tab (upcoming:
+	// pending first, then nearest first departure; history: newest created
+	// first), read in one snapshot at one now. It takes no locks.
 	ListBookings(ctx context.Context, in BookingListInput) (*BookingListResult, error)
 	// ExpireDueBookings marks pending bookings at or past their deadline as
 	// expired and frees their seats, returning how many it expired.
