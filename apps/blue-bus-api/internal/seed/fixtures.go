@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -8,6 +9,55 @@ import (
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
+
+// MaxDays is the largest trip window the seed accepts.
+const MaxDays = 60
+
+// ErrDaysOutOfRange is returned when days is outside 0..MaxDays.
+var ErrDaysOutOfRange = errors.New("seed: days out of range")
+
+// StationFixture is one demo station. Names do not repeat the city (the
+// province says it), so two provinces may share a name such as "บขส. 2";
+// a station is identified by (Province, NameTH), and fixtures refer to each
+// other by Key.
+type StationFixture struct {
+	Key                               string // stable fixture key, never stored
+	NameTH, NameEN, Province, Address string
+	Active                            bool
+	// FormerTH lists earlier name_th values in the same province. A row found
+	// under one of them is renamed in place (same public ID), not duplicated.
+	FormerTH []string
+}
+
+type BusFixture struct {
+	Plate string
+	// FormerPlates lists earlier plates. A bus found under one of them is
+	// renamed in place (same ID, public ID and trips), not duplicated.
+	FormerPlates []string
+	Type         enums.BusType
+	Layout       enums.LayoutTemplate
+	Rows         int
+	Active       bool
+}
+
+type Fare struct{ Standard, VIP decimal.Decimal }
+
+// RoutePair names two stations by Key; both directions are created.
+type RoutePair struct {
+	A, B string
+	Fare Fare
+}
+
+// Service is one daily departure each way on RoutePairs[Pair]. It becomes two
+// slots (see Slots): A→B at OutDep with Buses[0], B→A at RetDep with the last
+// bus.
+type Service struct {
+	Pair           int
+	Type           enums.BusType
+	OutDep, RetDep time.Duration // local time after Bangkok midnight
+	Duration       time.Duration
+	Buses          []string // plates
+}
 
 // Addresses are approximate demo data. Bangkok and Chiang Mai have several
 // stations each, so the picker shows provinces with more than one station.
@@ -37,14 +87,21 @@ var Stations = []StationFixture{
 }
 
 func std(n int) string { return fmt.Sprintf("10-%d กรุงเทพมหานคร", 1000+n) }
-func vip(n int) string { return fmt.Sprintf("30-%d กรุงเทพมหานคร", 3000+n) }
+
+// vip plates are in the fixed-route class 11-11NN; older databases still hold
+// them under the non-fixed-route class 30-30NN (vipFormer).
+func vip(n int) string { return fmt.Sprintf("11-%d กรุงเทพมหานคร", 1100+n) }
+func vipFormer(n int) string {
+	return fmt.Sprintf("30-%d กรุงเทพมหานคร", 3000+n)
+}
 
 func stdBus(n int, active bool) BusFixture {
-	return BusFixture{std(n), enums.BusTypeStandard, enums.Layout22, 10, active}
+	return BusFixture{Plate: std(n), Type: enums.BusTypeStandard, Layout: enums.Layout22, Rows: 10, Active: active}
 }
 
 func vipBus(n int) BusFixture {
-	return BusFixture{vip(n), enums.BusTypeVIP, enums.Layout21, 8, true}
+	return BusFixture{Plate: vip(n), FormerPlates: []string{vipFormer(n)}, Type: enums.BusTypeVIP,
+		Layout: enums.Layout21, Rows: 8, Active: true}
 }
 
 // 20 standard (std(15) inactive and unused) and 15 VIP buses. Buses added
@@ -77,8 +134,8 @@ var RoutePairs = []RoutePair{
 	{"cnx-changphueak", "cei-t2", fare("160.00", "240.00")},
 }
 
-// ClosedService indexes the service whose A→B trip is created with
-// BookingOpen=false on every date where DayNumber%7 == 0.
+// ClosedService indexes the service whose A→B trips the seed closes to
+// booking on every date where DayNumber%7 == 0.
 var ClosedService = 7
 
 const (

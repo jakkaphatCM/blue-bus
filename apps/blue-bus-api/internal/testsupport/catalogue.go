@@ -12,6 +12,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/timetable"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
@@ -113,4 +114,24 @@ func (c *Catalogue) Trip(t *testing.T, route *models.Route, dep time.Time, opts 
 		t.Fatalf("create trip: %v", err)
 	}
 	return trip
+}
+
+// Schedule creates a timetable slot. dep is "HH:MM" Bangkok wall-clock time
+// and isoDays the ISO weekdays (1 = Monday ... 7 = Sunday). It does not
+// generate trips.
+func (c *Catalogue) Schedule(t *testing.T, route *models.Route, bus *models.Bus, dep string, durationMin int,
+	isoDays []int, price string, active bool) *models.TripSchedule {
+	t.Helper()
+	w, err := timetable.FromISO(isoDays)
+	if err != nil {
+		t.Fatalf("weekdays: %v", err)
+	}
+	s := &models.TripSchedule{
+		PublicID: id.New(), RouteID: route.ID, BusID: bus.ID, DepartureTime: dep + ":00",
+		DurationMinutes: durationMin, Weekdays: int16(w), Price: decimal.RequireFromString(price), Active: active,
+	}
+	if err := repository.NewTripScheduleRepository(c.DB).Create(t.Context(), s); err != nil {
+		t.Fatalf("create schedule: %v", err)
+	}
+	return s
 }

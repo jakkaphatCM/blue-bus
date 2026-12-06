@@ -1,7 +1,7 @@
 # 18 — Route management
 
 Spec: [features/18-route-management.md](../features/18-route-management.md)
-Last updated: 2026-12-02
+Last updated: 2026-12-06
 
 ## Status
 
@@ -13,6 +13,7 @@ Last updated: 2026-12-02
 
 ## Decisions
 
+- 2026-12-06: A read-only admin list exists for the timetable picker: `GET /api/v1/admin/routes`. No route CRUD yet.
 - 2026-12-02 (C5): One row per direction; no auto-created reverse. `origin <> destination` and the (origin, destination) pair is unique. A route has no name, price, duration or stops (price and times live on the trip). The seed creates both directions of each pair. Round trip = one booking, two legs, one ticket per passenger per leg; that belongs to feature 10, not here.
 
 ## Open items / next steps

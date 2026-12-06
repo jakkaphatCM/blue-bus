@@ -55,6 +55,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewSeatStreamHandler,
 					handler.NewCancellationReviewHandler,
 					handler.NewStaffAdminHandler,
+					handler.NewTripAdminHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
@@ -68,10 +69,12 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterSeatStreamRoutes,
 					routers.RegisterCancellationReviewRoutes,
 					routers.RegisterStaffAdminRoutes,
+					routers.RegisterTripAdminRoutes,
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
+					worker.RunTripGenerator,
 					realtime.RunListener,
 
 					// must stay last: starts serving after every route is registered
@@ -113,6 +116,7 @@ func coreProviders() fx.Option {
 		repository.NewBusRepository,
 		repository.NewTripRepository,
 		repository.NewTripSeatRepository,
+		repository.NewTripScheduleRepository,
 		repository.NewHoldRepository,
 		repository.NewBookingRepository,
 		repository.NewPaymentRepository,
@@ -133,6 +137,10 @@ func coreProviders() fx.Option {
 		usecase.NewCancellationReviewUsecase,
 		newStaffAdminDeps,
 		usecase.NewStaffAdminUsecase,
+		newTripScheduleDeps,
+		usecase.NewTripScheduleUsecase,
+		newTripAdminDeps,
+		usecase.NewTripAdminUsecase,
 	)
 }
 
@@ -186,6 +194,22 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 func newStaffAdminDeps(tx usecase.TxRunner, users repository.UserRepository, access repository.StaffAccessRepository,
 	stations repository.StationRepository, trips repository.TripRepository, c clock.Clock) usecase.StaffAdminDeps {
 	return usecase.StaffAdminDeps{Tx: tx, Users: users, Access: access, Stations: stations, Trips: trips, Clock: c}
+}
+
+// newTripScheduleDeps builds the trip schedule usecase's dependencies.
+func newTripScheduleDeps(tx usecase.TxRunner, schedules repository.TripScheduleRepository, trips repository.TripRepository,
+	seats repository.TripSeatRepository, buses repository.BusRepository, routes repository.RouteRepository,
+	c clock.Clock, log *zap.Logger) usecase.TripScheduleDeps {
+	return usecase.TripScheduleDeps{
+		Tx: tx, Schedules: schedules, Trips: trips, Seats: seats, Buses: buses, Routes: routes, Clock: c, Log: log,
+	}
+}
+
+// newTripAdminDeps builds the trip admin usecase's dependencies.
+func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buses repository.BusRepository,
+	routes repository.RouteRepository, schedules repository.TripScheduleRepository,
+	access repository.StaffAccessRepository, c clock.Clock) usecase.TripAdminDeps {
+	return usecase.TripAdminDeps{Tx: tx, Trips: trips, Buses: buses, Routes: routes, Schedules: schedules, Access: access, Clock: c}
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the

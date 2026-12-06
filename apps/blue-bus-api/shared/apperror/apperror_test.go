@@ -88,3 +88,27 @@ func TestCancellationErrors(t *testing.T) {
 		t.Fatalf("%+v", f)
 	}
 }
+
+func TestScheduleErrors(t *testing.T) {
+	for _, c := range []struct {
+		e      *apperror.AppError
+		status int
+		code   string
+	}{
+		{apperror.ErrScheduleNotFound, 404, "SCHEDULE_NOT_FOUND"},
+		{apperror.ErrScheduleBusConflict, 409, "SCHEDULE_BUS_CONFLICT"},
+		{apperror.ErrRouteNotFound, 404, "ROUTE_NOT_FOUND"},
+		{apperror.ErrRouteInactive, 409, "ROUTE_INACTIVE"},
+		{apperror.ErrBusNotFound, 404, "BUS_NOT_FOUND"},
+		{apperror.ErrBusInactive, 409, "BUS_INACTIVE"},
+		{apperror.ErrTripBusOverlap, 409, "TRIP_BUS_OVERLAP"},
+	} {
+		if c.e.Status != c.status || c.e.Code != c.code {
+			t.Errorf("%s = %d %s, want %d %s", c.code, c.e.Status, c.e.Code, c.status, c.code)
+		}
+	}
+	f := apperror.ScheduleBusConflict(map[string]any{"scheduleId": "X"})
+	if f.Field != "busId" || f.Code != "SCHEDULE_BUS_CONFLICT" || f.Params["scheduleId"] != "X" {
+		t.Fatalf("%+v", f)
+	}
+}

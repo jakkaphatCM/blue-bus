@@ -41,6 +41,9 @@ var (
 	// violated: the booking already has a pending request. The driver error
 	// stays wrapped too.
 	ErrCancellationRequestExists = errors.New("repository: cancellation request already pending")
+	// ErrScheduleDayTaken means trips_schedule_day_key was violated: the slot
+	// already has a trip for that service date.
+	ErrScheduleDayTaken = errors.New("repository: schedule already has a trip that day")
 )
 
 const (
@@ -73,6 +76,8 @@ func mapErr(err error) error {
 				return ErrRouteExists
 			case "buses_plate_number_key":
 				return ErrPlateTaken
+			case "trips_schedule_day_key":
+				return ErrScheduleDayTaken
 			}
 		case pgExclusionViolation:
 			if pgErr.ConstraintName == "trips_bus_no_overlap" {

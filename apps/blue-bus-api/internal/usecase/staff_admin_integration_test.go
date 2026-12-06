@@ -211,65 +211,6 @@ func TestStaffAdmin_AssignLocksUser(t *testing.T) {
 	}
 }
 
-func TestStaffAdmin_TripsForDay(t *testing.T) {
-	e := newStaffEnv(t)
-	ctx := t.Context()
-	ab := e.cat.Trip(t, e.cat.RouteAB, bangkok(12, 8, 0))
-	ba := e.cat.Trip(t, e.cat.RouteBA, bangkok(12, 9, 0))
-	cx := e.cat.Trip(t, e.cat.RouteAB, bangkok(12, 10, 0), func(tr *models.Trip) { tr.Status = enums.TripStatusCancelled })
-	e.cat.Trip(t, e.cat.RouteAB, bangkok(13, 8, 0)) // another day
-	if _, err := e.uc.AddHomeStation(ctx, e.admin.ID, e.staff.PublicID, e.cat.StationA.PublicID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.uc.AssignTrip(ctx, e.admin.ID, e.staff.PublicID, ba.PublicID); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := e.uc.TripsForDay(ctx, "2026-12-12", e.staff.PublicID)
-	if err != nil || len(got) != 3 {
-		t.Fatalf("got %d trips, err %v; want 3", len(got), err)
-	}
-	by := map[string]PickerTripView{}
-	for _, p := range got {
-		by[p.Trip.PublicID] = p
-	}
-	if p := by[ab.PublicID]; !p.Assignable || p.Assigned || !p.CoveredByHomeStation {
-		t.Fatalf("ab = %+v", p)
-	}
-	if p := by[ba.PublicID]; !p.Assignable || !p.Assigned || p.CoveredByHomeStation {
-		t.Fatalf("ba = %+v", p)
-	}
-	if p := by[cx.PublicID]; p.Assignable || p.NotAssignableReason == nil || *p.NotAssignableReason != "cancelled" {
-		t.Fatalf("cancelled = %+v", p)
-	}
-
-	noStaff, err := e.uc.TripsForDay(ctx, "2026-12-12", "")
-	if err != nil || len(noStaff) != 3 {
-		t.Fatalf("no staff: %d, %v", len(noStaff), err)
-	}
-	for _, p := range noStaff {
-		if p.Assigned || p.CoveredByHomeStation {
-			t.Fatalf("flags set without staff: %+v", p)
-		}
-	}
-	past, err := e.uc.TripsForDay(ctx, "2026-12-09", "")
-	if err != nil || len(past) != 0 {
-		t.Fatalf("past day: %v, %v", past, err)
-	}
-	_, err = e.uc.TripsForDay(ctx, "2026-12-12", id.New())
-	wantAppErr(t, err, apperror.ErrStaffNotFound)
-
-	for _, bad := range []string{"12/12/2026", ""} {
-		_, err = e.uc.TripsForDay(ctx, bad, "")
-		wantAppErr(t, err, apperror.Validation())
-	}
-	_, err = e.uc.TripsForDay(ctx, "nope", "")
-	ae := asAppError(t, err)
-	if len(ae.Fields) != 1 || ae.Fields[0].Field != "date" || ae.Fields[0].Code != "INVALID_VALUE" {
-		t.Fatalf("fields = %+v", ae.Fields)
-	}
-}
-
 func TestStaffAdmin_SetPreset(t *testing.T) {
 	e := newStaffEnv(t)
 	ctx := t.Context()
@@ -299,5 +240,42 @@ func TestStaffAdmin_SetPreset(t *testing.T) {
 	trips, total, err := e.uc.ListTrips(ctx, e.staff.PublicID, enums.StaffTripScopeUpcoming, 1, 10)
 	if err != nil || total != 1 || trips[0].Trip.PublicID != trip.PublicID {
 		t.Fatalf("trips = %+v, %d, %v", trips, total, err)
+	}
+}
+
+// tripGoneRepo makes the unlocked trip read succeed and then deletes the
+// trip, as a concurrent delete between the read and the assignment insert
+// would.
+type tripGoneRepo struct {
+	repository.TripRepository
+	db *repo.DB
+}
+
+func (r tripGoneRepo) FindByPublicID(ctx context.Context, publicID string) (*models.Trip, error) {
+	trip, err := r.TripRepository.FindByPublicID(ctx, publicID)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.db.Conn(ctx).Exec("DELETE FROM trip_seats WHERE trip_id = ?", trip.ID).Error; err != nil {
+		return nil, err
+	}
+	if err := r.db.Conn(ctx).Exec("DELETE FROM trips WHERE id = ?", trip.ID).Error; err != nil {
+		return nil, err
+	}
+	return trip, nil
+}
+
+func TestStaffAdmin_AssignTripDeletedRace(t *testing.T) {
+	e := newStaffEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, bangkok(12, 8, 0))
+	uc := NewStaffAdminUsecase(StaffAdminDeps{
+		Tx: e.db, Users: repository.NewUserRepository(e.db), Access: repository.NewStaffAccessRepository(e.db),
+		Stations: repository.NewStationRepository(e.db), Trips: tripGoneRepo{TripRepository: repository.NewTripRepository(e.db), db: e.db},
+		Clock: func() time.Time { return staffNow },
+	})
+	_, err := uc.AssignTrip(t.Context(), e.admin.ID, e.staff.PublicID, trip.PublicID)
+	wantAppErr(t, err, apperror.ErrTripNotFound)
+	if n := e.count(t, "trip_staff_assignments"); n != 0 {
+		t.Fatalf("assignments = %d, want 0", n)
 	}
 }

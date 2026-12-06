@@ -1029,3 +1029,63 @@ func TestExpireDueHolds_KeepsGoingPastAFailingHold(t *testing.T) {
 		t.Errorf("1B hold_id = %d, want none", got)
 	}
 }
+
+// A trip cancelled while CreateHold waits on the seat lock must not gain a
+// hold: the bookability check is repeated after the lock.
+func TestCreateHold_RecheckAfterLock(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	a := e.customer(t, "a@example.com")
+
+	locked, release := make(chan struct{}), make(chan struct{})
+	txDone := make(chan error, 1)
+	go func() {
+		txDone <- e.db.InTx(t.Context(), func(ctx context.Context) error {
+			tx := e.db.Conn(ctx)
+			if err := tx.Exec("SELECT 1 FROM trip_seats WHERE trip_id = ? FOR UPDATE", trip.ID).Error; err != nil {
+				return err
+			}
+			if err := tx.Exec("UPDATE trips SET status = 'cancelled' WHERE id = ?", trip.ID).Error; err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+
+	holdErr := make(chan error, 1)
+	go func() {
+		_, err := e.hold(t.Context(), a, leg(trip, "1A"))
+		holdErr <- err
+	}()
+	// Wait until CreateHold is blocked on a lock.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var n int
+		if err := e.db.Raw("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database() AND pid <> pg_backend_pid()").Scan(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("CreateHold never blocked on the seat lock")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	close(release)
+	if err := <-txDone; err != nil {
+		t.Fatalf("cancel tx: %v", err)
+	}
+
+	err := <-holdErr
+	if !errors.Is(err, apperror.ErrTripNotBookable) {
+		t.Fatalf("err = %v, want TRIP_NOT_BOOKABLE", err)
+	}
+	requireField(t, asAppError(t, err), "legs[0].tripId", "TRIP_NOT_BOOKABLE")
+	if got := e.seatHolder(t, trip, "1A"); got != 0 {
+		t.Errorf("1A held by %d after the trip was cancelled", got)
+	}
+}

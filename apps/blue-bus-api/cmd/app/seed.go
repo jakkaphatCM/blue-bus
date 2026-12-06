@@ -17,14 +17,14 @@ func newSeedCmd() *cobra.Command {
 	var days int
 	cmd := &cobra.Command{
 		Use:           "seed",
-		Short:         "Seed demo stations, routes, buses and trips (idempotent)",
+		Short:         "Seed demo stations, routes, buses, timetable slots and trips (idempotent)",
 		SilenceUsage:  true,
 		SilenceErrors: false,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runSeed(cmd, days)
 		},
 	}
-	cmd.Flags().IntVar(&days, "days", 14, "number of days of trips to plan (0..60)")
+	cmd.Flags().IntVar(&days, "days", 14, "number of days of trips to generate (0..60)")
 	return cmd
 }
 
@@ -40,8 +40,9 @@ func runSeed(cmd *cobra.Command, days int) error {
 				runErr = err
 				return
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "seeded stations=%d (renamed %d) routes=%d buses=%d trips=%d (skipped %d)\n",
-				res.StationsCreated, res.StationsRenamed, res.RoutesCreated, res.BusesCreated, res.TripsCreated, res.TripsSkipped)
+			fmt.Fprintf(cmd.OutOrStdout(), "seeded stations=%d (renamed %d) routes=%d buses=%d (renamed %d) slots=%d trips=%d (adopted %d, skipped %d)\n",
+				res.StationsCreated, res.StationsRenamed, res.RoutesCreated, res.BusesCreated, res.BusesRenamed,
+				res.SchedulesCreated, res.TripsCreated, res.TripsAdopted, res.TripsSkipped)
 		}),
 	)
 	if err := app.Err(); err != nil {

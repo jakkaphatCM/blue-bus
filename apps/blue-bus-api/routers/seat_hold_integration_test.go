@@ -217,6 +217,18 @@ func newHoldHarness(t *testing.T) *holdHarness {
 		Trips: repository.NewTripRepository(db), Clock: now,
 	})
 	routers.RegisterStaffAdminRoutes(e, handler.NewStaffAdminHandler(routes), authn)
+	tripRepo, busRepo, routeRepo := repository.NewTripRepository(db), repository.NewBusRepository(db), repository.NewRouteRepository(db)
+	schedules := repository.NewTripScheduleRepository(db)
+	routers.RegisterTripAdminRoutes(e, handler.NewTripAdminHandler(
+		usecase.NewTripScheduleUsecase(usecase.TripScheduleDeps{
+			Tx: db, Schedules: schedules, Trips: tripRepo, Seats: repository.NewTripSeatRepository(db),
+			Buses: busRepo, Routes: routeRepo, Clock: now, Log: log,
+		}),
+		usecase.NewTripAdminUsecase(usecase.TripAdminDeps{
+			Tx: db, Trips: tripRepo, Buses: busRepo, Routes: routeRepo, Schedules: schedules,
+			Access: repository.NewStaffAccessRepository(db), Clock: now,
+		}),
+	), authn)
 	return &holdHarness{
 		seatHarness: &seatHarness{t: t, db: db, h: e, cat: testsupport.NewCatalogue(t, db)},
 		auth:        auth,

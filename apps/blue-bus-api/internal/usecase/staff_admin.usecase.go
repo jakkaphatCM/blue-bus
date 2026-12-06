@@ -73,9 +73,6 @@ type StaffAdminUsecase interface {
 	ListTrips(ctx context.Context, staffID string, scope enums.StaffTripScope, page, perPage int) ([]TripAssignmentView, int64, error)
 	AssignTrip(ctx context.Context, adminID uint, staffID, tripID string) (*TripAssignmentView, error)
 	UnassignTrip(ctx context.Context, staffID, tripID string) error
-	// TripsForDay lists every trip departing on date (YYYY-MM-DD, Bangkok).
-	// staffID is optional.
-	TripsForDay(ctx context.Context, date string, staffID string) ([]PickerTripView, error)
 }
 
 // StaffAdminDeps are the staff admin usecase's collaborators.

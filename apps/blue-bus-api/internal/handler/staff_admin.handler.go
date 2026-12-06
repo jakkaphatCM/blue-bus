@@ -182,22 +182,3 @@ func (h *StaffAdminHandler) UnassignTrip(c *engine.Context) {
 	}
 	c.Status(http.StatusNoContent)
 }
-
-// Trips answers GET /api/v1/admin/trips, the assignment picker.
-func (h *StaffAdminHandler) Trips(c *engine.Context) {
-	date := c.Query("date")
-	if date == "" {
-		response.WriteError(c, apperror.Validation(apperror.Required("date")))
-		return
-	}
-	items, err := h.uc.TripsForDay(c.Request.Context(), date, c.Query("staffId"))
-	if err != nil {
-		response.WriteError(c, err)
-		return
-	}
-	out := make([]responseForm.PickerTripResponse, len(items))
-	for i, it := range items {
-		out[i] = responseForm.NewPickerTripResponse(it)
-	}
-	c.OK(engine.Data{Kind: KindAdminTrip, Items: out})
-}

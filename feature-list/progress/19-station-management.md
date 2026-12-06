@@ -1,7 +1,7 @@
 # 19 — Station management
 
 Spec: [features/19-station-management.md](../features/19-station-management.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
 ## Status
 
@@ -12,6 +12,8 @@ Last updated: 2026-12-03
 | Backoffice | not started | |
 
 ## Decisions
+
+- 2026-12-06: No station endpoint yet; the timetable picker reads stations through the read-only `GET /api/v1/admin/routes` (each route carries its origin and destination station).
 
 - 2026-12-02 (C4, superseded 2026-12-03 by uniqueness per province, migration 000011; signed off by the user 2026-12-03): `name_th` is required and unique case-insensitively; `name_en` is optional and unique case-insensitively when present (both on `lower(btrim(...))`). `province` and `address` are required, single language. `status` is active/inactive. Routes reference stations `ON DELETE RESTRICT`; no soft delete.
 - 2026-12-02: Seed has one inactive station (Nakhon Ratchasima) with no routes, to exercise the inactive filter in search.

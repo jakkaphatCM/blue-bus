@@ -20,6 +20,10 @@ type Trip struct {
 	// BookingOpen has no default tag so GORM writes false instead of
 	// skipping the zero value.
 	BookingOpen bool `gorm:"not null"`
+	// ScheduleID and ServiceDate are set together for a trip generated from a
+	// timetable slot; one-off trips leave both nil.
+	ScheduleID  *uint      `gorm:"column:schedule_id"`
+	ServiceDate *time.Time `gorm:"type:date"`
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

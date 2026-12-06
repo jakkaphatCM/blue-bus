@@ -191,7 +191,12 @@ func (u *staffAdminUsecase) AssignTrip(ctx context.Context, adminID uint, staffI
 			e.Fields = []apperror.FieldError{apperror.TripNotAssignable(reason)}
 			return &e
 		}
-		if err := u.d.Access.AssignTrip(ctx, staff.ID, trip.ID, adminID, now); err != nil {
+		// The trip was read without a lock, so it may be deleted before the
+		// insert: the foreign key then refuses it.
+		switch err := u.d.Access.AssignTrip(ctx, staff.ID, trip.ID, adminID, now); {
+		case errors.Is(err, repository.ErrReferenced):
+			return apperror.ErrTripNotFound
+		case err != nil:
 			return err
 		}
 		row, err := u.d.Access.FindTripAssignment(ctx, staff.ID, trip.ID)
@@ -226,61 +231,37 @@ func (u *staffAdminUsecase) UnassignTrip(ctx context.Context, staffID, tripID st
 	return keepAppErrorNil(err)
 }
 
-func (u *staffAdminUsecase) TripsForDay(ctx context.Context, date string, staffID string) ([]PickerTripView, error) {
-	var day time.Time
-	switch d, err := time.ParseInLocation(searchDateLayout, date, clock.Bangkok); {
-	case date == "":
-		return nil, apperror.Validation(apperror.Required("date"))
-	case err != nil:
-		return nil, apperror.Validation(apperror.InvalidValue("date"))
-	default:
-		day = d
-	}
-	var out []PickerTripView
-	err := u.d.Tx.InReadSnapshot(ctx, func(ctx context.Context) error {
-		now := u.d.Clock()
-		var staffUserID uint
-		if staffID != "" {
-			row, err := u.findStaff(ctx, staffID, clock.StartOfDay(now))
-			if err != nil {
-				return err
-			}
-			staffUserID = row.User.ID
-		}
-		rows, err := u.d.Trips.ListDepartingBetween(ctx, day, day.AddDate(0, 0, 1))
-		if err != nil {
-			return err
-		}
-		var assigned, homes map[uint]bool
-		if staffUserID != 0 && len(rows) > 0 {
-			ids := make([]uint, len(rows))
-			for i := range rows {
-				ids[i] = rows[i].Trip.ID
-			}
-			if assigned, err = u.d.Access.AssignedTripIDs(ctx, staffUserID, ids); err != nil {
-				return err
-			}
-			if homes, err = u.d.Access.HomeStationIDs(ctx, staffUserID); err != nil {
-				return err
-			}
-		}
-		out = make([]PickerTripView, len(rows))
+// pickerViews turns trip rows into picker items. With a staff user it also
+// marks the trips they are assigned to and the ones their home stations
+// cover; without one those flags stay false.
+func pickerViews(ctx context.Context, access repository.StaffAccessRepository, staffUserID uint,
+	rows []repository.TripDetailRow, now time.Time) ([]PickerTripView, error) {
+	var assigned, homes map[uint]bool
+	if staffUserID != 0 && len(rows) > 0 {
+		ids := make([]uint, len(rows))
 		for i := range rows {
-			r := rows[i]
-			ok, reason := tripAssignability(r.Trip, now)
-			p := PickerTripView{
-				Trip: adminTripView(r), Assignable: ok,
-				Assigned: assigned[r.Trip.ID], CoveredByHomeStation: homes[r.Origin.ID],
-			}
-			if !ok {
-				p.NotAssignableReason = &reason
-			}
-			out[i] = p
+			ids[i] = rows[i].Trip.ID
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, keepAppError(err)
+		var err error
+		if assigned, err = access.AssignedTripIDs(ctx, staffUserID, ids); err != nil {
+			return nil, err
+		}
+		if homes, err = access.HomeStationIDs(ctx, staffUserID); err != nil {
+			return nil, err
+		}
+	}
+	out := make([]PickerTripView, len(rows))
+	for i := range rows {
+		r := rows[i]
+		ok, reason := tripAssignability(r.Trip, now)
+		p := PickerTripView{
+			Trip: adminTripView(r), Assignable: ok,
+			Assigned: assigned[r.Trip.ID], CoveredByHomeStation: homes[r.Origin.ID],
+		}
+		if !ok {
+			p.NotAssignableReason = &reason
+		}
+		out[i] = p
 	}
 	return out, nil
 }

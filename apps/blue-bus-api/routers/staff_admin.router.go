@@ -11,7 +11,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 )
 
-// RegisterStaffAdminRoutes mounts the Admin staff management and trip picker
+// RegisterStaffAdminRoutes mounts the Admin staff management
 // under /api/v1/admin. All of them need a session and the admin role; staff
 // and customers get 403.
 func RegisterStaffAdminRoutes(e *engine.Engine, h *handler.StaffAdminHandler, authn *middlewares.Authenticator) {
@@ -104,19 +104,6 @@ func RegisterStaffAdminRoutes(e *engine.Engine, h *handler.StaffAdminHandler, au
 		tags,
 		engine.In[requestForm.StaffTripPath](),
 		engine.Out[any](http.StatusNoContent),
-		errorOut(http.StatusUnauthorized),
-		errorOut(http.StatusForbidden),
-		errorOut(http.StatusNotFound),
-	)
-	g.GET("/trips", h.Trips).Doc(
-		engine.Summary("List trips of a day for the assignment picker"),
-		engine.Description("Every trip departing on date (YYYY-MM-DD, Asia/Bangkok), not paginated. assignable is false with notAssignableReason cancelled, completed or past. "+
-			"With staffId, assigned and coveredByHomeStation say how that staff member already reaches the trip; without it both are false. "+
-			"A missing date is REQUIRED and a malformed one INVALID_VALUE (VALIDATION_FAILED); an unknown staffId is STAFF_NOT_FOUND."),
-		tags,
-		engine.In[requestForm.AdminTripsQuery](),
-		engine.Out[responseForm.PickerTripListEnvelope](http.StatusOK),
-		errorOut(http.StatusBadRequest),
 		errorOut(http.StatusUnauthorized),
 		errorOut(http.StatusForbidden),
 		errorOut(http.StatusNotFound),
