@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCancellationCount } from "@/features/cancellation-requests";
 import { useAbility } from "@/lib/casl";
 import { cn } from "@/lib/utils";
-import { visibleNavItems } from "./nav-items";
+import { isActiveNavItem, isAreaHome, visibleNavItems } from "./nav-items";
 
 function HomeIcon() {
   return (
@@ -64,8 +64,7 @@ export function AppNav() {
     <nav aria-label={t("nav.label")}>
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          const isHome = item.subject === "AdminArea" || item.subject === "StaffArea";
+          const active = isActiveNavItem(item, pathname);
           return (
             <li key={`${item.subject}-${item.href}`}>
               <Link
@@ -79,7 +78,7 @@ export function AppNav() {
                     : "font-medium text-slate-700 hover:bg-page hover:text-ink",
                 )}
               >
-                {isHome ? <HomeIcon /> : <ModuleIcon />}
+                {isAreaHome(item) ? <HomeIcon /> : <ModuleIcon />}
                 {t(item.labelKey)}
                 {item.subject === "CancellationRequest" ? <CancellationBadge /> : null}
               </Link>

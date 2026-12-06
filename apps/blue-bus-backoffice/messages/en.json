@@ -106,7 +106,7 @@
       "decided": "Decided",
       "label": "Cancellation request tabs"
     },
-    "badge": "{count} requests pending",
+    "badge": "{count, plural, one {# request pending} other {# requests pending}}",
     "columns": {
       "booking": "Booking",
       "customer": "Customer",
@@ -120,15 +120,15 @@
     },
     "history": {
       "first": "First request",
-      "count": "Asked {count} times"
+      "count": "Asked {count, plural, one {# time} other {# times}}"
     },
     "urgency": {
       "hours": "in {n} h",
-      "days": "in {n} days"
+      "days": "in {n, plural, one {# day} other {# days}}"
     },
-    "passengers": "{count} passengers",
+    "passengers": "{count, plural, one {# passenger} other {# passengers}}",
     "roundTrip": "round trip",
-    "tickets": "{count} tickets",
+    "tickets": "{count, plural, one {# ticket} other {# tickets}}",
     "reasons": {
       "change_of_plans": "Change of plans",
       "illness_emergency": "Illness or emergency",
@@ -215,7 +215,7 @@
     "approve": {
       "action": "Approve, cancel and refund",
       "title": "Approve cancellation request {reference}?",
-      "line1": "The booking becomes \"Cancelled\" and all {count} tickets stop working.",
+      "line1": "The booking becomes \"Cancelled\" and {count, plural, one {# ticket stops} other {# tickets stop}} working.",
       "line2": "Seats {seats} are released to other customers at once.",
       "line3": "The total {total} becomes \"Refunded (simulated)\".",
       "irreversible": "Cannot be undone · no real money moves",

@@ -36,3 +36,18 @@ export function visibleNavItems(
       item.href !== null && ability.can(item.action, item.subject),
   );
 }
+
+/** The area roots: their pages are the role homes, not modules. */
+export function isAreaHome(item: Pick<NavItem, "subject">): boolean {
+  return item.subject === "AdminArea" || item.subject === "StaffArea";
+}
+
+/**
+ * Whether `item` is the current page. A module also owns its sub-pages
+ * (/admin/cancellations/<id>); an area home matches only itself, because
+ * every module page sits under it.
+ */
+export function isActiveNavItem(item: NavItem & { href: string }, pathname: string): boolean {
+  if (pathname === item.href) return true;
+  return !isAreaHome(item) && pathname.startsWith(`${item.href}/`);
+}
