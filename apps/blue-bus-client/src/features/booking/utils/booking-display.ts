@@ -85,3 +85,12 @@ export const TICKET_BADGE: Record<TicketStatus, string> = {
   cancelled: "border-danger-border bg-danger-subtle text-danger-foreground",
   expired: "border-line bg-neutral-subtle text-neutral-foreground",
 };
+
+/** The booking status badge, shared by the booking page and the my-bookings list. */
+export const BOOKING_BADGE: Record<BookingStatus, string> = {
+  pending_payment: "border-warn-border bg-warn-subtle text-warn-foreground",
+  expired: "border-danger-border bg-danger-subtle text-danger-foreground",
+  confirmed: "border-success-border bg-success-subtle text-success-foreground",
+  cancelled: "border-line bg-neutral-subtle text-neutral-foreground",
+  completed: "border-line bg-neutral-subtle text-neutral-foreground",
+};

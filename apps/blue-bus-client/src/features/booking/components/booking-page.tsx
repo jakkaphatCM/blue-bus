@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types/booking";
 import { useBooking } from "../api/use-bookings";
 import {
+  BOOKING_BADGE,
   bookingNotice,
   bookingSeatNos,
   passengerSeats,
@@ -28,14 +29,6 @@ import { PaymentAttempts } from "./payment-attempts";
 import { money, PriceLines } from "./price-lines";
 import { TicketsCard } from "./tickets-card";
 import { TripCard } from "./trip-card";
-
-const BADGE: Record<BookingStatus, string> = {
-  pending_payment: "border-warn-border bg-warn-subtle text-warn-foreground",
-  expired: "border-danger-border bg-danger-subtle text-danger-foreground",
-  confirmed: "border-success-border bg-success-subtle text-success-foreground",
-  cancelled: "border-line bg-neutral-subtle text-neutral-foreground",
-  completed: "border-line bg-neutral-subtle text-neutral-foreground",
-};
 
 const CARD = "flex flex-col gap-3 rounded-card border border-line bg-surface p-4 lg:p-5";
 
@@ -53,7 +46,7 @@ function ReferenceCard({ booking, status }: { booking: Booking; status: BookingS
         data-status={status}
         className={cn(
           "col-start-2 row-start-1 justify-self-end rounded-full border px-2.5 py-1 text-caption font-semibold lg:row-span-3",
-          BADGE[status],
+          BOOKING_BADGE[status],
         )}
       >
         {t(`status.${status}`)}
