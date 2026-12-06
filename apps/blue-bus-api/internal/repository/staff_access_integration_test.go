@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -47,14 +48,16 @@ func TestStaffAccess_CanAccessTrip(t *testing.T) {
 		assignBA bool
 		trip     string // "AB" or "BA"
 		want     bool
+		set      string // trips the scope must return: any of ab, ba, ab2, ba2
 	}{
-		{"supervisor nothing set", enums.StaffPresetSupervisor, "", false, false, "AB", true},
-		{"checker nothing", enums.StaffPresetChecker, "", false, false, "AB", false},
-		{"checker home A trip A to B", enums.StaffPresetChecker, "", true, false, "AB", true},
-		{"checker home A trip B to A", enums.StaffPresetChecker, "", true, false, "BA", false},
-		{"checker assigned B to A", enums.StaffPresetChecker, "", false, true, "BA", true},
-		{"customer", enums.StaffPresetChecker, "customer", false, false, "AB", false},
-		{"admin", enums.StaffPresetChecker, "admin", false, false, "AB", false},
+		{"supervisor nothing set", enums.StaffPresetSupervisor, "", false, false, "AB", true, "ab ba ab2 ba2"},
+		{"checker nothing", enums.StaffPresetChecker, "", false, false, "AB", false, ""},
+		{"checker home A trip A to B", enums.StaffPresetChecker, "", true, false, "AB", true, "ab ab2"},
+		{"checker home A trip B to A", enums.StaffPresetChecker, "", true, false, "BA", false, "ab ab2"},
+		{"checker assigned B to A", enums.StaffPresetChecker, "", false, true, "BA", true, "ba"},
+		{"checker home A plus assigned B to A", enums.StaffPresetChecker, "", true, true, "BA", true, "ab ab2 ba"},
+		{"customer", enums.StaffPresetChecker, "customer", false, false, "AB", false, ""},
+		{"admin", enums.StaffPresetChecker, "admin", false, false, "AB", false, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -65,8 +68,8 @@ func TestStaffAccess_CanAccessTrip(t *testing.T) {
 			ab := cat.Trip(t, cat.RouteAB, dep)
 			ba := cat.Trip(t, cat.RouteBA, dep.Add(3*time.Hour))
 			// Extra trips so the scope is also checked against non-matching rows.
-			cat.Trip(t, cat.RouteAB, dep.Add(6*time.Hour))
-			cat.Trip(t, cat.RouteBA, dep.Add(9*time.Hour))
+			ab2 := cat.Trip(t, cat.RouteAB, dep.Add(6*time.Hour))
+			ba2 := cat.Trip(t, cat.RouteBA, dep.Add(9*time.Hour))
 
 			user := newStaff(t, db, "s@example.com", "S", tc.preset)
 			switch tc.role {
@@ -97,23 +100,28 @@ func TestStaffAccess_CanAccessTrip(t *testing.T) {
 				t.Fatalf("CanAccessTrip = %v, %v; want %v", got, err, tc.want)
 			}
 
-			// StaffTripScope must select exactly the trips CanAccessTrip allows.
-			var all []models.Trip
-			if err := db.Find(&all).Error; err != nil {
-				t.Fatal(err)
+			// The scope must return exactly the expected trips.
+			named := map[string]*models.Trip{"ab": ab, "ba": ba, "ab2": ab2, "ba2": ba2}
+			wantIDs := map[uint]bool{}
+			for _, n := range strings.Fields(tc.set) {
+				wantIDs[named[n].ID] = true
 			}
 			var scoped []models.Trip
 			if err := db.Model(&models.Trip{}).Scopes(repository.StaffTripScope(*user)).Find(&scoped).Error; err != nil {
 				t.Fatal(err)
 			}
-			inScope := map[uint]bool{}
-			for _, s := range scoped {
-				inScope[s.ID] = true
+			if len(scoped) != len(wantIDs) {
+				t.Fatalf("scope returned %d trips, want %d (%s)", len(scoped), len(wantIDs), tc.set)
 			}
-			for _, tr := range all {
+			for _, s := range scoped {
+				if !wantIDs[s.ID] {
+					t.Fatalf("scope returned unexpected trip %d", s.ID)
+				}
+			}
+			for name, tr := range named {
 				can, err := access.CanAccessTrip(ctx, *user, tr.ID)
-				if err != nil || can != inScope[tr.ID] {
-					t.Fatalf("trip %d: CanAccessTrip=%v (%v), in scope=%v", tr.ID, can, err, inScope[tr.ID])
+				if err != nil || can != wantIDs[tr.ID] {
+					t.Fatalf("CanAccessTrip(%s) = %v, %v; want %v", name, can, err, wantIDs[tr.ID])
 				}
 			}
 		})
@@ -345,5 +353,35 @@ func TestTripRepo_ListDepartingBetween(t *testing.T) {
 	}
 	if rows[0].Origin.ID != cat.StationA.ID || rows[0].Destination.ID != cat.StationB.ID || rows[0].BusPlate == "" {
 		t.Fatalf("detail = %+v", rows[0])
+	}
+}
+
+func TestStaffAccess_ScopeComposesWithBookableTrips(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	access := repository.NewStaffAccessRepository(db)
+	now := time.Now().UTC()
+	dep := now.Add(48 * time.Hour)
+	open1 := cat.Trip(t, cat.RouteAB, dep)
+	closed := cat.Trip(t, cat.RouteAB, dep.Add(3*time.Hour), func(tr *models.Trip) { tr.BookingOpen = false })
+	open2 := cat.Trip(t, cat.RouteAB, dep.Add(6*time.Hour))
+	cat.Trip(t, cat.RouteBA, dep.Add(9*time.Hour)) // bookable but not the checker's
+
+	user := newStaff(t, db, "s@example.com", "S", enums.StaffPresetChecker)
+	if err := access.AddHomeStation(ctx, user.ID, cat.StationA.ID, user.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	var got []models.Trip
+	err := db.Model(&models.Trip{}).Scopes(repository.StaffTripScope(*user), repository.BookableTrips(now)).Find(&got).Error
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("composed query returned %d trips, want 2", len(got))
+	}
+	for _, tr := range got {
+		if tr.ID != open1.ID && tr.ID != open2.ID {
+			t.Fatalf("unexpected trip %d (closed trip is %d)", tr.ID, closed.ID)
+		}
 	}
 }
