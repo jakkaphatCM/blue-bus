@@ -4,9 +4,10 @@ import { bookingKeys } from "@/hooks/use-current-booking";
 import { holdKeys } from "@/hooks/use-current-hold";
 import type { Booking, BookingSnapshot, Payment, PaymentStatus } from "@/types/booking";
 import type { HoldSnapshot } from "@/types/hold";
-import { bookingFixture, holdFixture } from "../utils/test-fixtures";
+import { bookingFixture, holdFixture, summaryFixture } from "../utils/test-fixtures";
 import {
   applyCreatedBooking,
+  bookingListRefetchInterval,
   bookingRefetchInterval,
   currentBookingSync,
   syncCurrentBooking,
@@ -108,6 +109,29 @@ describe("bookingRefetchInterval", () => {
     expect(bookingRefetchInterval(undefined, { awaiting: true, lateResult: true }, 0, 0)).toBe(
       false,
     );
+  });
+});
+
+describe("bookingListRefetchInterval", () => {
+  const page = (items: ReturnType<typeof summaryFixture>[]) => ({ items, receivedAt: 1 });
+
+  it("polls while any listed booking awaits its payment result", () => {
+    const data = {
+      pages: [
+        page([summaryFixture({ id: "A", status: "confirmed" })]),
+        page([summaryFixture({ id: "B", latestPaymentStatus: "pending" })]),
+      ],
+    };
+    expect(bookingListRefetchInterval(data)).toBe(1000);
+  });
+
+  it("does not poll when nothing awaits a result or there is no data", () => {
+    expect(bookingListRefetchInterval(undefined)).toBe(false);
+    expect(
+      bookingListRefetchInterval({
+        pages: [page([summaryFixture(), summaryFixture({ id: "C", status: "expired" })])],
+      }),
+    ).toBe(false);
   });
 });
 

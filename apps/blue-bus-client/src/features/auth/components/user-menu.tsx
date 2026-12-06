@@ -126,6 +126,13 @@ export function UserMenu() {
             <p className="truncate text-caption text-muted">{email}</p>
           </div>
           <Link
+            href="/bookings"
+            data-testid="user-menu-bookings"
+            className="flex min-h-touch items-center rounded-lg px-3 text-sm text-ink hover:bg-page hover:text-ink hover:no-underline"
+          >
+            {t("userMenu.bookings")}
+          </Link>
+          <Link
             href="/account"
             className="flex min-h-touch items-center rounded-lg px-3 text-sm text-ink hover:bg-page hover:text-ink hover:no-underline"
           >

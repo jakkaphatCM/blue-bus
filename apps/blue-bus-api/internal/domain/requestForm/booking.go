@@ -34,3 +34,11 @@ type CreateBookingRequest struct {
 type BookingPath struct {
 	BookingID string `path:"bookingId" description:"Booking public ID"`
 }
+
+// BookingListQuery is the query of GET /api/v1/bookings. Documentation only:
+// the handler parses and validates it so every bad value is a field error.
+type BookingListQuery struct {
+	Tab     string `query:"tab" required:"true" description:"upcoming: trips ahead or a payment still open; history: everything else" enums:"upcoming,history"`
+	Page    int    `query:"page" description:"1-based page, default 1"`
+	PerPage int    `query:"perPage" description:"1 to 50, default 10"`
+}

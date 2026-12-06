@@ -15,6 +15,7 @@ import (
 const (
 	KindBooking        = "booking"
 	KindBookingCurrent = "booking.current"
+	KindBookingSummary = "booking.summary"
 )
 
 // BookingHandler maps the customer booking endpoints onto the booking
@@ -95,4 +96,31 @@ func (h *BookingHandler) Get(c *engine.Context) {
 		return
 	}
 	c.OK(engine.Data{Kind: KindBooking, Item: responseForm.NewBookingResponse(v)})
+}
+
+// List answers GET /api/v1/bookings: one page of the caller's bookings in a tab.
+func (h *BookingHandler) List(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	tab, page, perPage, fields := parseBookingList(c.Query("tab"), c.Query("page"), c.Query("perPage"))
+	if len(fields) > 0 {
+		response.WriteError(c, apperror.Validation(fields...))
+		return
+	}
+	res, err := h.uc.ListBookings(c.Request.Context(), usecase.BookingListInput{
+		UserID: p.User.ID, Tab: tab, Page: page, PerPage: perPage,
+	})
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	items := make([]responseForm.BookingSummaryResponse, len(res.Items))
+	for i, it := range res.Items {
+		items[i] = responseForm.NewBookingSummaryResponse(it, res.ServerTime)
+	}
+	pg := engine.NewPagination(int64(res.Page), int64(res.PerPage), res.Total)
+	c.OK(engine.Data{Kind: KindBookingSummary, Items: items, Pagination: &pg})
 }

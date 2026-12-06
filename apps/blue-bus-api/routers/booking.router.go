@@ -32,6 +32,17 @@ func RegisterBookingRoutes(e *engine.Engine, h *handler.BookingHandler, authn *m
 		errorOut(http.StatusNotFound),
 		errorOut(http.StatusConflict),
 	)
+	g.GET("", h.List).Doc(
+		engine.Summary("List the caller's bookings by tab"),
+		engine.Description("tab=upcoming holds bookings that are pending payment inside their deadline, or confirmed with the last leg not yet arrived; tab=history holds the rest, newest first. "+
+			"Each item is a summary with no passengers, contact, seats or tickets. A bad tab, page or perPage is VALIDATION_FAILED with fields[]."),
+		tags,
+		engine.In[requestForm.BookingListQuery](),
+		engine.Out[responseForm.BookingListEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
 	// Registered before /:bookingId so "current" is not read as an ID (gin
 	// would also accept either order; this keeps it obvious).
 	g.GET("/current", h.Current).Doc(

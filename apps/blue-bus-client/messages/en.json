@@ -64,13 +64,14 @@
       "label": "Account menu",
       "account": "My account",
       "login": "Sign in",
-      "register": "Sign up"
+      "register": "Sign up",
+      "bookings": "My bookings"
     },
     "account": {
       "title": "My account",
       "name": "Name",
       "email": "Email",
-      "comingSoon": "For now this page shows your account details only. Profile settings and booking history are coming later."
+      "comingSoon": "For now this page shows your account details only. Profile settings are coming later."
     },
     "shell": {
       "headline": "Book your bus tickets anywhere, anytime",
@@ -504,5 +505,24 @@
       "title": "Tickets as PDF",
       "subtitle": "One file, one ticket per page. Print it or keep it on your device."
     }
+  },
+  "myBookings": {
+    "title": "My bookings",
+    "tabUpcoming": "Upcoming",
+    "tabHistory": "History",
+    "passengers": "{count, plural, one {# passenger} other {# passengers}}",
+    "payNow": "Continue to payment",
+    "viewTickets": "View tickets",
+    "payWithin": "Pay within",
+    "bookedAt": "Booked {time}",
+    "expiredAt": "Payment window closed at {time}",
+    "loadMore": "Load more",
+    "loadMoreError": "Could not load more bookings. Try again.",
+    "emptyUpcomingTitle": "No upcoming trips",
+    "emptyUpcomingBody": "Search for a trip and book your seats. Past bookings are under History.",
+    "searchTrips": "Search trips",
+    "emptyHistoryTitle": "No booking history",
+    "emptyHistoryBody": "Travelled trips and expired or cancelled bookings appear here.",
+    "backToList": "My bookings"
   }
 }

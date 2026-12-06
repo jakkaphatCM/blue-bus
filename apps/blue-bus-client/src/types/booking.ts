@@ -1,4 +1,4 @@
-import type { TripSummary } from "@/types/trip";
+import type { StationRef, TripSummary } from "@/types/trip";
 
 export type BookingStatus = "pending_payment" | "confirmed" | "expired" | "cancelled" | "completed";
 
@@ -78,4 +78,35 @@ export interface Booking {
 export interface BookingSnapshot {
   booking: Booking | null;
   receivedAt: number;
+}
+
+export type BookingTab = "upcoming" | "history";
+
+export interface BookingSummaryLeg {
+  legIndex: number;
+  trip: {
+    id: string;
+    departureAt: string;
+    arrivalAt: string;
+    origin: StationRef;
+    destination: StationRef;
+  };
+}
+
+/** One row of `GET /bookings` (the list); times are RFC 3339 UTC. */
+export interface BookingSummary {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  expiresAt: string;
+  createdAt: string;
+  firstDepartureAt: string;
+  lastArrivalAt: string;
+  serverTime: string;
+  passengerCount: number;
+  /** Decimal string. */
+  total: string;
+  paymentStatus: PaymentStatus;
+  latestPaymentStatus: PaymentStatus | null;
+  legs: BookingSummaryLeg[];
 }

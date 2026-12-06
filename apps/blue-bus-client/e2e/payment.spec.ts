@@ -41,6 +41,8 @@ test.describe("payment", () => {
 
     // The e-ticket page: QR, counter, first seat, then the PDF download.
     const reference = (await page.getByTestId("booking-reference").innerText()).trim();
+    const bookingId = /\/bookings\/([^/]+)$/.exec(page.url())?.[1] ?? "";
+    expect(bookingId).not.toBe("");
     await page.getByTestId("view-ticket").click();
     await expect(page).toHaveURL(/\/bookings\/[^/]+\/tickets$/);
     await expect(page.getByRole("img", { name: /คิวอาร์โค้ดของตั๋ว ที่นั่ง 3[AB]/ }).first()).toBeVisible();
@@ -53,5 +55,26 @@ test.describe("payment", () => {
       page.locator('[data-testid="tickets-download"]:visible').click(),
     ]);
     expect(download.suggestedFilename()).toBe(`bluebus-${reference}.pdf`);
+
+    // My bookings: other specs may leave bookings on the account, so only this
+    // reference is asserted, never totals or empty states.
+    await page.getByTestId("user-menu-name").click();
+    await page.getByTestId("user-menu-bookings").click();
+    await expect(page).toHaveURL(/\/bookings(\?|$)/);
+    const card = page.getByTestId("booking-summary").filter({ hasText: reference });
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute("data-status", "confirmed");
+    await card.getByTestId("booking-summary-tickets").click();
+    await expect(page).toHaveURL(`/bookings/${bookingId}/tickets`);
+
+    await page.goBack();
+    await page.getByTestId("bookings-tab-history").click();
+    await expect(page).toHaveURL(/tab=history/);
+    await expect(page.getByTestId("bookings-tab-history")).toHaveAttribute("aria-current", "page");
+    // Wait until the list has settled before asserting the card is absent.
+    await expect(
+      page.getByTestId("booking-summary").or(page.getByTestId("bookings-empty")).first(),
+    ).toBeVisible();
+    await expect(page.getByTestId("booking-summary").filter({ hasText: reference })).toHaveCount(0);
   });
 });

@@ -7,6 +7,7 @@ import {
   formatClock,
   formatClockSeconds,
   formatDate,
+  formatDateTile,
   formatTripDate,
   formatTripDay,
   formatWeekday,
@@ -14,6 +15,35 @@ import {
 } from "./bangkok-time";
 
 describe("bangkok-time", () => {
+  describe("formatDateTile", () => {
+    it("splits a Bangkok departure into weekday, day and month with a short Buddhist year", () => {
+      expect(formatDateTile("2026-12-06T13:00:00Z", "th")).toEqual({
+        weekday: "อา.",
+        day: "6",
+        monthYear: "ธ.ค. 69",
+        year: 2026,
+      });
+    });
+
+    it("writes the short Gregorian year with an apostrophe in en, so it is not read as a day", () => {
+      expect(formatDateTile("2026-12-06T13:00:00Z", "en")).toEqual({
+        weekday: "Sun",
+        day: "6",
+        monthYear: "Dec ’26",
+        year: 2026,
+      });
+    });
+
+    it("uses the Bangkok calendar day across midnight and the new year", () => {
+      expect(formatDateTile("2026-12-31T18:00:00Z", "th")).toEqual({
+        weekday: "ศ.",
+        day: "1",
+        monthYear: "ม.ค. 70",
+        year: 2027,
+      });
+    });
+  });
+
   it("formats a Bangkok trip date in Thai with the Buddhist year", () => {
     expect(formatTripDate("2026-12-02T13:00:00Z", "th")).toBe("พ. 2 ธ.ค. 2569");
   });

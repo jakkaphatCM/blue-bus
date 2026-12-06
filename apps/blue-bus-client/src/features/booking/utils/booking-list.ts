@@ -1,0 +1,152 @@
+import type {
+  Booking,
+  BookingStatus,
+  BookingSummary,
+  BookingTab,
+  PaymentStatus,
+} from "@/types/booking";
+
+/** Only the exact value `history` selects the history tab. */
+export function parseBookingTab(param: string | null | undefined): BookingTab {
+  return param === "history" ? "history" : "upcoming";
+}
+
+/**
+ * The status to show: a confirmed booking whose last arrival is not after the
+ * server's now has been travelled and reads as `completed`. The comparison
+ * uses the API's `serverTime`, never the device clock.
+ */
+export function displayBookingStatus(
+  status: BookingStatus,
+  lastArrivalAt: string,
+  serverTime: string,
+): BookingStatus {
+  if (status === "confirmed" && Date.parse(lastArrivalAt) <= Date.parse(serverTime)) {
+    return "completed";
+  }
+  return status;
+}
+
+/** The latest arrival over a booking's legs (RFC 3339 UTC, as returned). */
+export function lastArrivalOf(booking: Booking): string {
+  let latest = "";
+  let latestMs = -Infinity;
+  for (const leg of booking.legs) {
+    const ms = Date.parse(leg.trip.arrivalAt);
+    if (ms > latestMs) {
+      latestMs = ms;
+      latest = leg.trip.arrivalAt;
+    }
+  }
+  return latest;
+}
+
+// The customer was charged: a success callback after the deadline leaves the
+// booking expired (or cancelled) with `refund_required`, and that money is
+// still theirs to see.
+const PAID: ReadonlySet<PaymentStatus> = new Set(["succeeded", "refund_required", "refunded"]);
+
+function neverPaid(status: BookingStatus, paymentStatus: PaymentStatus): boolean {
+  return (status === "expired" || status === "cancelled") && !PAID.has(paymentStatus);
+}
+
+/**
+ * Expired or cancelled without ever being charged (no succeeded, refund-owed
+ * or refunded payment): nothing to show a total for.
+ */
+export function isNeverPaid(s: BookingSummary): boolean {
+  return neverPaid(s.status, s.paymentStatus);
+}
+
+/**
+ * Still waiting for the payment result: the latest attempt is pending, or it
+ * succeeded while the booking still reads `pending_payment` (same rule as
+ * `isAwaitingResult` for a full booking).
+ */
+export function isSummaryAwaiting(s: BookingSummary): boolean {
+  return (
+    s.latestPaymentStatus === "pending" ||
+    (s.latestPaymentStatus === "succeeded" && s.status === "pending_payment")
+  );
+}
+
+/** A listed booking with the device-clock time of the page response that carried it. */
+export interface BookingListItem {
+  summary: BookingSummary;
+  receivedAt: number;
+}
+
+/**
+ * Each booking's `serverTime` belongs to its own page, so every item keeps its
+ * page's `receivedAt` (a countdown offset needs the pair). Offset paging can
+ * show a booking on two pages when it moves tabs: the first occurrence wins.
+ */
+export function flattenBookingPages(
+  pages: { items: BookingSummary[]; receivedAt: number }[],
+): BookingListItem[] {
+  const seen = new Set<string>();
+  const out: BookingListItem[] = [];
+  for (const page of pages) {
+    for (const summary of page.items) {
+      if (seen.has(summary.id)) continue;
+      seen.add(summary.id);
+      out.push({ summary, receivedAt: page.receivedAt });
+    }
+  }
+  return out;
+}
+
+/** How long after a card's countdown runs out before the list is refetched. */
+export const EXPIRY_REFETCH_DELAY_MS = 1000;
+
+/**
+ * Whether a card whose countdown ran out should ask for a refetch. `responseKey`
+ * names the response the card is showing, `reportedKey` the one it last asked
+ * about: a refetch that still reads the booking pending (the countdown can run
+ * out up to a second before the server's deadline, since the API sends whole
+ * seconds) brings a new key, so the card asks again instead of staying stuck.
+ */
+export function shouldReportExpiry(
+  countdownExpired: boolean,
+  reportedKey: string | null,
+  responseKey: string,
+): boolean {
+  return countdownExpired && reportedKey !== responseKey;
+}
+
+export type SummaryAction = "pay" | "awaiting" | "tickets" | null;
+
+export interface SummaryCardModel {
+  status: BookingStatus;
+  muted: boolean;
+  action: SummaryAction;
+  showTotal: boolean;
+  showCountdown: boolean;
+}
+
+/**
+ * What a list card shows. `countdownExpired` is the card's own countdown
+ * reaching zero: a pending booking then reads expired at once, without waiting
+ * for the next fetch, and stops offering payment.
+ */
+export function summaryCardModel(
+  s: BookingSummary,
+  tab: BookingTab,
+  countdownExpired: boolean,
+): SummaryCardModel {
+  const status: BookingStatus =
+    s.status === "pending_payment" && countdownExpired
+      ? "expired"
+      : displayBookingStatus(s.status, s.lastArrivalAt, s.serverTime);
+  const muted = neverPaid(status, s.paymentStatus);
+  let action: SummaryAction = null;
+  if (status === "pending_payment") action = isSummaryAwaiting(s) ? "awaiting" : "pay";
+  else if (status === "confirmed" && tab === "upcoming") action = "tickets";
+  return {
+    status,
+    muted,
+    action,
+    showTotal: !muted,
+    showCountdown: status === "pending_payment",
+  };
+}

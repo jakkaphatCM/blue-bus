@@ -25,6 +25,9 @@ type PaymentRepository interface {
 	Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error
 	// ListByBooking lists the booking's attempts, newest first.
 	ListByBooking(ctx context.Context, bookingID uint) ([]models.Payment, error)
+	// ListByBookings lists the bookings' attempts ordered by booking_id, each
+	// booking's newest first (the ListByBooking order).
+	ListByBookings(ctx context.Context, bookingIDs []uint) ([]models.Payment, error)
 	// ClaimDueCallbacks leases up to limit undelivered rows whose
 	// callback_next_at <= now and callback_attempts < maxAttempts: in one
 	// statement (FOR UPDATE SKIP LOCKED) it sets callback_next_at = now+lease,

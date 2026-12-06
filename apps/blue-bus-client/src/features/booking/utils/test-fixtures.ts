@@ -1,4 +1,4 @@
-import type { Booking } from "@/types/booking";
+import type { Booking, BookingSummary } from "@/types/booking";
 import type { Hold } from "@/types/hold";
 import type { CheckoutValues } from "./passenger-schema";
 
@@ -125,5 +125,36 @@ export function roundTripTicketsFixture(): Booking {
         qrToken: null,
       },
     ],
+  };
+}
+
+/** A pending booking as the list returns it (1 leg, 2 passengers, not yet departed). */
+export function summaryFixture(overrides: Partial<BookingSummary> = {}): BookingSummary {
+  return {
+    id: "B1",
+    reference: "BX7K2M",
+    status: "pending_payment",
+    expiresAt: "2026-12-02T18:40:00Z",
+    createdAt: "2026-12-02T18:30:00Z",
+    firstDepartureAt: "2026-12-03T01:00:00Z",
+    lastArrivalAt: "2026-12-03T03:00:00Z",
+    serverTime: "2026-12-02T18:31:00Z",
+    passengerCount: 2,
+    total: "1300.00",
+    paymentStatus: "pending",
+    latestPaymentStatus: null,
+    legs: [
+      {
+        legIndex: 0,
+        trip: {
+          id: "T1",
+          departureAt: "2026-12-03T01:00:00Z",
+          arrivalAt: "2026-12-03T03:00:00Z",
+          origin: { id: "S1", nameTh: "A", nameEn: null, province: "Chonburi" },
+          destination: { id: "S2", nameTh: "B", nameEn: null, province: "Chonburi" },
+        },
+      },
+    ],
+    ...overrides,
   };
 }

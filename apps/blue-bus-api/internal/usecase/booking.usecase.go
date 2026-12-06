@@ -73,6 +73,42 @@ type BookingView struct {
 	Tickets       []TicketView
 }
 
+// BookingListLegView is one leg of a listed booking.
+type BookingListLegView struct {
+	LegIndex               int
+	TripPublicID           string
+	DepartureAt, ArrivalAt time.Time
+	Origin, Destination    StationRef
+}
+
+// BookingListItemView is one row of "my bookings": a summary with no
+// passengers, contact, seats or tickets.
+type BookingListItemView struct {
+	PublicID, Reference                                   string
+	Status                                                enums.BookingStatus // models.Booking.StatusAt(now)
+	ExpiresAt, CreatedAt, FirstDepartureAt, LastArrivalAt time.Time
+	PassengerCount                                        int
+	Total                                                 decimal.Decimal
+	PaymentStatus                                         enums.PaymentStatus  // models.PaymentSummary
+	LatestPaymentStatus                                   *enums.PaymentStatus // shown status of the newest attempt, nil when none
+	Legs                                                  []BookingListLegView
+}
+
+// BookingListInput is one page of one tab. Tab must be valid.
+type BookingListInput struct {
+	UserID        uint
+	Tab           enums.BookingTab
+	Page, PerPage int
+}
+
+// BookingListResult is a page of items; Total counts the whole tab.
+type BookingListResult struct {
+	Items         []BookingListItemView
+	Total         int64
+	Page, PerPage int
+	ServerTime    time.Time
+}
+
 // BookingUsecase turns live holds into bookings awaiting payment.
 type BookingUsecase interface {
 	// CreateBooking converts the caller's live hold into a pending_payment
@@ -89,6 +125,10 @@ type BookingUsecase interface {
 	// CurrentBooking returns the user's pending booking inside its deadline,
 	// or nil, nil when there is none. It takes no locks.
 	CurrentBooking(ctx context.Context, userID uint) (*BookingView, error)
+	// ListBookings returns one page of the user's bookings in a tab (upcoming:
+	// pending first, then nearest first departure; history: newest created
+	// first), read in one snapshot at one now. It takes no locks.
+	ListBookings(ctx context.Context, in BookingListInput) (*BookingListResult, error)
 	// ExpireDueBookings marks pending bookings at or past their deadline as
 	// expired and frees their seats, returning how many it expired.
 	ExpireDueBookings(ctx context.Context) (int, error)

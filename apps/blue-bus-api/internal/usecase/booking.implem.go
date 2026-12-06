@@ -484,3 +484,78 @@ func bookingView(b *models.Booking, ps []models.BookingPassenger, items []models
 	}
 	return v
 }
+
+// ListBookings counts, pages and decorates the user's bookings in one
+// read-only snapshot, judging every status against a single now.
+func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) (*BookingListResult, error) {
+	res := &BookingListResult{Items: []BookingListItemView{}, Page: in.Page, PerPage: in.PerPage}
+	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
+		now := u.now()
+		res.ServerTime = now
+		total, err := u.bookings.CountByUser(ctx, in.UserID, in.Tab, now)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		res.Total = total
+		rows, err := u.bookings.ListByUser(ctx, in.UserID, in.Tab, now, in.PerPage, (in.Page-1)*in.PerPage)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		ids := make([]uint, len(rows))
+		for i, r := range rows {
+			ids[i] = r.ID
+		}
+		legRows, err := u.bookings.ListLegs(ctx, ids)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		payRows, err := u.payments.ListByBookings(ctx, ids)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		legs := make(map[uint][]BookingListLegView, len(rows))
+		for _, l := range legRows {
+			legs[l.BookingID] = append(legs[l.BookingID], BookingListLegView{
+				LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
+				Origin:      StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
+				Destination: StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
+			})
+		}
+		pays := make(map[uint][]models.Payment, len(rows))
+		for _, p := range payRows {
+			pays[p.BookingID] = append(pays[p.BookingID], p)
+		}
+		for i := range rows {
+			b := &rows[i].Booking
+			ps := pays[b.ID]
+			item := BookingListItemView{
+				PublicID: b.PublicID, Reference: b.Reference, Status: b.StatusAt(now),
+				ExpiresAt: b.ExpiresAt, CreatedAt: b.CreatedAt,
+				FirstDepartureAt: rows[i].FirstDepartureAt, LastArrivalAt: rows[i].LastArrivalAt,
+				PassengerCount: rows[i].PassengerCount, Total: b.Total,
+				PaymentStatus: models.PaymentSummary(*b, ps, now),
+				Legs:          legs[b.ID],
+			}
+			if item.Legs == nil {
+				item.Legs = []BookingListLegView{}
+			}
+			if len(ps) > 0 {
+				st := paymentView(&ps[0], b, now).Status
+				item.LatestPaymentStatus = &st
+			}
+			res.Items = append(res.Items, item)
+		}
+		return nil
+	})
+	if err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) {
+			return nil, err
+		}
+		return nil, apperror.Internal(err)
+	}
+	return res, nil
+}

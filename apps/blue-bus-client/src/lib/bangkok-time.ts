@@ -101,6 +101,40 @@ export function formatTripDay(isoOrDateKey: string, locale: TimeLocale): string 
   return weekdayDate(isoOrDateKey, locale, false);
 }
 
+export interface DateTile {
+  /** th "อา."; en "Sun". */
+  weekday: string;
+  /** "6" */
+  day: string;
+  /** th "ธ.ค. 69" (short Buddhist year); en "Dec ’26" (the apostrophe keeps it from reading as a day). */
+  monthYear: string;
+  /** Gregorian year of the Bangkok date, to compare two dates. */
+  year: number;
+}
+
+/** A Bangkok date split for a calendar tile. */
+export function formatDateTile(iso: string, locale: TimeLocale): DateTile {
+  const date = new Date(iso);
+  const [year = "0", , day = "1"] = bangkokDateKey(date).split("-");
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: TIME_ZONE,
+    weekday: "short",
+  }).format(date);
+  const month = new Intl.DateTimeFormat(BCP47[locale], {
+    timeZone: TIME_ZONE,
+    month: "short",
+  }).format(date);
+  const gregorian = Number(year);
+  const short = (n: number) => String(n % 100).padStart(2, "0");
+  return {
+    weekday: locale === "th" ? (TH_WEEKDAY_SHORT[weekday] ?? weekday) : weekday,
+    day: String(Number(day)),
+    monthYear:
+      locale === "th" ? `${month} ${short(gregorian + 543)}` : `${month} ’${short(gregorian)}`,
+    year: gregorian,
+  };
+}
+
 /** th: "2 ธ.ค. 2569" (Buddhist year); en: "2 Dec 2026". No weekday. */
 export function formatDate(dateKey: string, locale: TimeLocale): string {
   return new Intl.DateTimeFormat(BCP47[locale], {

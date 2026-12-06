@@ -1,14 +1,25 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { bookingKeys, writeCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, writeCurrentHold } from "@/hooks/use-current-hold";
 import { parseApiError } from "@/lib/api-error";
 import { isAwaitingResult, latestPayment } from "@/lib/booking-payment";
 import { clockOffsetMs } from "@/lib/countdown";
-import type { Booking, BookingSnapshot } from "@/types/booking";
+import type { Booking, BookingSnapshot, BookingSummary, BookingTab } from "@/types/booking";
 import type { CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 import { shouldPollForLateResult } from "../utils/payment-state";
-import { createBooking, fetchBooking } from "./bookings-api";
+import {
+  flattenBookingPages,
+  isSummaryAwaiting,
+  type BookingListItem,
+} from "../utils/booking-list";
+import { createBooking, fetchBooking, listBookings } from "./bookings-api";
 import { createPayment } from "./payments-api";
 
 function retryable(error: unknown): boolean {
@@ -118,6 +129,47 @@ export function useBooking(
       ? (query) =>
           bookingRefetchInterval(query.state.data, poll, query.state.dataUpdatedAt, Date.now())
       : false,
+  });
+}
+
+/** `select` of `useBookingList`: the pages flattened to items paired with their own `receivedAt`. */
+function selectBookingList(data: {
+  pages: { items: BookingSummary[]; receivedAt: number }[];
+}): BookingListItem[] {
+  return flattenBookingPages(data.pages);
+}
+
+/**
+ * The poll interval for the list: like `useBooking`'s, while any listed
+ * booking still awaits its payment result, so its "view status" card turns
+ * paid or failed by itself.
+ */
+export function bookingListRefetchInterval(
+  data: { pages: { items: BookingSummary[] }[] } | undefined,
+): typeof AWAITING_POLL_MS | false {
+  if (!data) return false;
+  return data.pages.some((p) => p.items.some(isSummaryAwaiting)) ? AWAITING_POLL_MS : false;
+}
+
+/**
+ * The customer's bookings for one tab, a page at a time ("ดูเพิ่ม"). Always
+ * refetched on mount so a booking that moved tab is not stale, and polled
+ * while a booking awaits its payment result (`bookingListRefetchInterval`). `data` is a
+ * list of `{ summary, receivedAt }`, de-duplicated by booking id, where
+ * `receivedAt` is when that booking's own page arrived.
+ */
+export function useBookingList(tab: BookingTab) {
+  return useInfiniteQuery({
+    queryKey: bookingKeys.list(tab),
+    queryFn: ({ pageParam }) => listBookings(tab, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => last.nextPage ?? undefined,
+    // A 4xx will not change on a retry.
+    retry: (failures, error) => failures < 1 && retryable(error),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchInterval: (query) => bookingListRefetchInterval(query.state.data),
+    select: selectBookingList,
   });
 }
 
