@@ -66,7 +66,7 @@ func RegisterStaffAdminRoutes(e *engine.Engine, h *handler.StaffAdminHandler, au
 	)
 	g.DELETE("/staff/:staffId/stations/:stationId", h.RemoveHomeStation).Doc(
 		engine.Summary("Remove a home station"),
-		engine.Description("Answers 204, also when the station was not a home station. An unknown staff member or station is 404."),
+		engine.Description("Answers 204, also when the station was not a home station. An unknown staff member (or a user who is not staff) is STAFF_NOT_FOUND (404); an unknown station is 204 too."),
 		tags,
 		engine.In[requestForm.StaffStationPath](),
 		engine.Out[any](http.StatusNoContent),
@@ -76,7 +76,7 @@ func RegisterStaffAdminRoutes(e *engine.Engine, h *handler.StaffAdminHandler, au
 	)
 	g.GET("/staff/:staffId/trips", h.ListTrips).Doc(
 		engine.Summary("List a staff member's assigned trips"),
-		engine.Description("Extra trips assigned to the staff member. scope=upcoming (default) holds trips not yet departed, soonest first; scope=past the rest, latest first. "+
+		engine.Description("Extra trips assigned to the staff member. scope=upcoming (default) holds trips departing at or after the start of today (Asia/Bangkok), any status including cancelled, soonest first; scope=past holds earlier ones, latest first. "+
 			"A bad scope, page or perPage is VALIDATION_FAILED with fields[]."),
 		tags,
 		engine.In[requestForm.StaffTripsQuery](),
@@ -89,7 +89,7 @@ func RegisterStaffAdminRoutes(e *engine.Engine, h *handler.StaffAdminHandler, au
 	g.PUT("/staff/:staffId/trips/:tripId", h.AssignTrip).Doc(
 		engine.Summary("Assign a trip to a staff member"),
 		engine.Description("Idempotent. An unknown staff member is STAFF_NOT_FOUND, an inactive one STAFF_INACTIVE (409), an unknown trip TRIP_NOT_FOUND. "+
-			"A cancelled, completed or departed trip is TRIP_NOT_ASSIGNABLE (409) with fields[0].params.reason cancelled, completed or past."),
+			"A cancelled or completed trip, or one that departed before the start of today (Asia/Bangkok), is TRIP_NOT_ASSIGNABLE (409) with fields[0].params.reason cancelled, completed or past; a trip that departed earlier today is still assignable."),
 		tags,
 		engine.In[requestForm.StaffTripPath](),
 		engine.Out[responseForm.TripAssignmentEnvelope](http.StatusOK),
@@ -100,7 +100,7 @@ func RegisterStaffAdminRoutes(e *engine.Engine, h *handler.StaffAdminHandler, au
 	)
 	g.DELETE("/staff/:staffId/trips/:tripId", h.UnassignTrip).Doc(
 		engine.Summary("Unassign a trip from a staff member"),
-		engine.Description("Answers 204, also when the trip was not assigned. An unknown staff member or trip is 404."),
+		engine.Description("Answers 204, also when the trip was not assigned. An unknown staff member (or a user who is not staff) is STAFF_NOT_FOUND (404); an unknown trip is 204 too."),
 		tags,
 		engine.In[requestForm.StaffTripPath](),
 		engine.Out[any](http.StatusNoContent),

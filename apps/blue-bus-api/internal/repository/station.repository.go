@@ -19,9 +19,9 @@ type StationRepository interface {
 	Rename(ctx context.Context, s *models.Station, nameTH string, nameEN *string) error
 	// ListActive returns the active stations ordered by name_th.
 	ListActive(ctx context.Context) ([]models.Station, error)
-	// FindActiveByPublicID returns ErrNotFound when the station is missing or
-	// inactive.
 	// FindByPublicID returns the station whatever its status, or ErrNotFound.
 	FindByPublicID(ctx context.Context, publicID string) (*models.Station, error)
+	// FindActiveByPublicID returns ErrNotFound when the station is missing or
+	// inactive.
 	FindActiveByPublicID(ctx context.Context, publicID string) (*models.Station, error)
 }

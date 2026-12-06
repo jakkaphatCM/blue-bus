@@ -407,3 +407,53 @@ func TestFindByPublicID_AnyStatus(t *testing.T) {
 		t.Fatalf("unknown trip err = %v, want ErrNotFound", err)
 	}
 }
+
+// The principal's user comes from FindAuthContext (usecase Authenticate passes
+// it through), so access decisions only work if it carries the staff preset.
+func TestStaffAccess_AuthContextUserCarriesPresetAndGrantsAccess(t *testing.T) {
+	cases := []struct {
+		name     string
+		preset   enums.StaffPreset
+		homeA    bool
+		wantAB   bool
+		wantBA   bool
+		wantNone bool
+	}{
+		{"checker home A", enums.StaffPresetChecker, true, true, false, false},
+		{"supervisor", enums.StaffPresetSupervisor, false, true, true, false},
+		{"checker nothing", enums.StaffPresetChecker, false, false, false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, ctx := setup(t)
+			cat := testsupport.NewCatalogue(t, db)
+			access := repository.NewStaffAccessRepository(db)
+			dep := time.Now().UTC().Add(48 * time.Hour)
+			ab := cat.Trip(t, cat.RouteAB, dep)
+			ba := cat.Trip(t, cat.RouteBA, dep.Add(3*time.Hour))
+
+			staff := newStaff(t, db, "ctx-staff@example.com", "S", tc.preset)
+			if tc.homeA {
+				if err := access.AddHomeStation(ctx, staff.ID, cat.StationA.ID, staff.ID, dep); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s := newSession(t, db, staff.ID, "staff-ctx", sessionOpts{})
+			ac, err := repository.NewSessionRepository(db).FindAuthContext(ctx, s.PublicID, fixedNow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ac.User.StaffPreset == nil || *ac.User.StaffPreset != tc.preset {
+				t.Fatalf("auth context StaffPreset = %v, want %q", ac.User.StaffPreset, tc.preset)
+			}
+			gotAB, err := access.CanAccessTrip(ctx, ac.User, ab.ID)
+			if err != nil || gotAB != tc.wantAB {
+				t.Fatalf("CanAccessTrip(AB) = %v, %v; want %v", gotAB, err, tc.wantAB)
+			}
+			gotBA, err := access.CanAccessTrip(ctx, ac.User, ba.ID)
+			if err != nil || gotBA != tc.wantBA {
+				t.Fatalf("CanAccessTrip(BA) = %v, %v; want %v", gotBA, err, tc.wantBA)
+			}
+		})
+	}
+}

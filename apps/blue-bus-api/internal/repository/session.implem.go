@@ -47,6 +47,7 @@ SELECT
   u.google_sub          AS u_google_sub,
   u.role                AS u_role,
   u.status              AS u_status,
+  u.staff_preset        AS u_staff_preset,
   u.created_at          AS u_created_at,
   u.updated_at          AS u_updated_at
 FROM sessions s
@@ -76,12 +77,13 @@ type authContextRow struct {
 	UGoogleSub         *string    `gorm:"column:u_google_sub"`
 	URole              string     `gorm:"column:u_role"`
 	UStatus            string     `gorm:"column:u_status"`
+	UStaffPreset       *string    `gorm:"column:u_staff_preset"`
 	UCreatedAt         time.Time  `gorm:"column:u_created_at"`
 	UUpdatedAt         time.Time  `gorm:"column:u_updated_at"`
 }
 
 func (row authContextRow) toModel() *composeModel.AuthContext {
-	return &composeModel.AuthContext{
+	ac := &composeModel.AuthContext{
 		Session: models.Session{
 			ID:                row.SID,
 			PublicID:          row.SPublicID,
@@ -108,6 +110,11 @@ func (row authContextRow) toModel() *composeModel.AuthContext {
 			UpdatedAt:    row.UUpdatedAt,
 		},
 	}
+	if row.UStaffPreset != nil {
+		preset := enums.StaffPreset(*row.UStaffPreset)
+		ac.User.StaffPreset = &preset
+	}
+	return ac
 }
 
 func (r *sessionRepository) findAuthContext(ctx context.Context, where string, arg any, now time.Time) (*composeModel.AuthContext, error) {

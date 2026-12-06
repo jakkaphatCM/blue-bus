@@ -67,6 +67,10 @@ type StaffAccessRepository interface {
 // supervisor sees every trip, a checker sees trips departing from a home
 // station plus trips assigned to them, anyone else sees none. Columns are
 // qualified with "trips.", under the same rules as BookableTrips.
+//
+// The trip picker's CoveredByHomeStation and Assigned hints in
+// StaffAdminUsecase.TripsForDay mirror this rule in Go and must be updated
+// alongside it.
 func StaffTripScope(user models.User) repo.Scope {
 	return func(q *gorm.DB) *gorm.DB {
 		if user.Role != enums.RoleStaff || user.StaffPreset == nil {
