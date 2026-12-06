@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 
 export interface SheetDialogProps {
@@ -20,7 +20,10 @@ export interface SheetDialogProps {
  * The cancellation dialogs' shell, after `replace-booking-sheet.tsx`: a native
  * modal `<dialog>`, a bottom sheet below lg and a centred modal from lg. It is
  * open while mounted (the caller mounts it to open and unmounts it to close),
- * so every opening starts from a fresh form and a fresh mutation.
+ * so every opening starts from a fresh form and a fresh mutation. Unmounting
+ * closes it first (a layout-effect cleanup runs before React removes the
+ * node), so the browser returns focus to the control that opened it; if that
+ * control is gone (the action changed the page), focus is left alone.
  */
 export function SheetDialog({
   busy,
@@ -39,9 +42,10 @@ export function SheetDialog({
     busyRef.current = busy;
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    const opener = document.activeElement;
     if (!dialog.open) dialog.showModal();
     initialFocusRef.current?.focus();
 
@@ -55,7 +59,8 @@ export function SheetDialog({
     };
     // The browser may close it anyway (a second Esc): keep the state in step.
     const onNativeClose = () => {
-      closeRef.current();
+      // Our own cleanup's close() lands after a re-open (strict mode): ignore it.
+      if (!dialog.open) closeRef.current();
     };
     // Close on the backdrop's click, not its pointerdown, so the tap's click
     // cannot land on the page underneath.
@@ -77,6 +82,16 @@ export function SheetDialog({
       dialog.removeEventListener("close", onNativeClose);
       dialog.removeEventListener("pointerdown", onPointerDown);
       dialog.removeEventListener("click", onClick);
+      // Removing an open dialog skips its close steps and drops focus to
+      // <body>; closing it restores focus to the opener.
+      if (dialog.open) dialog.close();
+      if (
+        opener instanceof HTMLElement &&
+        opener.isConnected &&
+        (document.activeElement === null || document.activeElement === document.body)
+      ) {
+        opener.focus();
+      }
     };
   }, [initialFocusRef]);
 
