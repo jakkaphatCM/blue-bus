@@ -1,13 +1,13 @@
 # 20 — Trip management
 
 Spec: [features/20-trip-management.md](../features/20-trip-management.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | in progress | Schema (`trips`), model, repository, `BookableTrips` scope, schedule planner and seed done (branch `feat/catalogue-api`). No handlers or routes yet. |
+| API | part 1 done (timetable) | Part 1 (slots, generation, reconcile, admin lists, one-off trip create, seed from slots) is done on branch `feat/trip-timetable-api`. Parts 2 and 3 are open. |
 | Client | n/a | |
 | Backoffice | not started | |
 
@@ -15,20 +15,28 @@ Last updated: 2026-12-03
 
 - 2026-12-02 (C7): A trip has `route_id`, `bus_id`, `departure_at`, `arrival_at` (> departure), one `price`, `status` (`scheduled`/`departed`/`completed`/`cancelled`, changed only by people, never by a job) and `booking_open` (default true). Bookable = `scheduled` AND `booking_open` AND `departure_at > now`, written once as `repository.BookableTrips(now)`. Seats left is computed later (feature 08), never stored.
 - 2026-12-02 (C9): No overlapping trips per bus, as an exclusion constraint on `(bus_id, tstzrange(departure_at, arrival_at, '[)'))` where `status <> 'cancelled'`; needs `btree_gist` (migration 000008). No turnaround buffer. "Bus must be active" is a usecase rule for this feature, not a DB rule.
-- 2026-12-02 (C10): Seed is a cobra `seed` command plus `task seed`, `--days` (default 14, today..today+14 in Asia/Bangkok). Idempotent: stations, routes and buses are skipped by natural key and never overwritten, except the FormerTH rename (see 19); a trip is skipped when the bus already has a trip at that departure; departures at or before `now` are not created. No users, no deletes, no `--reset`, no production guard. The whole seed runs in one transaction; `now` is a parameter of the usecase.
+- 2026-12-02 (C10, partly superseded 2026-12-06: generation runs after the catalogue transaction, see below): Seed is a cobra `seed` command plus `task seed`, `--days` (default 14, today..today+14 in Asia/Bangkok). Idempotent: stations, routes and buses are skipped by natural key and never overwritten, except the FormerTH rename (see 19); a trip is skipped when the bus already has a trip at that departure; departures at or before `now` are not created. No users, no deletes, no `--reset`, no production guard. `now` is a parameter of the usecase.
 - 2026-12-02 (C11): Fixtures are 8 stations, 7 route pairs (14 routes), 27 buses (26 serve a service, 1 inactive), 34 trips per full day.
-- 2026-12-03: Fixtures grew to 11 stations (Bangkok and Chiang Mai have several), 10 route pairs (20 routes), 35 buses (std 1–20 with std(15) inactive, vip 1–15), 46 trips per full day. New pairs: สายใต้ใหม่ ↔ ภูเก็ต บขส. 2, เอกมัย ↔ พัทยา, ช้างเผือก ↔ เชียงราย บขส. 2. New routes, services and buses are appended so existing indexes (`ClosedService`, tests) keep their meaning.
+- 2026-12-03: Fixtures grew to 11 stations (Bangkok and Chiang Mai have several), 10 route pairs (20 routes), 35 buses (std 1–20 with std(15) inactive, vip 1–15), 46 trips per full day. (2026-12-06: still 46 slots, `len(seed.Slots())` = 2 per service, one daily trip each; VIP plates are `11-11NN`.) New pairs: สายใต้ใหม่ ↔ ภูเก็ต บขส. 2, เอกมัย ↔ พัทยา, ช้างเผือก ↔ เชียงราย บขส. 2. New routes, services and buses are appended so existing indexes (`ClosedService`, tests) keep their meaning.
 - 2026-12-02 (27-bus change): Each bus runs one trip per day, or one same-day round trip on short routes, so no bus is double-booked. That needs about 27 buses for 34 trips a day, not the 16–18 estimated at first. Long routes alternate two buses by `DayNumber` parity.
 - 2026-12-02: Service 7 (Bangkok to Pattaya 06:00, standard) is created with `booking_open=false` on every date whose `DayNumber % 7 == 0`, so any 14-day window contains closed trips for the "not bookable" paths.
+- 2026-12-06: Feature 20 is split into 3 parts: (1) timetable slots, generation and API, (2) trip page and edit, status, booking open/close, cancel, delete, staff section, (3) ATR-07 — to keep each PR reviewable.
+- 2026-12-06: One bus per slot (no bus pool), because seat maps, assignments and the overlap constraint are all per bus. Long routes now run one fixed bus per direction every day (the old odd/even `DayNumber` alternation is gone); no bus position or turnaround is modelled.
+- 2026-12-06: Slot edit reconcile is "option 2": keep any trip with live business (confirmed booking or live hold), update price in place for a price-only change, cancel and detach when only history blocks a delete, otherwise delete. Chosen over delete-and-recreate so open seat maps, public IDs and assignments survive a price edit.
+- 2026-12-06: Generation is a rolling window (approach ก): the worker fills `ScheduleHorizonDays` (14) hourly, and a slot save reconciles and generates that slot at once. Chosen over generating on demand or a fixed far horizon.
+- 2026-12-06 (C10 superseded): the seed no longer runs in one transaction. Catalogue, slots and adoption of matching unlinked trips commit first, then `Generate` runs with `--days` capped at `seed.MaxDays`, because `InTx` joins without a savepoint and one expected overlap would abort everything.
+- 2026-12-06: Backoffice slot page is province master-detail (pick a province, then its routes), because a flat route list of 20+ is unusable; a bus availability probe (`GET /admin/buses?...`) and a usage view (`GET /admin/buses/usage`) help pick a free bus.
+- 2026-12-06: VIP plate class is 11 (fixed-route) instead of 30 (non-fixed): `11-1101`..`11-1115 กรุงเทพมหานคร`, renamed in place from `30-30NN` by the seed.
 
 ## Open items / next steps
 
-- [ ] ATR-01: usecase checks (departure in the future, bus and route active) on create.
-- [ ] ATR-03..07: edit, cancel, close/open booking, status changes, list filters.
+- [ ] Part 2: trip page and edit (ATR-03) with a schedule-override flag (e.g. `trips.schedule_override`), set by any hand edit or close-booking, which reconcile step 1 must skip (the seed's re-close of Service 7 is such an edit); status changes; open/close booking; cancel (lock order users -> holds -> bookings -> cancellation_requests -> payments -> trip_seats, settle pending `cancellation_requests` in the same transaction, use `MarkCancelled`, a hand-cancelled trip must keep its slot-day key); delete; trip list filters.
+- [ ] Part 3: ATR-07.
+- [ ] Later: bus position and turnaround between legs (not modelled).
+- [ ] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (PR 2).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
-- [ ] Handlers, routes and OpenAPI.
-- [ ] Staff section on the trip page, on the existing assignment API of feature 22 (show home-station coverage too); grow `GET /admin/trips` (the assignment picker) into the trip list.
-- [ ] Recurring timetable (user expectation, 2026-12-06): buses run the same departure times every day; the Admin sets time + weekdays and trips are created automatically, instead of only one-by-one ATR-01. Home stations need no change either way.
+- [ ] Staff section on the trip page (part 2), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
+- [x] Recurring timetable (part 1, 2026-12-06): Admin sets time + weekdays per slot and trips are generated. One-off create (ATR-01) exists as `POST /admin/trips`.
 - [ ] Trip cancel must not rely on assignments being absent for cancelled trips: feature 22 reads trip and station status without a lock when assigning (trips are outside the seat lock order), so an assignment can land on a trip that is being cancelled. Trip cancel does not touch home stations or assignments.
 
 ## Gotchas
@@ -39,6 +47,12 @@ Last updated: 2026-12-03
 - Cancelling a trip or closing booking must lock and update its `trip_seats` rows in `ORDER BY trip_id, bus_seat_id` order (see CLAUDE.md seat lock order), otherwise a concurrent `CreateHold` can slip in.
 - `BookableTrips` qualifies its columns with `trips.` so joins with routes, stations or buses are not ambiguous; don't alias the trips table when reusing it.
 - At 18:30 UTC the Bangkok date is already tomorrow; the planner takes "today" from `now.In(clock.Bangkok)`. Step days with `AddDate` on midnight, never `+24h`.
+- Old seeded trips from before the timetable that don't match a slot exactly (the long routes' odd-day buses) stay as one-off trips and show as `bus_busy` gaps in the sync report until they age out (within 14 days). The seed never deletes.
+- The seed re-closes Service 7's 06:00 Bangkok to Pattaya standard leg (`booking_open=false` where `DayNumber % 7 == 0`) on every run; that is a hand edit until the override flag exists.
+- Editing a seeded slot's departure time makes the next seed recreate the original slot (slots are skipped by route, bus and `departure_time`).
+- A kept booked trip holds its `(schedule_id, service_date)` key, so no trip is generated for that day; a hand-cancelled trip (part 2) must keep the key too, so "cancel one day" means no trip that day.
+- `ServiceDate` reads back as UTC midnight; compare as `YYYY-MM-DD` strings, never as instants (see `tripDay` in `trip_schedule.implem.go`).
+- Fixtures: `len(seed.Slots())` slots (2 per service, 23 services = 46), 35 buses, VIP plates `11-11NN`.
 
 ## Key files
 
@@ -46,3 +60,9 @@ Last updated: 2026-12-03
 - `apps/blue-bus-api/internal/repository/trip.repository.go` (`BookableTrips`)
 - `apps/blue-bus-api/internal/seed/` (`fixtures.go`, `plan.go`)
 - `apps/blue-bus-api/cmd/app/seed.go`
+- `apps/blue-bus-api/migrations/000017_*` (`trip_schedules`)
+- `apps/blue-bus-api/internal/usecase/trip_schedule.implem.go` (reconcile, generate), `trip_admin.implem.go`
+- `apps/blue-bus-api/internal/timetable/` (weekday and conflict maths)
+- `apps/blue-bus-api/internal/worker/trip_generator.go`
+- `apps/blue-bus-api/internal/seed/slots.go`
+- `apps/blue-bus-api/routers/trip_admin.router.go`

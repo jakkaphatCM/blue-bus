@@ -1,7 +1,7 @@
 # 17 — Bus management
 
 Spec: [features/17-bus-management.md](../features/17-bus-management.md)
-Last updated: 2026-12-02
+Last updated: 2026-12-06
 
 ## Status
 
@@ -13,6 +13,7 @@ Last updated: 2026-12-02
 
 ## Decisions
 
+- 2026-12-06: Read-only admin lists exist for the timetable pickers: `GET /api/v1/admin/buses` (with availability probes) and `GET /api/v1/admin/buses/usage`. No bus CRUD yet.
 - 2026-12-02 (C2): Seats are real `bus_seats` rows generated from template plus row count, so later tables can reference them by FK. Seats have no ULID; the API identifies a seat by trip public ID + `seat_no`. The layout belongs to the bus, so a trip's seat map is its bus's seats.
 - 2026-12-02 (C3): Bus types are the fixed list `standard`, `vip`. Layout templates live in Go code (`internal/seatlayout`): `2-2` (A B | C D) and `2-1` (A B | C), rows 1–15, single deck. Type and template are independent. `bus_seats` stores `row_no`, `col_no`, `seat_no`; the aisle position comes from the template, not the DB.
 - 2026-12-02 (C6): `plate_number` is the only identifier (no name). It is normalized (trim, collapse inner whitespace) before the unique check, and the DB CHECK refuses anything unnormalized. `capacity` is stored and set in the same transaction that generates `bus_seats` (`CreateWithSeats`). Trips reference buses `RESTRICT`; `bus_seats` reference buses `CASCADE`. A layout change regenerates seats.
