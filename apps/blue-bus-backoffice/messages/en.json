@@ -574,6 +574,81 @@
           "off": "{time} (off)"
         }
       }
+    },
+    "list": {
+      "title": "Trips",
+      "create": "Create trip",
+      "loadError": "Couldn't load the trips",
+      "retry": "Try again",
+      "date": {
+        "label": "Date",
+        "prev": "Previous day",
+        "next": "Next day",
+        "today": "Today",
+        "goToday": "Go to today"
+      },
+      "filters": {
+        "label": "Filter trips",
+        "province": "Origin province",
+        "allProvinces": "All origin provinces",
+        "route": "Route",
+        "allRoutes": "All routes",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "routeInactive": "{route} (inactive)"
+      },
+      "count": "{count, plural, one {# trip} other {# trips}}",
+      "empty": {
+        "today": "No trips today",
+        "day": "No trips on this day",
+        "filtered": "No trips match these filters"
+      },
+      "columns": {
+        "departs": "Departs",
+        "arrives": "Arrives",
+        "route": "Route",
+        "bus": "Bus",
+        "sold": "Sold",
+        "status": "Status",
+        "source": "Source"
+      },
+      "nextDay": "+1 day",
+      "busSold": "Sold {sold}/{capacity}",
+      "bus": "Bus",
+      "status": {
+        "scheduled": "On schedule",
+        "closed": "Booking closed",
+        "departed": "Departed",
+        "completed": "Completed",
+        "cancelled": "Cancelled"
+      },
+      "source": {
+        "schedule": "Timetable",
+        "manual": "One-off"
+      },
+      "dialog": {
+        "title": "Create trip",
+        "hint": "A one-off trip is not tied to the timetable and opens for booking at once",
+        "close": "Close",
+        "route": "Route",
+        "chooseRoute": "Choose a route",
+        "noRoutes": "There is no usable route yet",
+        "date": "Departure date",
+        "dateHint": "Today or later",
+        "departure": "Departs",
+        "arrival": "Arrives",
+        "nextDay": "(+1 day) arrives {date}",
+        "bus": "Bus",
+        "price": "Price (THB)",
+        "submit": "Create trip",
+        "cancel": "Cancel",
+        "routeRequired": "Choose a route",
+        "busRequired": "Choose a bus",
+        "sameTime": "Arrival must differ from departure",
+        "invalidPrice": "Price must be above 0 with at most 2 decimals",
+        "busRefreshed": "The bus list was updated. Choose another bus and try again.",
+        "routeRefreshed": "The route list was updated."
+      }
     }
   }
 }

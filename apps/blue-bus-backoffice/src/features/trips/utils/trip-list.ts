@@ -1,0 +1,115 @@
+import type { AdminRoute, AdminTrip, TripStatus } from "../types";
+
+const TRIP_STATUSES: readonly TripStatus[] = ["scheduled", "departed", "completed", "cancelled"];
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The list's URL state: `?date=&province=&routeId=&status=`. */
+export interface TripListQuery {
+  /** YYYY-MM-DD, Asia/Bangkok. */
+  date: string;
+  province?: string;
+  routeId?: string;
+  status?: TripStatus;
+}
+
+const bangkokDate = (d: Date) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+
+/** `YYYY-MM-DD` of `now` in Asia/Bangkok, never the device zone. */
+export function todayInBangkok(now: Date): string {
+  return bangkokDate(now);
+}
+
+function isDate(value: string): boolean {
+  const m = DATE.exec(value);
+  if (!m) return false;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toISOString().slice(0, 10) === value;
+}
+
+/** The calendar day `days` after (or before) `date`. */
+export function shiftDate(date: string, days: number): string {
+  const m = DATE.exec(date);
+  if (!m) return date;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+  return d.toISOString().slice(0, 10);
+}
+
+function clean(value: string | undefined): string | undefined {
+  const v = value?.trim();
+  return v === "" ? undefined : v;
+}
+
+/** The URL's raw values as a query: a bad date becomes today, unknown statuses and blanks are dropped. */
+export function parseListQuery(
+  raw: { date?: string; province?: string; routeId?: string; status?: string },
+  today: string,
+): TripListQuery {
+  const date = clean(raw.date);
+  const status = TRIP_STATUSES.find((s) => s === raw.status);
+  const province = clean(raw.province);
+  const routeId = clean(raw.routeId);
+  return {
+    date: date !== undefined && isDate(date) ? date : today,
+    ...(province ? { province } : {}),
+    ...(routeId ? { routeId } : {}),
+    ...(status ? { status } : {}),
+  };
+}
+
+export function tripListHref(query: TripListQuery): string {
+  const params = new URLSearchParams({ date: query.date });
+  if (query.province) params.set("province", query.province);
+  if (query.routeId) params.set("routeId", query.routeId);
+  if (query.status) params.set("status", query.status);
+  return `/admin/trips?${params.toString()}`;
+}
+
+/** Origin provinces of the routes, once each, in Thai order. */
+export function originProvinces(routes: AdminRoute[]): string[] {
+  return [...new Set(routes.map((r) => r.origin.province))].sort((a, b) =>
+    a.localeCompare(b, "th"),
+  );
+}
+
+/** The routes the route filter offers: those starting in the province, or all without one. */
+export function routesOfProvince(routes: AdminRoute[], province: string | undefined): AdminRoute[] {
+  return province ? routes.filter((r) => r.origin.province === province) : routes;
+}
+
+/** Another origin province: a route that does not start there is cleared. */
+export function changeProvince(
+  query: TripListQuery,
+  province: string | undefined,
+  routes: AdminRoute[],
+): TripListQuery {
+  const rest: TripListQuery = {
+    date: query.date,
+    ...(query.status ? { status: query.status } : {}),
+  };
+  const { routeId } = query;
+  const keep = routeId && routesOfProvince(routes, province).some((r) => r.id === routeId);
+  return { ...rest, ...(province ? { province } : {}), ...(keep ? { routeId } : {}) };
+}
+
+export type StatusChip = "scheduled" | "closed" | TripStatus;
+
+/** "ปิดจอง" is a scheduled trip whose booking is closed; other statuses read as they are. */
+export function statusChipOf(trip: Pick<AdminTrip, "status" | "bookingOpen">): StatusChip {
+  return trip.status === "scheduled" && !trip.bookingOpen ? "closed" : trip.status;
+}
+
+/** Whether the trip arrives on a later Asia/Bangkok day than it departs ("+1 วัน"). */
+export function arrivesNextDay(trip: Pick<AdminTrip, "departureAt" | "arrivalAt">): boolean {
+  return bangkokDate(new Date(trip.arrivalAt)) > bangkokDate(new Date(trip.departureAt));
+}
+
+/** Noon of a `YYYY-MM-DD` Bangkok day as an instant, for the date formatters. */
+export function dayInstant(date: string): string {
+  return `${date}T12:00:00+07:00`;
+}

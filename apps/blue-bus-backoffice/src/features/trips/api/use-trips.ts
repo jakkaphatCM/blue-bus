@@ -18,6 +18,7 @@ export function useCreateTrip() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateTripInput) => createTrip(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
+    // Refetch on failure too: a 409 means the bus list under the picker was stale.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
   });
 }
