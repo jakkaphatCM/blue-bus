@@ -27,6 +27,8 @@ type RouteRepository interface {
 	Create(ctx context.Context, r *models.Route) error
 	// FindByStations returns ErrNotFound when that direction has no route.
 	FindByStations(ctx context.Context, originID, destinationID uint) (*models.Route, error)
+	// FindByID returns the route with its stations, or ErrNotFound.
+	FindByID(ctx context.Context, id uint) (*RouteRow, error)
 	// FindByPublicID returns the route with its stations, or ErrNotFound.
 	FindByPublicID(ctx context.Context, id string) (*RouteRow, error)
 	// ListAll returns every route ordered by origin province, origin name,

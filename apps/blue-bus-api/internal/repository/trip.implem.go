@@ -221,6 +221,11 @@ func (r *tripRepository) CancelAndDetach(ctx context.Context, id uint) error {
 		Updates(map[string]any{"status": enums.TripStatusCancelled, "schedule_id": nil, "service_date": nil}).Error)
 }
 
+func (r *tripRepository) DetachSchedule(ctx context.Context, scheduleID uint) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("schedule_id = ?", scheduleID).
+		Updates(map[string]any{"schedule_id": nil, "service_date": nil}).Error)
+}
+
 func (r *tripRepository) UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("price", price).Error)
 }

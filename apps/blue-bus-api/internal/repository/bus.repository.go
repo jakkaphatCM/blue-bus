@@ -18,6 +18,8 @@ type BusRepository interface {
 	// FindByPlate matches the exact, already normalized plate and returns
 	// ErrNotFound when no bus matches.
 	FindByPlate(ctx context.Context, plate string) (*models.Bus, error)
+	// FindByID returns ErrNotFound for an unknown bus.
+	FindByID(ctx context.Context, id uint) (*models.Bus, error)
 	// FindByPublicID returns ErrNotFound for an unknown bus.
 	FindByPublicID(ctx context.Context, id string) (*models.Bus, error)
 	// ListAll returns every bus (only those with status, when set) ordered

@@ -95,6 +95,16 @@ var (
 	ErrStationNotAssignable = New(http.StatusConflict, "STATION_NOT_ASSIGNABLE")
 	// ErrTripNotAssignable carries one TripNotAssignable field naming why.
 	ErrTripNotAssignable = New(http.StatusConflict, "TRIP_NOT_ASSIGNABLE")
+
+	ErrScheduleNotFound = New(http.StatusNotFound, "SCHEDULE_NOT_FOUND")
+	// ErrScheduleBusConflict carries one ScheduleBusConflict field naming the
+	// other slot.
+	ErrScheduleBusConflict = New(http.StatusConflict, "SCHEDULE_BUS_CONFLICT")
+	ErrRouteNotFound       = New(http.StatusNotFound, "ROUTE_NOT_FOUND")
+	ErrRouteInactive       = New(http.StatusConflict, "ROUTE_INACTIVE")
+	ErrBusNotFound         = New(http.StatusNotFound, "BUS_NOT_FOUND")
+	ErrBusInactive         = New(http.StatusConflict, "BUS_INACTIVE")
+	ErrTripBusOverlap      = New(http.StatusConflict, "TRIP_BUS_OVERLAP")
 )
 
 // Required reports a missing field.
@@ -189,4 +199,11 @@ func CancellationBlocked(reason string) FieldError {
 // reason is cancelled, completed or past.
 func TripNotAssignable(reason string) FieldError {
 	return FieldError{Field: "trip", Code: "TRIP_NOT_ASSIGNABLE", Params: map[string]any{"reason": reason}}
+}
+
+// ScheduleBusConflict names the bus's other active slot that overlaps the one
+// being saved. params holds scheduleId, origin, destination, departureTime,
+// arrivalTime and weekdays.
+func ScheduleBusConflict(params map[string]any) FieldError {
+	return FieldError{Field: "busId", Code: "SCHEDULE_BUS_CONFLICT", Params: params}
 }

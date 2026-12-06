@@ -51,6 +51,11 @@ func (r *busRepository) FindByPlate(ctx context.Context, plate string) (*models.
 	return b, mapErr(err)
 }
 
+func (r *busRepository) FindByID(ctx context.Context, id uint) (*models.Bus, error) {
+	b, err := r.buses.First(ctx, func(q *gorm.DB) *gorm.DB { return q.Where("id = ?", id) })
+	return b, mapErr(err)
+}
+
 func (r *busRepository) FindByPublicID(ctx context.Context, id string) (*models.Bus, error) {
 	b, err := r.buses.First(ctx, func(q *gorm.DB) *gorm.DB { return q.Where("public_id = ?", id) })
 	return b, mapErr(err)

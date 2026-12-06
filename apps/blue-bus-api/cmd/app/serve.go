@@ -134,6 +134,8 @@ func coreProviders() fx.Option {
 		usecase.NewCancellationReviewUsecase,
 		newStaffAdminDeps,
 		usecase.NewStaffAdminUsecase,
+		newTripScheduleDeps,
+		usecase.NewTripScheduleUsecase,
 	)
 }
 
@@ -187,6 +189,15 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 func newStaffAdminDeps(tx usecase.TxRunner, users repository.UserRepository, access repository.StaffAccessRepository,
 	stations repository.StationRepository, trips repository.TripRepository, c clock.Clock) usecase.StaffAdminDeps {
 	return usecase.StaffAdminDeps{Tx: tx, Users: users, Access: access, Stations: stations, Trips: trips, Clock: c}
+}
+
+// newTripScheduleDeps builds the trip schedule usecase's dependencies.
+func newTripScheduleDeps(tx usecase.TxRunner, schedules repository.TripScheduleRepository, trips repository.TripRepository,
+	seats repository.TripSeatRepository, buses repository.BusRepository, routes repository.RouteRepository,
+	c clock.Clock, log *zap.Logger) usecase.TripScheduleDeps {
+	return usecase.TripScheduleDeps{
+		Tx: tx, Schedules: schedules, Trips: trips, Seats: seats, Buses: buses, Routes: routes, Clock: c, Log: log,
+	}
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the

@@ -30,8 +30,16 @@ func (r *routeRepository) FindByStations(ctx context.Context, originID, destinat
 	return route, mapErr(err)
 }
 
+func (r *routeRepository) FindByID(ctx context.Context, id uint) (*RouteRow, error) {
+	return r.findOne(ctx, "routes.id = ?", id)
+}
+
 func (r *routeRepository) FindByPublicID(ctx context.Context, id string) (*RouteRow, error) {
-	rows, err := loadRouteRows(r.db.Conn(ctx), "routes.public_id = ?", id)
+	return r.findOne(ctx, "routes.public_id = ?", id)
+}
+
+func (r *routeRepository) findOne(ctx context.Context, cond string, arg any) (*RouteRow, error) {
+	rows, err := loadRouteRows(r.db.Conn(ctx), cond, arg)
 	if err != nil {
 		return nil, mapErr(err)
 	}

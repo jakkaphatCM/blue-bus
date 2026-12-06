@@ -56,6 +56,9 @@ type TripRepository interface {
 	// CancelAndDetach sets the trip cancelled and clears schedule_id and
 	// service_date, freeing the slot-day key.
 	CancelAndDetach(ctx context.Context, id uint) error
+	// DetachSchedule clears schedule_id and service_date on every trip of the
+	// slot, whatever its status, so the slot row can be deleted.
+	DetachSchedule(ctx context.Context, scheduleID uint) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
 	// ScheduleDays returns the slots' trips with from <= service_date <= to,
