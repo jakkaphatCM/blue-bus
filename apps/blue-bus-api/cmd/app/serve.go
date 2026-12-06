@@ -166,10 +166,11 @@ func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips rep
 func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
 	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	cancellationRequests repository.CancellationRequestRepository,
 	c clock.Clock, cfg *config.Config) usecase.BookingDeps {
 	return usecase.BookingDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
-		Payments: payments, Tickets: tickets, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
+		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 }
 

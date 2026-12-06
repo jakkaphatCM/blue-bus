@@ -71,6 +71,33 @@ type BookingView struct {
 	PaymentStatus enums.PaymentStatus
 	ConfirmedAt   *time.Time
 	Tickets       []TicketView
+
+	CancelledAt        *time.Time
+	CancellationReason *enums.CancellationReason
+	Cancellation       CancellationView
+}
+
+// CancellationRequestView is a booking's newest cancellation request; Status
+// is the shown status (models.CancellationRequest.ShownStatus).
+type CancellationRequestView struct {
+	PublicID     string
+	Status       enums.CancellationRequestStatus
+	Reason       enums.CancellationRequestReason
+	Note         *string
+	CreatedAt    time.Time
+	DecidedAt    *time.Time
+	DecisionNote *string
+}
+
+// CancellationView is what a booking's owner may do about cancelling it now
+// (CancellationEligibility) plus its newest request, nil when none.
+type CancellationView struct {
+	Kind            enums.CancellationKind // "" when not cancellable
+	Allowed         bool
+	Reason          enums.CancellationBlock // "" when allowed
+	Deadline        *time.Time
+	RequestDeadline time.Time
+	Request         *CancellationRequestView
 }
 
 // BookingListLegView is one leg of a listed booking.
@@ -92,6 +119,9 @@ type BookingListItemView struct {
 	PaymentStatus                                         enums.PaymentStatus  // models.PaymentSummary
 	LatestPaymentStatus                                   *enums.PaymentStatus // shown status of the newest attempt, nil when none
 	Legs                                                  []BookingListLegView
+	// CancellationRequestPending is true while a cancellation request is
+	// pending and the first departure is still ahead.
+	CancellationRequestPending bool
 }
 
 // BookingListInput is one page of one tab. Tab must be valid.
@@ -136,36 +166,38 @@ type BookingUsecase interface {
 
 // BookingDeps are the booking usecase's dependencies.
 type BookingDeps struct {
-	Tx       TxRunner
-	Users    repository.UserRepository
-	Trips    repository.TripRepository
-	Seats    repository.TripSeatRepository
-	Holds    repository.HoldRepository
-	Bookings repository.BookingRepository
-	Payments repository.PaymentRepository
-	Tickets  repository.TicketRepository
-	Clock    clock.Clock
+	Tx                   TxRunner
+	Users                repository.UserRepository
+	Trips                repository.TripRepository
+	Seats                repository.TripSeatRepository
+	Holds                repository.HoldRepository
+	Bookings             repository.BookingRepository
+	Payments             repository.PaymentRepository
+	Tickets              repository.TicketRepository
+	CancellationRequests repository.CancellationRequestRepository
+	Clock                clock.Clock
 	// QRSecret signs ticket QR tokens (TICKET_QR_SECRET).
 	QRSecret []byte
 }
 
 type bookingUsecase struct {
-	tx       TxRunner
-	users    repository.UserRepository
-	trips    repository.TripRepository
-	seats    repository.TripSeatRepository
-	holds    repository.HoldRepository
-	bookings repository.BookingRepository
-	payments repository.PaymentRepository
-	tickets  repository.TicketRepository
-	now      clock.Clock
-	qrSecret []byte
+	tx                   TxRunner
+	users                repository.UserRepository
+	trips                repository.TripRepository
+	seats                repository.TripSeatRepository
+	holds                repository.HoldRepository
+	bookings             repository.BookingRepository
+	payments             repository.PaymentRepository
+	tickets              repository.TicketRepository
+	cancellationRequests repository.CancellationRequestRepository
+	now                  clock.Clock
+	qrSecret             []byte
 }
 
 // NewBookingUsecase builds the BookingUsecase.
 func NewBookingUsecase(d BookingDeps) BookingUsecase {
 	return &bookingUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
-		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, now: d.Clock, qrSecret: d.QRSecret,
+		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, cancellationRequests: d.CancellationRequests, now: d.Clock, qrSecret: d.QRSecret,
 	}
 }

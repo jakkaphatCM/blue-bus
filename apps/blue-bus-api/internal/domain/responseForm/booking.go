@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 // formatTimePtr formats an optional time; nil stays nil (JSON null).
@@ -80,6 +81,56 @@ type BookingResponse struct {
 	PaymentStatus string                   `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
 	ConfirmedAt   *string                  `json:"confirmedAt" example:"2026-12-02T18:32:00Z"`
 	Tickets       []TicketResponse         `json:"tickets"`
+
+	CancelledAt        *string              `json:"cancelledAt" example:"2026-12-02T18:35:00Z"`
+	CancellationReason *string              `json:"cancellationReason" example:"customer" enums:"customer,replaced,request_approved,admin"`
+	Cancellation       CancellationResponse `json:"cancellation"`
+}
+
+// CancellationRequestResponse is a booking's newest cancellation request;
+// Status is the shown status.
+type CancellationRequestResponse struct {
+	ID           string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PD"`
+	Status       string  `json:"status" example:"pending" enums:"pending,approved,rejected,withdrawn,lapsed"`
+	Reason       string  `json:"reason" example:"change_of_plan"`
+	Note         *string `json:"note" example:"Family emergency"`
+	CreatedAt    string  `json:"createdAt" example:"2026-12-02T18:30:00Z"`
+	DecidedAt    *string `json:"decidedAt" example:"2026-12-02T19:00:00Z"`
+	DecisionNote *string `json:"decisionNote" example:"Approved"`
+}
+
+// CancellationResponse is what the owner may do about cancelling now. Kind
+// and Reason are null when not applicable; Deadline is set only while a
+// request can still be sent; RequestDeadline is always first departure - 24h.
+type CancellationResponse struct {
+	Kind            *string                      `json:"kind" example:"request" enums:"cancel,request"`
+	Allowed         bool                         `json:"allowed" example:"true"`
+	Reason          *string                      `json:"reason" example:"past_cutoff"`
+	Deadline        *string                      `json:"deadline" example:"2026-12-02T01:00:00Z"`
+	RequestDeadline string                       `json:"requestDeadline" example:"2026-12-02T01:00:00Z"`
+	Request         *CancellationRequestResponse `json:"request"`
+}
+
+func nilIfEmpty[T ~string](s T) *string {
+	if s == "" {
+		return nil
+	}
+	v := string(s)
+	return &v
+}
+
+func newCancellationResponse(c usecase.CancellationView) CancellationResponse {
+	r := CancellationResponse{
+		Kind: nilIfEmpty(c.Kind), Allowed: c.Allowed, Reason: nilIfEmpty(c.Reason),
+		Deadline: formatTimePtr(c.Deadline), RequestDeadline: formatTime(c.RequestDeadline),
+	}
+	if q := c.Request; q != nil {
+		r.Request = &CancellationRequestResponse{
+			ID: q.PublicID, Status: string(q.Status), Reason: string(q.Reason), Note: q.Note,
+			CreatedAt: formatTime(q.CreatedAt), DecidedAt: formatTimePtr(q.DecidedAt), DecisionNote: q.DecisionNote,
+		}
+	}
+	return r
 }
 
 func NewBookingResponse(v *usecase.BookingView) BookingResponse {
@@ -121,7 +172,18 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 		PaymentStatus: string(v.PaymentStatus),
 		ConfirmedAt:   formatTimePtr(v.ConfirmedAt),
 		Tickets:       tickets,
+
+		CancelledAt:        formatTimePtr(v.CancelledAt),
+		CancellationReason: nilIfEmpty(derefReason(v.CancellationReason)),
+		Cancellation:       newCancellationResponse(v.Cancellation),
 	}
+}
+
+func derefReason(r *enums.CancellationReason) enums.CancellationReason {
+	if r == nil {
+		return ""
+	}
+	return *r
 }
 
 // CurrentBookingResponse wraps the caller's live booking; Booking is null when
@@ -183,6 +245,9 @@ type BookingSummaryResponse struct {
 	PaymentStatus       string                      `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
 	LatestPaymentStatus *string                     `json:"latestPaymentStatus" example:"failed" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
 	Legs                []BookingSummaryLegResponse `json:"legs"`
+	// CancellationRequestPending is true while a request is pending and the
+	// first departure is still ahead.
+	CancellationRequestPending bool `json:"cancellationRequestPending" example:"false"`
 }
 
 func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Time) BookingSummaryResponse {
@@ -204,6 +269,7 @@ func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Ti
 		FirstDepartureAt: formatTime(v.FirstDepartureAt), LastArrivalAt: formatTime(v.LastArrivalAt),
 		ServerTime: formatTime(serverTime), PassengerCount: v.PassengerCount, Total: v.Total.StringFixed(2),
 		PaymentStatus: string(v.PaymentStatus), LatestPaymentStatus: latest, Legs: legs,
+		CancellationRequestPending: v.CancellationRequestPending,
 	}
 }
 
