@@ -295,7 +295,8 @@ func (r *tripRepository) OverlappingTrips(ctx context.Context, busIDs []uint, fr
 	return rows, mapErr(err)
 }
 
-func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error) {
+// dayScope applies the filters of the admin trip list (not paging).
+func (r *tripRepository) dayScope(ctx context.Context, q AdminTripQuery) *gorm.DB {
 	db := r.db.Conn(ctx).Model(&models.Trip{}).
 		Where("trips.departure_at >= ? AND trips.departure_at < ?", q.From, q.To)
 	if q.OriginProvince != nil {
@@ -308,8 +309,24 @@ func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]Admin
 	if q.Status != nil {
 		db = db.Where("trips.status = ?", *q.Status)
 	}
+	return db
+}
+
+func (r *tripRepository) CountDay(ctx context.Context, q AdminTripQuery) (int64, error) {
+	var n int64
+	if err := r.dayScope(ctx, q).Count(&n).Error; err != nil {
+		return 0, mapErr(err)
+	}
+	return n, nil
+}
+
+func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error) {
+	db := r.dayScope(ctx, q).Order("trips.departure_at, trips.id")
+	if q.Limit > 0 {
+		db = db.Limit(q.Limit).Offset(q.Offset)
+	}
 	var trips []models.Trip
-	if err := db.Order("trips.departure_at, trips.id").Find(&trips).Error; err != nil {
+	if err := db.Find(&trips).Error; err != nil {
 		return nil, mapErr(err)
 	}
 	if len(trips) == 0 {

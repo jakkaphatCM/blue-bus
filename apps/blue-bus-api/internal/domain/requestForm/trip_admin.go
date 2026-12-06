@@ -50,6 +50,8 @@ type AdminTripListQuery struct {
 	RouteID        string `query:"routeId" description:"Optional route public ID"`
 	Status         string `query:"status" description:"Optional trip status" enums:"scheduled,departed,completed,cancelled"`
 	StaffID        string `query:"staffId" description:"Optional staff user public ID; fills assigned and coveredByHomeStation"`
+	Page           int    `query:"page" description:"Optional 1-based page; without it the whole day is returned, unpaginated"`
+	PerPage        int    `query:"perPage" description:"1 to 100, default 20; only used with page"`
 }
 
 // CreateTripRequest is the body of POST /api/v1/admin/trips (one-off trip).

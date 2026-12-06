@@ -93,22 +93,26 @@ func NewCatalogue(t *testing.T, db *repo.DB) *Catalogue {
 // inserted. It fails the test when the buses run out.
 func (c *Catalogue) Trip(t *testing.T, route *models.Route, dep time.Time, opts ...func(*models.Trip)) *models.Trip {
 	t.Helper()
-	if c.nextBus >= len(c.Buses) {
-		t.Fatalf("catalogue has only %d buses", len(c.Buses))
-	}
 	trip := &models.Trip{
 		PublicID:    id.New(),
 		RouteID:     route.ID,
-		BusID:       c.Buses[c.nextBus].ID,
 		DepartureAt: dep,
 		ArrivalAt:   dep.Add(2 * time.Hour),
 		Price:       decimal.RequireFromString("650.00"),
 		Status:      enums.TripStatusScheduled,
 		BookingOpen: true,
 	}
-	c.nextBus++
 	for _, o := range opts {
 		o(trip)
+	}
+	// Without an explicit BusID (an option may set one, e.g. many back-to-back
+	// trips of one bus) the trip takes the next unused bus.
+	if trip.BusID == 0 {
+		if c.nextBus >= len(c.Buses) {
+			t.Fatalf("catalogue has only %d buses", len(c.Buses))
+		}
+		trip.BusID = c.Buses[c.nextBus].ID
+		c.nextBus++
 	}
 	if err := repository.NewTripRepository(c.DB).Create(t.Context(), trip); err != nil {
 		t.Fatalf("create trip: %v", err)
