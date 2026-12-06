@@ -21,3 +21,4 @@ export {
   todayInBangkok,
   type PickerRowState,
 } from "./utils/staff";
+export { StaffListPage } from "./components/staff-list-page";
