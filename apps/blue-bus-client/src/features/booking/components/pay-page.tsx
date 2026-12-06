@@ -30,8 +30,10 @@ import {
   type CreatePaymentBody,
   type PaymentFormValues,
 } from "../utils/payment-form";
+import { serverNowMs, showsPayWarning } from "../utils/cancellation";
 import { payStage, type PayStage } from "../utils/payment-state";
 import { BookingLoadError, BookingLoading } from "./booking-states";
+import { CancellationPayWarning } from "./cancellation-pay-warning";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { PaymentAttempts } from "./payment-attempts";
 import { PaymentWaiting } from "./payment-waiting";
@@ -236,6 +238,9 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
       <p role="status" className="sr-only">
         {waiting ? t("waitingTitle") : ""}
       </p>
+      {!waiting && showsPayWarning(booking, serverNowMs(booking, receivedAt)) ? (
+        <CancellationPayWarning />
+      ) : null}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
         {/* Below lg both columns are `display: contents`: one flat column
             ordered timer, summary, form, pay, attempts, back (M1, M1b). */}

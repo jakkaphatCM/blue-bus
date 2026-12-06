@@ -210,6 +210,10 @@ func (u *cancellationReviewUsecase) lockRequest(ctx context.Context, publicID st
 	}
 	b, err := u.b.lockUserAndBooking(ctx, bref, true)
 	if err != nil {
+		if errors.Is(err, apperror.ErrUnauthorized) {
+			// The users row is the customer's, not the caller's.
+			err = apperror.ErrCancellationRequestNotFound
+		}
 		return nil, nil, time.Time{}, err
 	}
 	r, err := u.b.cancellationRequests.FindByIDForUpdate(ctx, ref.ID)

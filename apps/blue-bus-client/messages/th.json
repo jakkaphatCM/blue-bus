@@ -434,7 +434,7 @@
       "failed": "ไม่สำเร็จ",
       "expired": "หมดเวลา",
       "refund_required": "ต้องคืนเงิน",
-      "refunded": "คืนเงินแล้ว"
+      "refunded": "คืนเงินแล้ว (จำลอง)"
     },
     "confirmedTitle": "ชำระเงินสำเร็จ",
     "confirmedBody": "การจองได้รับการยืนยันเมื่อ {time} น.",

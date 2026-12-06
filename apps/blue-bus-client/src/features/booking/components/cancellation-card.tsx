@@ -104,6 +104,13 @@ export function CancellationCard({ booking, card, onRefetch }: CancellationCardP
   const [dialog, setDialog] = useState<"request" | "withdraw" | null>(null);
   const withdraw = useWithdrawCancellationRequest(booking.id);
   const [withdrawFailure, setWithdrawFailure] = useState<CancellationErrorAction | null>(null);
+  // A failure belongs to one view of one request: drop it when either changes.
+  const failureKey = `${card.view}:${booking.cancellation.request?.id ?? ""}`;
+  const [prevFailureKey, setPrevFailureKey] = useState(failureKey);
+  if (failureKey !== prevFailureKey) {
+    setPrevFailureKey(failureKey);
+    setWithdrawFailure(null);
+  }
   const closeDialog = () => {
     setDialog(null);
   };

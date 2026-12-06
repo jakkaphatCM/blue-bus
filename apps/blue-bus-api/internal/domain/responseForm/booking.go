@@ -92,7 +92,7 @@ type BookingResponse struct {
 type CancellationRequestResponse struct {
 	ID           string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PD"`
 	Status       string  `json:"status" example:"pending" enums:"pending,approved,rejected,withdrawn,lapsed"`
-	Reason       string  `json:"reason" example:"change_of_plan"`
+	Reason       string  `json:"reason" example:"change_of_plans" enums:"change_of_plans,illness_emergency,wrong_booking,other"`
 	Note         *string `json:"note" example:"Family emergency"`
 	CreatedAt    string  `json:"createdAt" example:"2026-12-02T18:30:00Z"`
 	DecidedAt    *string `json:"decidedAt" example:"2026-12-02T19:00:00Z"`
@@ -105,7 +105,7 @@ type CancellationRequestResponse struct {
 type CancellationResponse struct {
 	Kind            *string                      `json:"kind" example:"request" enums:"cancel,request"`
 	Allowed         bool                         `json:"allowed" example:"true"`
-	Reason          *string                      `json:"reason" example:"past_cutoff"`
+	Reason          *string                      `json:"reason" example:"past_cutoff" enums:"payment_in_progress,checked_in,departed,request_rejected,request_pending,past_cutoff,not_cancellable"`
 	Deadline        *string                      `json:"deadline" example:"2026-12-02T01:00:00Z"`
 	RequestDeadline string                       `json:"requestDeadline" example:"2026-12-02T01:00:00Z"`
 	Request         *CancellationRequestResponse `json:"request"`

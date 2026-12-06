@@ -434,7 +434,7 @@
       "failed": "Failed",
       "expired": "Timed out",
       "refund_required": "Refund required",
-      "refunded": "Refunded"
+      "refunded": "Refunded (simulated)"
     },
     "confirmedTitle": "Payment successful",
     "confirmedBody": "The booking was confirmed at {time}.",

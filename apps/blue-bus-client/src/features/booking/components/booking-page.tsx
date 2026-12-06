@@ -26,6 +26,7 @@ import { cancellationCard, showsPayWarning } from "../utils/cancellation";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { CancellationBanner } from "./cancellation-banner";
 import { CancellationCard, UnpaidCancel } from "./cancellation-card";
+import { CancellationPayWarning } from "./cancellation-pay-warning";
 import { ConfirmedAlert, PaidSummary, RefundAlert } from "./booking-confirmed";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { displayBookingStatus, lastArrivalOf } from "../utils/booking-list";
@@ -97,7 +98,6 @@ interface BookingDetailsProps {
 function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps) {
   const t = useTranslations("booking");
   const tPay = useTranslations("payment");
-  const tCxl = useTranslations("cancellation");
   const locale = useTimeLocale();
   const pendingStored = booking.status === "pending_payment";
   const countdown = useCountdown(
@@ -228,12 +228,7 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
                 totalClassName="text-2xl"
               />
             </section>
-            {showsPayWarning(booking, serverNow) ? (
-              <Alert tone="warn" data-testid="cancellation-pay-warning">
-                <b className="font-semibold">{tCxl("payWarning.title")}</b>{" "}
-                {tCxl("payWarning.body")}
-              </Alert>
-            ) : null}
+            {showsPayWarning(booking, serverNow) ? <CancellationPayWarning /> : null}
             <Link
               href={`/bookings/${encodeURIComponent(booking.id)}/pay`}
               data-testid="booking-pay"
