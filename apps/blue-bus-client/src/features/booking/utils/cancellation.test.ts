@@ -15,7 +15,10 @@ import {
   formatDeparture,
   formatStamp,
   MAX_TIMER_MS,
+  operatorAttemptUndecided,
+  operatorNoticeKey,
   operatorRefund,
+  reselectTarget,
   serverNowMs,
   showsPayWarning,
 } from "./cancellation";
@@ -375,9 +378,91 @@ describe("operatorRefund", () => {
       const t = createTranslator({ locale, messages, namespace: "cancellation.cancelled" });
       expect(t("operatorTitle")).not.toBe("operatorTitle");
       expect(t("operatorUnpaidBody")).not.toBe("operatorUnpaidBody");
-      expect(t("operatorRefundBody", { amount: "฿2,000.00" })).toContain("฿2,000.00");
+      expect(t.rich("operatorRefundBody", { amount: "฿2,000.00", b: (c) => c })).toContain(
+        "฿2,000.00",
+      );
     }
     expect(th.booking.status.cancelledOperator).toBe("ยกเลิกโดยผู้ให้บริการ");
     expect(en.booking.status.cancelledOperator).toBe("Cancelled by the operator");
+  });
+});
+
+describe("operatorNoticeKey", () => {
+  it("names the refund line when money came back", () => {
+    expect(operatorNoticeKey("฿2,000.00", false)).toBe("operatorRefundBody");
+    expect(operatorNoticeKey("฿2,000.00", true)).toBe("operatorRefundBody");
+  });
+  it("hedges while a payment attempt has not settled", () => {
+    expect(operatorNoticeKey(null, true)).toBe("operatorPendingBody");
+  });
+  it("says nothing was charged otherwise", () => {
+    expect(operatorNoticeKey(null, false)).toBe("operatorUnpaidBody");
+  });
+  it("has th and en copy for the pending variant", () => {
+    expect(th.cancellation.cancelled.operatorPendingBody).toContain("คืน");
+    expect(en.cancellation.cancelled.operatorPendingBody).toContain("refunded");
+    expect(th.cancellation.cancelled.operatorRefundBody).toContain("จำลอง");
+    expect(en.cancellation.cancelled.operatorRefundBody).toContain("simulated");
+  });
+});
+
+describe("operatorAttemptUndecided", () => {
+  const p = (status: Booking["payments"][number]["status"]) => ({
+    id: "P1",
+    status,
+    amount: "2000.00",
+    failureReason: null,
+    createdAt: "2026-12-01T10:00:00Z",
+    resolvedAt: null,
+  });
+  it("is true for an attempt still pending (the API reads it expired on a dead booking)", () => {
+    expect(operatorAttemptUndecided([p("expired")])).toBe(true);
+    expect(operatorAttemptUndecided([p("pending")])).toBe(true);
+  });
+  it("is false with no attempt or only settled ones", () => {
+    expect(operatorAttemptUndecided([])).toBe(false);
+    expect(operatorAttemptUndecided([p("failed")])).toBe(false);
+    expect(operatorAttemptUndecided([p("refunded")])).toBe(false);
+  });
+});
+
+describe("reselectTarget", () => {
+  const trip = bookingFixture().legs[0]?.trip;
+  if (!trip) throw new Error("fixture has no leg");
+  const base = { ...bookingFixture(), status: "cancelled" as const };
+  const today = "2026-12-02";
+  it("sends an operator-cancelled booking to a search with the route and day prefilled", () => {
+    const b = { ...base, cancellationReason: "trip_cancelled" as const, confirmedAt: null };
+    expect(reselectTarget(b, today)).toEqual({
+      labelKey: "searchOther",
+      href: "/?from=S1&to=S2&date=2026-12-03",
+    });
+  });
+  it("never links to the cancelled trip, even for a paid one", () => {
+    const b = {
+      ...base,
+      cancellationReason: "trip_cancelled" as const,
+      confirmedAt: "2026-12-01T10:00:00Z",
+    };
+    expect(reselectTarget(b, today)?.href).not.toContain("/trips/");
+  });
+  it("drops a past day so the form falls back to today", () => {
+    const b = { ...base, cancellationReason: "trip_cancelled" as const };
+    expect(reselectTarget(b, "2026-12-09")?.href).toBe("/?from=S1&to=S2");
+  });
+  it("keeps the seat picker for an unpaid customer cancel", () => {
+    const b = { ...base, cancellationReason: "customer" as const, confirmedAt: null };
+    expect(reselectTarget(b, today)).toEqual({
+      labelKey: "pickNewSeats",
+      href: `/trips/${trip.id}/seats`,
+    });
+  });
+  it("offers nothing for a paid non-operator cancel", () => {
+    const b = {
+      ...base,
+      cancellationReason: "request_approved" as const,
+      confirmedAt: "2026-12-01T10:00:00Z",
+    };
+    expect(reselectTarget(b, today)).toBeNull();
   });
 });

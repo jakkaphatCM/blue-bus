@@ -24,7 +24,7 @@ import {
   summaryCardModel,
   type SummaryAction,
 } from "../utils/booking-list";
-import { BOOKING_BADGE, joinFilled } from "../utils/booking-display";
+import { BOOKING_BADGE, joinFilled, OPERATOR_BADGE } from "../utils/booking-display";
 import { money } from "./price-lines";
 
 export interface BookingSummaryCardProps {
@@ -161,7 +161,6 @@ export function BookingSummaryCard({
 
   const hasFoot = model.showTotal || model.action !== null;
   // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
-  const refundTag = model.refunded && model.action === null;
 
   return (
     <article
@@ -187,7 +186,7 @@ export function BookingSummaryCard({
           <span
             className={cn(
               "rounded-full border px-2.5 py-1 text-caption font-semibold whitespace-nowrap",
-              BOOKING_BADGE[model.status],
+              model.operator ? OPERATOR_BADGE : BOOKING_BADGE[model.status],
             )}
           >
             {model.operator
@@ -272,15 +271,21 @@ export function BookingSummaryCard({
             {tCxl("requestPendingBadge")}
           </span>
         ) : null}
-        {model.operator ? (
+        {model.operatorKey !== null ? (
           <p
             data-testid="booking-summary-operator-notice"
-            className="rounded-field bg-neutral-subtle px-3 py-2 text-sm text-neutral-foreground"
+            className={cn(
+              "rounded-field px-3 py-2 text-sm",
+              model.operatorRefund === null
+                ? "bg-neutral-subtle text-neutral-foreground"
+                : "bg-success-subtle text-success-foreground",
+            )}
           >
             <b className="font-semibold">{tCxl("cancelled.operatorTitle")}</b>{" "}
-            {model.operatorRefund === null
-              ? tCxl("cancelled.operatorUnpaidBody")
-              : tCxl("cancelled.operatorRefundBody", { amount: model.operatorRefund })}
+            {tCxl.rich(`cancelled.${model.operatorKey}`, {
+              amount: model.operatorRefund ?? "",
+              b: (chunks) => <b className="font-bold">{chunks}</b>,
+            })}
           </p>
         ) : null}
       </div>
@@ -301,7 +306,7 @@ export function BookingSummaryCard({
               </span>
             ) : null}
             <SummaryActionLink action={model.action} bookingId={summary.id} />
-            {refundTag ? (
+            {model.refundTag ? (
               <span
                 data-testid="booking-summary-refunded"
                 className="text-caption font-semibold text-muted"

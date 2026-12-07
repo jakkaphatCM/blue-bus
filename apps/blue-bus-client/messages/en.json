@@ -329,6 +329,7 @@
     "expiredTitle": "Time is up",
     "expiredBody": "Your seat hold has ended. Your details are kept. If seats {seats} are still free, hold them again for another 10 minutes.",
     "rehold": "Hold the same seats again",
+    "searchOther": "Search other trips",
     "pickNewSeats": "Pick new seats",
     "editAfterRehold": "You can edit again once the seats are held.",
     "reviewTitle": "Review",
@@ -623,7 +624,8 @@
       "adminBody": "On {time}. Seats {seats} have been released.",
       "operatorTitle": "The operator cancelled this trip",
       "operatorUnpaidBody": "You were not charged.",
-      "operatorRefundBody": "Refunded {amount}."
+      "operatorRefundBody": "Refunded (simulated) <b>{amount}</b>.",
+      "operatorPendingBody": "If you were charged, it will be refunded in full."
     },
     "payWarning": {
       "title": "This booking cannot be cancelled after payment",

@@ -9,6 +9,8 @@ import { bookingSeatNos } from "../utils/booking-display";
 import {
   cancelledNotice,
   formatStamp,
+  operatorAttemptUndecided,
+  operatorNoticeKey,
   operatorRefund,
   type CancellationCard,
 } from "../utils/cancellation";
@@ -16,6 +18,7 @@ import {
 const TONE = {
   warn: "border-warn-border bg-warn-subtle text-warn-foreground",
   info: "border-divider bg-neutral-subtle text-neutral-foreground",
+  success: "border-success-border bg-success-subtle text-success-foreground",
 } as const;
 
 const CLOCK = (
@@ -43,7 +46,7 @@ function Banner({
   tone: keyof typeof TONE;
   icon: ReactNode;
   title: string;
-  body: string;
+  body: ReactNode;
   testId: string;
   className?: string;
 }) {
@@ -125,16 +128,16 @@ export function CancellationBanner({ booking, card, className }: CancellationBan
   }
   if (notice === "operator") {
     const refund = operatorRefund(booking);
+    const key = operatorNoticeKey(refund, operatorAttemptUndecided(booking.payments));
     return (
       <Banner
-        tone="info"
+        tone={refund === null ? "info" : "success"}
         icon={CROSS}
         title={t("cancelled.operatorTitle")}
-        body={
-          refund === null
-            ? t("cancelled.operatorUnpaidBody")
-            : t("cancelled.operatorRefundBody", { amount: refund })
-        }
+        body={t.rich(`cancelled.${key}`, {
+          amount: refund ?? "",
+          b: (chunks) => <b className="font-bold">{chunks}</b>,
+        })}
         testId="cancelled-banner"
         className={className}
       />

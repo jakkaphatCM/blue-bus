@@ -8,6 +8,7 @@ import {
   formatTripDay,
   type TimeLocale,
 } from "@/lib/bangkok-time";
+import { seatsHref } from "./booking-display";
 import { clockOffsetMs } from "@/lib/countdown";
 import { errorMessageKey } from "@/lib/error-messages";
 import { formatCurrency } from "@/lib/format-currency";
@@ -139,6 +140,58 @@ export function cancelledNotice(
 export function operatorRefund(booking: Booking): string | null {
   const refunded = booking.payments.find((p) => p.status === "refunded");
   return refunded ? formatCurrency(Number(refunded.amount)) : null;
+}
+
+export type OperatorNoticeKey = "operatorRefundBody" | "operatorPendingBody" | "operatorUnpaidBody";
+
+/**
+ * Which body line an operator-cancelled booking shows (one choice for the
+ * list card and the detail banner): the refund once money came back; a hedge
+ * while a payment attempt has not settled (the email promises a refund "if you
+ * were charged"); otherwise that nothing was charged.
+ */
+export function operatorNoticeKey(
+  refund: string | null,
+  attemptUndecided: boolean,
+): OperatorNoticeKey {
+  if (refund !== null) return "operatorRefundBody";
+  return attemptUndecided ? "operatorPendingBody" : "operatorUnpaidBody";
+}
+
+/**
+ * A payment attempt that has not settled. The API reads a pending attempt on a
+ * dead (cancelled) booking as `expired` (it never writes that status), so on a
+ * cancelled booking `expired` means the callback has not landed yet.
+ */
+export function operatorAttemptUndecided(
+  payments: Pick<Booking["payments"][number], "status">[],
+): boolean {
+  return payments.some((p) => p.status === "pending" || p.status === "expired");
+}
+
+export interface ReselectTarget {
+  labelKey: "pickNewSeats" | "searchOther";
+  href: string;
+}
+
+/**
+ * The call to action of a cancelled booking. An operator cancel never links to
+ * the cancelled trip (its seat page is gone): it goes to the search with the
+ * route and day prefilled (a past day is left out). Otherwise an unpaid
+ * booking offers its trip's seats again; a paid one offers nothing.
+ */
+export function reselectTarget(booking: Booking, today: string): ReselectTarget | null {
+  const trip = booking.legs[0]?.trip;
+  if (!trip) return null;
+  if (cancelledNotice(booking) === "operator") {
+    const params = new URLSearchParams({ from: trip.origin.id, to: trip.destination.id });
+    const date = bangkokDateKey(new Date(trip.departureAt));
+    if (date >= today) params.set("date", date);
+    return { labelKey: "searchOther", href: `/?${params.toString()}` };
+  }
+  return booking.confirmedAt === null
+    ? { labelKey: "pickNewSeats", href: seatsHref(trip.id) }
+    : null;
 }
 
 /** C11: an unpaid booking whose request cut-off has passed cannot be cancelled once paid. */
