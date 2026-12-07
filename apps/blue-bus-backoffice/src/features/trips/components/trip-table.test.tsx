@@ -64,4 +64,20 @@ describe("TripTable", () => {
     expect(card).toContain("ตามกำหนด");
     expect(card).toContain("ขายแล้ว 12/24");
   });
+  it("links each row and card to the trip page (P11)", () => {
+    expect(html).toContain('href="/admin/trips/t1"');
+    expect(wrap(<TripCard trip={trip} type="vip" />)).toContain('href="/admin/trips/t1"');
+  });
+  it("flags an overdue trip and marks a hand-edited slot trip แก้ด้วยมือ (P11)", () => {
+    const edited = { ...trip, scheduleId: "s1", scheduleOverride: true, overdue: true };
+    for (const out of [
+      wrap(<TripTable trips={[edited]} busTypes={new Map()} />),
+      wrap(<TripCard trip={edited} type={undefined} />),
+    ]) {
+      expect(out).toContain("เลยเวลาออก");
+      expect(out).toContain('data-source="override"');
+      expect(out).toContain("แก้ด้วยมือ");
+    }
+    expect(html).not.toContain("เลยเวลาออก");
+  });
 });

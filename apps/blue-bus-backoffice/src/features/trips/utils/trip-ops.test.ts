@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { CancelPreview, TripOpsView } from "../types";
 import {
+  bookingCutoffPassed,
   cancelSummary,
   departAvailableAt,
   holdDeadlineTime,
   lockedReason,
+  overdueMinutes,
   primaryStep,
   sourceChip,
+  tripSource,
   undoStep,
 } from "./trip-ops";
 
@@ -108,5 +111,32 @@ describe("cancelSummary", () => {
       emails: 0,
     };
     expect(cancelSummary(none).affected).toBe(false);
+  });
+});
+
+describe("tripSource", () => {
+  it("reads a list item as the API's detail does: override wins, then the slot", () => {
+    expect(tripSource({ scheduleId: "s1", scheduleOverride: true })).toBe("override");
+    expect(tripSource({ scheduleId: null, scheduleOverride: true })).toBe("override");
+    expect(tripSource({ scheduleId: "s1", scheduleOverride: false })).toBe("schedule");
+    expect(tripSource({ scheduleId: null, scheduleOverride: false })).toBe("manual");
+  });
+});
+
+describe("overdueMinutes", () => {
+  const dep = "2026-12-12T01:00:00Z";
+  it("counts whole minutes past departure", () => {
+    expect(overdueMinutes(dep, Date.parse("2026-12-12T02:05:30Z"))).toBe(65);
+  });
+  it("is at least one minute, also at the departure instant", () => {
+    expect(overdueMinutes(dep, Date.parse(dep))).toBe(1);
+  });
+});
+
+describe("bookingCutoffPassed", () => {
+  const dep = "2026-12-12T01:00:00Z";
+  it("passes 15 minutes before departure (API BookingCutoff)", () => {
+    expect(bookingCutoffPassed(dep, Date.parse("2026-12-12T00:44:59Z"))).toBe(false);
+    expect(bookingCutoffPassed(dep, Date.parse("2026-12-12T00:45:00Z"))).toBe(true);
   });
 });

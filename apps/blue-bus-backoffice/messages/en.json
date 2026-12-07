@@ -650,7 +650,8 @@
       },
       "source": {
         "schedule": "Timetable",
-        "manual": "One-off"
+        "manual": "One-off",
+        "override": "Edited"
       },
       "dialog": {
         "title": "Create trip",
@@ -685,7 +686,87 @@
       "perPage": {
         "label": "Per page"
       },
-      "range": "{from}–{to} of {total} trips"
+      "range": "{from}–{to} of {total} trips",
+      "overdue": "Past departure",
+      "open": "Open trip {time} {route}"
+    },
+    "page": {
+      "back": "Trips",
+      "loadError": "Could not load the trip",
+      "retry": "Try again",
+      "notFoundBody": "This trip may have been deleted. Pick one from the trip list.",
+      "source": {
+        "schedule": "From the timetable",
+        "override": "Edited by hand",
+        "manual": "One-off"
+      },
+      "overdue": "{duration} past departure, status not updated",
+      "duration": {
+        "minutes": "{count} min",
+        "hours": "{count} h"
+      },
+      "unfinished": {
+        "title": "Cancellation not finished",
+        "body": "{count, plural, one {# booking is} other {# bookings are}} still not cancelled",
+        "resume": "Continue"
+      },
+      "noRegenerate": "The {time} slot has no trip that day; none is generated to replace it",
+      "status": {
+        "label": "Status",
+        "step": {
+          "departed": "Departed",
+          "completed": "Arrived"
+        },
+        "undo": {
+          "scheduled": "Back to on schedule",
+          "departed": "Back to departed"
+        },
+        "availableAt": "Available from {time}"
+      },
+      "booking": {
+        "label": "Booking",
+        "switch": "Open for booking",
+        "open": "Open",
+        "off": "Closed",
+        "hint": "Closed stops new bookings; pending ones can still pay",
+        "cutoff": "Closed",
+        "cutoffHint": "Booking closes 15 minutes before departure",
+        "closed": "Closed",
+        "departed": "(bus departed)"
+      },
+      "seats": {
+        "label": "Seats",
+        "sold": "Sold {sold}/{capacity}",
+        "breakdown": "Awaiting payment {pending} · Held {held} · Free {free}"
+      },
+      "info": {
+        "title": "Trip details",
+        "edit": "Edit",
+        "departs": "Departs",
+        "arrives": "Arrives",
+        "bus": "Bus",
+        "price": "Price",
+        "slot": "Slot",
+        "slotLink": "View in the timetable"
+      },
+      "staff": {
+        "title": "Staff",
+        "via": {
+          "home_station": "Home station",
+          "assigned": "Assigned"
+        },
+        "empty": "No Checker covers this trip yet",
+        "note": "Every Supervisor covers this trip · Change assignments on the staff page"
+      },
+      "danger": {
+        "title": "Danger zone",
+        "cancel": "Cancel trip",
+        "delete": "Delete trip",
+        "cancelBody": "Cancel the trip: refund paid bookings, cancel those awaiting payment and email the customers",
+        "cancelOverdue": "Use this when the bus never left, e.g. a breakdown",
+        "deleteBody": "Delete the trip: it never had a booking, so it can be removed entirely",
+        "cancelInstead": "Or cancel the trip: it stays in the history"
+      }
     }
   }
 }

@@ -107,6 +107,11 @@ export function tripListHref(query: TripListQuery): string {
   return `/admin/trips?${params.toString()}`;
 }
 
+/** The trip page, `/admin/trips/:tripId`. */
+export function tripHref(id: string): string {
+  return `/admin/trips/${encodeURIComponent(id)}`;
+}
+
 /** Origin provinces of the routes, once each, in Thai order. */
 export function originProvinces(routes: AdminRoute[]): string[] {
   return [...new Set(routes.map((r) => r.origin.province))].sort((a, b) =>

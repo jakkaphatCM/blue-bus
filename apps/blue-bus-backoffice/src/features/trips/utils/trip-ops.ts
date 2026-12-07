@@ -1,5 +1,6 @@
 import { formatTime } from "@/lib/format-date";
 import type {
+  AdminTrip,
   CancelPreview,
   EditLocks,
   LockedField,
@@ -12,6 +13,8 @@ import type {
 
 /** Depart opens this long before the departure time (API `DepartWindow`). */
 const DEPART_WINDOW_MS = 5 * 60_000;
+/** Online booking closes this long before departure (API `BookingCutoff`). */
+const BOOKING_CUTOFF_MS = 15 * 60_000;
 /** A moved departure must clear the latest live hold by this much (API `HoldDeadlineMargin`). */
 const HOLD_DEADLINE_MARGIN_MS = 5 * 60_000;
 
@@ -21,6 +24,22 @@ const rank = (s: TripStatus): number => (s === "cancelled" ? -1 : ORDER[s]);
 
 export function sourceChip(v: Pick<TripOpsView, "source">): TripSource {
   return v.source;
+}
+
+/** A list item's source as the detail's `source` reads it (API `tripSource`): override wins, then the slot. */
+export function tripSource(t: Pick<AdminTrip, "scheduleId" | "scheduleOverride">): TripSource {
+  if (t.scheduleOverride) return "override";
+  return t.scheduleId !== null ? "schedule" : "manual";
+}
+
+/** Whole minutes an overdue trip is past its departure at `now`, at least 1. */
+export function overdueMinutes(departureAt: string, now: number): number {
+  return Math.max(1, Math.floor((now - Date.parse(departureAt)) / 60_000));
+}
+
+/** Whether online booking has closed at `now` (15 minutes before departure). */
+export function bookingCutoffPassed(departureAt: string, now: number): boolean {
+  return now >= Date.parse(departureAt) - BOOKING_CUTOFF_MS;
 }
 
 /** The first allowed step that moves the trip forward, or null. */

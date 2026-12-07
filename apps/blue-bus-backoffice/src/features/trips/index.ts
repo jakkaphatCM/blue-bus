@@ -56,6 +56,7 @@ export { BusName } from "./components/bus-name";
 export { SyncPanel, type SyncAction, type SyncState } from "./components/sync-panel";
 export { type SchedulesView } from "./components/view-switch";
 export { TripsPage } from "./components/trips-page";
+export { TripPage } from "./components/trip-page";
 export {
   parseListQuery,
   todayInBangkok,
