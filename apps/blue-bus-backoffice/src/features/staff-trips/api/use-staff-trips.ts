@@ -1,19 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { parseApiError } from "@/lib/api-error";
-import type { TripStep } from "@/features/trips";
+import { retryPolicy, setTripStatus, type TripStep } from "@/features/trips";
 import { staffTripsKeys } from "./keys";
-import { listStaffTrips, setStaffTripStatus } from "./staff-trips-api";
+import { listStaffTrips } from "./staff-trips-api";
 
 export function useStaffTripsForDay(date: string) {
   return useQuery({
     queryKey: staffTripsKeys.day(date),
     queryFn: () => listStaffTrips(date),
-    // A 4xx will not change on a retry.
-    retry: (failures, error) => {
-      const { status } = parseApiError(error);
-      return failures < 1 && (status === 0 || status >= 500);
-    },
+    retry: retryPolicy,
     staleTime: 0,
+    // A tab left in the background shows stale statuses: refetch when it is back.
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -21,7 +18,7 @@ export function useStaffTripsForDay(date: string) {
 export function useMoveTripStatus(date: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, to }: { id: string; to: TripStep }) => setStaffTripStatus(id, to),
+    mutationFn: ({ id, to }: { id: string; to: TripStep }) => setTripStatus(id, to),
     onSettled: () => queryClient.invalidateQueries({ queryKey: staffTripsKeys.day(date) }),
   });
 }

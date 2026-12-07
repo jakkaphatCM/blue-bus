@@ -58,7 +58,7 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
   const plate = t("bus", { plate: trip.busPlate.split(" ")[0] ?? trip.busPlate });
 
   const stepButton =
-    canStep && (step === "departed" || step === "completed") ? (
+    canStep && step !== null ? (
       <Button
         size="sm"
         data-testid="staff-trip-step"
@@ -76,7 +76,7 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
     ) : null;
 
   const undoButton =
-    canStep && (undo === "scheduled" || undo === "departed") ? (
+    canStep && undo !== null ? (
       <button
         type="button"
         data-testid="staff-trip-undo"

@@ -40,7 +40,7 @@ export function TripStatusBox({
       <div className="mt-1 mb-2.5">
         <StatusChip chip={trip.status} />
       </div>
-      {step === "departed" || step === "completed" ? (
+      {step !== null ? (
         <Button
           size="sm"
           data-testid="trip-step"
@@ -60,7 +60,7 @@ export function TripStatusBox({
           {t("availableAt", { time: departAvailableAt(trip) })}
         </p>
       ) : null}
-      {undo === "scheduled" || undo === "departed" ? (
+      {undo !== null ? (
         <button
           type="button"
           data-testid="trip-undo"

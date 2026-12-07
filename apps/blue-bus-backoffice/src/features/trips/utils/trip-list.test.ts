@@ -4,6 +4,7 @@ import {
   arrivesNextDay,
   changeFilters,
   changeProvince,
+  msUntilBangkokMidnight,
   originProvinces,
   parseListQuery,
   routeOptions,
@@ -238,5 +239,19 @@ describe("routeOptions", () => {
     expect(marked?.label).toBe("กรุงเทพมหานคร (x) → ชลบุรี (x) (off)");
     expect(marked?.content).toBe("x → ชลบุรี (x) (off)");
     expect(routeOptions(routes, "th").find((o) => o.value === "b")?.label).not.toContain("(off)");
+  });
+});
+
+describe("msUntilBangkokMidnight", () => {
+  it("counts to the next Bangkok midnight, 17:00 UTC", () => {
+    expect(msUntilBangkokMidnight(new Date("2026-12-06T16:00:00Z"))).toBe(3_600_000);
+    expect(msUntilBangkokMidnight(new Date("2026-12-06T10:00:00Z"))).toBe(7 * 3_600_000);
+  });
+  it("is a full day exactly at midnight, never zero", () => {
+    expect(msUntilBangkokMidnight(new Date("2026-12-06T17:00:00Z"))).toBe(24 * 3_600_000);
+  });
+  it("steps the Bangkok calendar across a month and year end", () => {
+    expect(msUntilBangkokMidnight(new Date("2026-12-31T16:59:30Z"))).toBe(30_000);
+    expect(msUntilBangkokMidnight(new Date("2026-12-31T17:00:30Z"))).toBe(24 * 3_600_000 - 30_000);
   });
 });

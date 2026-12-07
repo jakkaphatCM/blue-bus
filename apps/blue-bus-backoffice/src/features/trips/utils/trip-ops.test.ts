@@ -1,9 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import type { CancelPreview, TripOpsView } from "../types";
 import {
   bookingCutoffPassed,
   cancelLines,
-  cancelSummary,
   deleteBlockedReason,
   departAvailableAt,
   holdDeadlineTime,
@@ -11,7 +10,6 @@ import {
   nextTripBoundary,
   overdueMinutes,
   primaryStep,
-  sourceChip,
   tripSource,
   undoStep,
 } from "./trip-ops";
@@ -39,6 +37,13 @@ describe("primaryStep", () => {
   });
 });
 
+describe("step types", () => {
+  it("narrow to the steps a button can name", () => {
+    expectTypeOf(primaryStep(view())).toEqualTypeOf<"departed" | "completed" | null>();
+    expectTypeOf(undoStep(view())).toEqualTypeOf<"scheduled" | "departed" | null>();
+  });
+});
+
 describe("undoStep", () => {
   it("is the allowed step that moves backward", () => {
     expect(undoStep(view({ status: "departed", allowedSteps: ["completed", "scheduled"] }))).toBe(
@@ -57,14 +62,6 @@ describe("departAvailableAt", () => {
   });
   it("crosses the hour", () => {
     expect(departAvailableAt(view({ departureAt: "2026-12-12T03:03:00Z" }))).toBe("09:58");
-  });
-});
-
-describe("sourceChip", () => {
-  it("passes the source through", () => {
-    expect(sourceChip(view({ source: "override" }))).toBe("override");
-    expect(sourceChip(view({ source: "manual" }))).toBe("manual");
-    expect(sourceChip(view())).toBe("schedule");
   });
 });
 
@@ -87,33 +84,6 @@ describe("lockedReason", () => {
 describe("holdDeadlineTime", () => {
   it("is the deadline plus five minutes, Bangkok HH:MM", () => {
     expect(holdDeadlineTime("2026-12-12T01:00:00Z")).toBe("08:05");
-  });
-});
-
-describe("cancelSummary", () => {
-  const preview: CancelPreview = {
-    paid: 3,
-    pending: 1,
-    liveHolds: 2,
-    pendingRequests: 1,
-    roundTrips: 1,
-    emails: 4,
-    overdue: false,
-  };
-  it("carries the counts and flags what is touched", () => {
-    expect(cancelSummary(preview)).toEqual({ ...preview, affected: true });
-  });
-  it("is not affected when nothing is booked or held", () => {
-    const none = {
-      ...preview,
-      paid: 0,
-      pending: 0,
-      liveHolds: 0,
-      pendingRequests: 0,
-      roundTrips: 0,
-      emails: 0,
-    };
-    expect(cancelSummary(none).affected).toBe(false);
   });
 });
 

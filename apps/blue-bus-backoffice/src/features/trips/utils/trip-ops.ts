@@ -24,10 +24,6 @@ const ORDER: Record<TripStep, number> = { scheduled: 0, departed: 1, completed: 
 
 const rank = (s: TripStatus): number => (s === "cancelled" ? -1 : ORDER[s]);
 
-export function sourceChip(v: Pick<TripOpsView, "source">): TripSource {
-  return v.source;
-}
-
 /** A list item's source as the detail's `source` reads it (API `tripSource`): override wins, then the slot. */
 export function tripSource(t: Pick<AdminTrip, "scheduleId" | "scheduleOverride">): TripSource {
   if (t.scheduleOverride) return "override";
@@ -79,14 +75,24 @@ export function nextTripBoundary(
   return best;
 }
 
+/** A step that moves a trip forward: it is never back to scheduled. */
+export type ForwardStep = Exclude<TripStep, "scheduled">;
+/** A step that moves a trip back one status: it is never on to completed. */
+export type BackStep = Exclude<TripStep, "completed">;
+
+const isForward = (s: TripStep): s is ForwardStep => s !== "scheduled";
+const isBack = (s: TripStep): s is BackStep => s !== "completed";
+
 /** The first allowed step that moves the trip forward, or null. */
-export function primaryStep(v: Pick<TripOpsView, "status" | "allowedSteps">): TripStatus | null {
-  return v.allowedSteps.find((s) => rank(s) > rank(v.status)) ?? null;
+export function primaryStep(v: Pick<TripOpsView, "status" | "allowedSteps">): ForwardStep | null {
+  return (
+    v.allowedSteps.find((s): s is ForwardStep => isForward(s) && rank(s) > rank(v.status)) ?? null
+  );
 }
 
 /** The allowed step that moves the trip back one status, or null. */
-export function undoStep(v: Pick<TripOpsView, "status" | "allowedSteps">): TripStatus | null {
-  return v.allowedSteps.find((s) => rank(s) < rank(v.status)) ?? null;
+export function undoStep(v: Pick<TripOpsView, "status" | "allowedSteps">): BackStep | null {
+  return v.allowedSteps.find((s): s is BackStep => isBack(s) && rank(s) < rank(v.status)) ?? null;
 }
 
 /** "HH:MM" (Asia/Bangkok) from which Depart is allowed. */
@@ -106,18 +112,6 @@ export function holdDeadlineTime(deadline: string): string {
 export function lockedReason(field: LockedField, v: { locks: EditLocks }): LockReason | null {
   if (!v.locks[field]) return null;
   return v.locks.route ? "live" : "history";
-}
-
-export interface CancelSummary extends CancelPreview {
-  /** Whether cancelling touches any booking, hold or request. */
-  affected: boolean;
-}
-
-export function cancelSummary(p: CancelPreview): CancelSummary {
-  return {
-    ...p,
-    affected: p.paid + p.pending + p.liveHolds + p.pendingRequests > 0,
-  };
 }
 
 export type CancelLineKey =

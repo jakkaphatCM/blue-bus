@@ -36,6 +36,19 @@ export function todayInBangkok(now: Date): string {
   return bangkokDate(now);
 }
 
+const DAY_MS = 24 * 3_600_000;
+
+/**
+ * Milliseconds from `now` to the next Asia/Bangkok midnight (always positive: exactly at
+ * midnight it is a full day). Stepped on the Bangkok calendar, not as +24h from `now`.
+ */
+export function msUntilBangkokMidnight(now: Date): number {
+  const [y, m, d] = bangkokDate(now).split("-").map(Number);
+  const next = new Date(Date.UTC(y ?? 0, (m ?? 1) - 1, (d ?? 1) + 1));
+  const midnight = Date.parse(`${next.toISOString().slice(0, 10)}T00:00:00+07:00`);
+  return Math.min(midnight - now.getTime(), DAY_MS);
+}
+
 function isDate(value: string): boolean {
   const m = DATE.exec(value);
   if (!m) return false;

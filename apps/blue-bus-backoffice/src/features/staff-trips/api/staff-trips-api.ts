@@ -1,4 +1,3 @@
-import type { TripStep } from "@/features/trips";
 import { api } from "@/service/api";
 import type { StaffTripView } from "../types";
 
@@ -12,8 +11,4 @@ export async function listStaffTrips(date: string): Promise<StaffTripView[]> {
     params: { date },
   });
   return res.data.data.items;
-}
-
-export async function setStaffTripStatus(id: string, to: TripStep): Promise<void> {
-  await api.post(`/api/v1/trips/${encodeURIComponent(id)}/status`, { to });
 }

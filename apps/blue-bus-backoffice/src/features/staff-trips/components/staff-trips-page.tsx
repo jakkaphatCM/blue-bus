@@ -5,11 +5,12 @@ import { useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { errorMessageKey } from "@/features/auth";
-import { todayInBangkok, useTripClock, type TripStep } from "@/features/trips";
+import { useTripClock, type TripStep } from "@/features/trips";
 import { formatTripDate, type Locale } from "@/lib/format-date";
 import { parseApiError } from "@/lib/api-error";
 import { useAbility } from "@/lib/casl";
 import { useMoveTripStatus, useStaffTripsForDay } from "../api/use-staff-trips";
+import { useBangkokToday } from "../hooks/use-bangkok-today";
 import { StaffTripList } from "./staff-trip-list";
 
 function Skeleton() {
@@ -30,7 +31,7 @@ export function StaffTripsPage() {
   const tRoot = useTranslations();
   const locale = useLocale() as Locale;
   const ability = useAbility();
-  const [date] = useState(() => todayInBangkok(new Date()));
+  const date = useBangkokToday();
   const [province, setProvince] = useState("");
   const query = useStaffTripsForDay(date);
   const move = useMoveTripStatus(date);
@@ -50,7 +51,7 @@ export function StaffTripsPage() {
     <div className="flex flex-1 flex-col gap-4" data-testid="staff-home">
       <div>
         <h1 className="text-heading font-bold">{t("title")}</h1>
-        <p className="text-sm text-muted">{formatTripDate(new Date().toISOString(), locale)}</p>
+        <p className="text-sm text-muted">{formatTripDate(`${date}T12:00:00+07:00`, locale)}</p>
       </div>
       {failureText ? (
         <Alert tone="error" data-testid="staff-trip-error">
