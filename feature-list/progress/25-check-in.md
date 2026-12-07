@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | done, PR #26 | `POST /staff/trips/:tripId/check-ins` (single or whole booking), `GET /trips/:tripId/check-ins` history, `checkedInAt` on ticket reads. CHK-09 undo not built. |
 | Client | done, PR #27 | E-ticket and tickets list show `checkedInAt` (CHK-04); the API already returns it on booking reads. |
-| Backoffice | done, PR #27 | Row, booking and whole-booking check-in from the lookup dialog; E2E in `trip-page.spec.ts`. Part 3 adds the camera scanner. |
+| Backoffice | done, PR #27; scanner (part 3) PR #TBD | Row, booking and whole-booking check-in from the lookup dialog; E2E in `trip-page.spec.ts`. Part 3: camera scanner with check-in method `qr`. |
 
 ## Decisions
 
@@ -18,12 +18,21 @@ Last updated: 2026-12-07
 - 2026-12-07: `ticket_check_ins.staff_user_id` is `DEFERRABLE INITIALLY DEFERRED` — a plain FK broke the E2E `DELETE FROM users` (staff rows can go before the customer cascade reaches the check-ins).
 - 2026-12-07: A check-in row is never removed; a later cancel leaves it, and the customer's `checkedInAt` comes from the row whatever the ticket status.
 - 2026-12-07: A ticket of a booking with no leg on the selected trip is refused as `VALIDATION_FAILED` / `INVALID_VALUE` on `ticketIds`, the same as an unknown one.
+- 2026-12-07: Scanner flow: verify, verdict sheet, check-in with method `qr`; "สแกนต่อ" keeps the camera open. The same code is ignored for 3 s after resuming, so the sheet closing does not rescan the ticket still in frame.
+- 2026-12-07: The camera runs only while the check-in window is open and stops when the detector cannot load. "พิมพ์เลขการจอง" goes to the trip page with `?lookup=1`, which focuses the reference field.
+- 2026-12-07: Scan button states on the trip page: a link when open, disabled with the opening time when `notYet`, hidden when closed, cancelled or for Admin.
+- 2026-12-07: The verdict card follows the C6/C7 mockups (white card, filled icon; the compact done card is green).
 
 ## Open items / next steps
 
 - [x] Backoffice check-in actions, history tab, E2E (part 2)
 - [x] Client `checkedInAt` display (part 2)
+- [x] Camera scanner (part 3)
 - [ ] CHK-09 undo (P2, not planned)
+- [ ] The full-screen scanner overlay does not make the shell inert and has no heading in camera mode.
+- [ ] `useCamera` status can read a stale "live" or "denied" for a moment after the window reopens.
+- [ ] A native `getSupportedFormats` rejection does not fall back to the ponyfill.
+- [ ] The detector load error is not logged.
 
 ## Gotchas
 
