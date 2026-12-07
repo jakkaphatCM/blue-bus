@@ -75,6 +75,28 @@ export function SeatMapGrid({ map, selected, editable, focused, onSeat }: SeatMa
       data-testid="seat-map"
       className="inline-grid gap-1.5 self-center"
     >
+      <div className="flex flex-col items-center gap-1 pb-1">
+        <div className="h-6 w-0 min-w-full">
+          <svg
+            viewBox="0 0 300 34"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="block h-full w-full text-ink"
+          >
+            <path
+              d="M2 32 Q150 -10 298 32"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="4"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </div>
+        <span data-testid="seat-map-front" className="text-xs font-semibold text-ink">
+          {t("front")}
+        </span>
+      </div>
       {seatRows(map).map((row) => (
         <div key={row.no} className="flex items-center gap-1.5">
           <span aria-hidden="true" className="w-5 text-right text-xs text-disabled">

@@ -829,6 +829,7 @@
       "title": "Manage seats",
       "back": "Trip {from} → {to}",
       "loadError": "Could not load the seat map",
+      "front": "Front",
       "retry": "Try again",
       "notFoundBody": "This trip may have been deleted. Go back and pick one from the trip list.",
       "backToList": "Trips",

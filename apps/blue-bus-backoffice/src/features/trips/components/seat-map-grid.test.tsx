@@ -34,6 +34,13 @@ describe("SeatMapGrid", () => {
     expect(tag).toMatch(/aria-label="[^"]*8A[^"]*บล็อก[^"]*"/);
   });
 
+  it("marks the bus front before the first seat", () => {
+    const html = render([]);
+    const front = html.indexOf("หน้ารถ");
+    expect(front).toBeGreaterThan(-1);
+    expect(front).toBeLessThan(html.indexOf('data-testid="seat-7A"'));
+  });
+
   it("marks a selected seat as a pressed toggle", () => {
     const html = render(["7A"]);
     expect(seatTag(html, "7A")).toContain('aria-pressed="true"');
