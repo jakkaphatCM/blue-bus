@@ -21,7 +21,7 @@ func isolate(t *testing.T) {
 	for _, k := range []string{
 		"JWT_ACCESS_SECRET", "GOOGLE_CLIENT_ID", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL",
 		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL", "SEAT_HOLD_SWEEP_INTERVAL",
-		"TICKET_QR_SECRET", "PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL",
+		"TICKET_QR_SECRET", "PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL", "EMAIL_OUTBOX_POLL_INTERVAL",
 	} {
 		t.Setenv(k, "")
 	}
@@ -316,6 +316,42 @@ func TestLoad_PaymentCallbackPollInterval(t *testing.T) {
 			}
 			if cfg.PaymentCallbackPollInterval != tt.want {
 				t.Errorf("PaymentCallbackPollInterval = %s, want %s", cfg.PaymentCallbackPollInterval, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoad_EmailOutboxPollInterval(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{"", 2 * time.Second, false},
+		{"200ms", 200 * time.Millisecond, false},
+		{"1m", time.Minute, false},
+		{"100ms", 0, true},
+		{"2m", 0, true},
+		{"x", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			valid(t)
+			if tt.value != "" {
+				t.Setenv("EMAIL_OUTBOX_POLL_INTERVAL", tt.value)
+			}
+			cfg, err := Load()
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "EMAIL_OUTBOX_POLL_INTERVAL") {
+					t.Fatalf("err = %v, want an error naming EMAIL_OUTBOX_POLL_INTERVAL", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.EmailOutboxPollInterval != tt.want {
+				t.Errorf("EmailOutboxPollInterval = %s, want %s", cfg.EmailOutboxPollInterval, tt.want)
 			}
 		})
 	}

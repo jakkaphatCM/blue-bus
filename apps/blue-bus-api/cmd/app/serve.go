@@ -74,6 +74,7 @@ func newServeCmd() *cobra.Command {
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
+					worker.RunEmailOutbox,
 					worker.RunTripGenerator,
 					realtime.RunListener,
 
@@ -120,6 +121,7 @@ func coreProviders() fx.Option {
 		repository.NewHoldRepository,
 		repository.NewBookingRepository,
 		repository.NewPaymentRepository,
+		repository.NewEmailOutboxRepository,
 		repository.NewTicketRepository,
 		repository.NewCancellationRequestRepository,
 		repository.NewStaffAccessRepository,
@@ -131,6 +133,8 @@ func coreProviders() fx.Option {
 		usecase.NewHoldUsecase,
 		usecase.NewBookingUsecase,
 		usecase.NewPaymentUsecase,
+		usecase.NewEmailOutboxUsecase,
+		usecase.NewEmailEnqueuer,
 		newTicketDeps,
 		usecase.NewTicketUsecase,
 		usecase.NewSeatStreamUsecase,

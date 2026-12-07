@@ -46,6 +46,7 @@ type Config struct {
 	PaymentCallbackURL          string
 	PaymentCallbackDelay        time.Duration
 	PaymentCallbackPollInterval time.Duration
+	EmailOutboxPollInterval     time.Duration
 
 	ClientURL     string
 	BackofficeURL string
@@ -83,6 +84,9 @@ const (
 	// PAYMENT_CALLBACK_POLL_INTERVAL bounds.
 	paymentCallbackPollMin = 200 * time.Millisecond
 	paymentCallbackPollMax = 10 * time.Second
+	// EMAIL_OUTBOX_POLL_INTERVAL bounds.
+	emailOutboxPollMin = 200 * time.Millisecond
+	emailOutboxPollMax = time.Minute
 )
 
 func (c *Config) IsProduction() bool { return c.AppEnv == "production" }
@@ -181,6 +185,7 @@ func Load() (*Config, error) {
 		{"SEAT_HOLD_TTL", 10 * time.Minute, &cfg.SeatHoldTTL},
 		{"SEAT_HOLD_SWEEP_INTERVAL", 2 * time.Second, &cfg.SeatHoldSweepInterval},
 		{"PAYMENT_CALLBACK_POLL_INTERVAL", time.Second, &cfg.PaymentCallbackPollInterval},
+		{"EMAIL_OUTBOX_POLL_INTERVAL", 2 * time.Second, &cfg.EmailOutboxPollInterval},
 	} {
 		v, err := envDuration(d.key, d.def)
 		if err != nil {
@@ -196,6 +201,9 @@ func Load() (*Config, error) {
 	}
 	if cfg.PaymentCallbackPollInterval < paymentCallbackPollMin || cfg.PaymentCallbackPollInterval > paymentCallbackPollMax {
 		return nil, errors.New("config: PAYMENT_CALLBACK_POLL_INTERVAL must be between 200ms and 10s")
+	}
+	if cfg.EmailOutboxPollInterval < emailOutboxPollMin || cfg.EmailOutboxPollInterval > emailOutboxPollMax {
+		return nil, errors.New("config: EMAIL_OUTBOX_POLL_INTERVAL must be between 200ms and 1m")
 	}
 	// Unlike the other durations, zero is valid here, so it does not use envDuration.
 	cfg.PaymentCallbackDelay = 2 * time.Second

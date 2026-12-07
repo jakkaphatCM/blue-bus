@@ -26,10 +26,19 @@ func NewSMTPMailer(cfg *config.Config) Mailer {
 }
 
 func (m *smtpMailer) SendPasswordReset(ctx context.Context, to, name, link string) error {
+	if hasCRLF(name) {
+		return errors.New("mailer: CR/LF not allowed in header fields")
+	}
+	return m.Send(ctx, Message{To: to, Subject: resetSubject, Body: resetBody(name, link)})
+}
+
+// Send delivers one plain-text message. It rejects CR/LF in the recipient and
+// subject (header injection) and honours ctx for the whole exchange.
+func (m *smtpMailer) Send(ctx context.Context, msg Message) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	msg, err := buildResetMessage(m.from, to, name, link)
+	raw, err := buildMessage(m.from, msg.To, msg.Subject, msg.Body)
 	if err != nil {
 		return err
 	}
@@ -37,8 +46,8 @@ func (m *smtpMailer) SendPasswordReset(ctx context.Context, to, name, link strin
 	if err != nil {
 		return fmt.Errorf("parse MAIL_FROM: %w", err)
 	}
-	if err := sendMail(ctx, m.addr, sender.Address, to, msg); err != nil {
-		return fmt.Errorf("send reset mail: %w", err)
+	if err := sendMail(ctx, m.addr, sender.Address, msg.To, raw); err != nil {
+		return fmt.Errorf("send mail: %w", err)
 	}
 	return nil
 }
@@ -100,10 +109,19 @@ func sendMail(ctx context.Context, addr, from, to string, msg []byte) error {
 
 func hasCRLF(s string) bool { return strings.ContainsAny(s, "\r\n") }
 
-// buildResetMessage assembles the RFC 5322 message. It rejects CR/LF in the
-// recipient and name to prevent header injection.
+// buildResetMessage assembles the password reset message. It rejects CR/LF
+// in the recipient and name to prevent header injection.
 func buildResetMessage(from, to, name, link string) ([]byte, error) {
-	if hasCRLF(to) || hasCRLF(name) || hasCRLF(from) {
+	if hasCRLF(name) {
+		return nil, errors.New("mailer: CR/LF not allowed in header fields")
+	}
+	return buildMessage(from, to, resetSubject, resetBody(name, link))
+}
+
+// buildMessage assembles the RFC 5322 message. It rejects CR/LF in the
+// recipient, sender and subject to prevent header injection.
+func buildMessage(from, to, subject, body string) ([]byte, error) {
+	if hasCRLF(to) || hasCRLF(subject) || hasCRLF(from) {
 		return nil, errors.New("mailer: CR/LF not allowed in header fields")
 	}
 	if _, err := mail.ParseAddress(to); err != nil {
@@ -116,12 +134,11 @@ func buildResetMessage(from, to, name, link string) ([]byte, error) {
 	headers := []string{
 		"From: " + sender.String(), // Address.String Q-encodes non-ASCII names
 		"To: " + to,
-		"Subject: " + mime.QEncoding.Encode("utf-8", resetSubject),
+		"Subject: " + mime.QEncoding.Encode("utf-8", subject),
 		"Date: " + time.Now().Format(time.RFC1123Z),
 		"MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=UTF-8",
 		"Content-Transfer-Encoding: 8bit",
 	}
-	body := strings.ReplaceAll(resetBody(name, link), "\n", "\r\n")
-	return []byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + body), nil
+	return []byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + strings.ReplaceAll(body, "\n", "\r\n")), nil
 }
