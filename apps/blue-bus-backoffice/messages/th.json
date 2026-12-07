@@ -33,9 +33,7 @@
       "placeholder": "พื้นที่ Dashboard ของ Admin (ฟีเจอร์ ADB)"
     },
     "staff": {
-      "title": "หน้าหลัก Staff",
-      "subtitle": "ดูเที่ยวรถของวันนี้และเช็กอินผู้โดยสาร",
-      "placeholder": "พื้นที่ Dashboard ของ Staff (ฟีเจอร์ SDB)"
+      "title": "หน้าหลัก Staff"
     }
   },
   "auth": {
@@ -823,5 +821,35 @@
         }
       }
     }
+  },
+  "staffTrips": {
+    "title": "เที่ยวของฉัน",
+    "loadError": "โหลดเที่ยวของวันนี้ไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง",
+    "empty": "วันนี้ยังไม่มีเที่ยวที่คุณดูแล",
+    "fromYesterday": "จากเมื่อวาน · ข้ามคืน",
+    "bus": "รถ {plate}",
+    "gone": "ไม่พบเที่ยวนี้แล้ว",
+    "provinceFilter": "จังหวัดต้นทาง",
+    "allProvinces": "ทุกจังหวัดต้นทาง",
+    "step": {
+      "departed": "ออกแล้ว",
+      "completed": "ถึงแล้ว"
+    },
+    "stepWaiting": "ออกแล้ว · กดได้ตั้งแต่ {time}",
+    "undo": {
+      "scheduled": "ย้อนเป็นตามกำหนด",
+      "departed": "ย้อนเป็นออกแล้ว"
+    },
+    "undoShort": "ย้อน",
+    "columns": {
+      "time": "เวลา",
+      "route": "เส้นทาง",
+      "bus": "รถ",
+      "sold": "ขายแล้ว",
+      "status": "สถานะ",
+      "action": "ขั้นถัดไป"
+    },
+    "availableAt": "กดได้ตั้งแต่ {time}"
   }
 }

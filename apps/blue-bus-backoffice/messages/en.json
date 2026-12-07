@@ -33,9 +33,7 @@
       "placeholder": "Admin dashboard area (feature ADB)"
     },
     "staff": {
-      "title": "Staff home",
-      "subtitle": "See today's trips and check passengers in",
-      "placeholder": "Staff dashboard area (feature SDB)"
+      "title": "Staff home"
     }
   },
   "auth": {
@@ -823,5 +821,35 @@
         }
       }
     }
+  },
+  "staffTrips": {
+    "title": "My trips",
+    "loadError": "Could not load today's trips",
+    "retry": "Try again",
+    "empty": "No trips to look after today",
+    "fromYesterday": "From yesterday · overnight",
+    "bus": "Bus {plate}",
+    "gone": "This trip no longer exists",
+    "provinceFilter": "Origin province",
+    "allProvinces": "All origin provinces",
+    "step": {
+      "departed": "Departed",
+      "completed": "Arrived"
+    },
+    "stepWaiting": "Departed · available from {time}",
+    "undo": {
+      "scheduled": "Back to scheduled",
+      "departed": "Back to departed"
+    },
+    "undoShort": "Undo",
+    "columns": {
+      "time": "Time",
+      "route": "Route",
+      "bus": "Bus",
+      "sold": "Sold",
+      "status": "Status",
+      "action": "Next step"
+    },
+    "availableAt": "Available from {time}"
   }
 }
