@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
+import { QrCodeIcon } from "@/components/qr-code-icon";
 import { TextField } from "@/components/text-field";
 import { UndoIcon } from "@/components/undo-icon";
 import { errorMessageKey } from "@/features/auth";
@@ -216,11 +217,7 @@ function ScanButton({
 }) {
   const t = useTranslations("checkIn");
   if (!controls.show) return null;
-  const glyph = (
-    <span aria-hidden="true" className="font-bold">
-      ▣
-    </span>
-  );
+  const glyph = <QrCodeIcon className="size-5" />;
   if (controls.disabled) {
     return (
       <Button block disabled data-testid="scan-button" className={BIG_BUTTON}>

@@ -190,6 +190,8 @@ describe("StaffTripBody", () => {
     expect(html).toContain('href="/staff/trips/01TRIP0000000000000000000A/scan"');
     expect(html).toContain('data-testid="scan-button"');
     expect(html).toContain("สแกน QR");
+    expect(html).toMatch(/data-testid="scan-button"[^>]*>(<svg[^>]*data-testid="qr-code-icon")/);
+    expect(html).not.toContain("▣");
   });
 
   it("shows a disabled scan button with the opening time before the window", () => {
@@ -198,8 +200,9 @@ describe("StaffTripBody", () => {
     });
     expect(html).toContain("สแกน QR · เปิด 11:00");
     expect(html).toMatch(
-      /<button[^>]*disabled=""[^>]*>[^<]*(<span[^>]*>[^<]*<\/span>)?[^<]*สแกน QR · เปิด 11:00/,
+      /<button[^>]*disabled=""[^>]*data-testid="scan-button"[^>]*><svg[^>]*data-testid="qr-code-icon"/,
     );
+    expect(html).not.toContain("▣");
     expect(html).not.toContain("/scan");
   });
 
