@@ -172,9 +172,9 @@ test("staff checks in a booking by reference and the admin sees it", async ({ pa
     new Date(departure.getTime() + 60 * 60_000).toISOString(),
   );
   const staffList = await call<Item & { email: string }>("GET", "/api/v1/admin/staff", token);
-  const staff = staffList.items.find((s) => s.email === ACCOUNTS.staff.email);
+  const staff = staffList.items.find((s) => s.email === ACCOUNTS.checkInStaff.email);
   if (!staff) throw new Error("the E2E staff account is not listed");
-  // Only this trip is assigned (and removed again): staff-assignment.spec shares the account.
+  // Only this trip is assigned (and removed again): a dedicated account, so staff-assignment.spec is unaffected.
   await call("PUT", `/api/v1/admin/staff/${staff.id}/trips/${tripId}`, token);
 
   const staffContext = await browser.newContext();
@@ -191,7 +191,7 @@ test("staff checks in a booking by reference and the admin sees it", async ({ pa
 
     // The Staff home shows 0/2 on this trip (table and cards both exist; the visible one is used).
     const staffPage = await staffContext.newPage();
-    await login(staffPage, ACCOUNTS.staff);
+    await login(staffPage, ACCOUNTS.checkInStaff);
     await staffPage.goto("/staff");
     const row = staffPage
       .locator('[data-testid="staff-trip-row"]:visible')

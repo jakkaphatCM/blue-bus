@@ -33,6 +33,12 @@ export const ACCOUNTS = {
     password: "staff-pass-123",
     role: "staff",
   },
+  checkInStaff: {
+    name: "Kanya Checker",
+    email: "checkin.staff@e2e-bo.bluebus.local",
+    password: "checkin-pass-123",
+    role: "staff",
+  },
   inactiveStaff: {
     name: "Idle Staff",
     email: "inactive.staff@e2e-bo.bluebus.local",
@@ -64,6 +70,7 @@ export const ACCOUNTS = {
 export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.admin,
   ACCOUNTS.staff,
+  ACCOUNTS.checkInStaff,
   ACCOUNTS.inactiveStaff,
   ACCOUNTS.customer,
   ACCOUNTS.resetStaff,
