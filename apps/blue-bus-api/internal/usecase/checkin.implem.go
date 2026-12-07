@@ -389,9 +389,19 @@ func (u *checkInUsecase) CheckIn(ctx context.Context, actor models.User, tripID 
 				return apperror.ErrTripNotFound
 			}
 		}
-		rows, err := u.bookingTickets(ctx, b, func(tk models.Ticket, _ models.BookingItem) bool { return wanted[tk.PublicID] })
+		onTrip := false
+		rows, err := u.bookingTickets(ctx, b, func(tk models.Ticket, it models.BookingItem) bool {
+			onTrip = onTrip || it.TripID == trip.ID
+			return wanted[tk.PublicID]
+		})
 		if err != nil {
 			return err
+		}
+		// A booking with no leg on this trip answers like an unknown ticket
+		// ID: ticket public IDs are guessable, and Lookup hides such a
+		// booking too. The other leg of a round trip still reads wrong_trip.
+		if !onTrip {
+			return apperror.Validation(apperror.InvalidValue("ticketIds"))
 		}
 		now := u.d.Clock()
 		views, err := u.judgeTickets(ctx, trip, b, rows, now)

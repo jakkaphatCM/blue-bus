@@ -370,7 +370,9 @@ func (g *gatedCheckIns) RecordsByTickets(ctx context.Context, ids []uint) (map[u
 }
 
 // waitForLockWait polls until some backend of the test database waits on a
-// lock, or fails after 10s.
+// lock, or fails after 10s. It counts every backend of the database, so it
+// relies on integration tests running with -p 1 (no other package's tests
+// sharing bluebus_test at the same time).
 func (e *holdEnv) waitForLockWait(t *testing.T) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
@@ -633,5 +635,23 @@ func TestCheckIn_CancelledAfterCheckInStaysOnManifest(t *testing.T) {
 	if m.CheckedIn != 1 || m.Total != 1 || len(m.Rows) != 1 || !m.Rows[0].BookingCancelled || m.Rows[0].CheckIn == nil ||
 		m.Rows[0].TicketID != outTicket.PublicID {
 		t.Fatalf("manifest = %+v", m)
+	}
+}
+
+func TestCheckIn_BookingOnOtherTripIsUnknown(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
+	other := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(other, "1A"))
+	tk := e.ticketsOf(t, b.PublicID)[0]
+	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+
+	got, err := e.checkInUC().CheckIn(t.Context(), staff, trip.PublicID, checkInIn(enums.CheckInMethodManual, tk))
+	if got != nil {
+		t.Fatalf("views = %+v, want none", got)
+	}
+	requireField(t, asAppError(t, err), "ticketIds", "INVALID_VALUE")
+	if n := e.checkInRowCount(t); n != 0 {
+		t.Fatalf("check-in rows = %d", n)
 	}
 }

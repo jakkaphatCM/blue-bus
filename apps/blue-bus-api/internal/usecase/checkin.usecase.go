@@ -91,8 +91,10 @@ type CheckInUsecase interface {
 	// unknown reference and a booking without a leg on the trip are both
 	// BOOKING_NOT_FOUND.
 	Lookup(ctx context.Context, actor models.User, tripID, reference string) (*LookupView, error)
-	// CheckIn checks in the named tickets (one booking) on the selected trip.
-	// Staff only. Lock order: booking FOR UPDATE, then trip FOR SHARE; tickets
+	// CheckIn checks in the named tickets (one booking with a leg on the
+	// selected trip; otherwise VALIDATION_FAILED ticketIds, like an unknown
+	// ID). Staff only: the router enforces the role, the usecase applies
+	// CanAccessTrip. Lock order: booking FOR UPDATE, then trip FOR SHARE; tickets
 	// and now are read after the locks. One result per ticket, in seat order:
 	// checked_in for each newly checked in, otherwise its verdict.
 	CheckIn(ctx context.Context, actor models.User, tripID string, in CheckInInput) ([]CheckInTicketView, error)
