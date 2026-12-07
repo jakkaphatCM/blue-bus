@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
@@ -406,5 +407,143 @@ func TestStaffTripsRoute(t *testing.T) {
 	r = h.do(http.MethodGet, path+"?date=2026-12-10", staff, nil)
 	if r.Status != http.StatusOK || !strings.Contains(r.Raw, `"items":[]`) {
 		t.Errorf("staff = %d %s", r.Status, r.Raw)
+	}
+}
+
+func TestTripSeatsRoutes(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	customer := h.token("c@example.com", enums.RoleCustomer)
+	staff := h.token("staff@example.com", enums.RoleStaff)
+	trip := h.cat.Trip(t, h.cat.RouteAB, seatNow.Add(48*time.Hour))
+	base := adminBase + "/trips/" + trip.PublicID + "/seats"
+	seats := map[string][]string{"seatNos": {"7A", "7B"}}
+	routes := []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodGet, base, nil},
+		{http.MethodPost, base + "/block", seats},
+		{http.MethodPost, base + "/unblock", seats},
+	}
+	for _, rt := range routes {
+		if r := h.do(rt.method, rt.path, "", rt.body); r.Status != http.StatusUnauthorized {
+			t.Errorf("%s %s no token = %d", rt.method, rt.path, r.Status)
+		}
+		for name, tok := range map[string]string{"customer": customer, "staff": staff} {
+			if r := h.do(rt.method, rt.path, tok, rt.body); r.Status != http.StatusForbidden {
+				t.Errorf("%s %s %s = %d, want 403", rt.method, rt.path, name, r.Status)
+			}
+		}
+		unknown := strings.Replace(rt.path, trip.PublicID, id.New(), 1)
+		if r := h.do(rt.method, unknown, admin, rt.body); r.Status != http.StatusNotFound || r.Body.Error.Code != "TRIP_NOT_FOUND" {
+			t.Errorf("%s unknown trip = %d %s", rt.method, r.Status, r.Raw)
+		}
+	}
+
+	type seatMap struct {
+		Data struct {
+			Kind string `json:"kind"`
+			Item struct {
+				Rows          int    `json:"rows"`
+				AisleAfterCol int    `json:"aisleAfterCol"`
+				ServerTime    string `json:"serverTime"`
+				Seats         []struct {
+					SeatNo           string  `json:"seatNo"`
+					Row              int     `json:"row"`
+					Col              int     `json:"col"`
+					State            string  `json:"state"`
+					Version          int64   `json:"version"`
+					PendingPayment   bool    `json:"pendingPayment"`
+					BookingReference *string `json:"bookingReference"`
+				} `json:"seats"`
+			} `json:"item"`
+		} `json:"data"`
+	}
+	decode := func(raw string) seatMap {
+		t.Helper()
+		var m seatMap
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	stateOf := func(m seatMap, seatNo string) string {
+		for _, s := range m.Data.Item.Seats {
+			if s.SeatNo == seatNo {
+				return s.State
+			}
+		}
+		return ""
+	}
+
+	r := h.do(http.MethodGet, base, admin, nil)
+	if r.Status != http.StatusOK {
+		t.Fatalf("GET = %d %s", r.Status, r.Raw)
+	}
+	m := decode(r.Raw)
+	if m.Data.Kind != "admin.tripSeats" || m.Data.Item.Rows != 10 || m.Data.Item.AisleAfterCol != 1 ||
+		len(m.Data.Item.Seats) != 40 || m.Data.Item.ServerTime == "" || stateOf(m, "7A") != "available" {
+		t.Fatalf("GET body = %s", r.Raw)
+	}
+	if !strings.Contains(r.Raw, `"bookingReference":null`) || !strings.Contains(r.Raw, `"pendingPayment":false`) {
+		t.Errorf("seat fields missing: %s", r.Raw)
+	}
+
+	if r := h.do(http.MethodPost, base+"/block", admin, map[string]any{}); r.Status != http.StatusBadRequest ||
+		len(r.Body.Error.Fields) == 0 || r.Body.Error.Fields[0].Field != "seatNos" {
+		t.Errorf("missing seatNos = %d %s", r.Status, r.Raw)
+	}
+	r = h.do(http.MethodPost, base+"/block", admin, map[string][]string{"seatNos": {"99Z"}})
+	if r.Status != http.StatusBadRequest || r.Body.Error.Code != "VALIDATION_FAILED" ||
+		!strings.Contains(r.Raw, `"code":"UNKNOWN_SEAT"`) || !strings.Contains(r.Raw, `"seatNos":["99Z"]`) {
+		t.Errorf("unknown seat = %d %s", r.Status, r.Raw)
+	}
+
+	r = h.do(http.MethodPost, base+"/block", admin, seats)
+	if r.Status != http.StatusOK {
+		t.Fatalf("block = %d %s", r.Status, r.Raw)
+	}
+	m = decode(r.Raw)
+	if m.Data.Kind != "admin.tripSeats" || stateOf(m, "7A") != "blocked" || stateOf(m, "7B") != "blocked" {
+		t.Fatalf("block body = %s", r.Raw)
+	}
+
+	d := h.do(http.MethodGet, adminBase+"/trips/"+trip.PublicID, admin, nil)
+	if d.Status != http.StatusOK || !strings.Contains(d.Raw, `"blocked":2`) {
+		t.Errorf("detail seats.blocked = %d %s", d.Status, d.Raw)
+	}
+
+	r = h.do(http.MethodPost, base+"/unblock", admin, seats)
+	if r.Status != http.StatusOK {
+		t.Fatalf("unblock = %d %s", r.Status, r.Raw)
+	}
+	if m = decode(r.Raw); stateOf(m, "7A") != "available" || stateOf(m, "7B") != "available" {
+		t.Fatalf("unblock body = %s", r.Raw)
+	}
+
+	if err := h.db.Exec(`UPDATE trips SET status = 'departed' WHERE id = ?`, trip.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if r := h.do(http.MethodPost, base+"/block", admin, seats); r.Status != http.StatusConflict || r.Body.Error.Code != "TRIP_NOT_EDITABLE" {
+		t.Errorf("departed block = %d %s", r.Status, r.Raw)
+	}
+
+	e, ok := h.h.(*engine.Engine)
+	if !ok {
+		t.Fatalf("harness handler is %T, want *engine.Engine", h.h)
+	}
+	spec, err := e.OpenAPI(engine.DocsInfo{Title: "test", Version: "0"})
+	if err != nil {
+		t.Fatalf("build spec: %v", err)
+	}
+	for path, method := range map[string]string{
+		"/api/v1/admin/trips/{tripId}/seats":         "get",
+		"/api/v1/admin/trips/{tripId}/seats/block":   "post",
+		"/api/v1/admin/trips/{tripId}/seats/unblock": "post",
+	} {
+		if _, ok := spec.Paths.MapOfPathItemValues[path].MapOfOperationValues[method]; !ok {
+			t.Errorf("%s %s is not documented", method, path)
+		}
 	}
 }

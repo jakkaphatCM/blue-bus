@@ -115,6 +115,52 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 		errorOut(http.StatusNotFound),
 		errorOut(http.StatusConflict),
 	)
+
+	g.GET("/trips/:tripId/seats", h.SeatMap).Doc(
+		engine.Summary("Read a trip's seat map for the Admin"),
+		engine.Description("rows, aisleAfterCol (0-based column after which the aisle runs), serverTime and seats. Each seat has seatNo, row, col, "+
+			"state (available, held, booked or blocked; a hold counts as held only until its deadline), version (as the seat stream sends it), "+
+			"pendingPayment (a held seat whose booking awaits payment) and bookingReference (the booking that owns a booked or pending-payment seat, else null). "+
+			"Readable for a trip of any status. An unknown trip is TRIP_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.TripPath](),
+		engine.Out[responseForm.AdminSeatMapEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+
+	seatRules := "Body {seatNos}: 1 to 60 unique seat numbers such as 7A, otherwise VALIDATION_FAILED on seatNos (REQUIRED, TOO_LONG or INVALID_VALUE); " +
+		"a number the trip does not have is VALIDATION_FAILED with UNKNOWN_SEAT on seatNos and params.seatNos (sorted). " +
+		"The trip must be scheduled, otherwise TRIP_NOT_EDITABLE (409). The request is all or nothing. " +
+		"Customers' seat maps update live; the trip is not marked hand-edited. Answers with the map as GET /admin/trips/{tripId}/seats does."
+
+	g.POST("/trips/:tripId/seats/block", h.BlockSeats).Doc(
+		engine.Summary("Block trip seats"),
+		engine.Description("Takes the seats out of sale. A seat held now or booked refuses the whole request with SEATS_UNAVAILABLE (409), "+
+			"fields[0].params.seatNos naming those seats (sorted). An already blocked seat is left as it is; a seat whose hold has lapsed is blocked. "+seatRules),
+		tags,
+		engine.In[requestForm.TripSeatsPath](),
+		engine.Out[responseForm.AdminSeatMapEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+
+	g.POST("/trips/:tripId/seats/unblock", h.UnblockSeats).Doc(
+		engine.Summary("Unblock trip seats"),
+		engine.Description("Returns blocked seats to sale; any other seat is left as it is. "+seatRules),
+		tags,
+		engine.In[requestForm.TripSeatsPath](),
+		engine.Out[responseForm.AdminSeatMapEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
 }
 
 // RegisterTripStatusRoutes mounts POST /api/v1/trips/:tripId/status for Admin

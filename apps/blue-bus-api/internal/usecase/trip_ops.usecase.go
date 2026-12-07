@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -107,6 +108,34 @@ type TripOpsUsecase interface {
 	// day come first with CarriedOver set, then the day's trips by departure.
 	// One read snapshot; the scope is never taken from the client.
 	StaffTrips(ctx context.Context, actor models.User, date string) ([]StaffTripView, error)
+	// SeatMap reads the trip's seats for the Admin seat page at one moment
+	// (InReadSnapshot): each seat's state (SeatStateSQL), whether a held seat
+	// awaits payment, and the owning booking's reference. Any trip status is
+	// readable. An unknown trip is TRIP_NOT_FOUND.
+	SeatMap(ctx context.Context, tripID string) (*AdminSeatMapView, error)
+	// BlockSeats takes the named seats out of sale (ATR-07), all or nothing.
+	// seatNos is 1 to 60 unique seat numbers (else VALIDATION_FAILED on
+	// seatNos); a number the trip lacks is UNKNOWN_SEAT. It locks the named
+	// seats (LockForHold, no users row), then the trip row; the trip must be
+	// scheduled (else TRIP_NOT_EDITABLE). Each seat is judged by StateAt at a
+	// time read after the locks: a held or booked seat refuses the whole
+	// request with SEATS_UNAVAILABLE naming those seats (sorted), an already
+	// blocked seat is a no-op, and a seat whose hold has lapsed blocks. It does
+	// not mark the trip hand-edited; the trip_seats trigger sends the seat
+	// events. Returns the map as SeatMap reads it after the commit.
+	BlockSeats(ctx context.Context, tripID string, seatNos []string) (*AdminSeatMapView, error)
+	// UnblockSeats returns the named blocked seats to sale; any other seat is
+	// a no-op. Input, locks and trip rules are those of BlockSeats. Returns the
+	// map as SeatMap reads it after the commit.
+	UnblockSeats(ctx context.Context, tripID string, seatNos []string) (*AdminSeatMapView, error)
+}
+
+// AdminSeatMapView is a trip's seat map for the Admin seat page.
+// AisleAfterCol is the 0-based column after which the aisle runs.
+type AdminSeatMapView struct {
+	Rows, AisleAfterCol int
+	Seats               []repository.AdminSeatRow
+	ServerTime          time.Time
 }
 
 // StaffTripView is one row of the Staff trip list: the list item (Overdue

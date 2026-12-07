@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
@@ -18,6 +19,9 @@ const KindAdminTripCancelPreview = "admin.tripCancelPreview"
 
 // KindStaffTrip is the kind of the Staff trip list.
 const KindStaffTrip = "staff.trip"
+
+// KindAdminTripSeats is the kind of the Admin seat map.
+const KindAdminTripSeats = "admin.tripSeats"
 
 // TripOpsHandler maps the Admin trip page endpoints onto TripOpsUsecase.
 // SetStatus is open to Admin and Staff; the other routes are Admin only.
@@ -148,4 +152,38 @@ func (h *TripOpsHandler) DeleteTrip(c *engine.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+// SeatMap answers GET /api/v1/admin/trips/:tripId/seats.
+func (h *TripOpsHandler) SeatMap(c *engine.Context) {
+	v, err := h.uc.SeatMap(c.Request.Context(), c.Param("tripId"))
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminTripSeats, Item: responseForm.NewAdminSeatMapResponse(v)})
+}
+
+// BlockSeats answers POST /api/v1/admin/trips/:tripId/seats/block.
+func (h *TripOpsHandler) BlockSeats(c *engine.Context) {
+	h.setSeatsBlocked(c, h.uc.BlockSeats)
+}
+
+// UnblockSeats answers POST /api/v1/admin/trips/:tripId/seats/unblock.
+func (h *TripOpsHandler) UnblockSeats(c *engine.Context) {
+	h.setSeatsBlocked(c, h.uc.UnblockSeats)
+}
+
+func (h *TripOpsHandler) setSeatsBlocked(c *engine.Context,
+	do func(ctx context.Context, tripID string, seatNos []string) (*usecase.AdminSeatMapView, error)) {
+	var req requestForm.TripSeatsRequest
+	if !bind(c, &req) {
+		return
+	}
+	v, err := do(c.Request.Context(), c.Param("tripId"), req.SeatNos)
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminTripSeats, Item: responseForm.NewAdminSeatMapResponse(v)})
 }

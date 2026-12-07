@@ -6,12 +6,13 @@ import (
 
 // SeatCountsResponse is a trip's seats by state. pendingPayment seats are held
 // for a booking awaiting payment, held ones for a customer still choosing;
-// blocked seats appear only in capacity.
+// blocked seats are out of sale (ATR-07).
 type SeatCountsResponse struct {
 	Sold           int `json:"sold"`
 	PendingPayment int `json:"pendingPayment"`
 	Held           int `json:"held"`
 	Free           int `json:"free"`
+	Blocked        int `json:"blocked"`
 	Capacity       int `json:"capacity" example:"40"`
 }
 
@@ -58,7 +59,8 @@ func NewTripOpsResponse(v *usecase.TripOpsView) TripOpsResponse {
 		AdminTripListResponse: NewAdminTripListResponse(v.AdminTripListItem),
 		Source:                v.Source,
 		Seats: SeatCountsResponse{
-			Sold: v.Seats.Sold, PendingPayment: v.Seats.PendingPayment, Held: v.Seats.Held, Free: v.Seats.Free, Capacity: v.Seats.Capacity,
+			Sold: v.Seats.Sold, PendingPayment: v.Seats.PendingPayment, Held: v.Seats.Held, Free: v.Seats.Free,
+			Blocked: v.Seats.Blocked, Capacity: v.Seats.Capacity,
 		},
 		AllowedSteps:     steps,
 		Locks:            EditLocksResponse{Route: v.Locks.Route, Bus: v.Locks.Bus, Price: v.Locks.Price, DateMove: v.Locks.DateMove},
@@ -138,4 +140,49 @@ type StaffTripListData struct {
 type StaffTripListEnvelope struct {
 	APIVersion string            `json:"apiVersion" example:"1.0.0"`
 	Data       StaffTripListData `json:"data"`
+}
+
+// AdminSeatResponse is one seat on the Admin seat page. state follows the
+// public seat state; pendingPayment marks a held seat whose booking awaits
+// payment; bookingReference is set for booked and pending-payment seats.
+type AdminSeatResponse struct {
+	SeatNo           string  `json:"seatNo" example:"1A"`
+	Row              int     `json:"row" example:"1"`
+	Col              int     `json:"col" example:"0"`
+	State            string  `json:"state" enums:"available,held,booked,blocked" example:"available"`
+	Version          int64   `json:"version" example:"0" description:"Increases on every change of the seat; drop SSE events older than this"`
+	PendingPayment   bool    `json:"pendingPayment"`
+	BookingReference *string `json:"bookingReference" example:"K7M2QX"`
+}
+
+// AdminSeatMapResponse is GET /api/v1/admin/trips/{tripId}/seats.
+type AdminSeatMapResponse struct {
+	Rows          int                 `json:"rows" example:"10"`
+	AisleAfterCol int                 `json:"aisleAfterCol" example:"1" description:"0-based column after which the aisle runs"`
+	ServerTime    string              `json:"serverTime" example:"2026-12-02T18:30:00Z"`
+	Seats         []AdminSeatResponse `json:"seats"`
+}
+
+func NewAdminSeatMapResponse(v *usecase.AdminSeatMapView) AdminSeatMapResponse {
+	seats := make([]AdminSeatResponse, len(v.Seats))
+	for i, s := range v.Seats {
+		seats[i] = AdminSeatResponse{
+			SeatNo: s.SeatNo, Row: s.RowNo, Col: s.ColNo, State: string(s.State), Version: s.Version,
+			PendingPayment: s.PendingPayment, BookingReference: s.BookingReference,
+		}
+	}
+	return AdminSeatMapResponse{
+		Rows: v.Rows, AisleAfterCol: v.AisleAfterCol, ServerTime: formatTime(v.ServerTime), Seats: seats,
+	}
+}
+
+type AdminSeatMapData struct {
+	Kind string               `json:"kind" example:"admin.tripSeats"`
+	Item AdminSeatMapResponse `json:"item"`
+}
+
+// AdminSeatMapEnvelope documents the Admin seat map and its block and unblock routes.
+type AdminSeatMapEnvelope struct {
+	APIVersion string           `json:"apiVersion" example:"1.0.0"`
+	Data       AdminSeatMapData `json:"data"`
 }
