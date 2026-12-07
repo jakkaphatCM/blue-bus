@@ -381,7 +381,14 @@
         "cancelled": "Trip {time} {route} is cancelled and cannot be assigned",
         "completed": "Trip {time} {route} is completed and cannot be assigned",
         "past": "Trip {time} {route} has already left and cannot be assigned"
-      }
+      },
+      "origin": "Origin province",
+      "destination": "Destination province",
+      "allOrigins": "All origins",
+      "allDestinations": "All destinations",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "today": "Today"
     },
     "errors": {
       "withRefresh": "{message}. The list was updated."

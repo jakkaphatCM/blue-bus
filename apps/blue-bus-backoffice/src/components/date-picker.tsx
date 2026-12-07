@@ -31,8 +31,12 @@ export interface DatePickerLabels {
 }
 
 export interface DatePickerProps {
+  /** Id of the trigger, for a `<label htmlFor>`. */
+  id?: string;
   /** YYYY-MM-DD, the chosen day. */
   value: string;
+  /** YYYY-MM-DD: earlier days show but cannot be picked. */
+  min?: string;
   /** YYYY-MM-DD, marked in the grid and picked by the footer button. */
   today: string;
   onChange: (day: string) => void;
@@ -56,6 +60,25 @@ const fmt = (locale: Locale, options: Intl.DateTimeFormatOptions, day: string) =
   new Intl.DateTimeFormat(intlLocale(locale), { ...options, timeZone: "UTC" }).format(
     parseDay(day) ?? undefined,
   );
+
+/** The calendar glyph a trigger can lead with. */
+export function CalendarIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={cn("size-4 flex-none text-brand", className)}
+    >
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </svg>
+  );
+}
 
 function Chevron({ kind }: { kind: "prev" | "next" }) {
   return (
@@ -82,7 +105,9 @@ function Chevron({ kind }: { kind: "prev" | "next" }) {
  * (with Shift a year), Enter picks, Esc closes back to the trigger.
  */
 export function DatePicker({
+  id,
   value,
+  min,
   today,
   onChange,
   locale,
@@ -152,7 +177,9 @@ export function DatePicker({
     wantFocus.current = true;
     setOpen(true);
   };
+  const beforeMin = (day: string) => min !== undefined && day < min;
   const pick = (day: string) => {
+    if (beforeMin(day)) return;
     close(true);
     if (day !== value) onChange(day);
   };
@@ -183,12 +210,13 @@ export function DatePicker({
 
   const weekdays = Array.from({ length: 7 }, (_, i) => addDays(A_MONDAY, i));
   const iconButton =
-    "inline-flex size-10 items-center justify-center rounded-full text-ink-soft hover:bg-page focus-visible:outline-2 focus-visible:outline-brand max-md:size-11";
+    "inline-flex size-10 items-center justify-center rounded-full text-ink-soft hover:bg-page focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:text-disabled disabled:hover:bg-transparent max-md:size-11";
 
   return (
     <div ref={rootRef} className={cn("relative flex", wrapperClassName)}>
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -217,6 +245,8 @@ export function DatePicker({
               type="button"
               aria-label={labels.prevMonth}
               data-testid={testId ? `${testId}-prev-month` : undefined}
+              // No month left to pick from before `min`.
+              disabled={min !== undefined && addDays(`${focusDay.slice(0, 7)}-01`, -1) < min}
               onClick={() => {
                 setFocusDay(addMonths(focusDay, -1));
               }}
@@ -265,6 +295,7 @@ export function DatePicker({
                     .slice(w * 7, w * 7 + 7)
                     .map((day) => {
                       const isSelected = day === value;
+                      const off = beforeMin(day);
                       const isToday = day === today;
                       return (
                         <td key={day} className="p-0">
@@ -276,6 +307,7 @@ export function DatePicker({
                             aria-label={fmt(locale, { dateStyle: "full" }, day)}
                             aria-pressed={isSelected}
                             aria-current={isToday ? "date" : undefined}
+                            aria-disabled={off ? true : undefined}
                             onClick={() => {
                               pick(day);
                             }}
@@ -285,9 +317,10 @@ export function DatePicker({
                             className={cn(
                               "flex size-10 items-center justify-center rounded-full text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand max-md:size-11",
                               sameMonth(day, focusDay) ? "text-ink" : "text-faint",
+                              off && "cursor-not-allowed text-disabled line-through decoration-1",
                               isSelected
                                 ? "bg-brand font-semibold text-brand-foreground hover:bg-brand-hover"
-                                : "hover:bg-brand-subtle",
+                                : !off && "hover:bg-brand-subtle",
                               isToday &&
                                 !isSelected &&
                                 "font-semibold text-brand ring-1 ring-brand ring-inset",

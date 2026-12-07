@@ -28,6 +28,24 @@ export function filterTrips(
   return trips.filter((t) => routeLabel(t.origin, t.destination, locale).toLowerCase().includes(q));
 }
 
+/** The origin or destination provinces of these trips, each once, in Thai order. */
+export function tripProvinces(trips: PickerTrip[], side: "origin" | "destination"): string[] {
+  return [...new Set(trips.map((t) => t[side].province))].sort((a, b) => a.localeCompare(b, "th"));
+}
+
+/** Trips leaving `origin` and arriving in `destination` (provinces); an empty side keeps all. */
+export function filterTripsByProvince(
+  trips: PickerTrip[],
+  origin: string | undefined,
+  destination: string | undefined,
+): PickerTrip[] {
+  return trips.filter(
+    (t) =>
+      (!origin || t.origin.province === origin) &&
+      (!destination || t.destination.province === destination),
+  );
+}
+
 export function filterStations(
   options: StationOption[],
   query: string,

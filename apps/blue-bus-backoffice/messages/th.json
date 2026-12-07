@@ -381,7 +381,14 @@
         "cancelled": "เที่ยว {time} {route} ถูกยกเลิกแล้ว มอบหมายไม่ได้",
         "completed": "เที่ยว {time} {route} เสร็จสิ้นแล้ว มอบหมายไม่ได้",
         "past": "เที่ยว {time} {route} ผ่านไปแล้ว มอบหมายไม่ได้"
-      }
+      },
+      "origin": "จังหวัดต้นทาง",
+      "destination": "จังหวัดปลายทาง",
+      "allOrigins": "ทุกจังหวัดต้นทาง",
+      "allDestinations": "ทุกจังหวัดปลายทาง",
+      "prevMonth": "เดือนก่อนหน้า",
+      "nextMonth": "เดือนถัดไป",
+      "today": "วันนี้"
     },
     "errors": {
       "withRefresh": "{message} รายการอัปเดตแล้ว"
