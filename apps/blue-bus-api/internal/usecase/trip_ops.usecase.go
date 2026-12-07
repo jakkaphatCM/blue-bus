@@ -3,6 +3,8 @@ package usecase
 import (
 	"context"
 
+	"go.uber.org/zap"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -41,8 +43,9 @@ type TripOpsView struct {
 	UnfinishedCancel int
 }
 
-// TripOpsUsecase serves the Admin trip page: reading a trip and (in later
-// tasks) the operations on it. Callers check the Admin role; IDs are public IDs.
+// TripOpsUsecase serves the Admin trip page: reading a trip and the
+// operations on it. Callers check the Admin role (SetStatus also takes
+// Staff); IDs are public IDs.
 type TripOpsUsecase interface {
 	// Detail reads the trip with its rules at one moment (InReadSnapshot).
 	// An unknown trip is TRIP_NOT_FOUND.
@@ -70,27 +73,69 @@ type TripOpsUsecase interface {
 	// time changes, every live booking on the trip gets a time-change email
 	// queued in the same transaction. Returns the trip as Detail shows it.
 	EditTrip(ctx context.Context, tripID string, in EditTripInput) (*TripOpsView, error)
+	// CancelPreview counts what CancelTrip would touch at this moment (one
+	// read snapshot): live paid and pending bookings, live holds, pending
+	// cancellation requests, the round trips among the bookings, one email
+	// per booking, and whether the trip is overdue. The counts inform the
+	// confirmation only; CancelTrip re-judges everything under its locks. An
+	// unknown trip is TRIP_NOT_FOUND.
+	CancelPreview(ctx context.Context, tripID string) (*CancelPreview, error)
+	// CancelTrip cancels a scheduled trip, also past its departure (ATR-06),
+	// for the Admin adminID; departed and completed trips are
+	// TRIP_NOT_CANCELLABLE. It marks the trip cancelled and hand-edited (the
+	// slot-day key stays) in one short transaction, then cancels each live
+	// booking in its own transaction in the seat lock order (a paid one is
+	// refunded in full and its pending request approved; a round trip is
+	// cancelled whole) with an email queued in that transaction, then
+	// releases each live hold in its own transaction. A failing booking or
+	// hold is logged and skipped; on an already cancelled trip it only runs
+	// those passes, so calling it again finishes what is left and never
+	// emails a booking twice. Returns the trip as Detail shows it, whose
+	// UnfinishedCancel counts the bookings still live.
+	CancelTrip(ctx context.Context, adminID uint, tripID string) (*TripOpsView, error)
+}
+
+// CancelPreview is what cancelling a trip would touch, from
+// TripOpsUsecase.CancelPreview. Emails is one per live booking; Overdue is
+// the trip still scheduled at or after its departure.
+type CancelPreview struct {
+	Paid, Pending, LiveHolds, PendingRequests, RoundTrips, Emails int
+	Overdue                                                       bool
 }
 
 // EditTripInput is the raw body of a trip edit, like CreateTripInput: every
 // field is required and the times are RFC 3339.
 type EditTripInput struct{ RouteID, BusID, DepartureAt, ArrivalAt, Price string }
 
-// TripOpsDeps are the trip operations usecase's collaborators. Later tasks add
-// the write-side repositories (Users, Payments, CancellationRequests) here.
+// TripOpsDeps are the trip operations usecase's collaborators. Users,
+// Payments, Tickets and CancellationRequests serve the trip cancel's booking
+// passes. Log may be nil.
 type TripOpsDeps struct {
-	Tx       TxRunner
-	Trips    repository.TripRepository
-	Routes   repository.RouteRepository
-	Buses    repository.BusRepository
-	Holds    repository.HoldRepository
-	Seats    repository.TripSeatRepository
-	Bookings repository.BookingRepository
-	Access   repository.StaffAccessRepository
-	Emails   EmailEnqueuer
-	Clock    clock.Clock
+	Tx                   TxRunner
+	Trips                repository.TripRepository
+	Routes               repository.RouteRepository
+	Buses                repository.BusRepository
+	Holds                repository.HoldRepository
+	Seats                repository.TripSeatRepository
+	Bookings             repository.BookingRepository
+	Access               repository.StaffAccessRepository
+	Users                repository.UserRepository
+	Payments             repository.PaymentRepository
+	Tickets              repository.TicketRepository
+	CancellationRequests repository.CancellationRequestRepository
+	Emails               EmailEnqueuer
+	Clock                clock.Clock
+	Log                  *zap.Logger
 }
 
 func NewTripOpsUsecase(d TripOpsDeps) TripOpsUsecase {
-	return &tripOpsUsecase{d: d}
+	if d.Log == nil {
+		d.Log = zap.NewNop()
+	}
+	// The booking usecase's cancel steps, over the same repositories.
+	b := newBookingUsecase(BookingDeps{
+		Tx: d.Tx, Users: d.Users, Trips: d.Trips, Seats: d.Seats, Holds: d.Holds, Bookings: d.Bookings,
+		Payments: d.Payments, Tickets: d.Tickets, CancellationRequests: d.CancellationRequests, Clock: d.Clock,
+	})
+	return &tripOpsUsecase{d: d, b: b}
 }

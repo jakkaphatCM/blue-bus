@@ -629,13 +629,17 @@ func TestPayment_ClosedAfterBookingStillSucceeds(t *testing.T) {
 	}
 }
 
-func TestPayment_CancelledTripRefundRequired(t *testing.T) {
+// A success that lands after the trip was cancelled but before the trip
+// cancel's pass reached the booking: the money goes straight back
+// (refunded), and the booking and its seats are left for that pass.
+func TestPayment_CancelledTripRefunded(t *testing.T) {
 	e := newPayEnv(t)
 	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
 	mustExecUC(t, e.db, "UPDATE trips SET status = 'cancelled' WHERE id = ?", e.trip.ID)
-	e.callback(t, e.pay, successCallback(p), "refund_required")
-	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired || pr.ResolvedAt == nil {
-		t.Errorf("payment status %s resolved_at %v, want refund_required", pr.Status, pr.ResolvedAt)
+	e.callback(t, e.pay, successCallback(p), "refunded")
+	e.callback(t, e.pay, successCallback(p), "refunded") // a replay stays put
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefunded || pr.ResolvedAt == nil {
+		t.Errorf("payment status %s resolved_at %v, want refunded", pr.Status, pr.ResolvedAt)
 	}
 	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
 		t.Errorf("booking status = %s, want pending_payment", s)
@@ -643,6 +647,35 @@ func TestPayment_CancelledTripRefundRequired(t *testing.T) {
 	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
 		if st != enums.SeatStateHeld {
 			t.Errorf("seat %s = %s, want held", seat, st)
+		}
+	}
+	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {
+		t.Errorf("tickets = %d, want 0", n)
+	}
+}
+
+// A success for a booking the trip cancel already cancelled is refunded at
+// once, and nothing else changes.
+func TestPayment_TripCancelledBookingRefunded(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	b := e.bookingRow(t, e.bk1.PublicID)
+	mustExecUC(t, e.db, `UPDATE trip_seats SET hold_id = NULL, held_until = NULL WHERE hold_id = ?`, b.HoldID)
+	if err := repository.NewBookingRepository(e.db).MarkCancelled(t.Context(), b.ID, enums.CancellationReasonTripCancelled, e.clk.Now()); err != nil {
+		t.Fatal(err)
+	}
+	e.callback(t, e.pay, successCallback(p), "refunded")
+	e.callback(t, e.pay, successCallback(p), "refunded")
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefunded || pr.ResolvedAt == nil {
+		t.Errorf("payment status %s resolved_at %v, want refunded", pr.Status, pr.ResolvedAt)
+	}
+	row := e.bookingRow(t, e.bk1.PublicID)
+	if row.Status != enums.BookingStatusCancelled || row.ConfirmedAt != nil {
+		t.Errorf("booking %s confirmed_at %v, want still cancelled", row.Status, row.ConfirmedAt)
+	}
+	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
+		if st != enums.SeatStateAvailable {
+			t.Errorf("seat %s = %s, want available", seat, st)
 		}
 	}
 	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {

@@ -251,12 +251,16 @@ func (r *bookingRepository) HasAnyByTrip(ctx context.Context, tripID uint) (bool
 	return n > 0, mapErr(err)
 }
 
+// liveOnTripPredicate is a booking live at @now with a leg on trip @trip:
+// confirmed, or pending_payment with expires_at > @now (it agrees with
+// models.Booking.StatusAt). It reads the unaliased bookings table.
+const liveOnTripPredicate = `(bookings.status = 'confirmed' OR (bookings.status = 'pending_payment' AND bookings.expires_at > @now))
+	AND EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = bookings.id AND bi.trip_id = @trip)`
+
 func (r *bookingRepository) LiveByTrip(ctx context.Context, tripID uint, now time.Time) ([]LiveTripBooking, error) {
 	conn := r.db.Conn(ctx)
 	var bs []models.Booking
-	err := conn.Where(`(bookings.status = ? OR (bookings.status = ? AND bookings.expires_at > ?))
-		AND EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = bookings.id AND bi.trip_id = ?)`,
-		enums.BookingStatusConfirmed, enums.BookingStatusPendingPayment, now, tripID).
+	err := conn.Where(liveOnTripPredicate, sql.Named("now", now), sql.Named("trip", tripID)).
 		Order("bookings.id").Find(&bs).Error
 	if err != nil {
 		return nil, mapErr(err)
@@ -302,4 +306,28 @@ func (r *bookingRepository) LiveByTrip(ctx context.Context, tripID uint, now tim
 		out[i] = LiveTripBooking{Booking: b, OtherLegs: o}
 	}
 	return out, nil
+}
+
+func (r *bookingRepository) LiveIDsByTrip(ctx context.Context, tripID uint, now time.Time) ([]uint, error) {
+	var ids []uint
+	err := r.db.Conn(ctx).Model(&models.Booking{}).
+		Where(liveOnTripPredicate, sql.Named("now", now), sql.Named("trip", tripID)).
+		Order("bookings.id").Pluck("bookings.id", &ids).Error
+	return ids, mapErr(err)
+}
+
+func (r *bookingRepository) CancelPreviewCounts(ctx context.Context, tripID uint, now time.Time) (TripCancelCounts, error) {
+	var c TripCancelCounts
+	err := r.db.Conn(ctx).Raw(`
+WITH live AS (SELECT bookings.id, bookings.status FROM bookings WHERE `+liveOnTripPredicate+`)
+SELECT
+  count(*) FILTER (WHERE live.status = 'confirmed') AS paid,
+  count(*) FILTER (WHERE live.status = 'pending_payment') AS pending,
+  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = live.id AND bi.trip_id <> @trip)) AS round_trips,
+  (SELECT count(*) FROM cancellation_requests cr JOIN live l ON l.id = cr.booking_id
+    WHERE cr.status = 'pending'
+      AND (SELECT min(t.departure_at) FROM booking_items bi JOIN trips t ON t.id = bi.trip_id WHERE bi.booking_id = cr.booking_id) > @now
+  ) AS pending_requests
+FROM live`, sql.Named("now", now), sql.Named("trip", tripID)).Scan(&c).Error
+	return c, mapErr(err)
 }

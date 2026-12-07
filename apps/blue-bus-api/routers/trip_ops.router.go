@@ -69,6 +69,38 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 		errorOut(http.StatusNotFound),
 		errorOut(http.StatusConflict),
 	)
+
+	g.GET("/trips/:tripId/cancel-preview", h.CancelPreview).Doc(
+		engine.Summary("Count what cancelling a trip would touch"),
+		engine.Description("paid (confirmed bookings, refunded in full), pending (bookings awaiting payment before their deadline), liveHolds, "+
+			"pendingRequests (pending cancellation requests, approved by the cancel), roundTrips (round-trip bookings among them, cancelled whole), "+
+			"emails (one per paid or pending booking) and overdue (still scheduled at or after departure: the bus may never have left). "+
+			"The counts inform the confirmation only; the cancel re-judges everything under its locks. An unknown trip is TRIP_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.TripPath](),
+		engine.Out[responseForm.TripCancelPreviewEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+
+	g.POST("/trips/:tripId/cancel", h.CancelTrip).Doc(
+		engine.Summary("Cancel a trip"),
+		engine.Description("Cancels a scheduled trip, also one past its departure time; departed and completed trips are TRIP_NOT_CANCELLABLE (409). "+
+			"The trip becomes cancelled and hand-edited, and keeps its timetable day, so no trip is generated for that day. "+
+			"Then every live booking is cancelled (reason trip_cancelled): a paid one is refunded in full with its tickets cancelled and a pending cancellation request approved; "+
+			"a pending one has its seats released (a payment still in progress is refunded if it succeeds later); a round trip is cancelled whole, both legs. "+
+			"Each cancelled booking's contact gets one email. Live seat holds are released. "+
+			"A booking that fails is skipped and counted in unfinishedCancel; calling this again on the cancelled trip finishes the rest and never emails a booking twice. "+
+			"Answers with the trip as GET /admin/trips/{tripId} does."),
+		tags,
+		engine.In[requestForm.TripPath](),
+		engine.Out[responseForm.TripOpsEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
 }
 
 // RegisterTripStatusRoutes mounts POST /api/v1/trips/:tripId/status for Admin

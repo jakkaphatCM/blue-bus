@@ -193,6 +193,9 @@ func (u *paymentUsecase) settleFailure(ctx context.Context, p *models.Payment) (
 }
 
 // settleSuccess confirms the booking or ends the attempt refund_required.
+// When the operator cancelled a trip of the booking (the booking is
+// cancelled with trip_cancelled, or the trip is cancelled and the trip
+// cancel's pass has not reached the booking yet) it ends refunded instead.
 // A missing user, hold or booking means the booking was deleted, and its
 // payment with it (ON DELETE CASCADE), so the callback is ignored.
 func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (string, error) {
@@ -222,6 +225,13 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 	}
 	now := u.now()
 
+	// The operator cancelled the trip and this booking with it: the money
+	// goes straight back. Checked before any seat or booking write.
+	if b.Status == enums.BookingStatusCancelled && b.CancellationReason != nil &&
+		*b.CancellationReason == enums.CancellationReasonTripCancelled {
+		return u.refundTripCancelled(ctx, lp, b, now)
+	}
+
 	if b.StatusAt(now) != enums.BookingStatusPendingPayment {
 		// Past the deadline (written or not), cancelled, or already paid.
 		if b.Status == enums.BookingStatusPendingPayment {
@@ -250,6 +260,15 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 		return "", err
 	}
 	if !open {
+		cancelled, err := u.anyLegCancelled(ctx, items)
+		if err != nil {
+			return "", err
+		}
+		if cancelled {
+			// The trip cancel marked the trip and has not reached this
+			// booking yet; its pass cancels the booking and frees the seats.
+			return u.refundTripCancelled(ctx, lp, b, now)
+		}
 		// The customer is not told why yet (feature 21/23): log it loudly.
 		u.log.Warn("payment arrived for a trip not scheduled; refund required",
 			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID))
@@ -290,6 +309,33 @@ func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time
 		return "", err
 	}
 	return string(enums.PaymentStatusRefundRequired), nil
+}
+
+// refundTripCancelled ends a success on a booking whose trip the operator
+// cancelled: refunded at once (simulated), not refund_required.
+func (u *paymentUsecase) refundTripCancelled(ctx context.Context, p *models.Payment, b *models.Booking, now time.Time) (string, error) {
+	u.log.Info("payment arrived for a booking whose trip was cancelled; refunded",
+		zap.String("payment", p.PublicID), zap.String("booking", b.PublicID))
+	if err := u.payments.Resolve(ctx, p.ID, enums.PaymentStatusRefunded, now); err != nil {
+		return "", err
+	}
+	return string(enums.PaymentStatusRefunded), nil
+}
+
+// anyLegCancelled reports whether any trip of the items is cancelled.
+func (u *paymentUsecase) anyLegCancelled(ctx context.Context, items []models.BookingItem) (bool, error) {
+	checked := map[uint]struct{}{}
+	for _, it := range items {
+		if _, ok := checked[it.TripID]; ok {
+			continue
+		}
+		checked[it.TripID] = struct{}{}
+		cancelled, err := u.trips.IsCancelled(ctx, it.TripID)
+		if err != nil || cancelled {
+			return cancelled, err
+		}
+	}
+	return false, nil
 }
 
 // allLegsScheduled reports whether every trip of the items is still scheduled.

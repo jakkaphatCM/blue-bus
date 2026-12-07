@@ -11,8 +11,11 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/response"
 )
 
+// KindAdminTripCancelPreview is the kind of the trip cancel preview.
+const KindAdminTripCancelPreview = "admin.tripCancelPreview"
+
 // TripOpsHandler maps the Admin trip page endpoints onto TripOpsUsecase.
-// Routes behind it require the admin role.
+// Routes behind it require the admin role, except SetStatus (Admin and Staff).
 type TripOpsHandler struct {
 	uc usecase.TripOpsUsecase
 }
@@ -82,6 +85,31 @@ func (h *TripOpsHandler) EditTrip(c *engine.Context) {
 	v, err := h.uc.EditTrip(c.Request.Context(), c.Param("tripId"), usecase.EditTripInput{
 		RouteID: req.RouteID, BusID: req.BusID, DepartureAt: req.DepartureAt, ArrivalAt: req.ArrivalAt, Price: req.Price,
 	})
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
+}
+
+// CancelPreview answers GET /api/v1/admin/trips/:tripId/cancel-preview.
+func (h *TripOpsHandler) CancelPreview(c *engine.Context) {
+	p, err := h.uc.CancelPreview(c.Request.Context(), c.Param("tripId"))
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminTripCancelPreview, Item: responseForm.NewTripCancelPreviewResponse(p)})
+}
+
+// CancelTrip answers POST /api/v1/admin/trips/:tripId/cancel.
+func (h *TripOpsHandler) CancelTrip(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	v, err := h.uc.CancelTrip(c.Request.Context(), p.User.ID, c.Param("tripId"))
 	if err != nil {
 		response.WriteError(c, err)
 		return

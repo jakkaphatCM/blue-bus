@@ -28,6 +28,8 @@ func (e *holdEnv) tripOpsDeps() TripOpsDeps {
 		Buses: repository.NewBusRepository(e.db),
 		Holds: repository.NewHoldRepository(e.db), Seats: repository.NewTripSeatRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
 		Access: repository.NewStaffAccessRepository(e.db), Clock: e.clk.Now,
+		Users: repository.NewUserRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
+		Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db),
 		Emails: NewEmailEnqueuer(repository.NewEmailOutboxRepository(e.db), e.clk.Now, &config.Config{ClientURL: "http://client.test/"}),
 	}
 }

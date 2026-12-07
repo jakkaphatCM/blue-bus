@@ -78,3 +78,33 @@ type TripOpsEnvelope struct {
 	APIVersion string      `json:"apiVersion" example:"1.0.0"`
 	Data       TripOpsData `json:"data"`
 }
+
+// TripCancelPreviewResponse is GET /api/v1/admin/trips/{tripId}/cancel-preview:
+// what cancelling the trip would touch now. Informational only: the cancel
+// re-judges everything under its locks.
+type TripCancelPreviewResponse struct {
+	Paid            int  `json:"paid" description:"confirmed bookings to refund in full"`
+	Pending         int  `json:"pending" description:"bookings awaiting payment, before their deadline"`
+	LiveHolds       int  `json:"liveHolds" description:"seat holds still being filled in"`
+	PendingRequests int  `json:"pendingRequests" description:"pending cancellation requests, approved by the cancel"`
+	RoundTrips      int  `json:"roundTrips" description:"round-trip bookings among paid and pending, cancelled whole"`
+	Emails          int  `json:"emails" description:"one email per paid or pending booking"`
+	Overdue         bool `json:"overdue" description:"still scheduled at or after its departure time"`
+}
+
+func NewTripCancelPreviewResponse(p *usecase.CancelPreview) TripCancelPreviewResponse {
+	return TripCancelPreviewResponse{
+		Paid: p.Paid, Pending: p.Pending, LiveHolds: p.LiveHolds, PendingRequests: p.PendingRequests,
+		RoundTrips: p.RoundTrips, Emails: p.Emails, Overdue: p.Overdue,
+	}
+}
+
+type TripCancelPreviewData struct {
+	Kind string                    `json:"kind" example:"admin.tripCancelPreview"`
+	Item TripCancelPreviewResponse `json:"item"`
+}
+
+type TripCancelPreviewEnvelope struct {
+	APIVersion string                `json:"apiVersion" example:"1.0.0"`
+	Data       TripCancelPreviewData `json:"data"`
+}

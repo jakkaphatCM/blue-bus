@@ -112,6 +112,13 @@ func (r *tripRepository) IsStillScheduled(ctx context.Context, tripID uint) (boo
 	return n > 0, mapErr(err)
 }
 
+func (r *tripRepository) IsCancelled(ctx context.Context, tripID uint) (bool, error) {
+	var n int64
+	err := r.db.Conn(ctx).Model(&models.Trip{}).
+		Where("id = ? AND status = ?", tripID, enums.TripStatusCancelled).Count(&n).Error
+	return n > 0, mapErr(err)
+}
+
 func (r *tripRepository) SearchBookable(ctx context.Context, q TripSearch, now time.Time) ([]TripSummaryRow, error) {
 	var rows []TripSummaryRow
 	err := r.tripSummaryQuery(ctx, now).
@@ -269,6 +276,11 @@ func (r *tripRepository) FindByIDForUpdate(ctx context.Context, id uint) (*model
 
 func (r *tripRepository) SetStatus(ctx context.Context, id uint, s enums.TripStatus) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("status", s).Error)
+}
+
+func (r *tripRepository) MarkCancelled(ctx context.Context, id uint) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).
+		Updates(map[string]any{"status": enums.TripStatusCancelled, "schedule_override": true}).Error)
 }
 
 func (r *tripRepository) UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error {

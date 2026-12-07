@@ -13,6 +13,7 @@ import (
 
 type tripOpsUsecase struct {
 	d TripOpsDeps
+	b *bookingUsecase
 }
 
 // tripSource names where a trip came from.

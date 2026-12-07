@@ -33,6 +33,8 @@ type TripRepository interface {
 	IsBookable(ctx context.Context, tripID uint, now time.Time) (bool, error)
 	// IsStillScheduled reports whether the trip passes StillScheduled (status scheduled; booking_open is not checked).
 	IsStillScheduled(ctx context.Context, tripID uint) (bool, error)
+	// IsCancelled reports whether the trip's status is cancelled. No lock.
+	IsCancelled(ctx context.Context, tripID uint) (bool, error)
 	// SearchBookable returns the bookable trips of the active route from
 	// q.OriginID to q.DestinationID departing in [q.From, q.To), ordered by
 	// departure.
@@ -77,6 +79,11 @@ type TripRepository interface {
 	// SetStatus changes the trip's status. The caller holds the row lock and
 	// has checked the step.
 	SetStatus(ctx context.Context, id uint, s enums.TripStatus) error
+	// MarkCancelled sets status cancelled and schedule_override, keeping
+	// schedule_id and service_date, so the slot's day stays taken and
+	// timetable reconcile leaves the trip alone. The caller holds the trip's
+	// seat locks, then the trip row lock.
+	MarkCancelled(ctx context.Context, id uint) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
 	// Update writes the trip's route, bus, departure and arrival times, price

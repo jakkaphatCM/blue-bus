@@ -224,11 +224,14 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 // newTripOpsDeps builds the trip operations usecase's dependencies.
 func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes repository.RouteRepository,
 	buses repository.BusRepository, holds repository.HoldRepository, seats repository.TripSeatRepository,
-	bookings repository.BookingRepository, access repository.StaffAccessRepository, emails usecase.EmailEnqueuer,
-	c clock.Clock) usecase.TripOpsDeps {
+	bookings repository.BookingRepository, access repository.StaffAccessRepository, users repository.UserRepository,
+	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	cancellationRequests repository.CancellationRequestRepository, emails usecase.EmailEnqueuer,
+	c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
 	return usecase.TripOpsDeps{
 		Tx: tx, Trips: trips, Routes: routes, Buses: buses, Holds: holds, Seats: seats, Bookings: bookings,
-		Access: access, Emails: emails, Clock: c,
+		Access: access, Users: users, Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests,
+		Emails: emails, Clock: c, Log: log,
 	}
 }
 

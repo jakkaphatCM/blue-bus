@@ -271,3 +271,112 @@ func TestBusesRoute_ExcludeTrip(t *testing.T) {
 		t.Errorf("excludeTripId without times = %d %s", r.Status, r.Raw)
 	}
 }
+
+func TestTripOpsRoutes_CancelPreview(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	customer := h.token("c@example.com", enums.RoleCustomer)
+	staff := h.token("staff@example.com", enums.RoleStaff)
+	trip := h.cat.Trip(t, h.cat.RouteAB, seatNow.Add(48*time.Hour))
+	path := adminBase + "/trips/" + trip.PublicID + "/cancel-preview"
+
+	if r := h.do(http.MethodGet, path, "", nil); r.Status != http.StatusUnauthorized {
+		t.Errorf("no token = %d", r.Status)
+	}
+	for name, tok := range map[string]string{"customer": customer, "staff": staff} {
+		if r := h.do(http.MethodGet, path, tok, nil); r.Status != http.StatusForbidden {
+			t.Errorf("%s = %d, want 403", name, r.Status)
+		}
+	}
+	if r := h.do(http.MethodGet, adminBase+"/trips/"+id.New()+"/cancel-preview", admin, nil); r.Status != http.StatusNotFound {
+		t.Errorf("unknown trip = %d %s", r.Status, r.Raw)
+	}
+	if r := h.do(http.MethodPost, "/api/v1/holds", customer, holdBody(trip.PublicID, "1A")); r.Status != http.StatusCreated {
+		t.Fatalf("hold = %d %s", r.Status, r.Raw)
+	}
+
+	r := h.do(http.MethodGet, path, admin, nil)
+	if r.Status != http.StatusOK {
+		t.Fatalf("admin = %d %s", r.Status, r.Raw)
+	}
+	var body struct {
+		Data struct {
+			Kind string         `json:"kind"`
+			Item map[string]any `json:"item"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(r.Raw), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"paid": float64(0), "pending": float64(0), "liveHolds": float64(1), "pendingRequests": float64(0),
+		"roundTrips": float64(0), "emails": float64(0), "overdue": false,
+	}
+	if body.Data.Kind != "admin.tripCancelPreview" || len(body.Data.Item) != len(want) {
+		t.Fatalf("body = %s", r.Raw)
+	}
+	for k, v := range want {
+		if body.Data.Item[k] != v {
+			t.Errorf("%s = %v, want %v", k, body.Data.Item[k], v)
+		}
+	}
+}
+
+func TestTripOpsRoutes_CancelTrip(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	customer := h.token("c@example.com", enums.RoleCustomer)
+	staff := h.token("staff@example.com", enums.RoleStaff)
+	trip := h.cat.Trip(t, h.cat.RouteAB, seatNow.Add(48*time.Hour))
+	path := adminBase + "/trips/" + trip.PublicID + "/cancel"
+
+	if r := h.do(http.MethodPost, path, "", nil); r.Status != http.StatusUnauthorized {
+		t.Errorf("no token = %d", r.Status)
+	}
+	for name, tok := range map[string]string{"customer": customer, "staff": staff} {
+		if r := h.do(http.MethodPost, path, tok, nil); r.Status != http.StatusForbidden {
+			t.Errorf("%s = %d, want 403", name, r.Status)
+		}
+	}
+	if r := h.do(http.MethodPost, adminBase+"/trips/"+id.New()+"/cancel", admin, nil); r.Status != http.StatusNotFound {
+		t.Errorf("unknown trip = %d %s", r.Status, r.Raw)
+	}
+	departed := h.cat.Trip(t, h.cat.RouteBA, seatNow.Add(-time.Hour))
+	if err := h.db.Exec("UPDATE trips SET status = 'departed' WHERE id = ?", departed.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	r := h.do(http.MethodPost, adminBase+"/trips/"+departed.PublicID+"/cancel", admin, nil)
+	var errBody struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(r.Raw), &errBody); err != nil || r.Status != http.StatusConflict || errBody.Error.Code != "TRIP_NOT_CANCELLABLE" {
+		t.Fatalf("departed = %d %s", r.Status, r.Raw)
+	}
+
+	for run := range 2 { // the second call is a re-run on the cancelled trip
+		r = h.do(http.MethodPost, path, admin, nil)
+		if r.Status != http.StatusOK {
+			t.Fatalf("run %d = %d %s", run, r.Status, r.Raw)
+		}
+		var body struct {
+			Data struct {
+				Kind string `json:"kind"`
+				Item struct {
+					Status           string `json:"status"`
+					Source           string `json:"source"`
+					Cancellable      bool   `json:"cancellable"`
+					UnfinishedCancel int    `json:"unfinishedCancel"`
+				} `json:"item"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(r.Raw), &body); err != nil {
+			t.Fatal(err)
+		}
+		it := body.Data.Item
+		if body.Data.Kind != "admin.trip" || it.Status != "cancelled" || it.Source != "override" || it.Cancellable || it.UnfinishedCancel != 0 {
+			t.Fatalf("run %d body = %s", run, r.Raw)
+		}
+	}
+}
