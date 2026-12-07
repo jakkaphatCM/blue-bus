@@ -108,3 +108,34 @@ type TripCancelPreviewEnvelope struct {
 	APIVersion string                `json:"apiVersion" example:"1.0.0"`
 	Data       TripCancelPreviewData `json:"data"`
 }
+
+// StaffTripResponse is a trip in GET /api/v1/staff/trips: the list item plus
+// the steps open now. carriedOver marks a trip of an earlier day that is still
+// departed.
+type StaffTripResponse struct {
+	AdminTripListResponse
+	Status       string   `json:"status" enums:"scheduled,departed,completed,cancelled" example:"scheduled"`
+	AllowedSteps []string `json:"allowedSteps" enums:"scheduled,departed,completed"`
+	CarriedOver  bool     `json:"carriedOver"`
+}
+
+func NewStaffTripResponse(v usecase.StaffTripView) StaffTripResponse {
+	steps := make([]string, len(v.AllowedSteps))
+	for i, s := range v.AllowedSteps {
+		steps[i] = string(s)
+	}
+	return StaffTripResponse{
+		AdminTripListResponse: NewAdminTripListResponse(v.AdminTripListItem),
+		Status:                string(v.Status), AllowedSteps: steps, CarriedOver: v.CarriedOver,
+	}
+}
+
+type StaffTripListData struct {
+	Kind  string              `json:"kind" example:"staff.trip"`
+	Items []StaffTripResponse `json:"items"`
+}
+
+type StaffTripListEnvelope struct {
+	APIVersion string            `json:"apiVersion" example:"1.0.0"`
+	Data       StaffTripListData `json:"data"`
+}

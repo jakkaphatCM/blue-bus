@@ -100,6 +100,23 @@ type TripOpsUsecase interface {
 	// removes the staff assignments, then the trip (its seats cascade). An
 	// unknown trip is TRIP_NOT_FOUND. Admin only.
 	DeleteTrip(ctx context.Context, tripID string) error
+	// StaffTrips lists the trips the Staff actor covers (StaffTripScope: a
+	// Supervisor every trip, a Checker trips departing from a home station or
+	// assigned) for the Asia/Bangkok date (YYYY-MM-DD, empty is today; a bad
+	// value is VALIDATION_FAILED on date). Trips still departed from an earlier
+	// day come first with CarriedOver set, then the day's trips by departure.
+	// One read snapshot; the scope is never taken from the client.
+	StaffTrips(ctx context.Context, actor models.User, date string) ([]StaffTripView, error)
+}
+
+// StaffTripView is one row of the Staff trip list: the list item (Overdue
+// included) plus the status, the steps open now and whether the trip is an
+// earlier day's trip still departed.
+type StaffTripView struct {
+	AdminTripListItem
+	Status       enums.TripStatus
+	AllowedSteps []enums.TripStatus
+	CarriedOver  bool
 }
 
 // CancelPreview is what cancelling a trip would touch, from

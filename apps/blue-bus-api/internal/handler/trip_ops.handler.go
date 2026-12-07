@@ -16,6 +16,9 @@ import (
 // KindAdminTripCancelPreview is the kind of the trip cancel preview.
 const KindAdminTripCancelPreview = "admin.tripCancelPreview"
 
+// KindStaffTrip is the kind of the Staff trip list.
+const KindStaffTrip = "staff.trip"
+
 // TripOpsHandler maps the Admin trip page endpoints onto TripOpsUsecase.
 // Routes behind it require the admin role, except SetStatus (Admin and Staff).
 type TripOpsHandler struct {
@@ -34,6 +37,25 @@ func (h *TripOpsHandler) Detail(c *engine.Context) {
 		return
 	}
 	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
+}
+
+// StaffTrips answers GET /api/v1/staff/trips?date=YYYY-MM-DD for Staff.
+func (h *TripOpsHandler) StaffTrips(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	views, err := h.uc.StaffTrips(c.Request.Context(), p.User, c.Query("date"))
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	out := make([]responseForm.StaffTripResponse, len(views))
+	for i, v := range views {
+		out[i] = responseForm.NewStaffTripResponse(v)
+	}
+	c.OK(engine.Data{Kind: KindStaffTrip, Items: out})
 }
 
 // SetStatus answers POST /api/v1/trips/:tripId/status for Admin and Staff.

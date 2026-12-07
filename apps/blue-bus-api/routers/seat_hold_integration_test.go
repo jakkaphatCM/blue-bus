@@ -238,6 +238,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	}))
 	routers.RegisterTripOpsRoutes(e, tripOps, authn)
 	routers.RegisterTripStatusRoutes(e, tripOps, authn)
+	routers.RegisterStaffTripRoutes(e, tripOps, authn)
 	return &holdHarness{
 		seatHarness: &seatHarness{t: t, db: db, h: e, cat: testsupport.NewCatalogue(t, db)},
 		auth:        auth,

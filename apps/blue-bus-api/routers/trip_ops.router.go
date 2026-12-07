@@ -137,3 +137,23 @@ func RegisterTripStatusRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn
 		errorOut(http.StatusConflict),
 	)
 }
+
+// RegisterStaffTripRoutes mounts GET /api/v1/staff/trips for the Staff role
+// only (Admin and Customer get 403).
+func RegisterStaffTripRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *middlewares.Authenticator) {
+	g := e.Group("/api/v1/staff", authn.Require(), middlewares.RequireRoles(enums.RoleStaff))
+	errorOut := func(status int) engine.RouteOption { return engine.Out[engine.ErrorResponse](status) }
+
+	g.GET("/trips", h.StaffTrips).Doc(
+		engine.Summary("List the trips a Staff member covers for a day"),
+		engine.Description("Query date=YYYY-MM-DD (Asia/Bangkok, default today; a malformed date is VALIDATION_FAILED with INVALID_VALUE on date). "+
+			"A Supervisor sees every trip; a Checker sees trips departing from a home station or assigned to them; the scope is decided by the server. "+
+			"Trips of earlier days that are still departed come first with carriedOver true, then the day's trips by departure time. "+
+			"Each item carries status, allowedSteps (the steps open now) and overdue (still scheduled at or after departure)."),
+		engine.Tags("staff"),
+		engine.Out[responseForm.StaffTripListEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
+}

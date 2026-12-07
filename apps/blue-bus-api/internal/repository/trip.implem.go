@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -367,6 +368,23 @@ func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]Admin
 	}
 	var trips []models.Trip
 	if err := db.Find(&trips).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	if len(trips) == 0 {
+		return nil, nil
+	}
+	return r.adminRows(ctx, trips)
+}
+
+func (r *tripRepository) ListForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error) {
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Model(&models.Trip{}).Scopes(StaffTripScope(user)).
+		Where(`((trips.departure_at >= @from AND trips.departure_at < @to)
+			OR (trips.status = 'departed' AND trips.departure_at < @from))`, sql.Named("from", from), sql.Named("to", to)).
+		Order(clause.Expr{SQL: "CASE WHEN trips.departure_at < ? THEN 0 ELSE 1 END", Vars: []any{from}}).
+		Order("trips.departure_at, trips.id").
+		Find(&trips).Error
+	if err != nil {
 		return nil, mapErr(err)
 	}
 	if len(trips) == 0 {

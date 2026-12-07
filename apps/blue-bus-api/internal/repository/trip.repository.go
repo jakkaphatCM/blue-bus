@@ -105,6 +105,11 @@ type TripRepository interface {
 	ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error)
 	// CountDay counts the trips matching q's filters, ignoring Limit and Offset.
 	CountDay(ctx context.Context, q AdminTripQuery) (int64, error)
+	// ListForStaff returns the trips StaffTripScope(user) selects that depart in
+	// [from, to), preceded by the trips in scope still departed that left
+	// before from (carried over from an earlier day). Carried-over trips come
+	// first, then departure_at, id. Any other status is listed as is.
+	ListForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error)
 	// FindAdminRow returns the trip as an admin list row whatever its status,
 	// or ErrNotFound. No lock.
 	FindAdminRow(ctx context.Context, publicID string) (*AdminTripRow, error)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -378,5 +379,32 @@ func TestTripOpsRoutes_CancelTrip(t *testing.T) {
 		if body.Data.Kind != "admin.trip" || it.Status != "cancelled" || it.Source != "override" || it.Cancellable || it.UnfinishedCancel != 0 {
 			t.Fatalf("run %d body = %s", run, r.Raw)
 		}
+	}
+}
+
+func TestStaffTripsRoute(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	customer := h.token("c@example.com", enums.RoleCustomer)
+	staff := h.token("staff@example.com", enums.RoleStaff)
+	const path = "/api/v1/staff/trips"
+
+	if r := h.do(http.MethodGet, path, "", nil); r.Status != http.StatusUnauthorized {
+		t.Errorf("no token = %d", r.Status)
+	}
+	for name, tok := range map[string]string{"admin": admin, "customer": customer} {
+		if r := h.do(http.MethodGet, path, tok, nil); r.Status != http.StatusForbidden {
+			t.Errorf("%s = %d, want 403", name, r.Status)
+		}
+	}
+	r := h.do(http.MethodGet, path+"?date=07-12-2026", staff, nil)
+	if r.Status != http.StatusBadRequest || len(r.Body.Error.Fields) != 1 ||
+		r.Body.Error.Fields[0].Field != "date" || r.Body.Error.Fields[0].Code != "INVALID_VALUE" {
+		t.Errorf("bad date = %d %s", r.Status, r.Raw)
+	}
+	// A new Checker has no home station or assignment: an empty list.
+	r = h.do(http.MethodGet, path+"?date=2026-12-10", staff, nil)
+	if r.Status != http.StatusOK || !strings.Contains(r.Raw, `"items":[]`) {
+		t.Errorf("staff = %d %s", r.Status, r.Raw)
 	}
 }

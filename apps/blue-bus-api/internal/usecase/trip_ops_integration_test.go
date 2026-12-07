@@ -1171,3 +1171,115 @@ func TestDeleteTrip_LiveHoldRefused(t *testing.T) {
 		t.Fatal("trip deleted")
 	}
 }
+
+// staffTripIDs lists the public IDs of StaffTrips in order.
+func staffTripIDs(t *testing.T, e *holdEnv, actor models.User, date string) ([]string, []StaffTripView) {
+	t.Helper()
+	views, err := e.tripOps().StaffTrips(t.Context(), actor, date)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, len(views))
+	for i, v := range views {
+		ids[i] = v.Trip.PublicID
+	}
+	return ids, views
+}
+
+func sameIDs(got []string, want ...string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestStaffTrips_CheckerScope(t *testing.T) {
+	e := newHoldEnv(t)
+	day := clock.StartOfDay(holdNow)
+	home := e.cat.Trip(t, e.cat.RouteAB, day.Add(10*time.Hour))
+	assigned := e.cat.Trip(t, e.cat.RouteBA, day.Add(12*time.Hour))
+	_ = e.cat.Trip(t, e.cat.RouteBA, day.Add(11*time.Hour)) // arrives at the home station only
+	_ = e.cat.Trip(t, e.cat.RouteAB, day.Add(48*time.Hour)) // another day
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	chk := e.statusActor(t, "c1@example.com", enums.StaffPresetChecker)
+	access := repository.NewStaffAccessRepository(e.db)
+	if err := access.AddHomeStation(t.Context(), chk.ID, e.cat.StationA.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := access.AssignTrip(t.Context(), chk.ID, assigned.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, date := range []string{"", day.Format("2006-01-02")} {
+		ids, views := staffTripIDs(t, e, chk, date)
+		if !sameIDs(ids, home.PublicID, assigned.PublicID) {
+			t.Fatalf("date %q = %v, want [%s %s]", date, ids, home.PublicID, assigned.PublicID)
+		}
+		for _, v := range views {
+			if v.CarriedOver {
+				t.Errorf("%s carried over", v.Trip.PublicID)
+			}
+			if v.AllowedSteps == nil {
+				t.Errorf("%s AllowedSteps nil", v.Trip.PublicID)
+			}
+		}
+	}
+}
+
+func TestStaffTrips_SupervisorAll(t *testing.T) {
+	e := newHoldEnv(t)
+	day := clock.StartOfDay(holdNow)
+	a := e.cat.Trip(t, e.cat.RouteBA, day.Add(9*time.Hour))
+	b := e.cat.Trip(t, e.cat.RouteAB, day.Add(11*time.Hour))
+	sup := e.statusActor(t, "s1@example.com", enums.StaffPresetSupervisor)
+	ids, _ := staffTripIDs(t, e, sup, day.Format("2006-01-02"))
+	if !sameIDs(ids, a.PublicID, b.PublicID) {
+		t.Fatalf("supervisor = %v", ids)
+	}
+	// A Checker with no home station and no assignment sees nothing.
+	chk := e.statusActor(t, "c2@example.com", enums.StaffPresetChecker)
+	if ids, _ := staffTripIDs(t, e, chk, ""); len(ids) != 0 {
+		t.Fatalf("empty checker = %v", ids)
+	}
+}
+
+func TestStaffTrips_CarriesOverDeparted(t *testing.T) {
+	e := newHoldEnv(t)
+	day := clock.StartOfDay(holdNow)
+	stuck := e.cat.Trip(t, e.cat.RouteAB, day.Add(-4*time.Hour)) // yesterday 20:00
+	_ = e.cat.Trip(t, e.cat.RouteAB, day.Add(-6*time.Hour))      // yesterday 18:00, still scheduled: not listed
+	today := e.cat.Trip(t, e.cat.RouteAB, day.Add(9*time.Hour))
+	if err := e.db.Exec(`UPDATE trips SET status = 'departed' WHERE id = ?`, stuck.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	sup := e.statusActor(t, "s1@example.com", enums.StaffPresetSupervisor)
+
+	ids, views := staffTripIDs(t, e, sup, "")
+	if !sameIDs(ids, stuck.PublicID, today.PublicID) {
+		t.Fatalf("list = %v, want [%s %s]", ids, stuck.PublicID, today.PublicID)
+	}
+	if !views[0].CarriedOver || views[1].CarriedOver {
+		t.Errorf("CarriedOver = %v, %v", views[0].CarriedOver, views[1].CarriedOver)
+	}
+	if len(views[0].AllowedSteps) == 0 {
+		t.Error("carried-over trip has no steps")
+	}
+
+	if err := e.db.Exec(`UPDATE trips SET status = 'completed' WHERE id = ?`, stuck.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	ids, _ = staffTripIDs(t, e, sup, "")
+	if !sameIDs(ids, today.PublicID) {
+		t.Fatalf("after completing = %v", ids)
+	}
+
+	_, err := e.tripOps().StaffTrips(t.Context(), sup, "07-12-2026")
+	if err == nil {
+		t.Fatal("malformed date accepted")
+	}
+}

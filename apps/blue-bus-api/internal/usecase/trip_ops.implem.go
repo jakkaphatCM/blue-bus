@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 )
 
 type tripOpsUsecase struct {
@@ -227,4 +229,61 @@ func (u *tripOpsUsecase) DeleteTrip(ctx context.Context, tripID string) error {
 		return nil
 	})
 	return keepAppErrorNil(err)
+}
+
+func (u *tripOpsUsecase) StaffTrips(ctx context.Context, actor models.User, date string) ([]StaffTripView, error) {
+	var from time.Time
+	if date == "" {
+		from = clock.StartOfDay(u.d.Clock())
+	} else {
+		d, err := time.ParseInLocation(searchDateLayout, date, clock.Bangkok)
+		if err != nil {
+			return nil, apperror.Validation(apperror.InvalidValue("date"))
+		}
+		from = d
+	}
+	to := from.AddDate(0, 0, 1)
+
+	out := []StaffTripView{}
+	err := u.d.Tx.InReadSnapshot(ctx, func(ctx context.Context) error {
+		now := u.d.Clock()
+		rows, err := u.d.Trips.ListForStaff(ctx, actor, from, to)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		details := make([]repository.TripDetailRow, len(rows))
+		for i, r := range rows {
+			details[i] = r.TripDetailRow
+		}
+		picks, err := pickerViews(ctx, u.d.Access, 0, details, now)
+		if err != nil {
+			return err
+		}
+		all, err := u.d.Routes.ListAll(ctx)
+		if err != nil {
+			return err
+		}
+		routes := make(map[uint]repository.RouteRow, len(all))
+		for _, rt := range all {
+			routes[rt.Route.ID] = rt
+		}
+		for i, r := range rows {
+			t := r.Trip
+			r.Overdue = Overdue(t.Status, t.DepartureAt, now)
+			out = append(out, StaffTripView{
+				AdminTripListItem: listItem(r, picks[i], routes[r.RouteID].Route.PublicID),
+				Status:            t.Status,
+				AllowedSteps:      AllowedSteps(t.Status, t.DepartureAt, now),
+				CarriedOver:       t.Status == enums.TripStatusDeparted && t.DepartureAt.Before(from),
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, keepAppError(err)
+	}
+	return out, nil
 }

@@ -73,6 +73,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterTripAdminRoutes,
 					routers.RegisterTripOpsRoutes,
 					routers.RegisterTripStatusRoutes,
+					routers.RegisterStaffTripRoutes,
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
