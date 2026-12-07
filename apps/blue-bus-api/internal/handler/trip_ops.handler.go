@@ -20,7 +20,7 @@ const KindAdminTripCancelPreview = "admin.tripCancelPreview"
 const KindStaffTrip = "staff.trip"
 
 // TripOpsHandler maps the Admin trip page endpoints onto TripOpsUsecase.
-// Routes behind it require the admin role, except SetStatus (Admin and Staff).
+// SetStatus is open to Admin and Staff; the other routes are Admin only.
 type TripOpsHandler struct {
 	uc usecase.TripOpsUsecase
 }

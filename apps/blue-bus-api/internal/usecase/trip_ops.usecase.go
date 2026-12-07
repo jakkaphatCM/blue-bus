@@ -44,8 +44,8 @@ type TripOpsView struct {
 }
 
 // TripOpsUsecase serves the Admin trip page: reading a trip and the
-// operations on it. Callers check the Admin role (SetStatus also takes
-// Staff); IDs are public IDs.
+// operations on it. Callers check the role: Admin for every method except
+// SetStatus (Admin and Staff) and the staff trip list (Staff); IDs are public IDs.
 type TripOpsUsecase interface {
 	// Detail reads the trip with its rules at one moment (InReadSnapshot).
 	// An unknown trip is TRIP_NOT_FOUND.

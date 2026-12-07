@@ -7,7 +7,7 @@ Last updated: 2026-12-07
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | part 1 done, merged (PR #19) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Parts 2 and 3 are open. |
+| API | part 1 done, merged (PR #19); part 2 done on branch feat/trip-ops-api, PR pending | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Part 2: trip detail, edit, status, open/close booking, cancel with refunds and emails, delete, staff trips, email outbox. Part 3 is open. |
 | Client | n/a | |
 | Backoffice | part 1 done, merged (PR #20) | Timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2 (trip page, edit, status) is open. |
 
@@ -33,15 +33,20 @@ Last updated: 2026-12-07
 - 2026-12-06 (backoffice): Per-module sidebar icons (inline SVG, no new dependency) were added at the user's request.
 - 2026-12-06 (backoffice): Utils return structured data (counts, weekdays, clash reasons) and components format the copy through next-intl, so the th/en text lives only in `messages/`.
 - 2026-12-06: VIP plate class is 11 (fixed-route) instead of 30 (non-fixed): `11-1101`..`11-1115 กรุงเทพมหานคร`, renamed in place from `30-30NN` by the seed.
+- 2026-12-07: Part 2 API settled: close/reopen booking stops only new holds; existing holds and bookings still confirm and pay (ATR-05). Edit with live business is time-only within the Bangkok service day and at least the latest live deadline + 5m; a bus change needs no booking rows. Edit, close and cancel set `schedule_override`; an active slot save skips overridden trips, disabling or deleting a slot still applies the rules. Cancel refunds every confirmed booking in full, is idempotent on re-run and cancels a round trip whole. Delete is for never-booked one-off trips. Staff may only change status (within `CanAccessTrip`).
+- 2026-12-07 (ruling): Bus change keeps seat `version` (old max + 1) and migration 000019 adds a `trip_seats` DELETE trigger sending a per-trip resync, so open seat streams do not drop later events. Route/bus usability checks on edit apply only to a changed field.
+- 2026-12-07 (ruling): A success payment callback for a booking of an already cancelled trip ends `refunded` (was `refund_required`); departed trips stay `refund_required`.
+- 2026-12-07 (ruling): Email outbox lease is 6m (at least batch 20 x 15s send timeout) so a second instance cannot re-claim a live batch; delivery is at-least-once. Refund amounts in emails use a thousands separator (`1,300.00`).
 
 ## Open items / next steps
 
-- [ ] Part 2: trip page and edit (ATR-03) with a schedule-override flag (e.g. `trips.schedule_override`), set by any hand edit or close-booking, which reconcile step 1 must skip (the seed's re-close of Service 7 is such an edit); status changes; open/close booking; cancel (lock order users -> holds -> bookings -> cancellation_requests -> payments -> trip_seats, settle pending `cancellation_requests` in the same transaction, use `MarkCancelled`, a hand-cancelled trip must keep its slot-day key); delete; trip list filters. Close-booking must lock the trip's `trip_seats` in the seat lock order first (`CloseBooking` is seed-only and lock-free; `CreateHold` re-checks `IsBookable` after `LockForHold`, which now exists, but only works if the closer locks seats); closing makes confirm and payment refuse existing holds (`OpenForBooking`).
+- [x] Part 2 API (2026-12-07, branch feat/trip-ops-api, PR pending): schedule-override flag, trip detail with rules, edit, status, open/close booking, cancel, delete, trip list filters, email outbox. Closing booking no longer refuses an existing hold's confirm or payment (ATR-05, `StillScheduled`).
+- [ ] Part 2 backoffice: trip page, edit/cancel/delete dialogs, status buttons, staff section.
 - [ ] Part 3: ATR-07. Decide whether admin-blocked seats count as live business or history in `TripRepository.Activity`; otherwise reconcile could delete a trip whose only state is blocked seats.
 - [ ] Later: bus position and turnaround between legs (not modelled).
 - [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (PR 2, on branch feat/backoffice-trip-timetable).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
-- [ ] Staff section on the trip page (part 2), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
+- [ ] Staff section on the trip page (part 2 backoffice), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
 - [x] Recurring timetable (part 1, 2026-12-06): Admin sets time + weekdays per slot and trips are generated. One-off create (ATR-01) exists as `POST /admin/trips`.
 - [ ] Trip cancel must not rely on assignments being absent for cancelled trips: feature 22 reads trip and station status without a lock when assigning (trips are outside the seat lock order), so an assignment can land on a trip that is being cancelled. Trip cancel does not touch home stations or assignments.
 
@@ -54,11 +59,14 @@ Last updated: 2026-12-07
 - `BookableTrips` qualifies its columns with `trips.` so joins with routes, stations or buses are not ambiguous; don't alias the trips table when reusing it.
 - At 18:30 UTC the Bangkok date is already tomorrow; the planner takes "today" from `now.In(clock.Bangkok)`. Step days with `AddDate` on midnight, never `+24h`.
 - Old seeded trips from before the timetable that don't match a slot exactly (the long routes' odd-day buses) stay as one-off trips and show as `bus_busy` gaps in the sync report until they age out (within 14 days). The seed never deletes.
-- The seed re-closes Service 7's 06:00 Bangkok to Pattaya standard leg (`booking_open=false` where `DayNumber % 7 == 0`) on every run; that is a hand edit until the override flag exists.
+- The seed re-closes Service 7's 06:00 Bangkok to Pattaya standard leg (`booking_open=false` where `DayNumber % 7 == 0`) on every run through `SetBookingOpen`, which sets `schedule_override`, so reconcile skips it.
 - Editing a seeded slot's departure time makes the next seed recreate the original slot (slots are skipped by route, bus and `departure_time`).
 - A kept booked trip holds its `(schedule_id, service_date)` key, so no trip is generated for that day; a hand-cancelled trip (part 2) must keep the key too, so "cancel one day" means no trip that day.
 - `ServiceDate` reads back as UTC midnight; compare as `YYYY-MM-DD` strings, never as instants (see `tripDay` in `trip_schedule.implem.go`).
 - Fixtures: `len(seed.Slots())` slots (2 per service, 23 services = 46), 35 buses, VIP plates `11-11NN`.
+- An edited trip date keeps its original `(schedule_id, service_date)` key, so that slot day stays empty (no trip is generated for it) even though the trip now departs on another day.
+- A bus change drops admin-blocked seats (the new bus's layout is copied fresh) and is refused when the trip has any booking row.
+- A round-trip booking whose other leg already ran is still cancelled whole by a trip cancel and refunded in full (used tickets on that leg are cancelled too), as agreed.
 
 - Bus picker (backoffice): it starts closed and the trigger opens it; a screen-reader click selects but leaves it open; Space selects without closing.
 - The create-trip dialog's date is a native date input, so it shows a CE year even in Thai (the list filter is a ‹ › stepper).

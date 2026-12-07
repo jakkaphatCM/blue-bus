@@ -19,13 +19,13 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 - B2: a new hold cancels the customer's pending booking in the same transaction.
 - B3: UI follows `.context/mockups/booking/index.html`.
 - B4: separate booking tables; seats stay held through the `converted` hold.
-- B5: the 15-minute cutoff gates starting a hold, not finishing one, so confirm uses `OpenForBooking` (no cutoff), not `BookableTrips`.
+- B5: the 15-minute cutoff gates starting a hold, not finishing one, so confirm uses `StillScheduled` (scheduled only, no cutoff, ATR-05: closing booking no longer refuses an existing hold), not `BookableTrips`.
 - B6: cancelling a live pending booking needs consent: 409 `PENDING_BOOKING_EXISTS`, then resend with `replaceBookingId`.
 - B7: per-passenger identity document (national ID with check digit, or passport); the API returns `idLast4` only.
 - B8: travel duration is computed by the client from departure and arrival.
 - B9: after the hold runs out while filling, "จองที่นั่งเดิมต่อ" re-holds the same seats through `POST /holds`; the draft is keyed by trip.
 - 2026-12-04 (from feature 11, P4): replacing a pending booking is refused with 409 `PAYMENT_IN_PROGRESS` while it has a `pending` payment attempt; B6 consent applies again once the attempt has a result or the deadline passes.
-- 2026-12-03 (ruling): `IsOpenForBooking` runs after `LockByHold`, under the seat lock, so an admin close cannot slip between check and booking; payment must do the same.
+- 2026-12-03 (ruling): `IsStillScheduled` (was `IsOpenForBooking`) runs after `LockByHold`, under the seat lock, so an admin close cannot slip between check and booking; payment must do the same.
 - 2026-12-03 (ruling): `replaceBookingId` is ignored when there is no live pending booking (none, or already past its deadline: that one is expired and replaced without consent); there is nothing to protect.
 - 2026-12-03 (ruling): per user at most one active hold or one pending booking, kept under the `users` row lock; the unique index is a backstop that should never fire.
 - 2026-12-03 (ruling): the checkout draft stores the signed-in user id and is shape-validated on load; a draft from another user or with a wrong shape is ignored (it holds full ID numbers).
@@ -39,20 +39,20 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 - [ ] Minor, validation: whitespace/ß drift between client and server normalization; gaps in `passenger-schema` tests; `toBookingRequest` duplicates email normalization.
 - [ ] Minor, API tests and docs: worker test lacks an error-log assertion; a bare `{}` block in the concurrency test; no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline; doc comment says `heldBooking` but the func is `hold`.
 - [ ] M1d (re-hold refused because another customer took a seat) has not been checked in a browser.
-- [x] Payment (feature 11) took over the pay button and `confirmed`, following the lock order and checking `IsOpenForBooking` under the seat lock; see [11-payment-simulation.md](11-payment-simulation.md).
+- [x] Payment (feature 11) took over the pay button and `confirmed`, following the lock order and checking `IsStillScheduled` under the seat lock; see [11-payment-simulation.md](11-payment-simulation.md).
 
 ## Gotchas
 
 - The converted hold keeps the seats until payment: `trip_seats.hold_id` stays set, and the hold stays `converted` even if the booking expires.
 - The shown status is derived: `pending_payment` with `expires_at <= now` reads `expired` (`models.Booking.StatusAt`), whether or not the sweeper has run.
-- Two bookability predicates: `BookableTrips` (with the 15-minute cutoff) for search, trip details and starting a hold; `OpenForBooking` (no cutoff) for confirm and payment.
+- Two bookability predicates: `BookableTrips` (with the 15-minute cutoff) for search, trip details and starting a hold; `StillScheduled` (scheduled only, no cutoff, ATR-05) for confirm and payment.
 - The sample national ID in the plan had a wrong check digit; the valid fixture is `1-1037-01234-52-1` (`idLast4` "4521").
 - `EXPIRED_HOLD_GRACE_MS` on the client also covers a pending booking's own seats (see CLAUDE.md).
 
 ## Key files
 
 - `apps/blue-bus-api/internal/usecase/booking.implem.go`
-- `apps/blue-bus-api/internal/repository/` (booking repository, `OpenForBooking`)
+- `apps/blue-bus-api/internal/repository/` (booking repository, `StillScheduled`)
 - `apps/blue-bus-api/internal/worker/` (hold and booking expiry)
 - `apps/blue-bus-client/src/features/booking/`
 - `apps/blue-bus-client/e2e/booking.spec.ts`
