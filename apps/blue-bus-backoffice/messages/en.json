@@ -106,7 +106,8 @@
     "TRIP_STATUS_INVALID": "This status change is not available right now",
     "TRIP_NOT_CANCELLABLE": "This trip cannot be cancelled",
     "SEATS_UNAVAILABLE": "Cannot block: a customer is holding or has booked a seat",
-    "TRIP_NOT_DELETABLE": "This trip cannot be deleted"
+    "TRIP_NOT_DELETABLE": "This trip cannot be deleted",
+    "BOOKING_NOT_FOUND": "Booking not found"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -899,5 +900,125 @@
       "action": "Next step"
     },
     "availableAt": "Available from {time}"
+  },
+  "checkIn": {
+    "title": "Passengers",
+    "outcome": {
+      "valid": {
+        "title": "Valid",
+        "body": ""
+      },
+      "checked_in": {
+        "title": "Checked in",
+        "body": ""
+      },
+      "already_checked_in": {
+        "title": "Already checked in",
+        "body": "At {time} by {staff} ({method})"
+      },
+      "wrong_trip": {
+        "title": "Wrong trip",
+        "body": "This ticket is for the trip {trip}"
+      },
+      "too_early": {
+        "title": "Too early to check in",
+        "body": "Check-in opens {time}"
+      },
+      "departed": {
+        "title": "Bus has departed",
+        "body": "This trip was marked \"Departed\", so check-in is closed"
+      },
+      "ticket_cancelled": {
+        "title": "Ticket cancelled",
+        "body": "This booking was cancelled. The ticket cannot be used"
+      },
+      "trip_cancelled": {
+        "title": "Trip cancelled",
+        "body": "The operator cancelled this trip. All its tickets are void"
+      },
+      "not_paid": {
+        "title": "Not paid",
+        "body": "Booking {reference} is unpaid or its payment time ran out, so it has no tickets"
+      },
+      "invalid_code": {
+        "title": "Invalid code",
+        "body": "This QR is not a Blue Bus ticket or was altered"
+      }
+    },
+    "verdict": {
+      "passenger": "Passenger",
+      "seat": "Seat",
+      "booking": "Booking",
+      "bookingPaid": "{reference} · Paid",
+      "bookingRefunded": "{reference} · Refunded",
+      "checkIn": "Check in"
+    },
+    "window": {
+      "notYet": "Check-in opens {time}",
+      "open": "Check-in open (since {time})",
+      "openSince": "Check-in open since {time}",
+      "closedBody": "Check-in open since {time} · closes when marked \"Departed\"",
+      "cancelledBody": "The operator cancelled this trip. There is no check-in. Customers were refunded and emailed",
+      "cancelledChip": "Cancelled"
+    },
+    "summary": "{done} / {total} checked in",
+    "remaining": "{count} left",
+    "scan": "Scan QR",
+    "scanOpensAt": "Scan QR · opens {time}",
+    "tabs": {
+      "manifest": "Passengers {count}",
+      "history": "History {count}"
+    },
+    "search": "Search name, seat or booking reference",
+    "checkInAction": "Check in",
+    "checkedInAt": "✓ {time}",
+    "checkedInBy": "✓ {time} · {staff} ({method})",
+    "method": {
+      "qr": "QR",
+      "manual": "Booking reference"
+    },
+    "you": "you",
+    "bookingCancelledLater": "Booking cancelled later",
+    "cancelledLaterShort": "Cancelled later",
+    "checkInAll": "Check in all ({count})",
+    "lookup": {
+      "title": "Find a booking",
+      "cardTitle": "Find by booking reference",
+      "placeholder": "6-character booking reference",
+      "submit": "Search",
+      "heading": "Booking {reference}",
+      "seatsInTrip": "{count} seats on this trip · {payment}",
+      "paid": "Paid",
+      "bookingNotFound": "This booking is not on this trip. Check the reference again",
+      "wrongTripHint": "If the passenger is on the wrong trip, scan the QR on the ticket and the system will name the right one",
+      "usable": "Valid",
+      "checkedInLine": "Checked in {time} · {staff}",
+      "close": "Close",
+      "done": "Done"
+    },
+    "resultSummary": "Checked in {done} ({seats}) · skipped {skipped} already checked in ({skippedSeats})",
+    "resultDone": "Checked in {count} ({seats})",
+    "resultSkipped": "Skipped {count} already checked in ({seats})",
+    "resultRefused": "Could not check in {count} ({seats})",
+    "columns": {
+      "seat": "Seat",
+      "passenger": "Passenger",
+      "booking": "Booking",
+      "checkIn": "Check-in",
+      "time": "Time",
+      "staff": "Staff",
+      "method": "Method"
+    },
+    "empty": "No passengers on this trip",
+    "emptyHistory": "No check-ins yet",
+    "noMatch": "No passenger matches your search",
+    "loadError": "Could not load the passenger list",
+    "retry": "Try again",
+    "admin": {
+      "box": "Passengers",
+      "summary": "Checked in {done}/{total}",
+      "link": "Passengers and history",
+      "back": "Trip {time} → {arrive} · {date}"
+    }
   }
 }

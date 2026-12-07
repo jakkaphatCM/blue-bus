@@ -1,0 +1,43 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { retryPolicy, tripsKeys } from "@/features/trips";
+import type { CheckInMethod } from "../types";
+import { checkIn, getManifest, listCheckIns, lookupBooking } from "./check-in-api";
+import { checkInKeys } from "./keys";
+
+/** Counts move as other staff check passengers in; react-query pauses this while the tab is hidden. */
+export const MANIFEST_REFETCH_MS = 10_000;
+
+export function useManifest(tripId: string, { poll }: { poll: boolean }) {
+  return useQuery({
+    queryKey: checkInKeys.manifest(tripId),
+    queryFn: () => getManifest(tripId),
+    retry: retryPolicy,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: poll ? MANIFEST_REFETCH_MS : false,
+  });
+}
+
+export function useCheckInHistory(tripId: string) {
+  return useQuery({
+    queryKey: checkInKeys.history(tripId),
+    queryFn: () => listCheckIns(tripId),
+    retry: retryPolicy,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useLookup(tripId: string) {
+  return useMutation({ mutationFn: (reference: string) => lookupBooking(tripId, reference) });
+}
+
+/** Checks tickets in; the manifest, history and Staff home counts refetch either way. */
+export function useCheckIn(tripId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ticketIds, method }: { ticketIds: string[]; method: CheckInMethod }) =>
+      checkIn(tripId, ticketIds, method),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
+  });
+}
