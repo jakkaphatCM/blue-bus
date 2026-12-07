@@ -45,6 +45,18 @@ export function filterProvinces(groups: ProvinceGroup[], query: string): Provinc
   return groups.filter((g) => g.province.includes(q));
 }
 
+/** The destination provinces of these routes, each once, in Thai order. */
+export function destinationProvinces(routes: readonly AdminRoute[]): string[] {
+  return [...new Set(routes.map((r) => r.destination.province))].sort((a, b) =>
+    a.localeCompare(b, "th"),
+  );
+}
+
+/** The routes ending in `to`; all of them without one. */
+export function routesTo(routes: AdminRoute[], to: string | undefined): AdminRoute[] {
+  return to ? routes.filter((r) => r.destination.province === to) : routes;
+}
+
 /**
  * A route under its origin province's heading: the province is already the
  * heading, so the origin is the station name only.

@@ -435,7 +435,10 @@
         "warnings": "{count} รอบมีวันไม่มีเที่ยว",
         "noMatch": "ไม่พบจังหวัดที่ค้นหา",
         "current": "จังหวัดต้นทาง:",
-        "summary": "{routes} เส้นทาง · {slots} รอบ"
+        "summary": "{routes} เส้นทาง · {slots} รอบ",
+        "destination": "จังหวัดปลายทาง",
+        "allDestinations": "ทุกจังหวัดปลายทาง",
+        "routes": "{count} เส้นทาง"
       },
       "route": {
         "counts": "{total} รอบ · เปิด {active}",

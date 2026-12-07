@@ -21,7 +21,9 @@ export async function SchedulesRoute({
   const view: SchedulesView = firstParam(params.view) === "buses" ? "buses" : "routes";
   const raw = firstParam(params.province)?.trim();
   const province = raw === "" ? undefined : raw;
-  return <SchedulesPage province={province} view={view} />;
+  const rawTo = firstParam(params.to)?.trim();
+  const to = rawTo === "" ? undefined : rawTo;
+  return <SchedulesPage province={province} to={to} view={view} />;
 }
 
 // Next.js requires route files as default exports (eslint carve-out).

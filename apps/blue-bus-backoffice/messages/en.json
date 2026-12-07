@@ -435,7 +435,10 @@
         "warnings": "{count, plural, one {# slot has} other {# slots have}} days without a trip",
         "noMatch": "No province matches",
         "current": "Origin province:",
-        "summary": "{routes, plural, one {# route} other {# routes}} · {slots, plural, one {# slot} other {# slots}}"
+        "summary": "{routes, plural, one {# route} other {# routes}} · {slots, plural, one {# slot} other {# slots}}",
+        "destination": "Destination province",
+        "allDestinations": "All destinations",
+        "routes": "{count, plural, one {# route} other {# routes}}"
       },
       "route": {
         "counts": "{total, plural, one {# slot} other {# slots}} · {active} on",

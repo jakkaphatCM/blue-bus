@@ -8,10 +8,16 @@ export type SchedulesView = "routes" | "buses";
 
 const VIEWS: readonly SchedulesView[] = ["routes", "buses"];
 
-export function schedulesHref(params: { view?: SchedulesView; province?: string }): string {
+export function schedulesHref(params: {
+  view?: SchedulesView;
+  province?: string;
+  /** Destination province filter of the route view; dropped with no origin province. */
+  to?: string;
+}): string {
   const q = new URLSearchParams();
   if (params.view === "buses") q.set("view", "buses");
   if (params.province) q.set("province", params.province);
+  if (params.province && params.to) q.set("to", params.to);
   const s = q.toString();
   return s ? `/admin/schedules?${s}` : "/admin/schedules";
 }

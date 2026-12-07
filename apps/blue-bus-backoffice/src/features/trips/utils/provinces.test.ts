@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AdminRoute, Schedule, StationRef } from "../types";
-import { filterProvinces, groupByOriginProvince, routeTitleUnderProvince } from "./provinces";
+import {
+  destinationProvinces,
+  filterProvinces,
+  groupByOriginProvince,
+  routesTo,
+  routeTitleUnderProvince,
+} from "./provinces";
 
 function st(id: string, province: string, nameTh = "บขส."): StationRef {
   return { id, nameTh, nameEn: null, province };
@@ -84,5 +90,23 @@ describe("filterProvinces", () => {
 describe("routeTitleUnderProvince", () => {
   it("shows the origin station name only, then the labelled destination", () => {
     expect(routeTitleUnderProvince(route("r2", bkk, dest))).toBe("หมอชิต 2 → ภูเก็ต (บขส.)");
+  });
+});
+
+describe("destination filter", () => {
+  const bkk = st("m", "กรุงเทพมหานคร");
+  const routes = [
+    route("a", bkk, st("p", "ภูเก็ต")),
+    route("b", bkk, st("k", "ขอนแก่น")),
+    route("c", bkk, st("p2", "ภูเก็ต")),
+  ];
+
+  it("lists each destination province once, in Thai order", () => {
+    expect(destinationProvinces(routes)).toEqual(["ขอนแก่น", "ภูเก็ต"]);
+    expect(destinationProvinces([])).toEqual([]);
+  });
+  it("keeps the routes ending in the province, or all without one", () => {
+    expect(routesTo(routes, "ภูเก็ต").map((r) => r.id)).toEqual(["a", "c"]);
+    expect(routesTo(routes, undefined)).toHaveLength(3);
   });
 });
