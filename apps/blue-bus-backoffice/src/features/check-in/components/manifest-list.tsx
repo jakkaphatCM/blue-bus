@@ -13,7 +13,7 @@ export interface ManifestListProps {
   query: string;
   onQuery: (q: string) => void;
   viewerId: string;
-  /** `can("manage", "CheckIn")` and the window is open. */
+  /** Check-in buttons are shown: `can("manage", "CheckIn")` and the window is not closed. */
   canCheckIn: boolean;
   /** The ticket whose check-in is in flight. */
   busyTicketId: string | null;

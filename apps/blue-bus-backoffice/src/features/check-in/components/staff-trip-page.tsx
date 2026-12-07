@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type SyntheticEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
@@ -11,11 +10,9 @@ import { errorMessageKey } from "@/features/auth";
 import {
   departAvailableAt,
   primaryStep,
-  setTripStatus,
-  tripsKeys,
   undoStep,
+  useSetStatus,
   type TripStatus,
-  type TripStep,
 } from "@/features/trips";
 import { parseApiError } from "@/lib/api-error";
 import { useAbility } from "@/lib/casl";
@@ -74,11 +71,7 @@ function StepControl({ tripId, manifest }: { tripId: string; manifest: Manifest 
   const t = useTranslations("staffTrips");
   const tRoot = useTranslations();
   const ability = useAbility();
-  const queryClient = useQueryClient();
-  const move = useMutation({
-    mutationFn: (to: TripStep) => setTripStatus(tripId, to),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
-  });
+  const move = useSetStatus(tripId);
   if (!ability.can("update", "TripStatus")) return null;
 
   const view = { status: manifest.trip.status, allowedSteps: manifest.allowedSteps };
@@ -232,7 +225,7 @@ function LookupCard({
       data-testid="lookup-card"
       className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3.5"
     >
-      <h2 className="text-sm font-bold">{t("cardTitle")}</h2>
+      <h2 className="hidden text-sm font-bold md:block">{t("cardTitle")}</h2>
       <form onSubmit={submit} className="flex items-start gap-2" noValidate>
         <div className="min-w-0 flex-1">
           <TextField
@@ -319,6 +312,8 @@ export interface StaffTripBodyProps {
   /** Translated error of the last failed row check-in. */
   errorText: string | null;
   busyTicketId: string | null;
+  /** A row check-in is in flight: every row button waits, so no verdict is dropped. */
+  checkInPending: boolean;
   onCheckIn: (row: ManifestRow) => void;
 }
 
@@ -336,17 +331,22 @@ export function StaffTripBody({
   onDismissVerdict,
   errorText,
   busyTicketId,
+  checkInPending,
   onCheckIn,
 }: StaffTripBodyProps) {
   const t = useTranslations("checkIn");
   const window = checkInWindow(manifest);
   const controls = controlsFor(window, canManage);
+  // C3 mobile says how many are left; C4 desktop says since when check-in is open.
   const note =
-    window === "closed"
-      ? t("window.closedBody", { time: formatTime(manifest.opensAt) })
-      : window === "cancelled"
-        ? undefined
-        : t("remaining", { count: remaining(manifest) });
+    window === "open" ? (
+      <>
+        <span className="md:hidden">{t("remaining", { count: remaining(manifest) })}</span>
+        <span className="hidden md:inline">
+          {t("window.openSince", { time: formatTime(manifest.opensAt) })}
+        </span>
+      </>
+    ) : undefined;
 
   return (
     <div className="flex flex-1 flex-col gap-4" data-testid="staff-trip-page">
@@ -438,7 +438,7 @@ export function StaffTripBody({
                 onQuery={onQuery}
                 viewerId={viewerId}
                 canCheckIn={controls.show}
-                disabled={controls.disabled}
+                disabled={controls.disabled || checkInPending}
                 busyTicketId={busyTicketId}
                 onCheckIn={onCheckIn}
               />
@@ -532,6 +532,7 @@ export function StaffTripPage({ tripId, viewerId }: { tripId: string; viewerId: 
         setVerdict(null);
       }}
       errorText={errorText}
+      checkInPending={checkIn.isPending}
       busyTicketId={checkIn.isPending ? (checkIn.variables.ticketIds[0] ?? null) : null}
       onCheckIn={onCheckIn}
     />

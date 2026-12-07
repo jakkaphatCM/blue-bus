@@ -2,6 +2,7 @@ export * from "./types";
 export { tripsKeys } from "./api/keys";
 export { retryPolicy } from "./api/retry";
 export { setTripStatus } from "./api/trips-api";
+export { useSetStatus } from "./api/use-trip-ops";
 export { useTripClock } from "./hooks/use-trip-clock";
 export { departAvailableAt, primaryStep, undoStep } from "./utils/trip-ops";
 export { SchedulesPage } from "./components/schedules-page";

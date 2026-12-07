@@ -65,6 +65,7 @@ function bodyProps(over: Partial<StaffTripBodyProps> = {}): StaffTripBodyProps {
     onDismissVerdict: () => undefined,
     errorText: null,
     busyTicketId: null,
+    checkInPending: false,
     onCheckIn: () => undefined,
     ...over,
   };
@@ -118,6 +119,22 @@ describe("StaffTripBody", () => {
     expect(html).not.toContain('data-testid="manifest-check-in"');
     expect(html).not.toContain('data-testid="lookup-card"');
     expect(html).toContain("สมชาย ใจดี");
+  });
+
+  it("waits every row button while a check-in is in flight", () => {
+    const buttons = tags(body({ checkInPending: true }), "manifest-check-in");
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every((b) => b.includes('disabled=""'))).toBe(true);
+  });
+
+  it("keeps the summary notes to the mockup: no remaining count before opening or after departing", () => {
+    const early = body({ manifest: manifest({ serverTime: "2026-12-06T20:00:00Z" }) });
+    expect(early).not.toContain("เหลือ");
+    const closed = body({
+      manifest: manifest({ trip: { ...manifest().trip, status: "departed" } }),
+    });
+    expect(closed).not.toContain("ปิดเมื่อกด");
+    expect(body()).toContain("เปิดเช็กอินตั้งแต่ 06:00");
   });
 
   it("gives an Admin the read-only list without controls", () => {

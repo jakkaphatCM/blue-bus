@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { retryPolicy, tripsKeys } from "@/features/trips";
+import { parseApiError } from "@/lib/api-error";
 import type { CheckInMethod } from "../types";
 import { checkIn, getManifest, listCheckIns, lookupBooking } from "./check-in-api";
 import { checkInKeys } from "./keys";
 
 /** Counts move as other staff check passengers in; react-query pauses this while the tab is hidden. */
 export const MANIFEST_REFETCH_MS = 10_000;
+
+/** Polls while `poll`, but never a trip the API answered 404 for (gone or no longer covered). */
+export function manifestRefetchInterval(poll: boolean, error: unknown): number | false {
+  if (error && parseApiError(error).status === 404) return false;
+  return poll ? MANIFEST_REFETCH_MS : false;
+}
 
 export function useManifest(tripId: string, { poll }: { poll: boolean }) {
   return useQuery({
@@ -14,7 +21,7 @@ export function useManifest(tripId: string, { poll }: { poll: boolean }) {
     retry: retryPolicy,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: poll ? MANIFEST_REFETCH_MS : false,
+    refetchInterval: (q) => manifestRefetchInterval(poll, q.state.error),
   });
 }
 
