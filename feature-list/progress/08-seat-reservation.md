@@ -29,7 +29,7 @@ Last updated: 2026-12-07
 - [ ] `/hold` active and expired screenshots, plus the resume banner on `/` and `/trips`.
 - [ ] Minor deferred: shared clock ticks forever after expiry; CTA label flickers before navigation; hook timer/invalidate wiring and error branching untested; duplicated `money()`/`stationName` helpers.
 - [ ] HOLD-07 round-trip UI comes with feature 06; the API already accepts two legs.
-- [x] ATR-07 block endpoints: done in feature 20 part 3 (`feat/trip-seat-blocking`).
+- [x] ATR-07 block endpoints: done in feature 20 part 3 (PR #25).
 - [ ] Trip cancel / close-booking (feature 20) must lock `trip_seats` in `ORDER BY trip_id, bus_seat_id`, or `CreateHold` must re-check `IsBookable` after `LockForHold`: it checks bookability before locking seats and trips are not in the lock order, so a hold can otherwise slip in.
 - [x] Booking (feature 10) follows the same lock order and marks the hold `converted` (done, see 10). Payment (feature 11) must do the same.
 
