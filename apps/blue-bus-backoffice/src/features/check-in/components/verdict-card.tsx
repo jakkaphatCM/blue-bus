@@ -28,6 +28,8 @@ export interface VerdictCardProps {
   viewerId: string;
   /** Rendered under the card; the "เช็กอิน" button for `valid`. */
   action?: ReactNode;
+  /** The scanner's done sheet: the title, then one line instead of the details list. */
+  compact?: boolean;
   testId?: string;
 }
 
@@ -36,6 +38,7 @@ export function VerdictCard({
   verdict,
   viewerId,
   action,
+  compact = false,
   testId = "verdict-card",
 }: VerdictCardProps) {
   const t = useTranslations("checkIn");
@@ -92,7 +95,18 @@ export function VerdictCard({
           <p className="text-lg font-bold">{t(`outcome.${outcome}.title`)}</p>
         </div>
         {body ? <p className="mt-2 text-sm leading-snug">{body}</p> : null}
-        {showTicket ? (
+        {compact && showTicket ? (
+          <p data-testid="verdict-compact" className="mt-2 text-sm text-ink">
+            {[
+              verdict.passengerName,
+              t("verdict.seatShort", { seat: verdict.seatNo }),
+              verdict.checkIn ? formatTime(verdict.checkIn.at) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
+        {showTicket && !compact ? (
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm text-ink">
             {verdict.passengerName ? (
               <>
