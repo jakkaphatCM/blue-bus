@@ -8,7 +8,7 @@ Last updated: 2026-12-07
 | App | State | Notes |
 | --- | --- | --- |
 | API | part 1 done, merged (PR #19); part 2 done, merged (PR #21) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Part 2: trip detail, edit, status, open/close booking, cancel with refunds and emails, delete, staff trips, email outbox. Part 3 is open. |
-| Client | part 2 done on branch feat/client-trip-cancelled, PR pending | Operator-cancelled bookings show "ยกเลิกโดยผู้ให้บริการ" on the booking page and on the My Booking list card (summary carries `cancellationReason`). |
+| Client | part 2 done, merged (PR #23) | Operator-cancelled bookings show "ยกเลิกโดยผู้ให้บริการ" on the booking page and on the My Booking list card (summary carries `cancellationReason`). |
 | Backoffice | part 1 done, merged (PR #20); part 2 done, merged (PR #22) | Part 1: timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2: trip page `/admin/trips/[tripId]` (status step and undo, booking switch, seats, info, staff, danger box), edit/cancel/delete dialogs, list chips and links, Staff home `/staff` with status steps. |
 
 ## Decisions
@@ -45,10 +45,11 @@ Last updated: 2026-12-07
 ## Open items / next steps
 
 - [x] Part 2 API (2026-12-07, merged PR #21): schedule-override flag, trip detail with rules, edit, status, open/close booking, cancel, delete, trip list filters, email outbox. Closing booking no longer refuses an existing hold's confirm or payment (ATR-05, `StillScheduled`).
-- [x] Part 2 backoffice (2026-12-07, branch feat/backoffice-trip-page): trip page, edit/cancel/delete dialogs, status buttons, staff section, Staff home.
+- [x] Part 2 backoffice (2026-12-07, merged PR #22): trip page, edit/cancel/delete dialogs, status buttons, staff section, Staff home.
+- [x] Part 2 client (2026-12-07, merged PR #23): operator-cancelled bookings in My Booking (list card and booking page); `GET /bookings` summaries carry `cancellationReason`. Part 2 is complete; part 3 (ATR-07) is next.
 - [ ] Part 3: ATR-07. Decide whether admin-blocked seats count as live business or history in `TripRepository.Activity`; otherwise reconcile could delete a trip whose only state is blocked seats.
 - [ ] Later: bus position and turnaround between legs (not modelled).
-- [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (PR 2, on branch feat/backoffice-trip-timetable).
+- [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (merged PR #20).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
 - [x] Staff section on the trip page (part 2 backoffice, done), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
 - [x] Recurring timetable (part 1, 2026-12-06): Admin sets time + weekdays per slot and trips are generated. One-off create (ATR-01) exists as `POST /admin/trips`.
