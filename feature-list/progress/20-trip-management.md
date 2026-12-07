@@ -7,7 +7,7 @@ Last updated: 2026-12-07
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | part 1 done, merged (PR #19); part 2 done on branch feat/trip-ops-api, PR pending | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Part 2: trip detail, edit, status, open/close booking, cancel with refunds and emails, delete, staff trips, email outbox. Part 3 is open. |
+| API | part 1 done, merged (PR #19); part 2 done, merged (PR #21) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Part 2: trip detail, edit, status, open/close booking, cancel with refunds and emails, delete, staff trips, email outbox. Part 3 is open. |
 | Client | n/a | |
 | Backoffice | part 1 done, merged (PR #20) | Timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2 (trip page, edit, status) is open. |
 
@@ -40,7 +40,7 @@ Last updated: 2026-12-07
 
 ## Open items / next steps
 
-- [x] Part 2 API (2026-12-07, branch feat/trip-ops-api, PR pending): schedule-override flag, trip detail with rules, edit, status, open/close booking, cancel, delete, trip list filters, email outbox. Closing booking no longer refuses an existing hold's confirm or payment (ATR-05, `StillScheduled`).
+- [x] Part 2 API (2026-12-07, merged PR #21): schedule-override flag, trip detail with rules, edit, status, open/close booking, cancel, delete, trip list filters, email outbox. Closing booking no longer refuses an existing hold's confirm or payment (ATR-05, `StillScheduled`).
 - [ ] Part 2 backoffice: trip page, edit/cancel/delete dialogs, status buttons, staff section.
 - [ ] Part 3: ATR-07. Decide whether admin-blocked seats count as live business or history in `TripRepository.Activity`; otherwise reconcile could delete a trip whose only state is blocked seats.
 - [ ] Later: bus position and turnaround between legs (not modelled).
