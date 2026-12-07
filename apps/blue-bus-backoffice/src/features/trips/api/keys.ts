@@ -7,6 +7,7 @@ export const tripsKeys = {
   buses: (probe?: SlotProbe | TripProbe) => [...tripsKeys.all, "buses", probe ?? null] as const,
   usage: () => [...tripsKeys.all, "usage"] as const,
   detail: (id: string) => [...tripsKeys.all, "detail", id] as const,
+  seats: (id: string) => [...tripsKeys.all, "seats", id] as const,
   cancelPreview: (id: string) => [...tripsKeys.all, "cancel-preview", id] as const,
   day: (filters: TripFilters) => [...tripsKeys.all, "day", filters] as const,
 };

@@ -105,6 +105,7 @@
     "TRIP_NOT_EDITABLE": "This trip can no longer be edited",
     "TRIP_STATUS_INVALID": "This status change is not available right now",
     "TRIP_NOT_CANCELLABLE": "This trip cannot be cancelled",
+    "SEATS_UNAVAILABLE": "Cannot block: a customer is holding or has booked a seat",
     "TRIP_NOT_DELETABLE": "This trip cannot be deleted"
   },
   "fieldErrors": {
@@ -119,6 +120,7 @@
     "DATE_MOVE_LOCKED": "The trip cannot move to another day; only the time can change",
     "BEFORE_HOLD_DEADLINE": "Departure must be after {time}, because seats are still held or awaiting payment",
     "RETURN_ORDER": "The time conflicts with the return leg of a round-trip booking",
+    "UNKNOWN_SEAT": "This seat is not on the trip's seat map",
     "TRIP_STATUS_STEP": "This step is not available"
   },
   "cancellations": {
@@ -735,7 +737,8 @@
       "seats": {
         "label": "Seats",
         "sold": "Sold {sold}/{capacity}",
-        "breakdown": "Awaiting payment {pending} · Held {held} · Free {free}"
+        "breakdown": "Awaiting payment {pending} · Held {held} · Blocked {blocked} · Free {free}",
+        "manage": "Manage seats ›"
       },
       "info": {
         "title": "Trip details",
@@ -781,6 +784,7 @@
         "lockedHistory": "It had bookings before; this cannot be changed",
         "liveNote": "{count} seats are booked or awaiting payment, so only the time can change, within the same day. To move the day, cancel the trip and create a new one",
         "busChange": "The seat map will be rebuilt for the new bus",
+        "blockedCleared": "{count} blocked seats will be cleared",
         "timeChange": "Time changes {from} → {to}; {count} seats are booked or awaiting payment, and those customers will get an email",
         "nextDay": "(+1 day) arrives {date}",
         "inactiveRoute": "{route} (inactive)",

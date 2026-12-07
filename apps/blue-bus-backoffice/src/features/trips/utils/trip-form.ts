@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { formatTime } from "@/lib/format-date";
 import type { ApiError } from "@/lib/api-error";
-import type { CreateTripInput, EditTripInput, TripOpsView } from "../types";
+import type { CreateTripInput, EditTripInput, SeatCounts, TripOpsView } from "../types";
 import { shiftDate, todayInBangkok } from "./trip-list";
 import { toDuration, type Translate } from "./timetable";
 import { holdDeadlineTime } from "./trip-ops";
@@ -141,6 +141,14 @@ export function timeChangeSeats(
     Date.parse(next.departureAt) !== Date.parse(v.departureAt) ||
     Date.parse(next.arrivalAt) !== Date.parse(v.arrivalAt);
   return moved ? count : null;
+}
+
+/** How many blocked seats a bus change clears (a new bus rebuilds the seat map); 0 while the bus stays. */
+export function blockedSeatsDropped(
+  seats: Pick<SeatCounts, "blocked">,
+  busChanged: boolean,
+): number {
+  return busChanged ? seats.blocked : 0;
 }
 
 /**

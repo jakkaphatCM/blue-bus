@@ -236,11 +236,12 @@ export type LockedField = "route" | "bus" | "price" | "dateMove";
 export type LockReason = "live" | "history";
 export type DeleteBlock = "generated" | "has_bookings" | "held";
 
-/** A trip's seats by state; blocked seats appear only in `capacity`. */
+/** A trip's seats by state; `free` excludes blocked seats. */
 export interface SeatCounts {
   sold: number;
   pendingPayment: number;
   held: number;
+  blocked: number;
   free: number;
   capacity: number;
 }
@@ -287,3 +288,29 @@ export interface CancelPreview {
 
 /** Body of PATCH `/admin/trips/:tripId`; every field is required (RFC 3339 instants). */
 export type EditTripInput = CreateTripInput;
+
+export type AdminSeatState = "available" | "held" | "booked" | "blocked";
+
+/** A seat in `GET /admin/trips/:tripId/seats`; `row` is 1-based, `col` 0-based. */
+export interface AdminSeat {
+  seatNo: string;
+  row: number;
+  col: number;
+  state: AdminSeatState;
+  version: number;
+  pendingPayment: boolean;
+  bookingReference: string | null;
+}
+
+/** The admin seat map: also the item answered by block and unblock. */
+export interface AdminSeatMap {
+  rows: number;
+  aisleAfterCol: number;
+  serverTime: string;
+  seats: AdminSeat[];
+}
+
+/** Body of POST `/admin/trips/:tripId/seats/block` and `/unblock`. */
+export interface SeatNosInput {
+  seatNos: string[];
+}

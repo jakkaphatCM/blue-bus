@@ -21,6 +21,7 @@ import { useAdminRoutes } from "../api/use-schedules";
 import { useEditTrip } from "../api/use-trip-ops";
 import type { AdminBus, AdminRoute, LockedField, TripOpsView, TripProbe } from "../types";
 import {
+  blockedSeatsDropped,
   editClientError,
   editFieldOf,
   editFormDefaults,
@@ -233,6 +234,7 @@ function EditTripForm({
     : undefined;
   const movedSeats = timeChangeSeats(trip, { date, departureTime, arrivalTime });
   const busChanged = !trip.locks.bus && busId !== "" && busId !== defaults.busId;
+  const droppedBlocks = blockedSeatsDropped(trip.seats, busChanged);
 
   const usableRoutes = routes.filter((r) => r.usable || r.id === trip.routeId);
 
@@ -531,6 +533,11 @@ function EditTripForm({
         {busChanged ? (
           <Alert tone="info" data-testid="edit-bus-note">
             {t("busChange")}
+          </Alert>
+        ) : null}
+        {droppedBlocks > 0 ? (
+          <Alert tone="warn" data-testid="edit-blocked-warning">
+            {t("blockedCleared", { count: droppedBlocks })}
           </Alert>
         ) : null}
         {movedSeats !== null ? (

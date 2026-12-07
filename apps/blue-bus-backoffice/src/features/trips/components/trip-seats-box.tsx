@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { SeatCounts } from "../types";
 import { BoxLabel, PageBox } from "./trip-parts";
@@ -5,7 +6,7 @@ import { BoxLabel, PageBox } from "./trip-parts";
 const pct = (n: number, of: number) => `${String(of > 0 ? (n / of) * 100 : 0)}%`;
 
 /** P1 seats box: sold of capacity, a bar of sold / awaiting payment / held, and the counts. */
-export function TripSeatsBox({ seats }: { seats: SeatCounts }) {
+export function TripSeatsBox({ tripId, seats }: { tripId: string; seats: SeatCounts }) {
   const t = useTranslations("trips.page.seats");
   return (
     <PageBox testId="trip-seats-box">
@@ -23,8 +24,20 @@ export function TripSeatsBox({ seats }: { seats: SeatCounts }) {
         <span className="bg-[#a78bfa]" style={{ width: pct(seats.held, seats.capacity) }} />
       </div>
       <p className="text-caption text-faint tabular-nums">
-        {t("breakdown", { pending: seats.pendingPayment, held: seats.held, free: seats.free })}
+        {t("breakdown", {
+          pending: seats.pendingPayment,
+          held: seats.held,
+          blocked: seats.blocked,
+          free: seats.free,
+        })}
       </p>
+      <Link
+        href={`/admin/trips/${encodeURIComponent(tripId)}/seats`}
+        data-testid="trip-seats-link"
+        className="mt-2 inline-flex min-h-touch items-center text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand md:min-h-0"
+      >
+        {t("manage")}
+      </Link>
     </PageBox>
   );
 }

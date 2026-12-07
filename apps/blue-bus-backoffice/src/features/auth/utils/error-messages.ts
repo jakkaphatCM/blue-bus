@@ -32,6 +32,7 @@ export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "TRIP_STATUS_INVALID",
   "TRIP_NOT_CANCELLABLE",
   "TRIP_NOT_DELETABLE",
+  "SEATS_UNAVAILABLE",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -47,6 +48,7 @@ const FIELD_ERROR_CODES = new Set([
   "BEFORE_HOLD_DEADLINE",
   "RETURN_ORDER",
   "TRIP_STATUS_STEP",
+  "UNKNOWN_SEAT",
 ]);
 
 export function errorMessageKey(code: string): string {

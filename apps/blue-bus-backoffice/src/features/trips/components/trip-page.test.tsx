@@ -35,7 +35,7 @@ describe("TripPage", () => {
     expect(html).toContain("จากตารางเดินรถ");
     expect(html).toContain('href="/admin/trips?date=2026-12-07"');
     expect(html).toContain("ขายแล้ว 18/24");
-    expect(html).toContain("รอจ่าย 2 · จองค้าง 1 · ว่าง 3");
+    expect(html).toContain("รอจ่าย 2 · จองค้าง 1 · บล็อก 0 · ว่าง 3");
     expect(html).toContain('data-testid="trip-edit-open"');
     expect(html).toContain('href="/admin/staff/u1"');
     expect(html).toContain('href="/admin/staff/u2"');

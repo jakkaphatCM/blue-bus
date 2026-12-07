@@ -221,7 +221,7 @@ export function TripPage({ tripId }: { tripId: string }) {
             setBooking.mutate(open);
           }}
         />
-        <TripSeatsBox seats={trip.seats} />
+        <TripSeatsBox tripId={trip.id} seats={trip.seats} />
       </div>
       {trip.status === "cancelled" && trip.scheduleId !== null ? (
         <p className="text-sm text-faint" data-testid="trip-no-regenerate">

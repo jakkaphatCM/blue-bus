@@ -4,10 +4,13 @@ import {
   cancelTrip,
   deleteTrip,
   editTrip,
+  blockSeats,
   getCancelPreview,
   getTrip,
+  getTripSeats,
   setBookingOpen,
   setTripStatus,
+  unblockSeats,
 } from "./trips-api";
 import { tripsKeys } from "./keys";
 import { finishDelete, type DeleteSteps } from "./forget-deleted-trip";
@@ -71,4 +74,23 @@ export function useDeleteTrip(id: string, steps: DeleteSteps) {
     onSuccess: () => finishDelete(queryClient, id, steps),
     onError: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
   });
+}
+
+/** The seat map is a snapshot: always refetched on mount and after every write. */
+export function useTripSeats(id: string) {
+  return useQuery({
+    queryKey: tripsKeys.seats(id),
+    queryFn: () => getTripSeats(id),
+    enabled: id !== "",
+    retry: retryPolicy,
+    staleTime: 0,
+  });
+}
+
+export function useBlockSeats(id: string) {
+  return useTripWrite((seatNos: string[]) => blockSeats(id, seatNos));
+}
+
+export function useUnblockSeats(id: string) {
+  return useTripWrite((seatNos: string[]) => unblockSeats(id, seatNos));
 }
