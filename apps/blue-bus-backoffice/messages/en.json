@@ -1055,6 +1055,7 @@
     "scanner": {
       "pageTitle": "Scan QR",
       "hint": "Place the ticket's QR inside the frame",
+      "preparing": "Preparing the camera…",
       "close": "Close",
       "typeReference": "Type a booking reference",
       "count": "Checked in {done}/{total}",

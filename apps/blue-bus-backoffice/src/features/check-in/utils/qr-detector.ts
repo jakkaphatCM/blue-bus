@@ -34,9 +34,13 @@ export async function createQrDetector(deps: DetectorDeps = {}): Promise<QrDetec
   const loadPonyfill = deps.loadPonyfill ?? (() => import("barcode-detector/ponyfill"));
 
   if (nativeCtor) {
-    const formats = await nativeCtor.getSupportedFormats();
-    if (formats.includes("qr_code")) {
-      return toQrDetector(new nativeCtor({ formats: ["qr_code"] }), true);
+    try {
+      const formats = await nativeCtor.getSupportedFormats();
+      if (formats.includes("qr_code")) {
+        return toQrDetector(new nativeCtor({ formats: ["qr_code"] }), true);
+      }
+    } catch {
+      // The native service failed: fall through to the ponyfill.
     }
   }
 

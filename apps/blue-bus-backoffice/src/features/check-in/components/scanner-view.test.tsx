@@ -53,6 +53,12 @@ describe("ScannerView camera mode", () => {
     expect(html).toContain("⌨ พิมพ์เลขการจอง");
   });
 
+  it("scanning: shows the preparing line instead of the hint while the detector loads", () => {
+    const html = render({ preparing: true });
+    expect(html).toContain("กำลังเตรียมกล้อง…");
+    expect(html).not.toContain("วาง QR บนตั๋วในกรอบ");
+  });
+
   it("scanning: the live region exists but holds no verdict", () => {
     const sheet = sheetOf(render());
     expect(sheet).toContain('aria-live="polite"');

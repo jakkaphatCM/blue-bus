@@ -40,3 +40,18 @@ export function openCamera(media: Pick<MediaDevices, "getUserMedia"> | undefined
     },
   };
 }
+
+/** Calls `onEnded` once when any video track ends on its own (the OS took the camera). Returns an unsubscribe. */
+export function watchTrackEnd(stream: MediaStream, onEnded: () => void): () => void {
+  const tracks = stream.getVideoTracks();
+  let fired = false;
+  const handler = () => {
+    if (fired) return;
+    fired = true;
+    onEnded();
+  };
+  for (const track of tracks) track.addEventListener("ended", handler);
+  return () => {
+    for (const track of tracks) track.removeEventListener("ended", handler);
+  };
+}

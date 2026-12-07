@@ -76,3 +76,16 @@ export function scannerMode(input: {
   if (input.camera === "unavailable" || input.detector === "unavailable") return "unavailable";
   return "camera";
 }
+
+/** What the retry button re-runs: only the part that failed, so a working detector is never reloaded. */
+export function retryTargets(input: {
+  camera: "idle" | "starting" | "live" | "denied" | "unavailable";
+  detector: "loading" | "ready" | "unavailable";
+  manifestError: boolean;
+}): { camera: boolean; detector: boolean; manifest: boolean } {
+  return {
+    camera: input.camera === "denied" || input.camera === "unavailable",
+    detector: input.detector === "unavailable",
+    manifest: input.manifestError,
+  };
+}

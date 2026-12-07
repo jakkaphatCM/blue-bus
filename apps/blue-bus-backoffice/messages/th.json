@@ -1055,6 +1055,7 @@
     "scanner": {
       "pageTitle": "สแกน QR",
       "hint": "วาง QR บนตั๋วในกรอบ",
+      "preparing": "กำลังเตรียมกล้อง…",
       "close": "ปิด",
       "typeReference": "พิมพ์เลขการจอง",
       "count": "เช็กอิน {done}/{total}",

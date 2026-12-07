@@ -6,7 +6,7 @@ import { useCheckIn, useManifest, useVerify } from "../api/use-check-in";
 import { useCamera } from "../hooks/use-camera";
 import { useQrScan } from "../hooks/use-qr-scan";
 import { checkInWindow } from "../utils/manifest";
-import { scanReducer, scannerMode } from "../utils/scanner-state";
+import { retryTargets, scanReducer, scannerMode } from "../utils/scanner-state";
 import { ScannerView } from "./scanner-view";
 
 /** `/staff/trips/[tripId]/scan`: the camera scanner (C7) and its fallbacks (C8, closed states). */
@@ -27,6 +27,7 @@ export function ScannerPage({ tripId, viewerId }: { tripId: string; viewerId: st
   const scan = useQrScan({
     videoRef: camera.videoRef,
     active: state.step === "scanning" && cameraLive,
+    enabled: checkInState === "open",
     onCode: (value) => {
       dispatch({ type: "code" });
       verify.mutate(value.trim(), {
@@ -79,15 +80,21 @@ export function ScannerPage({ tripId, viewerId }: { tripId: string; viewerId: st
       state={state}
       viewerId={viewerId}
       videoRef={camera.videoRef}
+      preparing={scan.status === "loading"}
       tripId={tripId}
       onCheckIn={onCheckIn}
       onResume={() => {
         dispatch({ type: "resume" });
       }}
       onRetry={() => {
-        camera.retry();
-        scan.retry();
-        if (manifest.isError) void manifest.refetch();
+        const targets = retryTargets({
+          camera: camera.status,
+          detector: scan.status,
+          manifestError: manifest.isError,
+        });
+        if (targets.camera) camera.retry();
+        if (targets.detector) scan.retry();
+        if (targets.manifest) void manifest.refetch();
       }}
     />
   );

@@ -19,6 +19,8 @@ export interface ScannerViewProps {
   state: ScanState;
   viewerId: string;
   videoRef: RefObject<HTMLVideoElement | null>;
+  /** The QR detector is still loading, so nothing can be read yet. */
+  preparing?: boolean;
   tripId: string;
   onCheckIn: () => void;
   onResume: () => void;
@@ -160,7 +162,7 @@ function CameraScreen(props: ScannerViewProps & { manifest: Manifest }) {
       </div>
       {state.step === "scanning" ? (
         <p className="absolute inset-x-0 top-[calc(42%+140px)] text-center text-lead">
-          {t("scanner.hint")}
+          {props.preparing ? t("scanner.preparing") : t("scanner.hint")}
         </p>
       ) : null}
       {sheetOpen ? null : (

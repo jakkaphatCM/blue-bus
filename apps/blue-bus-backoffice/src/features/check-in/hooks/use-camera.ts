@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
-import { classifyCameraError, openCamera, stopStream, type CameraFailure } from "../utils/camera";
+import {
+  classifyCameraError,
+  openCamera,
+  stopStream,
+  watchTrackEnd,
+  type CameraFailure,
+} from "../utils/camera";
 
 export type CameraStatus = "idle" | "starting" | "live" | CameraFailure;
 
@@ -27,6 +33,7 @@ export function useCamera(enabled: boolean): {
     );
     let stream: MediaStream | null = null;
     let active = true;
+    let unwatch: (() => void) | null = null;
     result.then(
       (s) => {
         if (!active) {
@@ -35,6 +42,9 @@ export function useCamera(enabled: boolean): {
         }
         stream = s;
         streamRef.current = s;
+        unwatch = watchTrackEnd(s, () => {
+          setState({ key, status: "unavailable" });
+        });
         setState({ key, status: "live" });
       },
       (err: unknown) => {
@@ -45,6 +55,7 @@ export function useCamera(enabled: boolean): {
     return () => {
       active = false;
       cancel();
+      unwatch?.();
       stopStream(stream);
       streamRef.current = null;
       const video = videoRef.current;

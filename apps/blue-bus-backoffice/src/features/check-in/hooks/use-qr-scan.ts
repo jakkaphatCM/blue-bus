@@ -10,10 +10,13 @@ export type QrScanStatus = "loading" | "ready" | "unavailable";
 export function useQrScan({
   videoRef,
   active,
+  enabled,
   onCode,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   active: boolean;
+  /** The detector (and on iOS the wasm) is created only while enabled. */
+  enabled: boolean;
   onCode: (value: string) => void;
 }): { status: QrScanStatus; retry: () => void } {
   const [attempt, setAttempt] = useState(0);
@@ -27,23 +30,26 @@ export function useQrScan({
   });
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     createQrDetector().then(
       (detector) => {
         if (!cancelled) setLoaded({ attempt, detector });
       },
-      () => {
+      (err: unknown) => {
+        console.warn("QR detector failed to load", err);
         if (!cancelled) setLoaded({ attempt, detector: null });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
 
   const current = loaded?.attempt === attempt ? loaded : null;
-  const detector = current?.detector ?? null;
-  const status: QrScanStatus = !current ? "loading" : detector ? "ready" : "unavailable";
+  const detector = enabled ? (current?.detector ?? null) : null;
+  const status: QrScanStatus =
+    !enabled || !current ? "loading" : detector ? "ready" : "unavailable";
 
   const driverRef = useRef<ReturnType<typeof createScanDriver> | null>(null);
   useEffect(() => {

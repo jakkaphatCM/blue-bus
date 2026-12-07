@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scanReducer, scannerMode, type ScanState } from "./scanner-state";
+import { retryTargets, scanReducer, scannerMode, type ScanState } from "./scanner-state";
 import { verdict } from "./test-check-in";
 
 const valid = verdict();
@@ -120,5 +120,32 @@ describe("scannerMode", () => {
   it("is camera otherwise, also while the camera or detector is starting", () => {
     expect(scannerMode(ok)).toBe("camera");
     expect(scannerMode({ ...ok, camera: "starting", detector: "loading" })).toBe("camera");
+  });
+});
+
+describe("retryTargets", () => {
+  const base = { camera: "live", detector: "ready", manifestError: false } as const;
+
+  it("retries nothing when nothing failed", () => {
+    expect(retryTargets(base)).toEqual({ camera: false, detector: false, manifest: false });
+  });
+  it("retries only the camera when it is denied or unavailable", () => {
+    for (const camera of ["denied", "unavailable"] as const) {
+      expect(retryTargets({ ...base, camera })).toEqual({
+        camera: true,
+        detector: false,
+        manifest: false,
+      });
+    }
+  });
+  it("retries only the detector when it is unavailable", () => {
+    expect(retryTargets({ ...base, detector: "unavailable" })).toEqual({
+      camera: false,
+      detector: true,
+      manifest: false,
+    });
+  });
+  it("retries the manifest on its error", () => {
+    expect(retryTargets({ ...base, manifestError: true }).manifest).toBe(true);
   });
 });

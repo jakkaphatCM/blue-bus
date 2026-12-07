@@ -54,6 +54,17 @@ describe("createQrDetector", () => {
     expect(arg.overrides.locateFile("x.js", "https://cdn/")).toBe("https://cdn/x.js");
   });
 
+  it("falls back to the ponyfill when native getSupportedFormats rejects", async () => {
+    const nativeCtor = Object.assign(vi.fn(), {
+      getSupportedFormats: vi.fn().mockRejectedValue(new Error("service down")),
+    }) as unknown as NativeCtor;
+    const { mod } = fakePonyfill(() => Promise.resolve());
+    const loadPonyfill = vi.fn().mockResolvedValue(mod);
+    const detector = await createQrDetector({ nativeCtor, loadPonyfill });
+    expect(loadPonyfill).toHaveBeenCalledTimes(1);
+    expect(detector.native).toBe(false);
+  });
+
   it("rejects when the wasm cannot load", async () => {
     const { mod } = fakePonyfill(() => Promise.reject(new Error("wasm 404")));
     await expect(createQrDetector({ loadPonyfill: () => Promise.resolve(mod) })).rejects.toThrow(
