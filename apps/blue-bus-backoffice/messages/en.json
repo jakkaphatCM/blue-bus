@@ -964,7 +964,8 @@
       "seat": "Seat",
       "booking": "Booking",
       "bookingPaid": "{reference} · Paid",
-      "bookingRefunded": "{reference} · Refunded"
+      "bookingRefunded": "{reference} · Refunded",
+      "seatShort": "Seat {seat}"
     },
     "window": {
       "notYet": "Check-in opens {time}",
@@ -1050,6 +1051,30 @@
       "backFallback": "Trip",
       "notFound": "This trip was not found",
       "toTrips": "Back to trips"
+    },
+    "scanner": {
+      "pageTitle": "Scan QR",
+      "hint": "Place the ticket's QR inside the frame",
+      "preparing": "Preparing the camera…",
+      "close": "Close",
+      "typeReference": "Type a booking reference",
+      "count": "Checked in {done}/{total}",
+      "cancel": "Cancel",
+      "scanNext": "Scan next",
+      "denied": {
+        "title": "Can't use the camera",
+        "body": "The browser was not allowed to use the camera. Allow camera access for this site in the browser settings, then press \"Try again\""
+      },
+      "retry": "Try again",
+      "useReference": "Search by booking reference instead",
+      "unavailable": {
+        "title": "Can't use the camera",
+        "body": "No camera was found on this device, or this page was not opened over https"
+      },
+      "verifying": "Checking the ticket…",
+      "verifyError": "Could not check the ticket. Scan again",
+      "checkIn": "Check in",
+      "checkInError": "Check-in failed. Scan the ticket again to see its current status."
     }
   }
 }

@@ -50,3 +50,21 @@ src/
 
 ติดตั้ง skills ชุด FE ในโปรเจ็คนี้ด้วย (`task skills:frontend-module ...` ตาม
 README ของ agent-skills) เพื่อให้ Claude/agent ทำงานต่อจากโครงนี้ตามมาตรฐานเดียวกัน
+
+## Testing the scanner on a phone
+
+กล้องมือถือใช้ได้เฉพาะบน HTTPS จึงมี dev script ที่ให้มือถือคุยกับ Next dev server
+ทางเดียวผ่าน HTTPS บน LAN แล้ว Next จะ rewrite `/api/v1/*` ไปที่ Go API ให้
+
+1. รัน API ที่ `:8080`
+2. รัน `pnpm dev:https` (bind กับ LAN IPv4 ของเครื่อง, ตั้ง `AUTH_URL=https://<ip>:3001`
+   และ `NEXT_PUBLIC_API_BASE_URL=/` ให้เอง; ตั้ง `LAN_HOST=<ip>` ถ้าอยากระบุ IP เอง
+   และ `API_PROXY_TARGET` ถ้า API ไม่ได้อยู่ที่ `http://localhost:8080`)
+3. เปิด `https://<ip>:3001` บนมือถือ (ต้องอยู่ Wi-Fi เดียวกัน)
+
+หมายเหตุ
+
+- รันครั้งแรกอาจถามรหัสผ่าน macOS (`mkcert -install`)
+- มือถือจะเตือน certificate จนกว่าจะติดตั้งและ trust root CA ของ mkcert (`mkcert -CAROOT`)
+  บน iOS: Settings → General → About → Certificate Trust Settings; ไม่เช่นนั้นกดยอมรับคำเตือน
+- `pnpm dev` กับ `pnpm dev:https` รันพร้อมกันไม่ได้ (หนึ่ง `next dev` ต่อหนึ่งแอป)

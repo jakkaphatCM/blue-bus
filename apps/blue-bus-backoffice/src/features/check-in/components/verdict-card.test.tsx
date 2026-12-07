@@ -6,10 +6,10 @@ import type { CheckInOutcome, CheckInVerdict } from "../types";
 import { trip, verdict } from "../utils/test-check-in";
 import { OUTCOME_ICON, VerdictCard } from "./verdict-card";
 
-function render(v: CheckInVerdict, viewerId = "01OTHER"): string {
+function render(v: CheckInVerdict, viewerId = "01OTHER", compact = false): string {
   return renderToStaticMarkup(
-    <NextIntlClientProvider locale="th" messages={th}>
-      <VerdictCard verdict={v} viewerId={viewerId} />
+    <NextIntlClientProvider locale="th" messages={th} timeZone="Asia/Bangkok">
+      <VerdictCard verdict={v} viewerId={viewerId} compact={compact} />
     </NextIntlClientProvider>,
   );
 }
@@ -88,5 +88,42 @@ describe("VerdictCard", () => {
 
   it("renders no empty paragraph for valid", () => {
     expect(render(verdict())).not.toContain('<p class="mt-2');
+  });
+
+  it("compact: one line with the name, the seat and the check-in time, and no list", () => {
+    const html = render(
+      verdict({
+        outcome: "checked_in",
+        checkIn: { at: "2026-12-07T00:21:00Z", staffId: "01ME", staffName: "ฉัน", method: "qr" },
+      }),
+      "01ME",
+      true,
+    );
+    expect(html).toContain("John Carter · ที่นั่ง 1C · 07:21");
+    expect(html).toContain('data-tone="ok"');
+    expect(html).not.toContain("<dl");
+  });
+
+  it("compact: leaves the time out when there is no check-in", () => {
+    const html = render(verdict({ outcome: "checked_in" }), "01ME", true);
+    expect(html).toContain("John Carter · ที่นั่ง 1C<");
+  });
+
+  it("a non-compact verdict is a white card with a tone border and a filled icon", () => {
+    const html = render(verdict());
+    expect(html).toContain("bg-surface");
+    expect(html).not.toContain("bg-success-subtle");
+    expect(html).toContain("border-verdict-ok");
+    expect(html).toContain("bg-verdict-ok");
+    expect(html).toContain("text-white");
+    expect(html).not.toContain("border-current");
+    expect(render(verdict({ outcome: "ticket_cancelled" }))).toContain("bg-verdict-danger");
+  });
+
+  it("only the compact ok card turns green", () => {
+    const done = render(verdict({ outcome: "checked_in" }), "01ME", true);
+    expect(done).toContain("bg-success-subtle");
+    expect(done).not.toContain("bg-surface ");
+    expect(render(verdict({ outcome: "too_early" }), "01ME", true)).toContain("bg-surface");
   });
 });

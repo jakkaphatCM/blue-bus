@@ -9,14 +9,21 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-export async function StaffTripRoute({ params }: { params: Promise<{ tripId: string }> }) {
+export async function StaffTripRoute({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ tripId: string }>;
+  searchParams: Promise<{ lookup?: string }>;
+}) {
   // The /staff layout guards the area; this page also needs the check-in permission itself.
   const ability = await getServerAbility();
   if (ability.cannot("manage", "CheckIn")) redirect("/");
   const session = await currentSession();
   if (!session) redirect("/login");
   const { tripId } = await params;
-  return <StaffTripPage tripId={tripId} viewerId={session.user.id} />;
+  const { lookup } = await searchParams;
+  return <StaffTripPage tripId={tripId} viewerId={session.user.id} focusLookup={lookup === "1"} />;
 }
 
 // Next.js requires route files as default exports (eslint carve-out).

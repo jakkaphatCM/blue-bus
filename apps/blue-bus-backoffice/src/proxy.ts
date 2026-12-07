@@ -27,7 +27,9 @@ export const proxy = auth((req) => {
 
 export const config = {
   // Every page route: skip Next internals, the Auth.js endpoints (they manage
-  // their own cookies) and files with an extension (static assets, icons,
-  // /brand/*.svg).
-  matcher: ["/((?!_next/|api/auth|.*\\.[\\w]+$).*)"],
+  // their own cookies), /api/v1 (the dev rewrite to the Go API runs after the
+  // proxy, so a signed-out call would otherwise be redirected to /login) and
+  // files with an extension (static assets, icons, /brand/*.svg). A literal on
+  // purpose: Next reads it statically; api-base.test.ts reads this line.
+  matcher: ["/((?!_next/|api/auth|api/v1/|.*\\.[\\w]+$).*)"],
 };

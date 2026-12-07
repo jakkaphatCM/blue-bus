@@ -5,12 +5,25 @@ import { cn } from "@/lib/utils";
 import type { CheckInRecord } from "../types";
 import type { VerdictTone } from "../utils/verdict";
 
-export const TONE_CLASS: Record<VerdictTone, string> = {
-  ok: "border-success-border bg-success-subtle text-success-foreground",
-  info: "border-brand/30 bg-brand-subtle text-brand-subtle-foreground",
-  warn: "border-warn-border bg-warn-subtle text-warn-foreground",
-  muted: "border-divider bg-surface-sunken text-ink-soft",
-  danger: "border-danger-border bg-danger-subtle text-danger-foreground",
+/** The verdict card's single tone definition (mockup `.vd`): border, title colour, solid icon. */
+export const TONE_CLASS: Record<VerdictTone, { border: string; title: string; icon: string }> = {
+  ok: { border: "border-verdict-ok", title: "text-success-foreground", icon: "bg-verdict-ok" },
+  info: {
+    border: "border-verdict-info-border",
+    title: "text-brand-subtle-foreground",
+    icon: "bg-verdict-info",
+  },
+  warn: {
+    border: "border-verdict-warn",
+    title: "text-pending-foreground",
+    icon: "bg-verdict-warn",
+  },
+  muted: { border: "border-line-strong", title: "text-ink-soft", icon: "bg-verdict-muted" },
+  danger: {
+    border: "border-verdict-danger",
+    title: "text-danger-foreground",
+    icon: "bg-verdict-danger",
+  },
 };
 
 /**

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { retryPolicy, tripsKeys } from "@/features/trips";
 import { parseApiError } from "@/lib/api-error";
 import type { CheckInMethod } from "../types";
-import { checkIn, getManifest, listCheckIns, lookupBooking } from "./check-in-api";
+import { checkIn, getManifest, listCheckIns, lookupBooking, verifyTicket } from "./check-in-api";
 import { checkInKeys } from "./keys";
 
 /** Counts move as other staff check passengers in; react-query pauses this while the tab is hidden. */
@@ -39,6 +39,11 @@ export function useCheckInHistory(tripId: string) {
 
 export function useLookup(tripId: string) {
   return useMutation({ mutationFn: (reference: string) => lookupBooking(tripId, reference) });
+}
+
+/** Judges one scanned QR token on the server; nothing changes. */
+export function useVerify(tripId: string) {
+  return useMutation({ mutationFn: (token: string) => verifyTicket(tripId, token) });
 }
 
 /** Checks tickets in; the manifest, history and Staff home counts refetch either way. */

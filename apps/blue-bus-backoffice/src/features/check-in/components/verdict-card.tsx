@@ -28,6 +28,8 @@ export interface VerdictCardProps {
   viewerId: string;
   /** Rendered under the card; the "เช็กอิน" button for `valid`. */
   action?: ReactNode;
+  /** The scanner's done sheet: the title, then one line instead of the details list. */
+  compact?: boolean;
   testId?: string;
 }
 
@@ -36,6 +38,7 @@ export function VerdictCard({
   verdict,
   viewerId,
   action,
+  compact = false,
   testId = "verdict-card",
 }: VerdictCardProps) {
   const t = useTranslations("checkIn");
@@ -81,18 +84,40 @@ export function VerdictCard({
 
   return (
     <div data-testid={testId} data-outcome={outcome} data-tone={tone}>
-      <div className={cn("rounded-card border-2 p-4", TONE_CLASS[tone])}>
+      <div
+        className={cn(
+          "rounded-card border-2 p-4 text-ink",
+          TONE_CLASS[tone].border,
+          compact && tone === "ok" ? "bg-success-subtle" : "bg-surface",
+        )}
+      >
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="inline-flex size-8 flex-none items-center justify-center rounded-full border-2 border-current text-lg leading-none font-bold"
+            className={cn(
+              "inline-flex size-7 flex-none items-center justify-center rounded-full text-base leading-none font-bold text-white",
+              TONE_CLASS[tone].icon,
+            )}
           >
             {OUTCOME_ICON[outcome]}
           </span>
-          <p className="text-lg font-bold">{t(`outcome.${outcome}.title`)}</p>
+          <p className={cn("text-lg font-bold", TONE_CLASS[tone].title)}>
+            {t(`outcome.${outcome}.title`)}
+          </p>
         </div>
         {body ? <p className="mt-2 text-sm leading-snug">{body}</p> : null}
-        {showTicket ? (
+        {compact && showTicket ? (
+          <p data-testid="verdict-compact" className="mt-2 text-sm text-ink">
+            {[
+              verdict.passengerName,
+              t("verdict.seatShort", { seat: verdict.seatNo }),
+              verdict.checkIn ? formatTime(verdict.checkIn.at) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        ) : null}
+        {showTicket && !compact ? (
           <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm text-ink">
             {verdict.passengerName ? (
               <>
