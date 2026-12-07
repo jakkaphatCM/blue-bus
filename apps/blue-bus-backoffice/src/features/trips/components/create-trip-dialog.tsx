@@ -16,7 +16,11 @@ import { cn } from "@/lib/utils";
 import { useCreateTrip } from "../api/use-trips";
 import type { AdminBus, AdminRoute, AdminTrip, TripProbe } from "../types";
 import {
+  placeTripError,
+  STALE_BUS,
+  STALE_ROUTE,
   tripFieldOf,
+  tripFieldText,
   tripFormDefaults,
   tripFormSchema,
   tripInstants,
@@ -29,18 +33,6 @@ import { routeOptions } from "../utils/trip-list";
 import { BusPicker } from "./bus-picker";
 import { CloseIcon } from "./icons";
 import { Spinner } from "./spinner";
-
-/** Top-level API codes shown under the field they are about. */
-const CODE_FIELD: Record<string, TripFormField> = {
-  TRIP_BUS_OVERLAP: "busId",
-  BUS_INACTIVE: "busId",
-  BUS_NOT_FOUND: "busId",
-  ROUTE_INACTIVE: "routeId",
-  ROUTE_NOT_FOUND: "routeId",
-};
-/** Codes that mean a list under a field was stale; it has refetched. */
-const STALE_BUS = new Set(["TRIP_BUS_OVERLAP", "BUS_INACTIVE", "BUS_NOT_FOUND"]);
-const STALE_ROUTE = new Set(["ROUTE_INACTIVE", "ROUTE_NOT_FOUND"]);
 
 export interface CreateTripDialogProps {
   /** Routes that can take a trip (active, with both stations active). */
@@ -108,19 +100,14 @@ export function CreateTripDialog({
     ? `${formatDepartureTime(instants.departureAt, locale)}–${formatTime(instants.arrivalAt)}`
     : undefined;
 
-  const fieldText = (field: TripFormField, code: string | undefined): string | undefined => {
-    if (!code) return undefined;
-    if (code === "REQUIRED") {
-      if (field === "routeId") return t("routeRequired");
-      if (field === "busId") return t("busRequired");
-    }
-    if (code === "SAME_TIME") return t("sameTime");
-    if (code === "INVALID_PRICE" || (field === "price" && code === "INVALID_VALUE")) {
-      return t("invalidPrice");
-    }
-    if (STALE_BUS.has(code) || STALE_ROUTE.has(code)) return tRoot(errorMessageKey(code));
-    return tRoot(fieldErrorMessageKey(code));
+  const tr = {
+    dialog: (key: string) => t(key),
+    root: tRoot,
+    errorKey: errorMessageKey,
+    fieldKey: fieldErrorMessageKey,
   };
+  const fieldText = (field: TripFormField, code: string | undefined) =>
+    tripFieldText(field, code, tr);
 
   const submit = handleSubmit(async (values) => {
     if (busy) return;
@@ -129,20 +116,9 @@ export function CreateTripDialog({
       const trip = await create.mutateAsync(toCreateTripInput(values));
       onCreated(trip);
     } catch (raw) {
-      const error = parseApiError(raw);
-      let placed = false;
-      for (const f of error.fields) {
-        const field = tripFieldOf(f.field);
-        if (!field) continue;
-        setError(field, { type: "server", message: f.code });
-        placed = true;
-      }
-      const target = CODE_FIELD[error.code];
-      if (!placed && target) {
-        setError(target, { type: "server", message: error.code });
-        placed = true;
-      }
-      if (!placed) setFormError(tRoot(errorMessageKey(error.code)));
+      const placed = placeTripError(parseApiError(raw), (f) => tripFieldOf(f));
+      for (const p of placed.fields) setError(p.field, { type: "server", message: p.code });
+      if (placed.formCode) setFormError(tRoot(errorMessageKey(placed.formCode)));
     }
   });
 

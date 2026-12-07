@@ -21,10 +21,14 @@ import { useAdminRoutes } from "../api/use-schedules";
 import { useEditTrip } from "../api/use-trip-ops";
 import type { AdminBus, AdminRoute, LockedField, TripOpsView, TripProbe } from "../types";
 import {
+  editClientError,
   editFieldOf,
   editFormDefaults,
+  placeTripError,
+  resolveBusId,
   timeChangeWarning,
   toEditTripInput,
+  tripFieldText,
   tripFormSchema,
   tripInstants,
   type TripFormField,
@@ -32,21 +36,12 @@ import {
   type TripFormOutput,
 } from "../utils/trip-form";
 import { routeOptions, todayInBangkok } from "../utils/trip-list";
-import { holdDeadlineTime, lockedReason } from "../utils/trip-ops";
+import { lockedReason } from "../utils/trip-ops";
 import { BusPicker } from "./bus-picker";
 import { CloseIcon } from "./icons";
 import { Spinner } from "./spinner";
 
-/** Top-level API codes shown under the field they are about. */
-const CODE_FIELD: Record<string, TripFormField> = {
-  TRIP_BUS_OVERLAP: "busId",
-  BUS_INACTIVE: "busId",
-  BUS_NOT_FOUND: "busId",
-  ROUTE_INACTIVE: "routeId",
-  ROUTE_NOT_FOUND: "routeId",
-};
-
-/** A server field error with its params (BEFORE_HOLD_DEADLINE carries the deadline). */
+/** A server field error's params (BEFORE_HOLD_DEADLINE carries the deadline). */
 type ServerError = Record<string, unknown> | undefined;
 
 const DIALOG_CLASS = "max-lg:h-[calc(100dvh-1rem)] max-lg:max-h-[calc(100dvh-1rem)] lg:w-150";
@@ -192,12 +187,13 @@ function EditTripForm({
   const lockIds = { route: useId(), bus: useId(), price: useId() };
   const firstRef = useRef<HTMLButtonElement | null>(null);
   const edit = useEditTrip(trip.id);
-  const initialBus = buses.find((b) => b.plate === trip.busPlate) ?? null;
+  const currentBusId = resolveBusId(buses, trip.busPlate);
+  const initialBus = buses.find((b) => b.id === currentBusId) ?? null;
   const [selected, setSelected] = useState<AdminBus | null>(initialBus);
   const [formError, setFormError] = useState<string | null>(null);
   const [serverParams, setServerParams] = useState<Partial<Record<TripFormField, ServerError>>>({});
   const busy = edit.isPending;
-  const defaults = useMemo(() => editFormDefaults(trip, initialBus?.id ?? ""), [trip, initialBus]);
+  const defaults = useMemo(() => editFormDefaults(trip, currentBusId ?? ""), [trip, currentBusId]);
   const today = todayInBangkok(new Date());
   // A trip already past its day (overdue) must still be editable without moving its day.
   const minDate = defaults.date < today ? defaults.date : today;
@@ -240,55 +236,36 @@ function EditTripForm({
 
   const usableRoutes = routes.filter((r) => r.usable || r.id === trip.routeId);
 
-  const fieldText = (field: TripFormField, code: string | undefined): string | undefined => {
-    if (!code) return undefined;
-    if (code === "REQUIRED") {
-      if (field === "routeId") return tCreate("routeRequired");
-      if (field === "busId") return tCreate("busRequired");
-    }
-    if (code === "SAME_TIME") return tCreate("sameTime");
-    if (code === "INVALID_PRICE" || (field === "price" && code === "INVALID_VALUE")) {
-      return tCreate("invalidPrice");
-    }
-    if (code === "BEFORE_HOLD_DEADLINE") {
-      const deadline = serverParams[field]?.deadline;
-      return tRoot(fieldErrorMessageKey(code), {
-        time: typeof deadline === "string" ? holdDeadlineTime(deadline) : "",
-      });
-    }
-    if (code in CODE_FIELD || code.endsWith("_INACTIVE")) return tRoot(errorMessageKey(code));
-    return tRoot(fieldErrorMessageKey(code));
+  const tr = {
+    dialog: (key: string) => tCreate(key),
+    root: tRoot,
+    errorKey: errorMessageKey,
+    fieldKey: fieldErrorMessageKey,
   };
+  const fieldText = (field: TripFormField, code: string | undefined) =>
+    tripFieldText(field, code, tr, serverParams[field]);
 
   const submit = handleSubmit(async (values) => {
     if (busy) return;
     setFormError(null);
     setServerParams({});
-    if (trip.locks.dateMove && values.date !== defaults.date) {
-      setError("date", { type: "server", message: "DATE_MOVE_LOCKED" });
+    const refused = editClientError(trip, defaults.date, values);
+    if (refused) {
+      setError(refused.field, { type: "server", message: refused.code });
       return;
     }
     try {
       await edit.mutateAsync(toEditTripInput(values));
       onClose();
     } catch (raw) {
-      const error = parseApiError(raw);
+      const placed = placeTripError(parseApiError(raw), editFieldOf);
       const params: Partial<Record<TripFormField, ServerError>> = {};
-      let placed = false;
-      for (const f of error.fields) {
-        const field = editFieldOf(f.field, f.code);
-        if (!field) continue;
-        setError(field, { type: "server", message: f.code });
-        params[field] = f.params;
-        placed = true;
+      for (const p of placed.fields) {
+        setError(p.field, { type: "server", message: p.code });
+        params[p.field] = p.params;
       }
       setServerParams(params);
-      const target = CODE_FIELD[error.code];
-      if (!placed && target) {
-        setError(target, { type: "server", message: error.code });
-        placed = true;
-      }
-      if (!placed) setFormError(tRoot(errorMessageKey(error.code)));
+      if (placed.formCode) setFormError(tRoot(errorMessageKey(placed.formCode)));
     }
   });
 
@@ -565,6 +542,11 @@ function EditTripForm({
             })}
           </Alert>
         ) : null}
+        {currentBusId === null ? (
+          <Alert tone="error" data-testid="edit-bus-unresolved">
+            {t("busUnresolved")}
+          </Alert>
+        ) : null}
         {formError ? (
           <Alert tone="error" data-testid="edit-trip-error">
             {formError}
@@ -575,7 +557,7 @@ function EditTripForm({
             type="submit"
             size="lg"
             data-testid="edit-trip-save"
-            disabled={busy}
+            disabled={busy || currentBusId === null}
             aria-busy={busy}
           >
             {busy ? <Spinner /> : null}

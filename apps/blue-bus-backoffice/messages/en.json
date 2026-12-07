@@ -789,7 +789,8 @@
         "save": "Save",
         "cancel": "Cancel",
         "loading": "Loading",
-        "loadError": "Could not load the data"
+        "loadError": "Could not load the data",
+        "busUnresolved": "This trip's bus is not in the bus list, so it cannot be saved. Reload the page"
       }
     }
   }
