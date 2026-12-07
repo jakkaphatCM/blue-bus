@@ -273,13 +273,14 @@ func (u *bookingUsecase) WithdrawCancellationRequest(ctx context.Context, userID
 }
 
 // cancelConfirmedLocked does the seat, ticket, payment and booking part of
-// approving a cancellation request. The caller holds, in one transaction, the
-// customer's users row, the booking's hold row, the booking row and the
-// request row, in that order, and has judged eligibility at now. This step
-// locks the succeeded payment (payments come before trip_seats), then the
-// booking's trip_seats rows, frees the seats, cancels the tickets, refunds
-// the payment and cancels the booking.
-func (u *bookingUsecase) cancelConfirmedLocked(ctx context.Context, b *models.Booking, now time.Time) error {
+// cancelling a confirmed booking (an approved request, a cancelled trip). The
+// caller holds, in one transaction, the customer's users row, the booking's
+// hold row, the booking row and any request row, in that order, and has
+// judged the booking at now. This step locks the succeeded payment (payments
+// come before trip_seats), then the booking's trip_seats rows on every leg,
+// frees the seats, cancels the tickets, refunds the payment in full and
+// cancels the booking with reason.
+func (u *bookingUsecase) cancelConfirmedLocked(ctx context.Context, b *models.Booking, now time.Time, reason enums.CancellationReason) error {
 	p, err := u.payments.FindSucceededByBookingForUpdate(ctx, b.ID)
 	if err != nil {
 		return apperror.Internal(fmt.Errorf("succeeded payment of booking %d: %w", b.ID, err))
@@ -301,7 +302,7 @@ func (u *bookingUsecase) cancelConfirmedLocked(ctx context.Context, b *models.Bo
 	if err := u.payments.MarkRefunded(ctx, p.ID, now); err != nil {
 		return apperror.Internal(err)
 	}
-	if err := u.bookings.MarkCancelled(ctx, b.ID, enums.CancellationReasonRequestApproved, now); err != nil {
+	if err := u.bookings.MarkCancelled(ctx, b.ID, reason, now); err != nil {
 		return apperror.Internal(err)
 	}
 	return nil
