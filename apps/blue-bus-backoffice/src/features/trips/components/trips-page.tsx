@@ -154,7 +154,7 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
                 <TripCard key={trip.id} trip={trip} type={busTypes.get(trip.busPlate)} />
               ))}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 max-md:flex-col max-md:items-stretch">
               <span data-testid="trip-range" className="text-sm text-muted tabular-nums">
                 {t("range", {
                   from: (page - 1) * perPage + 1,
@@ -176,20 +176,22 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
                   className="h-11 text-sm text-ink-soft"
                 />
               </div>
+              <div className="md:ml-auto">
+                <Pager
+                  page={page}
+                  lastPage={lastPage}
+                  href={(p) => tripListHref({ ...effective, page: p })}
+                  testIdPrefix="trip-pager"
+                  labels={{
+                    nav: t("pager.label"),
+                    prev: t("pager.prev"),
+                    next: t("pager.next"),
+                    status: t("pager.status", { page, last: lastPage }),
+                    page: (n) => t("pager.page", { page: n }),
+                  }}
+                />
+              </div>
             </div>
-            <Pager
-              page={page}
-              lastPage={lastPage}
-              href={(p) => tripListHref({ ...effective, page: p })}
-              testIdPrefix="trip-pager"
-              labels={{
-                nav: t("pager.label"),
-                prev: t("pager.prev"),
-                next: t("pager.next"),
-                status: t("pager.status", { page, last: lastPage }),
-                page: (n) => t("pager.page", { page: n }),
-              }}
-            />
           </>
         )}
       </div>

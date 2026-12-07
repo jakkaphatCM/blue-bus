@@ -19,7 +19,10 @@ describe("Pager", () => {
     expect(out).toContain('href="/x?page=5"');
     expect(out).toContain('href="/x?page=12"');
     expect(out).not.toContain('href="/x?page=9"');
-    expect(out).toContain("…");
+    // The gap is three dots, hidden from assistive tech.
+    expect(out).toMatch(
+      /<span aria-hidden="true" class="[^"]*">(<span class="[^"]*rounded-full[^"]*"><\/span>){3}<\/span>/,
+    );
   });
   it("links to the neighbouring pages and shows the status", () => {
     const out = renderToStaticMarkup(<Pager page={2} lastPage={3} href={href} labels={labels} />);

@@ -22,30 +22,44 @@ export interface PagerProps {
   testIdPrefix?: string;
 }
 
-const control =
-  "inline-flex min-h-touch min-w-touch items-center justify-center gap-1.5 rounded-field border border-line-strong bg-surface px-3.5 text-sm font-medium text-ink no-underline hover:bg-page hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-const disabled = "cursor-not-allowed text-muted opacity-60 hover:bg-surface";
+const cell =
+  "inline-flex size-11 items-center justify-center rounded-field text-base text-ink tabular-nums no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const linkCell = "hover:bg-page hover:text-ink";
 
-/** ‹ ก่อนหน้า · หน้า X จาก Y · ถัดไป ›, as links. Nothing for a single page. */
+function Chevron({ kind }: { kind: "prev" | "next" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-5"
+    >
+      <path d={kind === "prev" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
+    </svg>
+  );
+}
+
+/**
+ * ‹ 1 2 3 4 5 ••• 9 ›, as links: bare numbers, the current page outlined in
+ * the brand colour, a gap as three dots. Below md only ‹ หน้า X จาก Y ›.
+ * Nothing for a single page. The caller places it (the trip list: far right).
+ */
 export function Pager({ page, lastPage, href, labels, testIdPrefix = "pager" }: PagerProps) {
   if (lastPage <= 1) return null;
-  const item = (target: number, enabled: boolean, text: string, kind: "prev" | "next") => {
-    const content = (
-      <>
-        {kind === "prev" ? <span aria-hidden="true">‹</span> : null}
-        <span className="max-sm:sr-only">{text}</span>
-        {kind === "next" ? <span aria-hidden="true">›</span> : null}
-      </>
-    );
-    return enabled ? (
+  const item = (target: number, enabled: boolean, text: string, kind: "prev" | "next") =>
+    enabled ? (
       <Link
         href={href(target)}
         rel={kind}
         aria-label={text}
         data-testid={`${testIdPrefix}-${kind}`}
-        className={control}
+        className={cn(cell, linkCell)}
       >
-        {content}
+        <Chevron kind={kind} />
       </Link>
     ) : (
       <span
@@ -53,23 +67,22 @@ export function Pager({ page, lastPage, href, labels, testIdPrefix = "pager" }: 
         aria-disabled="true"
         aria-label={text}
         data-testid={`${testIdPrefix}-${kind}`}
-        className={cn(control, disabled)}
+        className={cn(cell, "cursor-not-allowed text-disabled")}
       >
-        {content}
+        <Chevron kind={kind} />
       </span>
     );
-  };
   return (
     <nav
       aria-label={labels.nav}
       data-testid={testIdPrefix}
-      className="flex items-center justify-between gap-3 max-md:justify-center"
+      className="flex items-center gap-1 max-md:justify-center"
     >
       {item(page - 1, page > 1, labels.prev, "prev")}
       <span
         aria-live="polite"
         data-testid={`${testIdPrefix}-status`}
-        className="text-sm text-muted tabular-nums md:sr-only"
+        className="px-2 text-sm text-muted tabular-nums md:sr-only"
       >
         {labels.status}
       </span>
@@ -77,18 +90,17 @@ export function Pager({ page, lastPage, href, labels, testIdPrefix = "pager" }: 
         {pageItems(page, lastPage).map((it, i) => (
           <li key={`${String(it)}-${String(i)}`}>
             {it === "…" ? (
-              <span aria-hidden="true" className="px-1.5 text-muted">
-                …
+              <span aria-hidden="true" className={cn(cell, "gap-1 text-faint")}>
+                <span className="size-1.5 rounded-full bg-current" />
+                <span className="size-1.5 rounded-full bg-current" />
+                <span className="size-1.5 rounded-full bg-current" />
               </span>
             ) : it === page ? (
               <span
                 aria-current="page"
                 aria-label={labels.page(it)}
                 data-testid={`${testIdPrefix}-page-${String(it)}`}
-                className={cn(
-                  control,
-                  "border-brand bg-brand-subtle font-semibold text-brand-subtle-foreground hover:bg-brand-subtle",
-                )}
+                className={cn(cell, "border-[1.5px] border-brand font-semibold text-brand")}
               >
                 {it}
               </span>
@@ -97,7 +109,7 @@ export function Pager({ page, lastPage, href, labels, testIdPrefix = "pager" }: 
                 href={href(it)}
                 aria-label={labels.page(it)}
                 data-testid={`${testIdPrefix}-page-${String(it)}`}
-                className={cn(control, "border-transparent bg-transparent")}
+                className={cn(cell, linkCell)}
               >
                 {it}
               </Link>
