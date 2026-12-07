@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | done, PR #TBD | Per-row `checkedIn` / `passengers` on `GET /staff/trips`; `GET /staff/trips/upcoming`. |
 | Client | n/a | Customers never use this screen. |
-| Backoffice | not started (part 2) | Part 3 adds the camera scanner where relevant. |
+| Backoffice | not started (part 2) | |
 
 ## Decisions
 
@@ -26,7 +26,6 @@ Last updated: 2026-12-07
 
 ## Key files
 
-- `apps/blue-bus-api/internal/usecase/checkin_rules.go`, `checkin.implem.go`
-- `apps/blue-bus-api/internal/repository/checkin.implem.go`
-- `apps/blue-bus-api/routers/checkin.router.go`, `internal/handler/checkin.handler.go`
-- `apps/blue-bus-api/migrations/000020_*`
+- `apps/blue-bus-api/internal/usecase/trip_ops.implem.go`: `StaffUpcomingTrips`, `staffViews`
+- `apps/blue-bus-api/internal/repository/checkin.implem.go`: `CountsByTrips`
+- `apps/blue-bus-api/routers/trip_ops.router.go`: `GET /staff/trips`, `/staff/trips/upcoming`

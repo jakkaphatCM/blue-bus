@@ -27,8 +27,7 @@ Last updated: 2026-12-07
 
 ## Gotchas
 
-- Lock order booking → trip `FOR SHARE` → tickets; `now` is read after the locks. Booking-then-trip inverts nothing (no path locks a trip then a booking).
-- Trip access is checked before reading tickets and again under the locks.
+- Lock order and trip access: see the Check-in bullet in CLAUDE.md.
 
 ## Key files
 

@@ -24,8 +24,7 @@ Last updated: 2026-12-07
 
 ## Gotchas
 
-- Verify, lookup and POST check-ins are Staff-only by the router; the usecase does not check the role.
-- Trip access is checked first (`TRIP_NOT_FOUND`), so a Checker cannot probe tickets of an uncovered trip.
+- Role and trip-access rules: see the Check-in bullet in CLAUDE.md.
 
 ## Key files
 
