@@ -7,12 +7,13 @@ import type { TripOpsView } from "../types";
 import { tripView } from "../utils/test-trip";
 import { DeleteTripView } from "./delete-trip-dialog";
 
-function render(trip: TripOpsView, error: ApiError | null = null): string {
+function render(trip: TripOpsView, error: ApiError | null = null, deleted = false): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="th" messages={th}>
       <DeleteTripView
         trip={trip}
         busy={false}
+        deleted={deleted}
         error={error}
         onConfirm={() => undefined}
         onClose={() => undefined}
@@ -55,6 +56,11 @@ describe("DeleteTripView", () => {
 
   it("disables the confirm once the server says the trip can no longer be deleted", () => {
     const html = render(oneOff({ deleteBlock: "has_bookings" }));
+    expect(/<button[^>]*delete-trip-confirm[^>]*>/.exec(html)?.[0]).toContain('disabled=""');
+  });
+
+  it("keeps the confirm disabled after a successful delete", () => {
+    const html = render(oneOff(), null, true);
     expect(/<button[^>]*delete-trip-confirm[^>]*>/.exec(html)?.[0]).toContain('disabled=""');
   });
 });

@@ -20,13 +20,22 @@ import { Spinner } from "./spinner";
 export interface DeleteTripViewProps {
   trip: TripOpsView;
   busy: boolean;
+  /** The delete went through: the page is on its way out, so nothing may be sent again. */
+  deleted: boolean;
   error: ApiError | null;
   onConfirm: () => void;
   onClose: () => void;
 }
 
 /** P6: delete a one-off trip that never had a booking; its staff assignments go with it. */
-export function DeleteTripView({ trip, busy, error, onConfirm, onClose }: DeleteTripViewProps) {
+export function DeleteTripView({
+  trip,
+  busy,
+  deleted,
+  error,
+  onConfirm,
+  onClose,
+}: DeleteTripViewProps) {
   const t = useTranslations("trips.page.delete");
   const tRoot = useTranslations();
   const locale = useLocale() as Locale;
@@ -70,7 +79,7 @@ export function DeleteTripView({ trip, busy, error, onConfirm, onClose }: Delete
           intent="danger-solid"
           size="lg"
           data-testid="delete-trip-confirm"
-          disabled={busy || trip.deleteBlock !== null}
+          disabled={busy || deleted || trip.deleteBlock !== null}
           aria-busy={busy}
           onClick={onConfirm}
         >
@@ -88,21 +97,25 @@ export function DeleteTripView({ trip, busy, error, onConfirm, onClose }: Delete
 export interface DeleteTripDialogProps {
   trip: TripOpsView;
   onClose: () => void;
+  /** Called once the trip is deleted, as the page leaves for the list. */
+  onDeleted: () => void;
 }
 
-export function DeleteTripDialog({ trip, onClose }: DeleteTripDialogProps) {
+export function DeleteTripDialog({ trip, onClose, onDeleted }: DeleteTripDialogProps) {
   const router = useRouter();
   const remove = useDeleteTrip(trip.id);
   return (
     <DeleteTripView
       trip={trip}
       busy={remove.isPending}
+      deleted={remove.isSuccess}
       error={remove.error ? parseApiError(remove.error) : null}
       onConfirm={() => {
         remove.mutate(undefined, {
           // The trip is gone: leave for its day's list rather than refetch it.
           onSuccess: () => {
             router.replace(tripListHref({ date: todayInBangkok(new Date(trip.departureAt)) }));
+            onDeleted();
           },
         });
       }}

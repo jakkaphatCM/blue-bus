@@ -159,7 +159,9 @@ function TripHeader({ trip, now }: { trip: TripOpsView; now: number }) {
  */
 export function TripPage({ tripId }: { tripId: string }) {
   const t = useTranslations("trips.page");
-  const query = useTrip(tripId);
+  // Set once the trip is deleted: it no longer exists, so nothing may fetch or show it.
+  const [deleted, setDeleted] = useState(false);
+  const query = useTrip(deleted ? "" : tripId);
   const buses = useBuses();
   const setStatus = useSetStatus(tripId);
   const setBooking = useSetBookingOpen(tripId);
@@ -168,9 +170,10 @@ export function TripPage({ tripId }: { tripId: string }) {
   // The rules were judged when the server answered; time-based copy reads that moment
   // until the next boundary (cutoff, depart window, departure), which refetches.
   const now = useTripClock(query.data ? [query.data] : [], query.dataUpdatedAt, () => {
-    void query.refetch();
+    if (!deleted) void query.refetch();
   });
 
+  if (deleted) return <Skeleton />;
   const error = query.error ? parseApiError(query.error) : null;
   if (error?.status === 404) return <NotFound />;
   if (query.isPending) return <Skeleton />;
@@ -262,6 +265,9 @@ export function TripPage({ tripId }: { tripId: string }) {
       {dialog === "delete" ? (
         <DeleteTripDialog
           trip={trip}
+          onDeleted={() => {
+            setDeleted(true);
+          }}
           onClose={() => {
             setDialog(null);
           }}

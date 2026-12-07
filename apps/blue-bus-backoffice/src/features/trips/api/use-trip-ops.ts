@@ -10,6 +10,7 @@ import {
   setTripStatus,
 } from "./trips-api";
 import { tripsKeys } from "./keys";
+import { forgetDeletedTrip } from "./forget-deleted-trip";
 import { retryPolicy } from "./retry";
 
 export function useTrip(id: string) {
@@ -61,23 +62,13 @@ export function useCancelTrip(id: string) {
 
 /**
  * A deleted trip is gone: refetching its detail would answer 404 under the admin who just
- * deleted it. Success refetches everything else; a failure (409) refetches the detail too.
+ * deleted it. Success forgets the trip's own queries, a failure (409) refetches everything.
  */
 export function useDeleteTrip(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => deleteTrip(id),
-    onSettled: (_data, error) =>
-      queryClient.invalidateQueries({
-        queryKey: tripsKeys.all,
-        predicate: (query) => error !== null || !isTripKey(query.queryKey, id),
-      }),
+    onSuccess: () => forgetDeletedTrip(queryClient, id),
+    onError: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
   });
-}
-
-/** The trip's own queries (detail and cancel preview), which a delete must not refetch. */
-function isTripKey(key: readonly unknown[], id: string): boolean {
-  return [tripsKeys.detail(id), tripsKeys.cancelPreview(id)].some(
-    (own) => key.length === own.length && own.every((part, i) => key[i] === part),
-  );
 }
