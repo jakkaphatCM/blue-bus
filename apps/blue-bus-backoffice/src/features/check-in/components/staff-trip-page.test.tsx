@@ -67,6 +67,7 @@ function bodyProps(over: Partial<StaffTripBodyProps> = {}): StaffTripBodyProps {
     busyTicketId: null,
     checkInPending: false,
     onCheckIn: () => undefined,
+    focusLookup: false,
     ...over,
   };
 }
@@ -182,6 +183,42 @@ describe("StaffTripBody", () => {
     expect(html).toContain('aria-selected="true"');
     expect(html).toContain('data-testid="history-row"');
     expect(html).not.toContain('data-testid="manifest-search"');
+  });
+
+  it("links to the scanner while check-in is open", () => {
+    const html = body();
+    expect(html).toContain('href="/staff/trips/01TRIP0000000000000000000A/scan"');
+    expect(html).toContain('data-testid="scan-button"');
+    expect(html).toContain("สแกน QR");
+  });
+
+  it("shows a disabled scan button with the opening time before the window", () => {
+    const html = body({
+      manifest: manifest({ serverTime: "2026-12-06T20:00:00Z", opensAt: "2026-12-07T04:00:00Z" }),
+    });
+    expect(html).toContain("สแกน QR · เปิด 11:00");
+    expect(html).toMatch(
+      /<button[^>]*disabled=""[^>]*>[^<]*(<span[^>]*>[^<]*<\/span>)?[^<]*สแกน QR · เปิด 11:00/,
+    );
+    expect(html).not.toContain("/scan");
+  });
+
+  it("hides the scan button when closed, cancelled, or for Admin", () => {
+    const base = manifest();
+    const closed = body({ manifest: manifest({ trip: { ...base.trip, status: "departed" } }) });
+    const cancelled = body({ manifest: manifest({ trip: { ...base.trip, status: "cancelled" } }) });
+    const admin = body({ canManage: false });
+    for (const html of [closed, cancelled, admin]) {
+      expect(html).not.toContain("scan-button");
+      expect(html).not.toContain("สแกน QR");
+    }
+  });
+
+  it("orders summary, scan, lookup in the right column", () => {
+    const html = body();
+    const scan = html.indexOf('data-testid="scan-button"');
+    expect(scan).toBeGreaterThan(html.indexOf("เช็กอินแล้ว"));
+    expect(scan).toBeLessThan(html.indexOf('data-testid="lookup-card"'));
   });
 
   it("offers the status step from the server's allowedSteps", () => {

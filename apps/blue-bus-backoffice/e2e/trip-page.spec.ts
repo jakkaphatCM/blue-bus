@@ -199,6 +199,8 @@ test("staff checks in a booking by reference and the admin sees it", async ({ pa
     await expect(row.getByTestId("staff-trip-checkin")).toContainText("0/2");
     await row.getByTestId("staff-trip-open").click();
     await expect(staffPage.getByTestId("staff-trip-page")).toBeVisible();
+    await expect(staffPage.getByTestId("scan-button")).toBeVisible();
+    await expect(staffPage.getByTestId("scan-button")).toHaveAttribute("href", /\/scan$/);
 
     // Look the booking up by its reference and check every ticket in.
     await staffPage.getByTestId("lookup-reference").fill(booking.reference);

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Alert } from "@/components/alert";
-import { Button } from "@/components/button";
+import { Button, buttonVariants } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { UndoIcon } from "@/components/undo-icon";
 import { errorMessageKey } from "@/features/auth";
@@ -202,9 +202,63 @@ function TripHeader({
   );
 }
 
+const BIG_BUTTON = "gap-2 rounded-card py-3 text-lead font-bold";
+
+/** The scanner entry (C3/C4 `.bigbtn`); before the window opens it is disabled with the time (C9). */
+function ScanButton({
+  tripId,
+  controls,
+  opensAt,
+}: {
+  tripId: string;
+  controls: ReturnType<typeof controlsFor>;
+  opensAt: string;
+}) {
+  const t = useTranslations("checkIn");
+  if (!controls.show) return null;
+  const glyph = (
+    <span aria-hidden="true" className="font-bold">
+      ▣
+    </span>
+  );
+  if (controls.disabled) {
+    return (
+      <Button block disabled data-testid="scan-button" className={BIG_BUTTON}>
+        {glyph}
+        {t("scanOpensAt", { time: formatTime(opensAt) })}
+      </Button>
+    );
+  }
+  return (
+    <Link
+      href={`/staff/trips/${tripId}/scan`}
+      data-testid="scan-button"
+      className={cn(buttonVariants({ block: true }), BIG_BUTTON)}
+    >
+      {glyph}
+      {t("scan")}
+    </Link>
+  );
+}
+
 /** The reference box (C4 right column): opens the lookup dialog for a 6-character value. */
-function LookupCard({ tripId, viewerId }: { tripId: string; viewerId: string }) {
+function LookupCard({
+  tripId,
+  viewerId,
+  focusOnMount,
+}: {
+  tripId: string;
+  viewerId: string;
+  focusOnMount: boolean;
+}) {
   const t = useTranslations("checkIn.lookup");
+  const inputRef = useRef<HTMLInputElement>(null);
+  // The scanner's "type the reference" link lands here with the field ready.
+  useEffect(() => {
+    if (!focusOnMount) return;
+    inputRef.current?.focus();
+    inputRef.current?.scrollIntoView({ block: "center" });
+  }, [focusOnMount]);
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
@@ -230,6 +284,7 @@ function LookupCard({ tripId, viewerId }: { tripId: string; viewerId: string }) 
         <div className="w-full">
           <TextField
             id="lookup-reference"
+            ref={inputRef}
             field="lookup-reference"
             label={t("title")}
             hideLabel
@@ -293,6 +348,8 @@ export interface StaffTripBodyProps {
   /** A row check-in is in flight: every row button waits, so no verdict is dropped. */
   checkInPending: boolean;
   onCheckIn: (row: ManifestRow) => void;
+  /** Focus the reference field on mount (`?lookup=1` from the scanner). */
+  focusLookup: boolean;
 }
 
 /** The loaded page: header, then the right column (summary, lookup) beside the tabbed list. */
@@ -311,6 +368,7 @@ export function StaffTripBody({
   busyTicketId,
   checkInPending,
   onCheckIn,
+  focusLookup,
 }: StaffTripBodyProps) {
   const t = useTranslations("checkIn");
   const window = checkInWindow(manifest);
@@ -345,7 +403,10 @@ export function StaffTripBody({
               {t("window.closedNote")}
             </p>
           ) : null}
-          {controls.lookup ? <LookupCard tripId={tripId} viewerId={viewerId} /> : null}
+          <ScanButton tripId={tripId} controls={controls} opensAt={manifest.opensAt} />
+          {controls.lookup ? (
+            <LookupCard tripId={tripId} viewerId={viewerId} focusOnMount={focusLookup} />
+          ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-3 md:rounded-card md:border md:border-line md:bg-surface md:p-4 lg:col-start-1 lg:row-start-1">
           <CheckInTabs
@@ -401,7 +462,15 @@ export function StaffTripBody({
 }
 
 /** `/staff/trips/[tripId]`: the Staff check-in page (C3 mobile, C4 desktop, C9 closed states). */
-export function StaffTripPage({ tripId, viewerId }: { tripId: string; viewerId: string }) {
+export function StaffTripPage({
+  tripId,
+  viewerId,
+  focusLookup = false,
+}: {
+  tripId: string;
+  viewerId: string;
+  focusLookup?: boolean;
+}) {
   const t = useTranslations("checkIn");
   const tRoot = useTranslations();
   const ability = useAbility();
@@ -483,6 +552,7 @@ export function StaffTripPage({ tripId, viewerId }: { tripId: string; viewerId: 
       checkInPending={checkIn.isPending}
       busyTicketId={checkIn.isPending ? (checkIn.variables.ticketIds[0] ?? null) : null}
       onCheckIn={onCheckIn}
+      focusLookup={focusLookup}
     />
   );
 }
