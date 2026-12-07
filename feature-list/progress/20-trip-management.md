@@ -38,7 +38,8 @@ Last updated: 2026-12-07
 - 2026-12-07 (ruling): A success payment callback for a booking of an already cancelled trip ends `refunded` (was `refund_required`); departed trips stay `refund_required`.
 - 2026-12-07 (ruling): Email outbox lease is 6m (at least batch 20 x 15s send timeout) so a second instance cannot re-claim a live batch; delivery is at-least-once. Refund amounts in emails use a thousands separator (`1,300.00`).
 - 2026-12-07 (backoffice, ruling): The Staff home shows the origin-province dropdown only when the day's list spans 2 or more origin provinces, because the backoffice has no staff preset to key it on (the API scopes the list itself). CASL gains action `update` on subject `TripStatus` (Staff: update; Admin: in its manage list); it gates the step buttons only, the API still checks role and `CanAccessTrip`.
-- 2026-12-07 (backoffice): The "ออกแล้ว" button enables itself when `departAvailableAt` (departure - 5m) passes, through a time-boundary clock, so an open page needs no refetch; the overdue chip uses the same clock.
+- 2026-12-07 (backoffice): The "ออกแล้ว" button enables itself when `departAvailableAt` (departure - 5m) passes, through a time-boundary clock, so an open page needs no manual reload (the clock refetches at each boundary); the overdue chip uses the same clock. The Staff home also rolls to the next Bangkok day at midnight and refetches when the tab regains focus.
+- 2026-12-07 (backoffice, P11): the source chip is recoloured: slot-generated and one-off trips are neutral, only "แก้ด้วยมือ" (override) is brand-coloured, since the manual state is what an Admin needs to notice.
 - 2026-12-07 (backoffice): Gaps against the mockup, because the API does not return the data: no actual departed time, no result box after a cancel finishes, no weekday text for the slot link. The "ทำต่อ" bar for an unfinished cancel exists but is not covered by E2E (needs the API to stop mid-cancel).
 
 ## Open items / next steps

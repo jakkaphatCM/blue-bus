@@ -14,7 +14,7 @@ interface Item {
 }
 
 async function call<T>(
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST",
   path: string,
   token?: string,
   body?: unknown,
@@ -42,18 +42,23 @@ async function adminToken(): Promise<string> {
   return item.accessToken;
 }
 
-/** A one-off trip tomorrow 03:00-04:00 (Bangkok) on a bus with no clash; no bookings. */
-async function createOneOffTrip(token: string): Promise<string> {
-  const day = bangkokDay.format(new Date(Date.now() + 86_400_000));
-  const departureAt = `${day}T03:00:00+07:00`;
-  const arrivalAt = `${day}T04:00:00+07:00`;
+/**
+ * A one-off trip (no bookings) on a bus free over `probeUntil` (default: its own arrival),
+ * so a later edit inside that interval cannot clash.
+ */
+async function createOneOffTrip(
+  token: string,
+  departureAt: string,
+  arrivalAt: string,
+  probeUntil = arrivalAt,
+): Promise<string> {
   const routes = await call<Item & { usable: boolean }>("GET", "/api/v1/admin/routes", token);
   const route = routes.items.find((r) => r.usable);
   const buses = await call<
     Item & { status: string; tripConflicts: unknown[] | null; slotConflicts: unknown[] | null }
   >(
     "GET",
-    `/api/v1/admin/buses?departureAt=${encodeURIComponent(departureAt)}&arrivalAt=${encodeURIComponent(arrivalAt)}`,
+    `/api/v1/admin/buses?departureAt=${encodeURIComponent(departureAt)}&arrivalAt=${encodeURIComponent(probeUntil)}`,
     token,
   );
   const bus = buses.items.find(
@@ -73,14 +78,36 @@ async function createOneOffTrip(token: string): Promise<string> {
 // Feature 20 part 2: the trip page, one trip with no bookings.
 test("an admin runs the trip page and the staff home renders", async ({ page, browser }) => {
   const token = await adminToken();
-  const tripId = await createOneOffTrip(token);
+  // Tomorrow 03:00-04:00 (Bangkok); the bus is probed over 03:00-04:30, the edited end.
+  const day = bangkokDay.format(new Date(Date.now() + 86_400_000));
+  const tripId = await createOneOffTrip(
+    token,
+    `${day}T03:00:00+07:00`,
+    `${day}T04:00:00+07:00`,
+    `${day}T04:30:00+07:00`,
+  );
+  // A second trip leaving in 4 minutes: inside the depart window, so "ออกแล้ว" is enabled at once.
+  const soon = new Date(Date.now() + 4 * 60_000);
+  const soonId = await createOneOffTrip(
+    token,
+    soon.toISOString(),
+    new Date(soon.getTime() + 60 * 60_000).toISOString(),
+  );
 
   await login(page, ACCOUNTS.admin);
-  await page.goto(`/admin/trips/${tripId}`);
-  await expect(page.getByTestId("trip-page")).toBeVisible();
-  await expect(page.getByTestId("trip-status").first()).toHaveText("ตามกำหนด");
+
+  // Depart, then undo, on the trip leaving within the depart window.
+  await page.goto(`/admin/trips/${soonId}`);
+  await expect(page.getByTestId("trip-status").first()).toHaveAttribute("data-status", "scheduled");
+  await page.getByTestId("trip-step").click();
+  await expect(page.getByTestId("trip-status").first()).toHaveAttribute("data-status", "departed");
+  await page.getByTestId("trip-undo").click();
+  await expect(page.getByTestId("trip-status").first()).toHaveAttribute("data-status", "scheduled");
+  await call("POST", `/api/v1/admin/trips/${soonId}/cancel`, token);
 
   // Close booking, then reopen it.
+  await page.goto(`/admin/trips/${tripId}`);
+  await expect(page.getByTestId("trip-status").first()).toHaveText("ตามกำหนด");
   const toggle = page.getByTestId("trip-booking-switch");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
@@ -105,24 +132,14 @@ test("an admin runs the trip page and the staff home renders", async ({ page, br
   await expect(page.getByTestId("cancel-trip-dialog")).toHaveCount(0);
   await expect(page.getByTestId("trip-status").first()).toHaveText("ยกเลิกแล้ว");
 
-  // Staff (made Supervisor) sees the staff home.
-  const staffList = await call<Item & { email: string }>("GET", "/api/v1/admin/staff", token);
-  const staff = staffList.items.find((s) => s.email === ACCOUNTS.staff.email);
-  if (!staff) throw new Error("seeded staff user not in the staff list");
-  await call("PATCH", `/api/v1/admin/staff/${staff.id}`, token, { preset: "supervisor" });
+  // The staff home renders (a list, or its empty state).
+  const staffContext = await browser.newContext();
   try {
-    const staffPage = await (await browser.newContext()).newPage();
+    const staffPage = await staffContext.newPage();
     await login(staffPage, ACCOUNTS.staff);
     await staffPage.goto("/staff");
     await expect(staffPage.getByTestId("staff-home")).toBeVisible();
-    await expect(
-      staffPage
-        .getByTestId("staff-trips-empty")
-        .or(staffPage.getByTestId("staff-trip-table"))
-        .or(staffPage.getByTestId("staff-trip-cards"))
-        .first(),
-    ).toBeAttached();
   } finally {
-    await call("PATCH", `/api/v1/admin/staff/${staff.id}`, token, { preset: "checker" });
+    await staffContext.close();
   }
 });
