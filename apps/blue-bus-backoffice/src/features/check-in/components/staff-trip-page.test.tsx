@@ -92,6 +92,20 @@ describe("StaffTripBody", () => {
     expect(tags(html, "lookup-submit")[0]).not.toContain('disabled=""');
   });
 
+  it("puts the route on the desktop title line and keeps it stacked on mobile", () => {
+    const html = body();
+    expect(html).toMatch(
+      /<h1[^>]*>08:00 → 20:00<span class="hidden lg:inline"> · กรุงเทพมหานคร \(หมอชิต 2\) → ภูเก็ต \(บขส. 2\)<\/span><\/h1>/,
+    );
+    expect(html).toMatch(/<p class="[^"]*lg:hidden">กรุงเทพมหานคร \(หมอชิต 2\)/);
+  });
+
+  it("titles the desktop lookup card and keeps the submit button small", () => {
+    const html = body();
+    expect(html).toContain("ค้นด้วยเลขการจอง</h2>");
+    expect(tags(html, "lookup-submit")[0]).toContain("min-h-8");
+  });
+
   it("notYet: disables the lookup and every check-in button and names the opening time", () => {
     const html = body({ manifest: manifest({ serverTime: "2026-12-06T20:00:00Z" }) });
     expect(html).toContain("เปิดเช็กอิน 06:00");

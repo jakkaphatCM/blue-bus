@@ -87,21 +87,22 @@ export function AdminPassengersPage({ tripId, viewerId }: { tripId: string; view
   const { trip } = manifest.data;
   return (
     <div className="flex flex-col gap-4" data-testid="admin-passengers-page">
-      <BackLink
-        tripId={tripId}
-        label={t("admin.back", {
-          time: formatTime(trip.departureAt),
-          arrive: formatTime(trip.arrivalAt),
-          date: formatTripDate(trip.departureAt, locale),
-        })}
-      />
+      {/* C10: the crumb sits right above the title. */}
       <header className="flex flex-col gap-1">
+        <BackLink
+          tripId={tripId}
+          label={t("admin.back", {
+            time: formatTime(trip.departureAt),
+            arrive: formatTime(trip.arrivalAt),
+            date: formatTripDate(trip.departureAt, locale),
+          })}
+        />
         <h1 className="text-heading font-bold">{t("title")}</h1>
         <p className="text-sm text-muted">
           {routeLabel(trip.origin, trip.destination, locale)} · {trip.busPlate}
         </p>
       </header>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3 md:rounded-card md:border md:border-line md:bg-surface md:p-4">
         <CheckInTabs
           idPrefix="admin-passengers"
           tab={tab}

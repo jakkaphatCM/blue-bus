@@ -13,6 +13,13 @@ export const TONE_CLASS: Record<VerdictTone, string> = {
   danger: "border-danger-border bg-danger-subtle text-danger-foreground",
 };
 
+/**
+ * The mockup's small button (`.btn.sm`): 32px tall, with a 44px tap area kept by an
+ * invisible pseudo-element, so rows stay compact without shrinking the touch target.
+ */
+export const SMALL_BUTTON =
+  "relative min-h-8 min-w-0 px-2.5 py-1 text-caption font-semibold before:absolute before:inset-x-0 before:-inset-y-1.5";
+
 /** The staff name, or "คุณ" when the viewer did the check-in; plus the method label. */
 export function useWho() {
   const t = useTranslations("checkIn");

@@ -46,6 +46,14 @@ describe("HistoryList", () => {
     expect(html.indexOf(">9D<")).toBeLessThan(html.indexOf(">1A<"));
   });
 
+  it("shows the table's time in normal weight and the seat as plain text", () => {
+    const html = render([item({ seatNo: "2A" })]);
+    expect(html).toMatch(
+      /<tr[^>]*data-testid="history-row"[^>]*><td class="[^"]*">\d\d:\d\d<\/td><td class="[^"]*">2A<\/td>/,
+    );
+    expect(html).not.toMatch(/<td class="[^"]*font-semibold[^"]*">\d\d:\d\d</);
+  });
+
   it("flags a booking cancelled later", () => {
     expect(render([item({ bookingCancelled: true })])).toContain("booking-cancelled-later");
   });

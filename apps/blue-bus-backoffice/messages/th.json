@@ -1001,6 +1001,7 @@
       "titleFor": "ค้นเลขการจอง {reference}",
       "cardTitle": "ค้นด้วยเลขการจอง",
       "placeholder": "เลขการจอง 6 หลัก",
+      "referenceLabel": "เลขการจอง",
       "hint": "ใส่เลขการจอง 6 หลัก",
       "opensAt": "เปิด {time}",
       "submit": "ค้นหา",

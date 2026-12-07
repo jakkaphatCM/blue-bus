@@ -4,14 +4,16 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
-import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
+import { ModalDialog } from "@/components/modal-dialog";
+import { TextField } from "@/components/text-field";
 import { errorMessageKey } from "@/features/auth";
 import { parseApiError } from "@/lib/api-error";
 import { formatTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import { useCheckIn, useLookup } from "../api/use-check-in";
 import type { CheckInVerdict, LookupResult } from "../types";
 import { checkInSummary } from "../utils/verdict";
-import { SeatChip, useWho } from "./check-in-parts";
+import { SMALL_BUTTON, SeatChip, useWho } from "./check-in-parts";
 import { VerdictCard } from "./verdict-card";
 
 /** Every ticket of the booking on this trip; the server skips the ones already checked in. */
@@ -74,6 +76,7 @@ export function LookupView({
   const summary = checkInResults ? checkInSummary(checkInResults) : null;
   const refusedOutcomes = summary ? [...new Set(summary.refused.map((v) => v.outcome))] : [];
   const valid = result ? validCount(result) : 0;
+  const notFound = errorCode === "BOOKING_NOT_FOUND";
 
   return (
     <ModalDialog
@@ -88,7 +91,9 @@ export function LookupView({
         <h2 id={titleId} className="text-lg font-bold tabular-nums">
           {result
             ? t("lookup.heading", { reference: result.bookingReference })
-            : t("lookup.titleFor", { reference })}
+            : notFound
+              ? t("lookup.title")
+              : t("lookup.titleFor", { reference })}
         </h2>
         {result && !result.outcome ? (
           <p className="text-sm text-muted" data-testid="lookup-sub">
@@ -108,8 +113,15 @@ export function LookupView({
         </p>
       ) : null}
 
-      {errorCode === "BOOKING_NOT_FOUND" ? (
-        <div className="flex flex-col gap-2" data-testid="lookup-not-found">
+      {notFound ? (
+        <div className="flex flex-col gap-2.5" data-testid="lookup-not-found">
+          <TextField
+            id="lookup-not-found-reference"
+            field="lookup-not-found-reference"
+            label={<span className="sr-only">{t("lookup.referenceLabel")}</span>}
+            value={reference}
+            readOnly
+          />
           <Alert tone="warn">{t("lookup.bookingNotFound")}</Alert>
           <p className="text-sm text-muted">{t("lookup.wrongTripHint")}</p>
         </div>
@@ -168,19 +180,24 @@ export function LookupView({
           testId="lookup-booking-verdict"
         />
       ) : result ? (
-        <ul className="flex flex-col gap-2.5" data-testid="lookup-tickets">
+        <ul className="flex flex-col divide-y divide-line" data-testid="lookup-tickets">
           {result.tickets.map((v) =>
             v.outcome === "valid" || (v.outcome === "already_checked_in" && v.checkIn) ? (
               <li
                 key={v.ticketId}
                 data-testid="lookup-ticket"
                 data-outcome={v.outcome}
-                className="flex items-center gap-3 rounded-field border border-divider px-3 py-2.5"
+                className="flex items-center gap-3 py-2.5"
               >
                 <SeatChip seatNo={v.seatNo} checkedIn={v.outcome !== "valid"} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{v.passengerName}</p>
-                  <p className="text-caption text-muted">
+                  <p
+                    className={cn(
+                      "text-caption",
+                      v.checkIn ? "font-semibold text-success-foreground" : "text-muted",
+                    )}
+                  >
                     {v.checkIn
                       ? t("lookup.checkedInLine", {
                           time: formatTime(v.checkIn.at),
@@ -191,7 +208,8 @@ export function LookupView({
                 </div>
                 {v.outcome === "valid" && canCheckIn ? (
                   <Button
-                    size="md"
+                    intent="outline"
+                    className={SMALL_BUTTON}
                     data-testid="lookup-check-in"
                     disabled={busy}
                     onClick={() => {
@@ -203,7 +221,12 @@ export function LookupView({
                 ) : null}
               </li>
             ) : (
-              <li key={v.ticketId} data-testid="lookup-ticket" data-outcome={v.outcome}>
+              <li
+                key={v.ticketId}
+                data-testid="lookup-ticket"
+                data-outcome={v.outcome}
+                className="py-2.5"
+              >
                 <VerdictCard verdict={v} viewerId={viewerId} testId="lookup-ticket-verdict" />
               </li>
             ),
@@ -211,11 +234,12 @@ export function LookupView({
         </ul>
       ) : null}
 
-      <div className={DIALOG_ACTIONS}>
+      {/* C5: inline and right-aligned on every width, the action last. */}
+      <div className="mt-1 flex flex-wrap justify-end gap-2.5">
         <Button
           ref={doneRef}
           intent={summary ? "primary" : "outline"}
-          size="lg"
+          size="sm"
           data-testid="lookup-done"
           disabled={busy}
           onClick={onClose}
@@ -224,7 +248,7 @@ export function LookupView({
         </Button>
         {!summary && canCheckIn && result && !result.outcome && valid >= 2 ? (
           <Button
-            size="lg"
+            size="sm"
             data-testid="lookup-check-in-all"
             disabled={busy}
             onClick={() => {

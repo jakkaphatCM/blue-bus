@@ -107,9 +107,28 @@ describe("LookupView", () => {
   });
 
   it("shows the not-found note and hint for BOOKING_NOT_FOUND", () => {
-    const html = render({ result: null, errorCode: "BOOKING_NOT_FOUND" });
+    const html = render({ reference: "ZZ12AB", result: null, errorCode: "BOOKING_NOT_FOUND" });
+    expect(html).toMatch(/<h2[^>]*>ค้นเลขการจอง<\/h2>/);
+    expect(html).toMatch(
+      /<input[^>]*value="ZZ12AB"[^>]*readOnly=""|<input[^>]*readOnly=""[^>]*value="ZZ12AB"/,
+    );
     expect(html).toContain("ไม่พบการจองนี้ในเที่ยวนี้ ตรวจเลขอีกครั้ง");
     expect(html).toContain("สแกน QR บนตั๋ว");
+  });
+
+  it("lists the tickets as one divided list with outline per-ticket buttons", () => {
+    const html = render();
+    expect(html).toMatch(/<ul class="[^"]*divide-y[^"]*" data-testid="lookup-tickets"/);
+    const button = /<button[^>]*data-testid="lookup-check-in"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(button).toContain("border-line-strong");
+    expect(button).not.toContain("bg-brand");
+  });
+
+  it("puts ปิด before the whole-booking check-in in the right-aligned footer", () => {
+    const html = render();
+    expect(html.indexOf('data-testid="lookup-done"')).toBeLessThan(
+      html.indexOf('data-testid="lookup-check-in-all"'),
+    );
   });
 
   it("shows the generic not-found text for TRIP_NOT_FOUND", () => {

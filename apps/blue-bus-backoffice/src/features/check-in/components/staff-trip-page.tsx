@@ -23,6 +23,7 @@ import { useCheckIn, useManifest } from "../api/use-check-in";
 import type { CheckInVerdict, Manifest, ManifestRow } from "../types";
 import { checkInWindow, remaining, type CheckInWindow } from "../utils/manifest";
 import { controlsFor, isReference, rowVerdict } from "../utils/page";
+import { SMALL_BUTTON } from "./check-in-parts";
 import { CheckInSummary } from "./check-in-summary";
 import { CheckInTabs, type CheckInTab } from "./check-in-tabs";
 import { HistoryPanel } from "./history-panel";
@@ -92,6 +93,7 @@ function StepControl({ tripId, manifest }: { tripId: string; manifest: Manifest 
       {step !== null ? (
         <Button
           size="sm"
+          className="lg:min-h-8 lg:px-2.5 lg:py-1 lg:text-caption"
           data-testid="staff-trip-step"
           disabled={waiting || move.isPending}
           aria-busy={move.isPending}
@@ -139,8 +141,9 @@ function WindowChip({ window, opensAt }: { window: CheckInWindow; opensAt: strin
       data-window={window}
       className={cn(
         CHIP,
+        // C4 leaves "open since" to the summary card's note on desktop.
         window === "open"
-          ? "border-transparent bg-brand-subtle text-brand-subtle-foreground"
+          ? "border-transparent bg-brand-subtle text-brand-subtle-foreground lg:hidden"
           : "border-warn-border bg-warn-subtle text-warn-foreground",
       )}
     >
@@ -173,23 +176,24 @@ function TripHeader({
       <WindowChip window={window} opensAt={manifest.opensAt} />
     </>
   );
+  const route = routeLabel(trip.origin, trip.destination, locale);
   return (
     <header className="flex flex-col gap-1.5">
       <BackLink />
-      <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-        <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          {/* C3 stacks time, route, plate; C4 puts the route on the title line. */}
           <h1 className="text-heading font-bold tabular-nums">
             {formatTime(trip.departureAt)} → {formatTime(trip.arrivalAt)}
+            <span className="hidden lg:inline"> · {route}</span>
           </h1>
-          <p className="text-sm leading-snug text-ink-soft">
-            {routeLabel(trip.origin, trip.destination, locale)}
-          </p>
-          <p className="text-caption text-muted">
+          <p className="text-sm leading-snug text-muted lg:hidden">{route}</p>
+          <p className="text-sm text-muted">
             {trip.busPlate} · {formatTripDate(trip.departureAt, locale)}
           </p>
         </div>
-        <div className="flex flex-col gap-2 md:flex-row md:items-end">
-          <div className="flex flex-wrap gap-2 md:py-1">{chips}</div>
+        <div className="flex flex-col gap-2 lg:flex-none lg:flex-row lg:items-end">
+          <div className="flex flex-wrap gap-2 lg:flex-nowrap lg:py-1">{chips}</div>
           <StepControl tripId={tripId} manifest={manifest} />
         </div>
       </div>
@@ -225,14 +229,15 @@ function LookupCard({
     setReference(value.trim());
   };
 
+  // C3: one field with the button inside it; C4: a card with a title and the button below.
   return (
     <section
       data-testid="lookup-card"
-      className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3.5"
+      className="flex flex-col gap-2 lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-3.5"
     >
-      <h2 className="hidden text-sm font-bold md:block">{t("cardTitle")}</h2>
-      <form onSubmit={submit} className="flex items-start gap-2" noValidate>
-        <div className="min-w-0 flex-1">
+      <h2 className="hidden text-lead font-bold lg:block">{t("cardTitle")}</h2>
+      <form onSubmit={submit} className="relative flex flex-col items-start gap-2" noValidate>
+        <div className="w-full">
           <TextField
             id="lookup-reference"
             field="lookup-reference"
@@ -244,6 +249,7 @@ function LookupCard({
             disabled={disabled}
             value={value}
             error={invalid ? t("hint") : undefined}
+            className="max-lg:pr-28"
             onChange={(e) => {
               setValue(e.target.value);
               setInvalid(false);
@@ -253,9 +259,9 @@ function LookupCard({
         <Button
           type="submit"
           intent="outline"
-          size="lg"
           data-testid="lookup-submit"
           disabled={disabled}
+          className={cn(SMALL_BUTTON, "max-lg:absolute max-lg:top-2 max-lg:right-2")}
         >
           {disabled ? t("opensAt", { time: formatTime(opensAt) }) : t("submit")}
         </Button>
@@ -355,7 +361,7 @@ export function StaffTripBody({
             />
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-1">
+        <div className="flex min-w-0 flex-col gap-3 md:rounded-card md:border md:border-line md:bg-surface md:p-4 lg:col-start-1 lg:row-start-1">
           <CheckInTabs
             idPrefix="staff-trip"
             tab={tab}
@@ -393,7 +399,8 @@ export function StaffTripBody({
                 onQuery={onQuery}
                 viewerId={viewerId}
                 canCheckIn={controls.show}
-                disabled={controls.disabled || checkInPending}
+                disabled={controls.disabled}
+                waiting={checkInPending}
                 busyTicketId={busyTicketId}
                 onCheckIn={onCheckIn}
               />

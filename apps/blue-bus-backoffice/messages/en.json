@@ -1001,6 +1001,7 @@
       "titleFor": "Find booking {reference}",
       "cardTitle": "Find by booking reference",
       "placeholder": "6-character booking reference",
+      "referenceLabel": "Booking reference",
       "hint": "Enter the 6-character booking reference",
       "opensAt": "Opens {time}",
       "submit": "Search",

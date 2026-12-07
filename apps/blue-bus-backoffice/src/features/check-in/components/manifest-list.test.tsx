@@ -101,6 +101,29 @@ describe("ManifestList", () => {
     );
   });
 
+  it("renders the mobile rows as one divided card", () => {
+    const out = html(props());
+    expect(count(out, "<ul")).toBe(1);
+    expect(out).toMatch(/<ul class="[^"]*divide-y[^"]*rounded-card[^"]*"/);
+    expect(count(out, '<li data-testid="manifest-row"')).toBe(6);
+  });
+
+  it("starts the search box with a hidden search icon", () => {
+    expect(html(props())).toContain('<span aria-hidden="true"');
+    expect(html(props())).toContain("⌕");
+  });
+
+  it("draws the buttons as grey outlines before the window opens, primary otherwise", () => {
+    const button = (p: Partial<ManifestListProps>) =>
+      /<button[^>]*data-testid="manifest-check-in"[^>]*>/.exec(html(props(p)))?.[0] ?? "";
+    expect(button({ disabled: true })).toContain("border-line-strong");
+    expect(button({ disabled: true })).not.toContain("bg-brand");
+    expect(button({})).toContain("bg-brand");
+    // A check-in in flight waits every button but keeps it primary.
+    expect(button({ waiting: true })).toContain("bg-brand");
+    expect(button({ waiting: true })).toContain('disabled=""');
+  });
+
   it("calls onCheckIn with the row when the button is clicked", () => {
     const onCheckIn = vi.fn<(row: ManifestRow) => void>();
     const tree = ManifestList(props({ onCheckIn }));

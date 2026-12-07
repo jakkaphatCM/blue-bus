@@ -4,9 +4,10 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { formatTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
 import type { ManifestRow } from "../types";
 import { filterManifest } from "../utils/manifest";
-import { CancelledLaterChip, SeatChip, useWho } from "./check-in-parts";
+import { CancelledLaterChip, SMALL_BUTTON, SeatChip, useWho } from "./check-in-parts";
 
 export interface ManifestListProps {
   rows: ManifestRow[];
@@ -17,8 +18,10 @@ export interface ManifestListProps {
   canCheckIn: boolean;
   /** The ticket whose check-in is in flight. */
   busyTicketId: string | null;
-  /** Buttons are shown but not usable (before the window opens, C9). */
+  /** Buttons are shown but not usable (before the window opens, C9): grey outline. */
   disabled?: boolean;
+  /** A check-in is in flight: every button waits, still primary. */
+  waiting?: boolean;
   onCheckIn?: (row: ManifestRow) => void;
 }
 
@@ -28,6 +31,7 @@ interface RowProps {
   canCheckIn: boolean;
   busyTicketId: string | null;
   disabled?: boolean;
+  waiting?: boolean;
   onCheckIn?: (row: ManifestRow) => void;
 }
 
@@ -36,19 +40,19 @@ function CheckInButton({
   canCheckIn,
   busyTicketId,
   disabled = false,
+  waiting = false,
   onCheckIn,
-  className,
-}: RowProps & { className?: string }) {
+}: RowProps) {
   const t = useTranslations("checkIn");
   if (row.checkIn || !canCheckIn || !onCheckIn) return null;
   const busy = busyTicketId === row.ticketId;
   return (
     <Button
-      size="sm"
+      intent={disabled ? "outline" : "primary"}
       data-testid="manifest-check-in"
-      disabled={busy || disabled}
+      disabled={busy || disabled || waiting}
       aria-busy={busy}
-      className={className}
+      className={cn(SMALL_BUTTON, disabled && "text-faint")}
       onClick={() => {
         onCheckIn(row);
       }}
@@ -86,20 +90,18 @@ function CheckedInMark({
 
 function ManifestCard(props: RowProps) {
   const { row, viewerId } = props;
+  const t = useTranslations("checkIn");
   return (
-    <li
-      data-testid="manifest-row"
-      className="flex items-center gap-3 rounded-card border border-line bg-surface p-3 md:hidden"
-    >
+    <li data-testid="manifest-row" className="flex items-center gap-3 py-2.5">
       <SeatChip seatNo={row.seatNo} checkedIn={row.checkIn !== null} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{row.passengerName}</p>
-        <p className="text-caption text-muted tabular-nums">{row.bookingReference}</p>
-        {row.bookingCancelled ? (
-          <div className="mt-1">
-            <CancelledLaterChip />
-          </div>
-        ) : null}
+        <p className="text-caption text-muted tabular-nums">
+          {row.bookingReference}
+          {row.bookingCancelled ? (
+            <span data-testid="booking-cancelled-later"> · {t("bookingCancelledLater")}</span>
+          ) : null}
+        </p>
       </div>
       <div className="flex-none text-right text-sm">
         <CheckedInMark row={row} viewerId={viewerId} long={false} />
@@ -109,16 +111,18 @@ function ManifestCard(props: RowProps) {
   );
 }
 
+const CELL = "py-2.5 pr-3.5 last:pr-0";
+
 function ManifestTableRow(props: RowProps) {
   const { row, viewerId } = props;
   return (
     <tr data-testid="manifest-row" className="border-b border-line align-middle last:border-b-0">
-      <td className="px-3.5 py-3">
+      <td className={CELL}>
         <SeatChip seatNo={row.seatNo} checkedIn={row.checkIn !== null} />
       </td>
-      <td className="px-3.5 py-3 font-semibold">{row.passengerName}</td>
-      <td className="px-3.5 py-3 text-muted tabular-nums">{row.bookingReference}</td>
-      <td className="px-3.5 py-3 text-sm">
+      <td className={cn(CELL, "font-semibold")}>{row.passengerName}</td>
+      <td className={cn(CELL, "text-muted tabular-nums")}>{row.bookingReference}</td>
+      <td className={cn(CELL, "text-sm")}>
         <CheckedInMark row={row} viewerId={viewerId} long />
         {row.bookingCancelled ? (
           <span className="ml-2">
@@ -131,7 +135,7 @@ function ManifestTableRow(props: RowProps) {
   );
 }
 
-/** The manifest: a search box, cards on mobile (C3), a table from md (C4). */
+/** The manifest: a search box, one divided card on mobile (C3), a table from md (C4). */
 export function ManifestList({
   rows,
   query,
@@ -140,27 +144,37 @@ export function ManifestList({
   canCheckIn,
   busyTicketId,
   disabled,
+  waiting,
   onCheckIn,
 }: ManifestListProps) {
   const t = useTranslations("checkIn");
   const filtered = filterManifest(rows, query);
-  const rowProps = { viewerId, canCheckIn, busyTicketId, disabled, onCheckIn };
+  const rowProps = { viewerId, canCheckIn, busyTicketId, disabled, waiting, onCheckIn };
 
   return (
     <div className="flex flex-col gap-3">
       {rows.length > 0 ? (
-        <TextField
-          id="manifest-search"
-          field="manifest-search"
-          type="search"
-          label={<span className="sr-only">{t("search")}</span>}
-          placeholder={t("search")}
-          autoComplete="off"
-          value={query}
-          onChange={(e) => {
-            onQuery(e.target.value);
-          }}
-        />
+        <div className="relative md:w-80">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-lg leading-none text-faint"
+          >
+            ⌕
+          </span>
+          <TextField
+            id="manifest-search"
+            field="manifest-search"
+            type="search"
+            label={<span className="sr-only">{t("search")}</span>}
+            placeholder={t("search")}
+            autoComplete="off"
+            value={query}
+            className="h-11 pl-9 md:h-10"
+            onChange={(e) => {
+              onQuery(e.target.value);
+            }}
+          />
+        </div>
       ) : null}
       {rows.length === 0 ? (
         <p data-testid="manifest-empty" className="py-6 text-center text-muted">
@@ -172,25 +186,25 @@ export function ManifestList({
         </p>
       ) : (
         <>
-          <ul className="flex flex-col gap-2 md:hidden">
+          <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface px-3 md:hidden">
             {filtered.map((row) => (
               <ManifestCard key={row.ticketId} row={row} {...rowProps} />
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-line bg-surface-muted text-caption text-muted">
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                <tr className="border-b border-line text-caption text-muted">
+                  <th scope="col" className={cn(CELL, "w-16 font-semibold")}>
                     {t("columns.seat")}
                   </th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                  <th scope="col" className={cn(CELL, "font-semibold")}>
                     {t("columns.passenger")}
                   </th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                  <th scope="col" className={cn(CELL, "w-28 font-semibold")}>
                     {t("columns.booking")}
                   </th>
-                  <th scope="col" className="px-3.5 py-2.5 font-semibold">
+                  <th scope="col" className={cn(CELL, "w-56 font-semibold")}>
                     {t("columns.checkIn")}
                   </th>
                 </tr>
