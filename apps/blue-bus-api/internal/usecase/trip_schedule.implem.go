@@ -374,12 +374,13 @@ func (u *tripScheduleUsecase) savedView(ctx context.Context, s models.TripSchedu
 // Matching trips are not touched, and while s is active a trip with
 // schedule_override set is skipped too (a disabled or deleted slot still
 // applies the rules to it).
+//
+// The first read only picks which trips to lock. Trip operations (edit,
+// booking close, cancel, status) do not take the slot lock, so after the
+// locks the trips are read again and judged as they are now: one cancelled,
+// departed, hand-edited or detached meanwhile is left alone.
 func (u *tripScheduleUsecase) reconcile(ctx context.Context, s models.TripSchedule, now time.Time, rep *SyncReport) error {
 	spec, err := slotOf(s)
-	if err != nil {
-		return err
-	}
-	trips, err := u.d.Trips.ScheduleTripsAfter(ctx, s.ID, now)
 	if err != nil {
 		return err
 	}
@@ -387,21 +388,37 @@ func (u *tripScheduleUsecase) reconcile(ctx context.Context, s models.TripSchedu
 		trip    models.Trip
 		reasons []enums.OutdatedReason
 	}
-	var cands []candidate
-	var ids []uint
-	for _, t := range trips {
-		// A hand edit survives a save; turning the slot off or deleting it
-		// (not Active) still applies the normal rules.
-		if s.Active && t.ScheduleOverride {
-			continue
+	// pick reads the slot's future scheduled trips and returns the outdated
+	// ones; locked, when not nil, limits them to those already locked.
+	pick := func(locked map[uint]bool) ([]candidate, error) {
+		trips, err := u.d.Trips.ScheduleTripsAfter(ctx, s.ID, now)
+		if err != nil {
+			return nil, err
 		}
-		if r := mismatch(t, s, spec); len(r) > 0 {
-			cands = append(cands, candidate{t, r})
-			ids = append(ids, t.ID)
+		var out []candidate
+		for _, t := range trips {
+			if locked != nil && !locked[t.ID] {
+				continue
+			}
+			// A hand edit survives a save; turning the slot off or deleting
+			// it (not Active) still applies the normal rules.
+			if s.Active && t.ScheduleOverride {
+				continue
+			}
+			if r := mismatch(t, s, spec); len(r) > 0 {
+				out = append(out, candidate{t, r})
+			}
 		}
+		return out, nil
 	}
-	if len(cands) == 0 {
-		return nil
+	cands, err := pick(nil)
+	if err != nil || len(cands) == 0 {
+		return err
+	}
+	ids := make([]uint, len(cands))
+	locked := make(map[uint]bool, len(cands))
+	for i, c := range cands {
+		ids[i], locked[c.trip.ID] = c.trip.ID, true
 	}
 	// Seats first, then trips: CreateBooking holds seat locks and then takes
 	// FOR KEY SHARE on the trip, so the reverse order could deadlock.
@@ -410,6 +427,15 @@ func (u *tripScheduleUsecase) reconcile(ctx context.Context, s models.TripSchedu
 	}
 	if err := u.d.Trips.LockByIDs(ctx, ids); err != nil {
 		return err
+	}
+	// Re-read under the locks (READ COMMITTED: this statement sees every
+	// write committed before the locks were granted).
+	if cands, err = pick(locked); err != nil || len(cands) == 0 {
+		return err
+	}
+	ids = ids[:0]
+	for _, c := range cands {
+		ids = append(ids, c.trip.ID)
 	}
 	acts, err := u.d.Trips.Activity(ctx, ids, now)
 	if err != nil {

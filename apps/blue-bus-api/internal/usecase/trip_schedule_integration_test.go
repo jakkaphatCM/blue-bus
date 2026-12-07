@@ -14,6 +14,7 @@ import (
 	"github.com/shopspring/decimal"
 	"go.uber.org/zap"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
@@ -1004,5 +1005,180 @@ func TestScheduleView_OverrideNotOutdated(t *testing.T) {
 	}
 	if o := list[0].OutdatedTrips; len(o) != 1 || o[0].TripID != trips[1].PublicID {
 		t.Fatalf("outdated = %+v", o)
+	}
+}
+
+// scheduleUCWith is e.uc over seats instead of the plain seat repository.
+func (e *ttEnv) scheduleUCWith(seats repository.TripSeatRepository) TripScheduleUsecase {
+	return NewTripScheduleUsecase(TripScheduleDeps{
+		Tx: e.db, Schedules: e.schedules, Trips: e.trips, Seats: seats,
+		Buses: repository.NewBusRepository(e.db), Routes: repository.NewRouteRepository(e.db),
+		Clock: func() time.Time { return ttNow }, Log: zap.NewNop(),
+	})
+}
+
+// tripOpsWith is the trip-ops usecase at ttNow over trips.
+func (e *ttEnv) tripOpsWith(trips repository.TripRepository) TripOpsUsecase {
+	now := func() time.Time { return ttNow }
+	return NewTripOpsUsecase(TripOpsDeps{
+		Tx: e.db, Trips: trips, Routes: repository.NewRouteRepository(e.db), Buses: repository.NewBusRepository(e.db),
+		Holds: repository.NewHoldRepository(e.db), Seats: repository.NewTripSeatRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Access: repository.NewStaffAccessRepository(e.db), Clock: now,
+		Users: repository.NewUserRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
+		Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db),
+		Emails: NewEmailEnqueuer(repository.NewEmailOutboxRepository(e.db), now, &config.Config{ClientURL: "http://client.test/"}),
+	})
+}
+
+// pauseAfterTripWrite pauses a trip-ops transaction right after it wrote the
+// trip row (SetBookingOpen or MarkCancelled), so the transaction still holds
+// the trip's seat locks and row lock and its write is not committed.
+type pauseAfterTripWrite struct {
+	repository.TripRepository
+	g *gate
+}
+
+func (p *pauseAfterTripWrite) SetBookingOpen(ctx context.Context, id uint, open bool) error {
+	err := p.TripRepository.SetBookingOpen(ctx, id, open)
+	p.g.wait()
+	return err
+}
+
+func (p *pauseAfterTripWrite) MarkCancelled(ctx context.Context, id uint) error {
+	err := p.TripRepository.MarkCancelled(ctx, id)
+	p.g.wait()
+	return err
+}
+
+// signalSeats closes reached when LockByTrips is first called: reconcile has
+// read the slot's trips by then.
+type signalSeats struct {
+	repository.TripSeatRepository
+	reached chan struct{}
+	once    sync.Once
+}
+
+func (s *signalSeats) LockByTrips(ctx context.Context, ids []uint) error {
+	s.once.Do(func() { close(s.reached) })
+	return s.TripSeatRepository.LockByTrips(ctx, ids)
+}
+
+// TestReconcile_RechecksTripsUnderLock: a booking close (which marks the trip
+// hand-edited) and a trip cancel each hold their trip's seat locks while a
+// slot save that moves the time reads the slot's trips (still plain and
+// scheduled) and then waits on those seat locks. After both commit, the save
+// must judge the trips as they are now: the closed trip is skipped as
+// hand-edited, the cancelled trip is no longer scheduled, and neither day is
+// regenerated.
+func TestReconcile_RechecksTripsUnderLock(t *testing.T) {
+	e := newTTEnv(t)
+	in := e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true)
+	v, _ := e.create(t, in)
+	s := e.slot(t, v.PublicID)
+	trips := e.slotTrips(t, s.ID)
+	closed, cancelled := trips[0], trips[1]
+
+	gClose, gCancel := newGate(t), newGate(t)
+	closeDone, cancelDone := make(chan error, 1), make(chan error, 1)
+	go func() {
+		_, err := e.tripOpsWith(&pauseAfterTripWrite{TripRepository: e.trips, g: gClose}).
+			SetBookingOpen(context.Background(), closed.PublicID, false)
+		closeDone <- err
+	}()
+	<-gClose.paused
+	go func() {
+		_, err := e.tripOpsWith(&pauseAfterTripWrite{TripRepository: e.trips, g: gCancel}).
+			CancelTrip(context.Background(), e.admin.ID, cancelled.PublicID)
+		cancelDone <- err
+	}()
+	<-gCancel.paused
+
+	seats := &signalSeats{TripSeatRepository: repository.NewTripSeatRepository(e.db), reached: make(chan struct{})}
+	in.DepartureTime = "09:00"
+	var rep *SyncReport
+	saveDone := make(chan error, 1)
+	go func() {
+		var err error
+		_, rep, err = e.scheduleUCWith(seats).Update(context.Background(), v.PublicID, in)
+		saveDone <- err
+	}()
+	<-seats.reached // the save has read the trips before either write committed
+	select {
+	case err := <-saveDone:
+		t.Fatalf("save finished while the seat locks were held: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	gClose.Release()
+	gCancel.Release()
+	if err := <-closeDone; err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	if err := <-cancelDone; err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	if err := <-saveDone; err != nil {
+		t.Fatalf("save: %v", err)
+	}
+
+	if rep.Removed != 12 || rep.Created != 12 || len(rep.Kept) != 0 || rep.Repriced != 0 {
+		t.Errorf("report = %+v, want the 12 plain trips replaced", rep)
+	}
+	got := e.trip(t, closed.PublicID)
+	if got.Status != enums.TripStatusScheduled || got.BookingOpen || !got.ScheduleOverride ||
+		got.ScheduleID == nil || *got.ScheduleID != s.ID || !got.DepartureAt.Equal(bangkok(7, 8, 0)) {
+		t.Errorf("closed trip = %+v, want it untouched", got)
+	}
+	got = e.trip(t, cancelled.PublicID)
+	if got.Status != enums.TripStatusCancelled || got.ScheduleID == nil || *got.ScheduleID != s.ID ||
+		got.ServiceDate == nil || serviceDay(t, got) != decDay(8) {
+		t.Errorf("cancelled trip = %+v, want it cancelled and still holding its slot day", got)
+	}
+	res, err := e.uc.GenerateSchedule(t.Context(), s.ID, ttNow, repository.ScheduleHorizonDays)
+	if err != nil || res.Created != 0 || res.Failed != 0 {
+		t.Fatalf("generate = %+v, %v, want nothing new", res, err)
+	}
+	after := e.slotTrips(t, s.ID)
+	if len(after) != 14 {
+		t.Fatalf("slot trips = %d, want 14", len(after))
+	}
+	for _, tr := range after {
+		switch serviceDay(t, tr) {
+		case decDay(7):
+			if tr.PublicID != closed.PublicID {
+				t.Errorf("day 7 trip = %s, want the closed trip", tr.PublicID)
+			}
+		case decDay(8):
+			if tr.PublicID != cancelled.PublicID {
+				t.Errorf("day 8 trip = %s, want the cancelled trip", tr.PublicID)
+			}
+		}
+	}
+}
+
+// TestSchedule_DeleteAppliesRulesToOverride: deleting a slot reconciles as a
+// disable, so a hand-edited trip is not skipped: with no business it is
+// removed, with a confirmed booking it is kept and detached.
+func TestSchedule_DeleteAppliesRulesToOverride(t *testing.T) {
+	e := newTTEnv(t)
+	v, _ := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true))
+	trips := e.slotTrips(t, e.slot(t, v.PublicID).ID)
+	plain, booked := trips[0], trips[1]
+	e.markOverride(t, plain)
+	e.markOverride(t, booked)
+	e.book(t, booked, enums.BookingStatusConfirmed, ttNow.Add(-time.Hour))
+
+	rep, err := e.uc.Delete(t.Context(), v.PublicID)
+	if err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if rep.Removed != 13 || len(rep.Kept) != 1 || rep.Kept[0].TripID != booked.PublicID {
+		t.Fatalf("report = %+v", rep)
+	}
+	if _, err := e.trips.FindByPublicID(t.Context(), plain.PublicID); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("hand-edited trip without business: err = %v, want it deleted", err)
+	}
+	got := e.trip(t, booked.PublicID)
+	if got.Status != enums.TripStatusScheduled || got.ScheduleID != nil || got.ServiceDate != nil || !got.ScheduleOverride {
+		t.Errorf("booked hand-edited trip = %+v, want it kept and detached", got)
 	}
 }
