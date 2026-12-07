@@ -160,7 +160,6 @@ export function BookingSummaryCard({
   }
 
   const hasFoot = model.showTotal || model.action !== null;
-  // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
 
   return (
     <article

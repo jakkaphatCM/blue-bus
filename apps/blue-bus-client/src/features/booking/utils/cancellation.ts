@@ -8,7 +8,7 @@ import {
   formatTripDay,
   type TimeLocale,
 } from "@/lib/bangkok-time";
-import { seatsHref } from "./booking-display";
+import { homeHref } from "@/features/seat-hold";
 import { clockOffsetMs } from "@/lib/countdown";
 import { errorMessageKey } from "@/lib/error-messages";
 import { formatCurrency } from "@/lib/format-currency";
@@ -18,6 +18,7 @@ import type {
   CancellationRequest,
   CancellationRequestReason,
 } from "@/types/booking";
+import { seatsHref } from "./booking-display";
 
 /** The API's now: the booking's `serverTime` plus the time since it arrived (device clock). */
 export function serverNowMs(booking: Booking, receivedAt: number, nowMs = Date.now()): number {
@@ -184,10 +185,7 @@ export function reselectTarget(booking: Booking, today: string): ReselectTarget 
   const trip = booking.legs[0]?.trip;
   if (!trip) return null;
   if (cancelledNotice(booking) === "operator") {
-    const params = new URLSearchParams({ from: trip.origin.id, to: trip.destination.id });
-    const date = bangkokDateKey(new Date(trip.departureAt));
-    if (date >= today) params.set("date", date);
-    return { labelKey: "searchOther", href: `/?${params.toString()}` };
+    return { labelKey: "searchOther", href: homeHref(trip, today) };
   }
   return booking.confirmedAt === null
     ? { labelKey: "pickNewSeats", href: seatsHref(trip.id) }

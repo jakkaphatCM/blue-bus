@@ -6,6 +6,7 @@ export { seatMapKeys, useSeatMap } from "./api/use-seat-map";
 export { releaseHold } from "./api/holds-api";
 export { useReleaseHold } from "./api/use-holds";
 export { useSeatStream } from "./hooks/use-seat-stream";
+export { homeHref } from "./utils/home-href";
 export { parseSeatList } from "./utils/seat-params";
 export type { Seat, SeatEvent, SeatMap, SeatStatus } from "./types";
 export type { StreamState } from "./utils/stream-state";

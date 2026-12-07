@@ -173,6 +173,7 @@ export function summaryCardModel(
     operator,
     operatorRefund,
     operatorKey: operator ? operatorNoticeKey(operatorRefund, undecided) : null,
+    // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
     refundTag: s.paymentStatus === "refunded" && action === null && !operator,
   };
 }
