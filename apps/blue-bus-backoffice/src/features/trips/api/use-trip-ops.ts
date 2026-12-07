@@ -16,13 +16,14 @@ import { tripsKeys } from "./keys";
 import { finishDelete, type DeleteSteps } from "./forget-deleted-trip";
 import { retryPolicy } from "./retry";
 
-export function useTrip(id: string) {
+export function useTrip(id: string, options: { refetchOnWindowFocus?: boolean } = {}) {
   return useQuery({
     queryKey: tripsKeys.detail(id),
     queryFn: () => getTrip(id),
     enabled: id !== "",
     retry: retryPolicy,
     staleTime: 0,
+    ...options,
   });
 }
 
@@ -76,7 +77,7 @@ export function useDeleteTrip(id: string, steps: DeleteSteps) {
   });
 }
 
-/** The seat map is a snapshot: always refetched on mount and after every write. */
+/** The seat map is a snapshot: refetched on mount, after every write and on window focus. */
 export function useTripSeats(id: string) {
   return useQuery({
     queryKey: tripsKeys.seats(id),
@@ -84,6 +85,7 @@ export function useTripSeats(id: string) {
     enabled: id !== "",
     retry: retryPolicy,
     staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 }
 
