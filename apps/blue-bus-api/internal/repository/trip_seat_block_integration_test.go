@@ -121,14 +121,14 @@ func TestTripSeatRepo_SetBlocked(t *testing.T) {
 		want    int64
 	}{{[]uint{a}, true, 1}, {[]uint{a}, true, 0}, {[]uint{a}, false, 1}, {[]uint{a, b}, true, 2}}
 	for i, s := range steps {
-		n, err := seats.SetBlocked(ctx, s.ids, s.blocked)
+		n, err := seats.SetBlocked(ctx, s.ids, s.blocked, time.Now())
 		if err != nil || n != s.want {
 			t.Fatalf("step %d: n=%d err=%v, want %d", i, n, err, s.want)
 		}
 	}
 
 	bookSeat(t, db, trip, "2A", "CONF02", "a@example.com", enums.BookingStatusConfirmed)
-	n, err := seats.SetBlocked(ctx, []uint{seatID(t, db, trip.ID, "2A")}, true)
+	n, err := seats.SetBlocked(ctx, []uint{seatID(t, db, trip.ID, "2A")}, true, time.Now())
 	if err != nil || n != 0 {
 		t.Fatalf("booked: n=%d err=%v, want 0", n, err)
 	}
@@ -139,12 +139,62 @@ func TestTripSeatRepo_SetBlocked(t *testing.T) {
 	}
 }
 
+func TestTripSeatRepo_AdminSeatMapIgnoresExpiredBookingOnReusedSeat(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, time.Now().Add(48*time.Hour))
+	bookSeat(t, db, trip, "1A", "OLD001", "a@example.com", enums.BookingStatusExpired)
+	bookSeat(t, db, trip, "1A", "NEW001", "b@example.com", enums.BookingStatusConfirmed)
+	rows, err := repository.NewTripSeatRepository(db).AdminSeatMap(ctx, trip.ID, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := rows[0]; r.SeatNo != "1A" || r.BookingReference == nil || *r.BookingReference != "NEW001" {
+		t.Fatalf("1A = %+v, want reference NEW001", r)
+	}
+}
+
+func TestTripSeatRepo_SetBlockedSkipsLiveHold(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trip := cat.Trip(t, cat.RouteAB, time.Now().Add(48*time.Hour))
+	seats := repository.NewTripSeatRepository(db)
+	u := newUser(t, db, "c@example.com")
+	h, err := newHold(t, db, u.ID, enums.HoldStatusActive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, lapsed := seatID(t, db, trip.ID, "1A"), seatID(t, db, trip.ID, "1B")
+	now := time.Now()
+	if err := seats.Claim(ctx, []uint{live}, h.ID, now.Add(10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := seats.Claim(ctx, []uint{lapsed}, h.ID, now.Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	n, err := seats.SetBlocked(ctx, []uint{live}, true, now)
+	if err != nil || n != 0 {
+		t.Fatalf("live hold: n=%d err=%v, want 0", n, err)
+	}
+	var st string
+	var holdID *uint
+	db.Raw("SELECT status FROM trip_seats WHERE id = ?", live).Scan(&st)
+	db.Raw("SELECT hold_id FROM trip_seats WHERE id = ?", live).Scan(&holdID)
+	if st != "available" || holdID == nil {
+		t.Fatalf("live seat status=%s hold=%v, want available and still held", st, holdID)
+	}
+	n, err = seats.SetBlocked(ctx, []uint{lapsed}, true, now)
+	if err != nil || n != 1 {
+		t.Fatalf("lapsed hold: n=%d err=%v, want 1", n, err)
+	}
+}
+
 func TestTripRepo_SeatCountsBlocked(t *testing.T) {
 	db, ctx := setup(t)
 	cat := testsupport.NewCatalogue(t, db)
 	trip := cat.Trip(t, cat.RouteAB, time.Now().Add(48*time.Hour))
 	if _, err := repository.NewTripSeatRepository(db).SetBlocked(ctx,
-		[]uint{seatID(t, db, trip.ID, "1A"), seatID(t, db, trip.ID, "1B")}, true); err != nil {
+		[]uint{seatID(t, db, trip.ID, "1A"), seatID(t, db, trip.ID, "1B")}, true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	c, err := repository.NewTripRepository(db).SeatCounts(ctx, trip.ID, time.Now())
@@ -161,7 +211,7 @@ func TestTripRepo_ActivityBlocked(t *testing.T) {
 	cat := testsupport.NewCatalogue(t, db)
 	trip := cat.Trip(t, cat.RouteAB, time.Now().Add(48*time.Hour))
 	other := cat.Trip(t, cat.RouteAB, time.Now().Add(72*time.Hour))
-	if _, err := repository.NewTripSeatRepository(db).SetBlocked(ctx, []uint{seatID(t, db, trip.ID, "1A")}, true); err != nil {
+	if _, err := repository.NewTripSeatRepository(db).SetBlocked(ctx, []uint{seatID(t, db, trip.ID, "1A")}, true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	acts, err := repository.NewTripRepository(db).Activity(ctx, []uint{trip.ID, other.ID}, time.Now())

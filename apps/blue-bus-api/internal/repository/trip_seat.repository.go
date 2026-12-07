@@ -47,9 +47,10 @@ type TripSeatRepository interface {
 	// booking's reference, ordered by row_no, col_no. No lock.
 	AdminSeatMap(ctx context.Context, tripID uint, now time.Time) ([]AdminSeatRow, error)
 	// SetBlocked turns exactly these rows from available to blocked (blocked
-	// true) or from blocked to available (false), touching no other row, and
+	// true; only seats available at now, so a live-held seat is never blocked)
+	// or from blocked to available (false), touching no other row, and
 	// returns how many it changed. Callers hold the LockForHold lock.
-	SetBlocked(ctx context.Context, seatIDs []uint, blocked bool) (int64, error)
+	SetBlocked(ctx context.Context, seatIDs []uint, blocked bool, now time.Time) (int64, error)
 
 	// LockForHold locks, in one SELECT ... FOR UPDATE ordered by (trip_id,
 	// bus_seat_id), the rows named by keys plus (when alsoHoldID is set) every
