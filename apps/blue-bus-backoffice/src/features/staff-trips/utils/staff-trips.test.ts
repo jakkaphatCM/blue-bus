@@ -77,12 +77,17 @@ describe("showCheckInBar", () => {
     expect(showCheckInBar(staffTrip({ checkedIn: 0 }), before)).toBe(false);
   });
 
-  it("shows once someone has checked in, also after departure", () => {
-    expect(showCheckInBar(staffTrip({ status: "departed", checkedIn: 3 }), after)).toBe(true);
+  it("hides before the window even once someone has checked in", () => {
+    expect(showCheckInBar(staffTrip({ checkedIn: 2 }), before)).toBe(false);
   });
 
-  it("hides on a cancelled trip and on a trip with no passengers", () => {
-    expect(showCheckInBar(staffTrip({ status: "cancelled", checkedIn: 2 }), after)).toBe(false);
+  it("hides after departure, whatever the count", () => {
+    for (const status of ["departed", "completed", "cancelled"] as const) {
+      expect(showCheckInBar(staffTrip({ status, checkedIn: 12 }), after)).toBe(false);
+    }
+  });
+
+  it("hides on a trip with no passengers", () => {
     expect(showCheckInBar(staffTrip({ checkedIn: 0, passengers: 0 }), after)).toBe(false);
   });
 });

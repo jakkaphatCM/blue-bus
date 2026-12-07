@@ -34,8 +34,10 @@ export function checkInOpen(trip: StaffTripView, now: number = Date.now()): bool
   return trip.status === "scheduled" && now >= Date.parse(trip.checkInOpensAt);
 }
 
-/** The check-in bar shows once the window is open or someone has checked in (never on cancelled). */
+/**
+ * The check-in bar shows only while the window is open (C1: a departed trip keeps its count but
+ * loses the bar), and never on a trip with no passengers.
+ */
 export function showCheckInBar(trip: StaffTripView, now: number = Date.now()): boolean {
-  if (trip.status === "cancelled" || trip.passengers <= 0) return false;
-  return checkInOpen(trip, now) || trip.checkedIn > 0;
+  return trip.passengers > 0 && checkInOpen(trip, now);
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, buttonVariants } from "@/components/button";
+import { UndoIcon } from "@/components/undo-icon";
 import { formatTime, type Locale } from "@/lib/format-date";
 import { routeLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
@@ -146,7 +147,7 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
         }}
         className="inline-flex min-h-touch items-center gap-1 text-caption font-semibold text-brand hover:underline disabled:opacity-60 md:min-h-0"
       >
-        <span aria-hidden="true">↶</span>
+        <UndoIcon />
         {layout === "card" ? t(`undo.${undo}`) : t("undoShort")}
       </button>
     ) : null;

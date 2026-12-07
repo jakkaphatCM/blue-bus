@@ -6,6 +6,7 @@ import { useState, type SyntheticEvent } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
+import { UndoIcon } from "@/components/undo-icon";
 import { errorMessageKey } from "@/features/auth";
 import {
   departAvailableAt,
@@ -119,7 +120,7 @@ function StepControl({ tripId, manifest }: { tripId: string; manifest: Manifest 
           }}
           className="inline-flex min-h-touch items-center gap-1 text-caption font-semibold text-brand hover:underline disabled:opacity-60 md:min-h-0"
         >
-          <span aria-hidden="true">↶</span>
+          <UndoIcon />
           {t(`undo.${undo}`)}
         </button>
       ) : null}

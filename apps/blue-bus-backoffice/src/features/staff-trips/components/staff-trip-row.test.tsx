@@ -134,7 +134,7 @@ describe("StaffTripRow card, window not open", () => {
     expect(html).not.toContain("staff-trip-checkin");
   });
 
-  it("marks a carried-over departed trip, offers ถึงแล้ว and keeps the bar once checked in", () => {
+  it("marks a carried-over departed trip, offers ถึงแล้ว and keeps the count without a bar", () => {
     const html = render(
       staffTrip({
         status: "departed",
@@ -150,12 +150,15 @@ describe("StaffTripRow card, window not open", () => {
     expect(stepTag(html)).toContain("flex-1");
     expect(cardLink(html)).not.toBeNull();
     expect(html).not.toContain("staff-trip-open");
-    expect(html).toContain("staff-trip-checkin-bar");
+    expect(html).toContain("เช็กอิน 12/18");
+    expect(html).not.toContain("staff-trip-checkin-bar");
   });
 
   it("offers a one-step undo on a completed trip", () => {
     const html = render(staffTrip({ status: "completed", allowedSteps: ["departed"] }));
     expect(html).toContain("ย้อนเป็นออกแล้ว");
+    expect(html).toContain('data-testid="undo-icon"');
+    expect(html).not.toContain("↶");
     expect(stepTag(html)).toBe("");
     expect(cardLink(html)).not.toBeNull();
   });
@@ -214,6 +217,8 @@ describe("StaffTripRow table row", () => {
       "row",
     );
     expect(stepText(html)).toBe("ถึงแล้ว");
+    expect(html).toContain(">12/18</b>");
+    expect(html).not.toContain("staff-trip-checkin-bar");
     expect(stepTag(html)).toContain("bg-brand");
     expect(stepTag(html)).toContain("min-h-8");
     expect(stepTag(html)).not.toContain('disabled=""');
