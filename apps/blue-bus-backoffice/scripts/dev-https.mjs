@@ -1,5 +1,6 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { networkInterfaces } from "node:os";
+import { fileURLToPath } from "node:url";
 
 function findHost() {
   if (process.env.LAN_HOST) return process.env.LAN_HOST;
@@ -17,6 +18,10 @@ if (!ip) {
   console.error("No LAN IPv4 address found. Connect to Wi-Fi or set LAN_HOST=<ip>.");
   process.exit(1);
 }
+
+execFileSync(process.execPath, [fileURLToPath(new URL("./copy-zxing-wasm.mjs", import.meta.url))], {
+  stdio: "inherit",
+});
 
 const child = spawn("pnpm", ["exec", "next", "dev", "-p", "3001", "-H", ip, "--experimental-https"], {
   stdio: "inherit",

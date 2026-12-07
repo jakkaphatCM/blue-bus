@@ -38,3 +38,6 @@ playwright-report/
 
 # next --experimental-https (mkcert files)
 certificates/
+
+# self-hosted zxing wasm (copied by scripts/copy-zxing-wasm.mjs)
+public/vendor/
