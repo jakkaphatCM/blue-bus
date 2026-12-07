@@ -17,6 +17,8 @@ export interface ManifestListProps {
   canCheckIn: boolean;
   /** The ticket whose check-in is in flight. */
   busyTicketId: string | null;
+  /** Buttons are shown but not usable (before the window opens, C9). */
+  disabled?: boolean;
   onCheckIn?: (row: ManifestRow) => void;
 }
 
@@ -25,6 +27,7 @@ interface RowProps {
   viewerId: string;
   canCheckIn: boolean;
   busyTicketId: string | null;
+  disabled?: boolean;
   onCheckIn?: (row: ManifestRow) => void;
 }
 
@@ -32,6 +35,7 @@ function CheckInButton({
   row,
   canCheckIn,
   busyTicketId,
+  disabled = false,
   onCheckIn,
   className,
 }: RowProps & { className?: string }) {
@@ -42,7 +46,7 @@ function CheckInButton({
     <Button
       size="sm"
       data-testid="manifest-check-in"
-      disabled={busy}
+      disabled={busy || disabled}
       aria-busy={busy}
       className={className}
       onClick={() => {
@@ -135,11 +139,12 @@ export function ManifestList({
   viewerId,
   canCheckIn,
   busyTicketId,
+  disabled,
   onCheckIn,
 }: ManifestListProps) {
   const t = useTranslations("checkIn");
   const filtered = filterManifest(rows, query);
-  const rowProps = { viewerId, canCheckIn, busyTicketId, onCheckIn };
+  const rowProps = { viewerId, canCheckIn, busyTicketId, disabled, onCheckIn };
 
   return (
     <div className="flex flex-col gap-3">

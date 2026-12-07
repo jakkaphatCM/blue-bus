@@ -903,6 +903,11 @@
   },
   "checkIn": {
     "title": "Passengers",
+    "page": {
+      "title": "Passenger check-in",
+      "notFound": "This trip was not found, or it is not one you cover",
+      "back": "Back to my trips"
+    },
     "outcome": {
       "valid": {
         "title": "Valid",
@@ -959,7 +964,8 @@
       "openSince": "Check-in open since {time}",
       "closedBody": "Check-in open since {time} · closes when marked \"Departed\"",
       "cancelledBody": "The operator cancelled this trip. There is no check-in. Customers were refunded and emailed",
-      "cancelledChip": "Cancelled"
+      "cancelledChip": "Cancelled",
+      "closedNote": "Departed, check-in closed"
     },
     "summary": "{done} / {total} checked in",
     "remaining": "{count} left",
@@ -985,6 +991,8 @@
       "title": "Find a booking",
       "cardTitle": "Find by booking reference",
       "placeholder": "6-character booking reference",
+      "hint": "Enter the 6-character booking reference",
+      "opensAt": "Opens {time}",
       "submit": "Search",
       "heading": "Booking {reference}",
       "seatsInTrip": "{count} seats on this trip · {payment}",
