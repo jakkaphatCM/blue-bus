@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createScanLoop, REPEAT_IGNORE_MS, SCAN_INTERVAL_MS } from "./scan-loop";
+import { createScanDriver, createScanLoop, REPEAT_IGNORE_MS, SCAN_INTERVAL_MS } from "./scan-loop";
 
 function setup(detectImpl: () => Promise<string | null>) {
   let time = 0;
@@ -103,5 +103,45 @@ describe("createScanLoop", () => {
     release("A");
     await s.tick();
     expect(s.onCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("createScanDriver", () => {
+  it("keeps the last code across an inactive/active toggle", async () => {
+    let time = 0;
+    let timers: { id: number; fn: () => void }[] = [];
+    let nextId = 1;
+    const values: (string | null)[] = ["A", "A", "B"];
+    const onCode = vi.fn();
+    const driver = createScanDriver({
+      detect: () => Promise.resolve(values.shift() ?? null),
+      onCode,
+      now: () => time,
+      setTimer: (fn) => {
+        const id = nextId++;
+        timers.push({ id, fn });
+        return id;
+      },
+      clearTimer: (id) => {
+        timers = timers.filter((t) => t.id !== id);
+      },
+    });
+    const tick = async (advance: number) => {
+      time += advance;
+      const due = timers;
+      timers = [];
+      for (const t of due) t.fn();
+      await new Promise((r) => setImmediate(r));
+    };
+    driver.setActive(true);
+    await tick(0);
+    expect(onCode).toHaveBeenCalledTimes(1);
+    driver.setActive(false);
+    driver.setActive(true);
+    await tick(1000);
+    expect(onCode).toHaveBeenCalledTimes(1);
+    await tick(200);
+    expect(onCode).toHaveBeenLastCalledWith("B");
+    driver.dispose();
   });
 });

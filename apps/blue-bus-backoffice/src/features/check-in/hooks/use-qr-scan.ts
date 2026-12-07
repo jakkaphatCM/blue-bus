@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { createQrDetector, type QrDetector } from "../utils/qr-detector";
-import { createScanLoop } from "../utils/scan-loop";
+import { createScanDriver } from "../utils/scan-loop";
 
 export type QrScanStatus = "loading" | "ready" | "unavailable";
 
@@ -45,9 +45,10 @@ export function useQrScan({
   const detector = current?.detector ?? null;
   const status: QrScanStatus = !current ? "loading" : detector ? "ready" : "unavailable";
 
+  const driverRef = useRef<ReturnType<typeof createScanDriver> | null>(null);
   useEffect(() => {
-    if (!active || !detector) return;
-    const loop = createScanLoop({
+    if (!detector) return;
+    const driver = createScanDriver({
       detect: async () => {
         const video = videoRef.current;
         if (!video || video.readyState < 2) return null;
@@ -62,11 +63,16 @@ export function useQrScan({
         clearTimeout(id as ReturnType<typeof setTimeout>);
       },
     });
-    loop.start();
+    driverRef.current = driver;
     return () => {
-      loop.stop();
+      driver.dispose();
+      driverRef.current = null;
     };
-  }, [active, detector, videoRef]);
+  }, [detector, videoRef]);
+
+  useEffect(() => {
+    driverRef.current?.setActive(active);
+  }, [active, detector]);
 
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);

@@ -17,6 +17,7 @@ export function useCamera(enabled: boolean): {
     key: "",
     status: "idle",
   });
+  const streamRef = useRef<MediaStream | null>(null);
   const key = `${String(enabled)}:${String(attempt)}`;
 
   useEffect(() => {
@@ -33,13 +34,7 @@ export function useCamera(enabled: boolean): {
           return;
         }
         stream = s;
-        const video = videoRef.current;
-        if (video) {
-          video.muted = true;
-          video.playsInline = true;
-          video.srcObject = s;
-          void video.play().catch(() => undefined);
-        }
+        streamRef.current = s;
         setState({ key, status: "live" });
       },
       (err: unknown) => {
@@ -51,10 +46,22 @@ export function useCamera(enabled: boolean): {
       active = false;
       cancel();
       stopStream(stream);
+      streamRef.current = null;
       const video = videoRef.current;
       if (video) video.srcObject = null;
     };
   }, [enabled, attempt, key]);
+
+  // Runs after every render so a <video> that mounts after the stream arrived still gets it.
+  useEffect(() => {
+    const video = videoRef.current;
+    const s = streamRef.current;
+    if (!video || !s || video.srcObject === s) return;
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = s;
+    void video.play().catch(() => undefined);
+  });
 
   const retry = useCallback(() => {
     setAttempt((n) => n + 1);

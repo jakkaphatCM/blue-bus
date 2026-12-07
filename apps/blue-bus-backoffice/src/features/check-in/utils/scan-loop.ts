@@ -62,3 +62,24 @@ export function createScanLoop(deps: ScanLoopDeps): { start(): void; stop(): voi
     },
   };
 }
+
+// One loop that outlives active toggles, so lastValue survives a pause/resume.
+export function createScanDriver(deps: ScanLoopDeps): {
+  setActive(active: boolean): void;
+  dispose(): void;
+} {
+  const loop = createScanLoop(deps);
+  let active = false;
+  return {
+    setActive(next) {
+      if (next === active) return;
+      active = next;
+      if (next) loop.start();
+      else loop.stop();
+    },
+    dispose() {
+      active = false;
+      loop.stop();
+    },
+  };
+}
