@@ -200,6 +200,18 @@ func (r *tripRepository) Activity(ctx context.Context, tripIDs []uint, now time.
 		out[id] = a
 	}
 
+	var blocked []uint
+	err = conn.Table("trip_seats").Where("trip_id IN ? AND status = ?", tripIDs, enums.SeatStatusBlocked).
+		Distinct().Pluck("trip_id", &blocked).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	for _, id := range blocked {
+		a := out[id]
+		a.Blocked = true
+		out[id] = a
+	}
+
 	var sold []struct {
 		TripID uint
 		N      int
@@ -484,6 +496,8 @@ func (r *tripRepository) SeatCounts(ctx context.Context, tripID uint, now time.T
 			c.Sold += row.N
 		case enums.SeatStateAvailable:
 			c.Free += row.N
+		case enums.SeatStateBlocked:
+			c.Blocked += row.N
 		case enums.SeatStateHeld:
 			if row.HoldStatus != nil && *row.HoldStatus == string(enums.HoldStatusConverted) {
 				c.PendingPayment += row.N

@@ -250,3 +250,8 @@ func TripStatusStep(allowed []string) FieldError {
 func TripNotDeletable(reason string) FieldError {
 	return FieldError{Field: "trip", Code: "TRIP_NOT_DELETABLE", Params: map[string]any{"reason": reason}}
 }
+
+// UnknownSeat reports seat numbers the trip does not have (sorted).
+func UnknownSeat(field string, seatNos []string) FieldError {
+	return FieldError{Field: field, Code: "UNKNOWN_SEAT", Params: map[string]any{"seatNos": seatNos}}
+}

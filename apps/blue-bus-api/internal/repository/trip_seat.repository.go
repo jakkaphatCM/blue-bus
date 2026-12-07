@@ -17,6 +17,20 @@ type SeatStateRow struct {
 	Version int64
 }
 
+// AdminSeatRow is one seat of a trip as the admin seat map shows it. A held
+// seat is PendingPayment when its hold is converted (a booking awaits
+// payment). BookingReference is the booking that owns the seat: a booked
+// seat's non-cancelled booking, or a pending-payment seat's booking.
+type AdminSeatRow struct {
+	SeatNo           string
+	RowNo            int
+	ColNo            int
+	State            enums.SeatState
+	Version          int64
+	PendingPayment   bool
+	BookingReference *string
+}
+
 // SeatKey names one seat of one trip.
 type SeatKey struct {
 	TripID uint
@@ -28,6 +42,15 @@ type TripSeatRepository interface {
 	// SeatMap returns every seat of the trip with its state at now (see
 	// SeatStateSQL), ordered by row_no, col_no.
 	SeatMap(ctx context.Context, tripID uint, now time.Time) ([]SeatStateRow, error)
+
+	// AdminSeatMap is SeatMap plus the pending-payment flag and the owning
+	// booking's reference, ordered by row_no, col_no. No lock.
+	AdminSeatMap(ctx context.Context, tripID uint, now time.Time) ([]AdminSeatRow, error)
+	// SetBlocked turns exactly these rows from available to blocked (blocked
+	// true; only seats available at now, so a live-held seat is never blocked)
+	// or from blocked to available (false), touching no other row, and
+	// returns how many it changed. Callers hold the LockForHold lock.
+	SetBlocked(ctx context.Context, seatIDs []uint, blocked bool, now time.Time) (int64, error)
 
 	// LockForHold locks, in one SELECT ... FOR UPDATE ordered by (trip_id,
 	// bus_seat_id), the rows named by keys plus (when alsoHoldID is set) every

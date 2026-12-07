@@ -1,7 +1,7 @@
 # 07 — Seat selection
 
 Spec: [features/07-seat-selection.md](../features/07-seat-selection.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-07
 
 ## Status
 
@@ -26,7 +26,7 @@ Last updated: 2026-12-03
 
 - [ ] Screenshot pass of the seat map states (normal, mine, conflict, closed, reconnecting) at 390px/1280px; the mobile double header bar and 44px buttons differ from the mockup's 40/36, judge on screenshots.
 - [ ] Minor deferred: live regions mount pre-filled; duplicate "สรุป" accessible name; hooks/components untested (logic is unit-tested, screens by E2E); arbitrary text/radius sizes; `own` empty on first render until the effect runs.
-- [ ] ATR-07 block endpoints (schema supports `blocked`) are out of scope for both PRs.
+- [x] ATR-07 block endpoints: done in feature 20 part 3 (PR #25).
 
 ## Gotchas
 

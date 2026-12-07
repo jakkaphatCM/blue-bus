@@ -115,6 +115,23 @@ test("an admin runs the trip page and the staff home renders", async ({ page, br
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
 
+  // Block two free seats from the seats page, then unblock one.
+  await page.getByTestId("trip-seats-link").click();
+  await expect(page.getByTestId("trip-seats-page")).toBeVisible();
+  await page.getByTestId("seat-1A").click();
+  await page.getByTestId("seat-1B").click();
+  await page.getByTestId("seats-block").click();
+  await expect(page.getByTestId("seat-1A")).toHaveAttribute("data-look", "blocked");
+  await expect(page.getByTestId("seat-1B")).toHaveAttribute("data-look", "blocked");
+  await page.goto(`/admin/trips/${tripId}`);
+  await expect(page.getByTestId("trip-seats-box")).toContainText("บล็อก 2");
+  await page.getByTestId("trip-seats-link").click();
+  await page.getByTestId("seat-1B").click();
+  await page.getByTestId("seats-unblock").click();
+  await expect(page.getByTestId("seat-1B")).not.toHaveAttribute("data-look", "blocked");
+  await expect(page.getByTestId("seat-1A")).toHaveAttribute("data-look", "blocked");
+  await page.goto(`/admin/trips/${tripId}`);
+
   // Edit the time (no bookings, so any time on the day).
   await page.getByTestId("trip-edit-open").click();
   const edit = page.getByTestId("edit-trip-dialog");

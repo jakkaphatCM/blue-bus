@@ -22,3 +22,16 @@ type EditTripPath struct {
 type StaffDayTripsQuery struct {
 	Date string `query:"date" description:"YYYY-MM-DD in Asia/Bangkok, default today; a malformed date is INVALID_VALUE" example:"2026-12-03"`
 }
+
+// TripSeatsRequest is the body of POST /api/v1/admin/trips/{tripId}/seats/block
+// and /unblock. The usecase checks the count, uniqueness and pattern so every
+// field error on seatNos carries the same codes.
+type TripSeatsRequest struct {
+	SeatNos []string `json:"seatNos" binding:"required" required:"true" description:"1 to 60 unique seat numbers" example:"[\"7A\",\"7B\"]"`
+}
+
+// TripSeatsPath documents the path and body of the seat block and unblock routes.
+type TripSeatsPath struct {
+	TripPath
+	TripSeatsRequest
+}

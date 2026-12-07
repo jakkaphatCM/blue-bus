@@ -2,6 +2,7 @@ import { api } from "@/service/api";
 import type { ItemEnvelope, PageEnvelope } from "@/types/api";
 import type {
   AdminBus,
+  AdminSeatMap,
   AdminRoute,
   AdminTrip,
   BusUsage,
@@ -11,6 +12,7 @@ import type {
   Schedule,
   ScheduleInput,
   ScheduleSync,
+  SeatNosInput,
   SlotProbe,
   SyncReport,
   TripFilters,
@@ -162,4 +164,22 @@ export async function cancelTrip(id: string): Promise<TripOpsView> {
 /** Answers 204. */
 export async function deleteTrip(id: string): Promise<void> {
   await api.delete(tripPath(id));
+}
+
+export async function getTripSeats(id: string): Promise<AdminSeatMap> {
+  const res = await api.get<ItemEnvelope<AdminSeatMap>>(`${tripPath(id)}/seats`);
+  return res.data.data.item;
+}
+
+/** All or nothing: a seat a customer holds or booked answers 409 `SEATS_UNAVAILABLE`. */
+export async function blockSeats(id: string, seatNos: string[]): Promise<AdminSeatMap> {
+  const body: SeatNosInput = { seatNos };
+  const res = await api.post<ItemEnvelope<AdminSeatMap>>(`${tripPath(id)}/seats/block`, body);
+  return res.data.data.item;
+}
+
+export async function unblockSeats(id: string, seatNos: string[]): Promise<AdminSeatMap> {
+  const body: SeatNosInput = { seatNos };
+  const res = await api.post<ItemEnvelope<AdminSeatMap>>(`${tripPath(id)}/seats/unblock`, body);
+  return res.data.data.item;
 }

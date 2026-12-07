@@ -30,7 +30,7 @@ export function tripView(over: Partial<TripOpsView> = {}): TripOpsView {
     scheduleOverride: false,
     overdue: false,
     source: "schedule",
-    seats: { sold: 18, pendingPayment: 2, held: 1, free: 3, capacity: 24 },
+    seats: { sold: 18, pendingPayment: 2, held: 1, blocked: 0, free: 3, capacity: 24 },
     allowedSteps: [],
     locks: { route: true, bus: true, price: true, dateMove: true },
     cancellable: true,

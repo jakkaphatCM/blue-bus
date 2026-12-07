@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  blockedSeatsDropped,
   editClientError,
   editFieldOf,
   placeTripError,
@@ -223,5 +224,16 @@ describe("resolveBusId", () => {
     ];
     expect(resolveBusId(buses, "11-1113 กรุงเทพมหานคร")).toBe("b1");
     expect(resolveBusId(buses, "99-9999")).toBeNull();
+  });
+});
+
+describe("blockedSeatsDropped", () => {
+  it("counts the blocked seats a bus change clears", () => {
+    expect(blockedSeatsDropped({ blocked: 2 }, true)).toBe(2);
+  });
+
+  it("is 0 while the bus is unchanged or nothing is blocked", () => {
+    expect(blockedSeatsDropped({ blocked: 2 }, false)).toBe(0);
+    expect(blockedSeatsDropped({ blocked: 0 }, true)).toBe(0);
   });
 });

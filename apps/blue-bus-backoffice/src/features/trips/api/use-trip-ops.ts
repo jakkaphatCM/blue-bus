@@ -4,22 +4,26 @@ import {
   cancelTrip,
   deleteTrip,
   editTrip,
+  blockSeats,
   getCancelPreview,
   getTrip,
+  getTripSeats,
   setBookingOpen,
   setTripStatus,
+  unblockSeats,
 } from "./trips-api";
 import { tripsKeys } from "./keys";
 import { finishDelete, type DeleteSteps } from "./forget-deleted-trip";
 import { retryPolicy } from "./retry";
 
-export function useTrip(id: string) {
+export function useTrip(id: string, options: { refetchOnWindowFocus?: boolean } = {}) {
   return useQuery({
     queryKey: tripsKeys.detail(id),
     queryFn: () => getTrip(id),
     enabled: id !== "",
     retry: retryPolicy,
     staleTime: 0,
+    ...options,
   });
 }
 
@@ -71,4 +75,24 @@ export function useDeleteTrip(id: string, steps: DeleteSteps) {
     onSuccess: () => finishDelete(queryClient, id, steps),
     onError: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
   });
+}
+
+/** The seat map is a snapshot: refetched on mount, after every write and on window focus. */
+export function useTripSeats(id: string) {
+  return useQuery({
+    queryKey: tripsKeys.seats(id),
+    queryFn: () => getTripSeats(id),
+    enabled: id !== "",
+    retry: retryPolicy,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useBlockSeats(id: string) {
+  return useTripWrite((seatNos: string[]) => blockSeats(id, seatNos));
+}
+
+export function useUnblockSeats(id: string) {
+  return useTripWrite((seatNos: string[]) => unblockSeats(id, seatNos));
 }

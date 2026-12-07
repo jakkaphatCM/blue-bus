@@ -105,6 +105,7 @@
     "TRIP_NOT_EDITABLE": "This trip can no longer be edited",
     "TRIP_STATUS_INVALID": "This status change is not available right now",
     "TRIP_NOT_CANCELLABLE": "This trip cannot be cancelled",
+    "SEATS_UNAVAILABLE": "Cannot block: a customer is holding or has booked a seat",
     "TRIP_NOT_DELETABLE": "This trip cannot be deleted"
   },
   "fieldErrors": {
@@ -119,6 +120,7 @@
     "DATE_MOVE_LOCKED": "The trip cannot move to another day; only the time can change",
     "BEFORE_HOLD_DEADLINE": "Departure must be after {time}, because seats are still held or awaiting payment",
     "RETURN_ORDER": "The time conflicts with the return leg of a round-trip booking",
+    "UNKNOWN_SEAT": "This seat is not on the trip's seat map",
     "TRIP_STATUS_STEP": "This step is not available"
   },
   "cancellations": {
@@ -735,7 +737,8 @@
       "seats": {
         "label": "Seats",
         "sold": "Sold {sold}/{capacity}",
-        "breakdown": "Awaiting payment {pending} · Held {held} · Free {free}"
+        "breakdown": "Awaiting payment {pending} · Held {held} · Blocked {blocked} · Free {free}",
+        "manage": "Manage seats ›"
       },
       "info": {
         "title": "Trip details",
@@ -781,6 +784,7 @@
         "lockedHistory": "It had bookings before; this cannot be changed",
         "liveNote": "{count} seats are booked or awaiting payment, so only the time can change, within the same day. To move the day, cancel the trip and create a new one",
         "busChange": "The seat map will be rebuilt for the new bus",
+        "blockedCleared": "{count} blocked seats will be cleared",
         "timeChange": "Time changes {from} → {to}; {count} seats are booked or awaiting payment, and those customers will get an email",
         "nextDay": "(+1 day) arrives {date}",
         "inactiveRoute": "{route} (inactive)",
@@ -820,6 +824,50 @@
           "held": "A customer is holding seats right now, so it cannot be deleted yet. Try again or cancel the trip."
         }
       }
+    },
+    "seatsPage": {
+      "title": "Manage seats",
+      "back": "Trip {from} → {to}",
+      "loadError": "Could not load the seat map",
+      "front": "Front",
+      "retry": "Try again",
+      "notFoundBody": "This trip may have been deleted. Go back and pick one from the trip list.",
+      "backToList": "Trips",
+      "readOnly": "This trip is no longer scheduled, so seats cannot be blocked or unblocked. The map is read-only.",
+      "counts": {
+        "sold": "Sold {count}",
+        "pending": "Awaiting payment {count}",
+        "held": "Customer choosing {count}",
+        "blocked": "Blocked {count}",
+        "free": "Free {count}"
+      },
+      "look": {
+        "available": "Free",
+        "booked": "Booked",
+        "pending": "Awaiting payment",
+        "held": "Customer choosing",
+        "blocked": "Blocked"
+      },
+      "mapLabel": "Seat map",
+      "legendLabel": "Seat colours",
+      "seatLabel": "Seat {seatNo}, {state}",
+      "selection": {
+        "title": "Selected",
+        "none": "Tap a free or blocked seat to select it. Tap a booked seat to see its booking.",
+        "list": "Selected {seats}",
+        "hintBlock": "Customers cannot pick a blocked seat. Seat maps customers have open update at once.",
+        "hintUnblock": "Customers can pick an unblocked seat again.",
+        "block": "Block {count, plural, one {# seat} other {# seats}}",
+        "unblock": "Unblock {count, plural, one {# seat} other {# seats}}",
+        "clear": "Clear selection"
+      },
+      "detail": {
+        "title": "Seat {seatNo}",
+        "status": "Status",
+        "booking": "Booking",
+        "close": "Close"
+      },
+      "failure": "Could not block: seat {seats} is held or booked by a customer. No seat was blocked; please choose again."
     }
   },
   "staffTrips": {
