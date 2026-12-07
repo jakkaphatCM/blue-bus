@@ -169,7 +169,7 @@ func TestCancelTrip_Full(t *testing.T) {
 	want := map[string]mailer.TripCancelledData{
 		f.paid.PublicID:      {Reference: f.paid.Reference, Paid: true, Refund: "650.00"},
 		f.pending.PublicID:   {Reference: f.pending.Reference},
-		f.roundTrip.PublicID: {Reference: f.roundTrip.Reference, Paid: true, Refund: "1300.00"},
+		f.roundTrip.PublicID: {Reference: f.roundTrip.Reference, Paid: true, Refund: "1,300.00"},
 	}
 	for publicID, w := range want {
 		got := emails[e.bookingRow(t, publicID).ID]
@@ -443,8 +443,8 @@ func TestCancelTrip_RacesPaymentSuccess(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.callback(t, e.pay, successCallback(p), "refunded") // a replay after the refund
-		if d := requireRaceOutcome(t, e, p); !d.Paid || d.Refund != "1300.00" {
-			t.Errorf("email = %+v, want paid 1300.00", d)
+		if d := requireRaceOutcome(t, e, p); !d.Paid || d.Refund != "1,300.00" {
+			t.Errorf("email = %+v, want paid 1,300.00", d)
 		}
 	})
 

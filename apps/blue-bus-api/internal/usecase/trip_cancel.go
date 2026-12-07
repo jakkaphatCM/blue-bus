@@ -189,7 +189,7 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 					return err
 				}
 			}
-			d.Paid, d.Refund = true, p.Amount.StringFixed(2)
+			d.Paid, d.Refund = true, mailer.FormatBaht(p.Amount)
 		case enums.BookingStatusPendingPayment:
 			// A pending attempt's late success ends refunded (see
 			// settleSuccess); one that already landed between the trip mark

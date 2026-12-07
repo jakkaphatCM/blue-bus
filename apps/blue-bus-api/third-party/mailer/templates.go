@@ -37,8 +37,8 @@ const (
 )
 
 // TripCancelledData is the frozen payload of a trip_cancelled email. Refund
-// is the amount as "2,000.00" and is set only when the booking was paid;
-// PaymentPending marks a booking whose payment attempt was still open.
+// is the amount as "2,000.00" (FormatBaht) and is set only when the booking
+// was paid; PaymentPending marks a booking whose payment attempt was still open.
 type TripCancelledData struct {
 	Reference      string
 	Route          string
