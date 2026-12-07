@@ -31,8 +31,8 @@ type TripRepository interface {
 	FindSummaryByID(ctx context.Context, tripID uint, now time.Time) (*TripSummaryRow, error)
 	// IsBookable reports whether the trip passes BookableTrips(now).
 	IsBookable(ctx context.Context, tripID uint, now time.Time) (bool, error)
-	// IsOpenForBooking reports whether the trip passes OpenForBooking.
-	IsOpenForBooking(ctx context.Context, tripID uint) (bool, error)
+	// IsStillScheduled reports whether the trip passes OpenForBooking.
+	IsStillScheduled(ctx context.Context, tripID uint) (bool, error)
 	// SearchBookable returns the bookable trips of the active route from
 	// q.OriginID to q.DestinationID departing in [q.From, q.To), ordered by
 	// departure.
@@ -68,8 +68,8 @@ type TripRepository interface {
 	// lock-free: it takes no trip_seats lock. A real close-booking path
 	// (feature 20 part 2, ATR-05) must first lock the trip's trip_seats in
 	// the seat lock order, because CreateHold's re-check of IsBookable after
-	// LockForHold depends on it. Closing also makes confirm and payment refuse
-	// holds granted earlier (OpenForBooking requires booking_open).
+	// LockForHold depends on it. Closing stops new holds only (ATR-05): confirm
+	// and payment use StillScheduled and ignore booking_open.
 	CloseBooking(ctx context.Context, id uint) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
@@ -164,13 +164,15 @@ func BookableTrips(now time.Time) repo.Scope {
 	}
 }
 
-// OpenForBooking is the predicate for finishing a booking that a hold already
-// started: scheduled and open for booking, with no departure cutoff. Confirm
-// and payment use it; holds and search use BookableTrips. Columns are
-// qualified with "trips.", under the same rules as BookableTrips.
-func OpenForBooking() repo.Scope {
+// StillScheduled is the predicate for finishing a booking that a hold already
+// started: the trip is still scheduled, with no departure cutoff and no
+// booking_open check (ATR-05: closing booking leaves existing holds and
+// bookings unaffected). Confirm and payment use it; holds and search use
+// BookableTrips. Columns are qualified with "trips.", under the same rules as
+// BookableTrips.
+func StillScheduled() repo.Scope {
 	return func(q *gorm.DB) *gorm.DB {
-		return q.Where("trips.status = ? AND trips.booking_open", enums.TripStatusScheduled)
+		return q.Where("trips.status = ?", enums.TripStatusScheduled)
 	}
 }
 

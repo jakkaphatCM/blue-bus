@@ -75,7 +75,7 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 				continue
 			}
 			checked[it.TripID] = struct{}{}
-			open, err := u.trips.IsOpenForBooking(ctx, it.TripID)
+			open, err := u.trips.IsStillScheduled(ctx, it.TripID)
 			if err != nil {
 				return apperror.Internal(err)
 			}
@@ -245,13 +245,13 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 		return "", err
 	}
 	// Checked under the seat lock, like CreateBooking.
-	open, err := u.allLegsOpen(ctx, items)
+	open, err := u.allLegsScheduled(ctx, items)
 	if err != nil {
 		return "", err
 	}
 	if !open {
 		// The customer is not told why yet (feature 21/23): log it loudly.
-		u.log.Warn("payment arrived for a trip closed to booking; refund required",
+		u.log.Warn("payment arrived for a trip not scheduled; refund required",
 			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID))
 		return u.refund(ctx, lp, now)
 	}
@@ -292,15 +292,15 @@ func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time
 	return string(enums.PaymentStatusRefundRequired), nil
 }
 
-// allLegsOpen reports whether every trip of the items is open for booking.
-func (u *paymentUsecase) allLegsOpen(ctx context.Context, items []models.BookingItem) (bool, error) {
+// allLegsScheduled reports whether every trip of the items is still scheduled.
+func (u *paymentUsecase) allLegsScheduled(ctx context.Context, items []models.BookingItem) (bool, error) {
 	checked := map[uint]struct{}{}
 	for _, it := range items {
 		if _, ok := checked[it.TripID]; ok {
 			continue
 		}
 		checked[it.TripID] = struct{}{}
-		open, err := u.trips.IsOpenForBooking(ctx, it.TripID)
+		open, err := u.trips.IsStillScheduled(ctx, it.TripID)
 		if err != nil || !open {
 			return false, err
 		}

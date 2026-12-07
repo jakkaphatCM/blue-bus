@@ -235,9 +235,9 @@ func requireNotPayable(t *testing.T, err error, status string) {
 	}
 }
 
-func TestCreatePayment_TripClosed(t *testing.T) {
+func TestCreatePayment_TripCancelled(t *testing.T) {
 	e := newPayEnv(t)
-	mustExecUC(t, e.db, "UPDATE trips SET booking_open = false WHERE id = ?", e.trip.ID)
+	mustExecUC(t, e.db, "UPDATE trips SET status = 'cancelled' WHERE id = ?", e.trip.ID)
 	_, _, err := e.pay.CreatePayment(t.Context(), e.in("key-closed-01"))
 	if !errors.Is(err, apperror.ErrTripNotBookable) {
 		t.Fatalf("err = %v, want TRIP_NOT_BOOKABLE", err)
@@ -613,10 +613,26 @@ func TestCallback_RacesSweeper(t *testing.T) {
 	t.Logf("outcomes over 20 iterations: confirmed %d, expired %d", confirmed, expired)
 }
 
-func TestCallback_TripClosed(t *testing.T) {
+func TestPayment_ClosedAfterBookingStillSucceeds(t *testing.T) {
 	e := newPayEnv(t)
 	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
-	mustExecUC(t, e.db, "UPDATE trips SET booking_open = false WHERE id = ?", e.trip.ID)
+	// ATR-05: closing booking leaves existing bookings unaffected.
+	if err := repository.NewTripRepository(e.db).CloseBooking(t.Context(), e.trip.ID); err != nil {
+		t.Fatalf("CloseBooking: %v", err)
+	}
+	e.callback(t, e.pay, successCallback(p), "succeeded")
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusConfirmed {
+		t.Errorf("booking status = %s, want confirmed", s)
+	}
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusSucceeded {
+		t.Errorf("payment status = %s, want succeeded", pr.Status)
+	}
+}
+
+func TestPayment_CancelledTripRefundRequired(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	mustExecUC(t, e.db, "UPDATE trips SET status = 'cancelled' WHERE id = ?", e.trip.ID)
 	e.callback(t, e.pay, successCallback(p), "refund_required")
 	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired || pr.ResolvedAt == nil {
 		t.Errorf("payment status %s resolved_at %v, want refund_required", pr.Status, pr.ResolvedAt)

@@ -161,13 +161,13 @@ type bookingLeg struct {
 
 // bookingLegs groups the locked rows (ordered by trip_id) into legs ordered
 // by departure, so a leg's index is its leg_index, and checks that every
-// trip is still open for booking (B5: no 15-minute cutoff here).
+// trip is still scheduled (B5: no 15-minute cutoff here).
 func (u *bookingUsecase) bookingLegs(ctx context.Context, rows []models.TripSeat, now time.Time) ([]bookingLeg, error) {
 	var legs []bookingLeg
 	for i := range rows {
 		r := &rows[i]
 		if n := len(legs); n == 0 || legs[n-1].trip.TripID != r.TripID {
-			open, err := u.trips.IsOpenForBooking(ctx, r.TripID)
+			open, err := u.trips.IsStillScheduled(ctx, r.TripID)
 			if err != nil {
 				return nil, apperror.Internal(err)
 			}

@@ -91,8 +91,8 @@ func (r *tripRepository) IsBookable(ctx context.Context, tripID uint, now time.T
 	return n > 0, mapErr(err)
 }
 
-func (r *tripRepository) IsOpenForBooking(ctx context.Context, tripID uint) (bool, error) {
-	n, err := r.trips.Count(ctx, OpenForBooking(), func(q *gorm.DB) *gorm.DB {
+func (r *tripRepository) IsStillScheduled(ctx context.Context, tripID uint) (bool, error) {
+	n, err := r.trips.Count(ctx, StillScheduled(), func(q *gorm.DB) *gorm.DB {
 		return q.Where("trips.id = ?", tripID)
 	})
 	return n > 0, mapErr(err)
