@@ -10,6 +10,7 @@ import {
 } from "@/lib/bangkok-time";
 import { clockOffsetMs } from "@/lib/countdown";
 import { errorMessageKey } from "@/lib/error-messages";
+import { formatCurrency } from "@/lib/format-currency";
 import type {
   Booking,
   CancellationReason,
@@ -114,18 +115,28 @@ export function cancellationCard(booking: Booking, serverNow: number): Cancellat
   return HIDDEN;
 }
 
-export type CancelledNotice = "approved" | "customer" | "replaced" | "admin";
+export type CancelledNotice = "approved" | "customer" | "replaced" | "admin" | "operator";
 
 const NOTICE: Record<CancellationReason, CancelledNotice> = {
   request_approved: "approved",
   customer: "customer",
   replaced: "replaced",
   admin: "admin",
+  trip_cancelled: "operator",
 };
 
 /** Which banner a cancelled booking shows. */
 export function cancelledNotice(booking: Booking): CancelledNotice | null {
   return booking.cancellationReason === null ? null : NOTICE[booking.cancellationReason];
+}
+
+/**
+ * What an operator-cancelled booking got back: the refunded payment's amount
+ * as money, or null when it was never charged (no refunded payment).
+ */
+export function operatorRefund(booking: Booking): string | null {
+  const refunded = booking.payments.find((p) => p.status === "refunded");
+  return refunded ? formatCurrency(Number(refunded.amount)) : null;
 }
 
 /** C11: an unpaid booking whose request cut-off has passed cannot be cancelled once paid. */

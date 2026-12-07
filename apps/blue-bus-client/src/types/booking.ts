@@ -54,7 +54,8 @@ export interface Ticket {
 }
 
 /** Why a booking was cancelled (`cancellationReason`). */
-export type CancellationReason = "customer" | "replaced" | "request_approved" | "admin";
+export type CancellationReason =
+  "customer" | "replaced" | "request_approved" | "admin" | "trip_cancelled";
 
 export type CancellationRequestReason =
   "change_of_plans" | "illness_emergency" | "wrong_booking" | "other";

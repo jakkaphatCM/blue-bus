@@ -371,7 +371,8 @@
       "confirmed": "ยืนยันแล้ว",
       "expired": "หมดอายุ",
       "cancelled": "ยกเลิกแล้ว",
-      "completed": "เดินทางแล้ว"
+      "completed": "เดินทางแล้ว",
+      "cancelledOperator": "ยกเลิกโดยผู้ให้บริการ"
     },
     "return": "เที่ยวกลับ",
     "durationShort": "{minutes} นาที",
@@ -619,7 +620,10 @@
       "replacedTitle": "การจองนี้ถูกยกเลิกแล้ว",
       "replacedBody": "เมื่อ {time} เพราะคุณเลือกจองที่นั่งใหม่แทน ที่นั่ง {seats} ถูกปล่อยแล้ว",
       "adminTitle": "การจองนี้ถูกยกเลิกโดยเจ้าหน้าที่",
-      "adminBody": "เมื่อ {time} ที่นั่ง {seats} ถูกปล่อยแล้ว"
+      "adminBody": "เมื่อ {time} ที่นั่ง {seats} ถูกปล่อยแล้ว",
+      "operatorTitle": "ผู้ให้บริการยกเลิกเที่ยวนี้",
+      "operatorUnpaidBody": "ไม่มีการตัดเงิน",
+      "operatorRefundBody": "คืนเงินแล้ว {amount}"
     },
     "payWarning": {
       "title": "การจองนี้ยกเลิกไม่ได้หลังชำระเงิน",

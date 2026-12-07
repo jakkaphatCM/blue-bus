@@ -15,6 +15,7 @@ import {
   formatDeparture,
   formatStamp,
   MAX_TIMER_MS,
+  operatorRefund,
   serverNowMs,
   showsPayWarning,
 } from "./cancellation";
@@ -154,6 +155,7 @@ describe("cancelledNotice", () => {
     ["customer", "customer"],
     ["replaced", "replaced"],
     ["admin", "admin"],
+    ["trip_cancelled", "operator"],
   ] as const)("maps %s", (reason, notice) => {
     expect(cancelledNotice({ ...bookingFixture(), cancellationReason: reason })).toBe(notice);
   });
@@ -335,5 +337,47 @@ describe("deadlineDelayMs", () => {
   });
   it("is capped at the longest delay setTimeout accepts", () => {
     expect(deadlineDelayMs(DEADLINE, DEADLINE_MS - 40 * 86_400_000)).toBe(MAX_TIMER_MS);
+  });
+});
+
+describe("operatorRefund", () => {
+  const payment = (status: Booking["payments"][number]["status"], amount: string) => ({
+    id: "P1",
+    status,
+    amount,
+    failureReason: null,
+    createdAt: "2026-12-01T10:00:00Z",
+    resolvedAt: null,
+  });
+  const operator = (over: Partial<Booking>): Booking => ({
+    ...bookingFixture(),
+    status: "cancelled",
+    cancellationReason: "trip_cancelled",
+    ...over,
+  });
+
+  it("is the refunded payment's amount, formatted with formatCurrency", () => {
+    const b = operator({
+      paymentStatus: "refunded",
+      payments: [payment("refunded", "2000.00")],
+    });
+    expect(operatorRefund(b)).toBe("฿2,000.00");
+  });
+  it("is null for an unpaid booking", () => {
+    expect(operatorRefund(operator({ payments: [payment("expired", "2000.00")] }))).toBeNull();
+    expect(operatorRefund(operator({}))).toBeNull();
+  });
+  it("has th and en copy, with the amount for a paid one", () => {
+    for (const [locale, messages] of [
+      ["th", th],
+      ["en", en],
+    ] as const) {
+      const t = createTranslator({ locale, messages, namespace: "cancellation.cancelled" });
+      expect(t("operatorTitle")).not.toBe("operatorTitle");
+      expect(t("operatorUnpaidBody")).not.toBe("operatorUnpaidBody");
+      expect(t("operatorRefundBody", { amount: "฿2,000.00" })).toContain("฿2,000.00");
+    }
+    expect(th.booking.status.cancelledOperator).toBe("ยกเลิกโดยผู้ให้บริการ");
+    expect(en.booking.status.cancelledOperator).toBe("Cancelled by the operator");
   });
 });

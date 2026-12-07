@@ -371,7 +371,8 @@
       "confirmed": "Confirmed",
       "expired": "Expired",
       "cancelled": "Cancelled",
-      "completed": "Completed"
+      "completed": "Completed",
+      "cancelledOperator": "Cancelled by the operator"
     },
     "return": "Return",
     "durationShort": "{minutes} min",
@@ -619,7 +620,10 @@
       "replacedTitle": "This booking was cancelled",
       "replacedBody": "On {time}, because you chose new seats instead. Seats {seats} have been released.",
       "adminTitle": "This booking was cancelled by staff",
-      "adminBody": "On {time}. Seats {seats} have been released."
+      "adminBody": "On {time}. Seats {seats} have been released.",
+      "operatorTitle": "The operator cancelled this trip",
+      "operatorUnpaidBody": "You were not charged.",
+      "operatorRefundBody": "Refunded {amount}."
     },
     "payWarning": {
       "title": "This booking cannot be cancelled after payment",

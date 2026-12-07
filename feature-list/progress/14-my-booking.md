@@ -1,7 +1,7 @@
 # 14 — My Booking
 
 Spec: [features/14-my-booking.md](../features/14-my-booking.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 Status: done, merged (PR #13)
 
 ## Status
@@ -25,6 +25,7 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 - M5: never-paid bookings (`expired`, replaced `cancelled`) stay in history with their own status but render muted, with no total and no action — MYB-02 asks for them, and trips actually taken should stand out.
 - M6: history is ordered by `created_at` desc, then `id` desc, not by travel date — otherwise an unpaid booking for next week sits above yesterday's trip and the order shifts as time passes.
 - Card date (agreed with the user 2026-12-06, option B2 of `.context/mockups/my-booking/date-options.html`): the first departure sits in a calendar tile (weekday / day / month with a short year, th "ธ.ค. 69", en "Dec ’26" — the apostrophe keeps it from reading as a day); a round trip dates each leg in its time line, with the year only when it differs from the tile's.
+- 2026-12-07 (feature 20 part 2): a booking cancelled with `cancellationReason: "trip_cancelled"` reads "ยกเลิกโดยผู้ให้บริการ" on the booking page (badge plus grey banner: "ผู้ให้บริการยกเลิกเที่ยวนี้ คืนเงินแล้ว ฿x", or "ไม่มีการตัดเงิน" when it was never charged; the amount is the refunded payment's). The list card still reads "ยกเลิกแล้ว": `GET /bookings` summaries carry no `cancellationReason`, so showing it there needs an API field first.
 
 ## Open items / next steps
 

@@ -22,7 +22,7 @@ import {
   seatsHref,
   shownBookingStatus,
 } from "../utils/booking-display";
-import { cancellationCard, showsPayWarning } from "../utils/cancellation";
+import { cancelledNotice, cancellationCard, showsPayWarning } from "../utils/cancellation";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { CancellationBanner } from "./cancellation-banner";
 import { CancellationCard, UnpaidCancel } from "./cancellation-card";
@@ -49,6 +49,7 @@ function ReferenceCard({
   badgeStatus: BookingStatus;
 }) {
   const t = useTranslations("booking");
+  const operator = status === "cancelled" && cancelledNotice(booking) === "operator";
   const showHint = status === "pending_payment" || status === "confirmed";
   return (
     <section
@@ -64,7 +65,7 @@ function ReferenceCard({
           BOOKING_BADGE[badgeStatus],
         )}
       >
-        {t(`status.${badgeStatus}`)}
+        {operator ? t("status.cancelledOperator") : t(`status.${badgeStatus}`)}
       </span>
       <span
         data-testid="booking-reference"

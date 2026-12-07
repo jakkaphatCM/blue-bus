@@ -6,7 +6,12 @@ import { useTimeLocale } from "@/hooks/use-time-locale";
 import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
 import { bookingSeatNos } from "../utils/booking-display";
-import { cancelledNotice, formatStamp, type CancellationCard } from "../utils/cancellation";
+import {
+  cancelledNotice,
+  formatStamp,
+  operatorRefund,
+  type CancellationCard,
+} from "../utils/cancellation";
 
 const TONE = {
   warn: "border-warn-border bg-warn-subtle text-warn-foreground",
@@ -113,6 +118,23 @@ export function CancellationBanner({ booking, card, className }: CancellationBan
         icon={CROSS}
         title={t("approved.banner")}
         body={t("approved.body", { time: formatStamp(decidedAt, locale) })}
+        testId="cancelled-banner"
+        className={className}
+      />
+    );
+  }
+  if (notice === "operator") {
+    const refund = operatorRefund(booking);
+    return (
+      <Banner
+        tone="info"
+        icon={CROSS}
+        title={t("cancelled.operatorTitle")}
+        body={
+          refund === null
+            ? t("cancelled.operatorUnpaidBody")
+            : t("cancelled.operatorRefundBody", { amount: refund })
+        }
         testId="cancelled-banner"
         className={className}
       />
