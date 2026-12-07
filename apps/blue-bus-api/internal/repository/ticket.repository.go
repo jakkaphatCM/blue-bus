@@ -6,6 +6,16 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 )
 
+// TicketContextRow is a ticket with its booking item, passenger, booking and
+// the public ID of the trip it is for.
+type TicketContextRow struct {
+	Ticket       models.Ticket
+	Item         models.BookingItem
+	Passenger    models.BookingPassenger
+	Booking      models.Booking
+	TripPublicID string
+}
+
 // TicketRepository reads and writes e-tickets (one per booking item).
 type TicketRepository interface {
 	CreateMany(ctx context.Context, ts []models.Ticket) error
@@ -19,4 +29,7 @@ type TicketRepository interface {
 	ListByPublicIDs(ctx context.Context, publicIDs []string) ([]models.Ticket, error)
 	// MarkUsed sets the listed tickets that are still valid to used.
 	MarkUsed(ctx context.Context, ids []uint) error
+	// FindContext returns the ticket with its item, passenger, booking and
+	// trip public ID, or ErrNotFound. No lock.
+	FindContext(ctx context.Context, ticketID uint) (*TicketContextRow, error)
 }

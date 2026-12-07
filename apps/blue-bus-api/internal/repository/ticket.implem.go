@@ -61,3 +61,24 @@ func (r *ticketRepository) MarkUsed(ctx context.Context, ids []uint) error {
 		Where("id IN ? AND status = ?", ids, enums.TicketStatusValid).
 		Updates(map[string]any{"status": enums.TicketStatusUsed, "updated_at": gorm.Expr("now()")}).Error)
 }
+
+func (r *ticketRepository) FindContext(ctx context.Context, ticketID uint) (*TicketContextRow, error) {
+	db := r.db.Conn(ctx)
+	var out TicketContextRow
+	if err := db.First(&out.Ticket, "id = ?", ticketID).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	if err := db.First(&out.Item, "id = ?", out.Ticket.BookingItemID).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	if err := db.First(&out.Passenger, "id = ?", out.Item.PassengerID).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	if err := db.First(&out.Booking, "id = ?", out.Ticket.BookingID).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	if err := db.Raw("SELECT public_id FROM trips WHERE id = ?", out.Item.TripID).Scan(&out.TripPublicID).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return &out, nil
+}
