@@ -23,7 +23,6 @@ import { useCheckIn, useManifest } from "../api/use-check-in";
 import type { CheckInVerdict, Manifest, ManifestRow } from "../types";
 import { checkInWindow, remaining, type CheckInWindow } from "../utils/manifest";
 import { controlsFor, isReference, rowVerdict } from "../utils/page";
-import { verdictTone } from "../utils/verdict";
 import { CheckInSummary } from "./check-in-summary";
 import { CheckInTabs, type CheckInTab } from "./check-in-tabs";
 import { HistoryPanel } from "./history-panel";
@@ -249,10 +248,9 @@ function LookupCard({
         <Button
           type="submit"
           intent="outline"
-          size="sm"
+          size="lg"
           data-testid="lookup-submit"
           disabled={disabled}
-          className="mt-7"
         >
           {disabled ? t("opensAt", { time: formatTime(opensAt) }) : t("submit")}
         </Button>
@@ -317,9 +315,9 @@ export function StaffTripBody({
   const note =
     window === "open" ? (
       <>
-        <span className="md:hidden">{t("remaining", { count: remaining(manifest) })}</span>
-        <span className="hidden md:inline">
-          {t("window.openSince", { time: formatTime(manifest.opensAt) })}
+        <span className="lg:hidden">{t("remaining", { count: remaining(manifest) })}</span>
+        <span className="hidden lg:inline">
+          {t("window.closedBody", { time: formatTime(manifest.opensAt) })}
         </span>
       </>
     ) : undefined;
@@ -327,8 +325,8 @@ export function StaffTripBody({
   return (
     <div className="flex flex-1 flex-col gap-4" data-testid="staff-trip-page">
       <TripHeader tripId={tripId} manifest={manifest} window={window} />
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start">
-        <div className="flex flex-col gap-3 md:col-start-2 md:row-start-1">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1">
           {window === "cancelled" ? (
             <Alert tone="error" data-testid="staff-trip-cancelled">
               {t("window.cancelledBody")}
@@ -352,7 +350,7 @@ export function StaffTripBody({
             />
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-col gap-3 md:col-start-1 md:row-start-1">
+        <div className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-1">
           <CheckInTabs
             idPrefix="staff-trip"
             tab={tab}
@@ -367,21 +365,16 @@ export function StaffTripBody({
             className="flex flex-col gap-3"
           >
             {verdict ? (
-              <Alert
-                tone={verdictTone(verdict.outcome) === "danger" ? "error" : "warn"}
-                data-testid="row-verdict"
-              >
-                <div className="flex flex-col gap-2">
-                  <VerdictCard verdict={verdict} viewerId={viewerId} />
-                  <button
-                    type="button"
-                    onClick={onDismissVerdict}
-                    className="self-start text-caption font-semibold underline"
-                  >
-                    {t("lookup.close")}
-                  </button>
-                </div>
-              </Alert>
+              <div role="alert" data-testid="row-verdict" className="flex flex-col gap-1.5">
+                <VerdictCard verdict={verdict} viewerId={viewerId} />
+                <button
+                  type="button"
+                  onClick={onDismissVerdict}
+                  className="self-start text-caption font-semibold underline"
+                >
+                  {t("lookup.close")}
+                </button>
+              </div>
             ) : null}
             {errorText ? (
               <Alert tone="error" data-testid="row-error">

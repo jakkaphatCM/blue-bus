@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import th from "../../../../messages/th.json";
 import type { CheckInOutcome, CheckInVerdict } from "../types";
 import { trip, verdict } from "../utils/test-check-in";
-import { VerdictCard } from "./verdict-card";
+import { OUTCOME_ICON, VerdictCard } from "./verdict-card";
 
 function render(v: CheckInVerdict, viewerId = "01OTHER"): string {
   return renderToStaticMarkup(
@@ -25,6 +25,10 @@ describe("VerdictCard", () => {
     const html = render(verdict({ outcome }));
     expect(html).toContain(th.checkIn.outcome[outcome].title);
     expect(html).toContain(`data-outcome="${outcome}"`);
+  });
+
+  it.each(OUTCOMES)("renders its own glyph for %s", (outcome) => {
+    expect(render(verdict({ outcome }))).toContain(`>${OUTCOME_ICON[outcome]}</span>`);
   });
 
   it("shows no passenger, seat or booking for invalid_code", () => {

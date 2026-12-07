@@ -43,7 +43,7 @@ export function TripPassengersBox({ tripId }: { tripId: string }) {
           <div
             role="progressbar"
             aria-valuemin={0}
-            aria-valuemax={manifest.total}
+            aria-valuemax={Math.max(manifest.total, 1)}
             aria-valuenow={manifest.checkedIn}
             aria-label={label}
             className="h-2 overflow-hidden rounded-full bg-surface-sunken"

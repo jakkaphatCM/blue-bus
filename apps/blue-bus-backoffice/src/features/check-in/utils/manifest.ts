@@ -5,7 +5,7 @@ export function normalizeQuery(q: string): string {
   return q.trim().toLowerCase();
 }
 
-/** Name and booking reference match anywhere; a seat by prefix ("1" finds 1A..1D) or exactly. */
+/** Name and booking reference match anywhere; a seat by prefix ("1" finds every seat starting with 1, 10A to 15D as well as 1A to 1D) or exactly. */
 export function filterManifest(rows: ManifestRow[], q: string): ManifestRow[] {
   const query = normalizeQuery(q);
   if (query === "") return rows;

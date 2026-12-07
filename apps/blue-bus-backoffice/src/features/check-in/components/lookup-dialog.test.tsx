@@ -53,6 +53,19 @@ describe("LookupView", () => {
     expect(html).toContain("เช็กอินทั้งหมด (3)");
   });
 
+  it("closes with ปิด before a check-in and with a single เสร็จ after it", () => {
+    const before = render();
+    expect(before).toMatch(/data-testid="lookup-done"[^>]*>ปิด</);
+    expect(before).toContain("lookup-check-in-all");
+    const after = render({ checkInResults: [verdict({ outcome: "checked_in", seatNo: "2A" })] });
+    expect(after).toMatch(/data-testid="lookup-done"[^>]*>เสร็จ</);
+    expect(after).not.toContain("lookup-check-in-all");
+  });
+
+  it("titles a pending lookup with the reference", () => {
+    expect(render({ result: null, loading: true })).toContain("ค้นเลขการจอง R2XH8M");
+  });
+
   it("sends every ticket of the booking for the whole-booking check-in", () => {
     const result = lookupResult([
       verdict({ ticketId: "T2A", seatNo: "2A", outcome: "already_checked_in" }),

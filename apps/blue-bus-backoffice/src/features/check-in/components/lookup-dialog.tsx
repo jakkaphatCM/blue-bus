@@ -76,7 +76,9 @@ export function LookupView({
     >
       <div className="flex flex-col gap-1">
         <h2 id={titleId} className="text-lg font-bold tabular-nums">
-          {result ? t("lookup.heading", { reference: result.bookingReference }) : reference}
+          {result
+            ? t("lookup.heading", { reference: result.bookingReference })
+            : t("lookup.titleFor", { reference })}
         </h2>
         {result && !result.outcome ? (
           <p className="text-sm text-muted" data-testid="lookup-sub">
@@ -197,30 +199,29 @@ export function LookupView({
         </ul>
       ) : null}
 
-      {canCheckIn && result && !result.outcome && valid >= 2 ? (
-        <Button
-          size="lg"
-          data-testid="lookup-check-in-all"
-          disabled={busy}
-          onClick={() => {
-            onCheckIn(bookingTicketIds(result));
-          }}
-        >
-          {t("checkInAll", { count: valid })}
-        </Button>
-      ) : null}
-
       <div className={DIALOG_ACTIONS}>
         <Button
           ref={doneRef}
-          intent="outline"
+          intent={summary ? "primary" : "outline"}
           size="lg"
           data-testid="lookup-done"
           disabled={busy}
           onClick={onClose}
         >
-          {t("lookup.done")}
+          {summary ? t("lookup.done") : t("lookup.close")}
         </Button>
+        {!summary && canCheckIn && result && !result.outcome && valid >= 2 ? (
+          <Button
+            size="lg"
+            data-testid="lookup-check-in-all"
+            disabled={busy}
+            onClick={() => {
+              onCheckIn(bookingTicketIds(result));
+            }}
+          >
+            {t("checkInAll", { count: valid })}
+          </Button>
+        ) : null}
       </div>
     </ModalDialog>
   );
@@ -269,6 +270,7 @@ export function LookupDialog({
       canCheckIn={canCheckIn}
       viewerId={viewerId}
       onCheckIn={(ticketIds) => {
+        setCheckInResults(null);
         checkIn.mutate(
           { ticketIds, method: "manual" },
           {

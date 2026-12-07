@@ -32,6 +32,8 @@ export function useCheckInHistory(tripId: string) {
     retry: retryPolicy,
     staleTime: 0,
     refetchOnWindowFocus: true,
+    // Mounted only while its tab is open, so polling here is polling while visible.
+    refetchInterval: (q) => manifestRefetchInterval(true, q.state.error),
   });
 }
 

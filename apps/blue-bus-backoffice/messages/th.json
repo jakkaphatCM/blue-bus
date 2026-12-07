@@ -963,8 +963,7 @@
       "seat": "ที่นั่ง",
       "booking": "การจอง",
       "bookingPaid": "{reference} · ชำระแล้ว",
-      "bookingRefunded": "{reference} · คืนเงินแล้ว",
-      "checkIn": "เช็กอิน"
+      "bookingRefunded": "{reference} · คืนเงินแล้ว"
     },
     "window": {
       "notYet": "เปิดเช็กอิน {time}",
@@ -997,6 +996,7 @@
     "checkInAll": "เช็กอินทั้งหมด ({count})",
     "lookup": {
       "title": "ค้นเลขการจอง",
+      "titleFor": "ค้นเลขการจอง {reference}",
       "cardTitle": "ค้นด้วยเลขการจอง",
       "placeholder": "เลขการจอง 6 หลัก",
       "hint": "ใส่เลขการจอง 6 หลัก",

@@ -5,16 +5,22 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatTime, formatTripDate, type Locale } from "@/lib/format-date";
 import { routeLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
-import type { CheckInVerdict } from "../types";
-import { verdictTone, type VerdictTone } from "../utils/verdict";
+import type { CheckInOutcome, CheckInVerdict } from "../types";
+import { verdictTone } from "../utils/verdict";
 import { TONE_CLASS, useWho } from "./check-in-parts";
 
-const ICON: Record<VerdictTone, string> = {
-  ok: "✓",
-  info: "i",
-  warn: "!",
-  muted: "–",
-  danger: "×",
+/** One glyph per outcome (C6). */
+export const OUTCOME_ICON: Record<CheckInOutcome, string> = {
+  valid: "✓",
+  checked_in: "✓",
+  already_checked_in: "✓",
+  wrong_trip: "⇄",
+  too_early: "⏱",
+  departed: "→",
+  ticket_cancelled: "✕",
+  trip_cancelled: "✕",
+  not_paid: "฿",
+  invalid_code: "!",
 };
 
 export interface VerdictCardProps {
@@ -81,7 +87,7 @@ export function VerdictCard({
             aria-hidden="true"
             className="inline-flex size-8 flex-none items-center justify-center rounded-full border-2 border-current text-lg leading-none font-bold"
           >
-            {ICON[tone]}
+            {OUTCOME_ICON[outcome]}
           </span>
           <p className="text-lg font-bold">{t(`outcome.${outcome}.title`)}</p>
         </div>

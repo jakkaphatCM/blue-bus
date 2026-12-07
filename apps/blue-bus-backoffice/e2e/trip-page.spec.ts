@@ -237,6 +237,6 @@ test("staff checks in a booking by reference and the admin sees it", async ({ pa
     await call("DELETE", `/api/v1/admin/staff/${staff.id}/trips/${tripId}`, token).catch(
       () => undefined,
     );
-    await call("POST", `/api/v1/admin/trips/${tripId}/cancel`, token);
+    await call("POST", `/api/v1/admin/trips/${tripId}/cancel`, token).catch(() => undefined);
   }
 });

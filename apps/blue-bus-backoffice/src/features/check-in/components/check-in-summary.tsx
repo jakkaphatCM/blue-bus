@@ -24,7 +24,7 @@ export function CheckInSummary({
       <div
         role="progressbar"
         aria-valuemin={0}
-        aria-valuemax={total}
+        aria-valuemax={Math.max(total, 1)}
         aria-valuenow={checkedIn}
         aria-label={t("summary", { done: checkedIn, total })}
         className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-sunken"

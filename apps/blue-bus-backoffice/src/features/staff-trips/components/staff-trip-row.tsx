@@ -33,9 +33,9 @@ function CheckInBar({ trip, className }: { trip: StaffTripView; className?: stri
     <div
       aria-hidden="true"
       data-testid="staff-trip-checkin-bar"
-      className={cn("h-1.5 overflow-hidden rounded-full bg-success-subtle", className)}
+      className={cn("h-2 overflow-hidden rounded-full bg-surface-sunken", className)}
     >
-      <span className="block h-full bg-success-foreground" style={{ width: `${String(pct)}%` }} />
+      <div className="h-full rounded-full bg-success-border" style={{ width: `${String(pct)}%` }} />
     </div>
   );
 }

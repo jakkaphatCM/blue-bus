@@ -963,8 +963,7 @@
       "seat": "Seat",
       "booking": "Booking",
       "bookingPaid": "{reference} · Paid",
-      "bookingRefunded": "{reference} · Refunded",
-      "checkIn": "Check in"
+      "bookingRefunded": "{reference} · Refunded"
     },
     "window": {
       "notYet": "Check-in opens {time}",
@@ -997,6 +996,7 @@
     "checkInAll": "Check in all ({count})",
     "lookup": {
       "title": "Find a booking",
+      "titleFor": "Find booking {reference}",
       "cardTitle": "Find by booking reference",
       "placeholder": "6-character booking reference",
       "hint": "Enter the 6-character booking reference",
