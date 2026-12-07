@@ -13,3 +13,14 @@ type SearchTripsQuery struct {
 type TripPath struct {
 	TripID string `path:"tripId" description:"Trip public ID"`
 }
+
+// TripStatusRequest is the body of POST /api/v1/trips/{tripId}/status.
+type TripStatusRequest struct {
+	To string `json:"to" description:"The status to move to" enums:"departed,completed,scheduled" example:"departed"`
+}
+
+// TripStatusPath documents the path and body of POST /api/v1/trips/{tripId}/status.
+type TripStatusPath struct {
+	TripPath
+	TripStatusRequest
+}

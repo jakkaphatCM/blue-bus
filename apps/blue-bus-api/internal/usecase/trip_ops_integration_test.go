@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
@@ -158,4 +159,172 @@ func TestTripOpsDetail_Coverage(t *testing.T) {
 	if v.Coverage[0].Name != "Alpha1234" || v.Coverage[2].Name != "Charlie123" {
 		t.Errorf("not ordered by name: %+v", v.Coverage)
 	}
+}
+
+// statusActor inserts a staff user and returns it with its row.
+func (e *holdEnv) statusActor(t *testing.T, email string, preset enums.StaffPreset) models.User {
+	t.Helper()
+	if err := e.db.Exec(`INSERT INTO users (public_id, name, email, role, status, staff_preset) VALUES (?, 'Checker1234', ?, 'staff', 'active', ?)`,
+		id.New(), email, preset).Error; err != nil {
+		t.Fatal(err)
+	}
+	var u models.User
+	if err := e.db.Raw(`SELECT * FROM users WHERE email = ?`, email).Scan(&u).Error; err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
+func (e *holdEnv) tripStatus(t *testing.T, tripID uint) enums.TripStatus {
+	t.Helper()
+	var s enums.TripStatus
+	if err := e.db.Raw(`SELECT status FROM trips WHERE id = ?`, tripID).Scan(&s).Error; err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func allowedOf(t *testing.T, err error) []string {
+	t.Helper()
+	ae := asAppError(t, err)
+	if len(ae.Fields) != 1 || ae.Fields[0].Code != "TRIP_STATUS_STEP" {
+		t.Fatalf("fields = %+v", ae.Fields)
+	}
+	a, _ := ae.Fields[0].Params["allowed"].([]string)
+	return a
+}
+
+func TestSetStatus_AdminDepartsInsideWindow(t *testing.T) {
+	e := newHoldEnv(t)
+	dep := holdNow.Add(48 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	e.setClock(dep.Add(-5 * time.Minute))
+	v, err := e.tripOps().SetStatus(t.Context(), *admin, trip.PublicID, enums.TripStatusDeparted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Status != enums.TripStatusDeparted || e.tripStatus(t, trip.ID) != enums.TripStatusDeparted {
+		t.Fatalf("status = %s", v.Status)
+	}
+}
+
+func TestSetStatus_TooEarly(t *testing.T) {
+	e := newHoldEnv(t)
+	dep := holdNow.Add(48 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	e.setClock(dep.Add(-6 * time.Minute))
+	_, err := e.tripOps().SetStatus(t.Context(), *admin, trip.PublicID, enums.TripStatusDeparted)
+	wantAppErr(t, err, apperror.ErrTripStatusInvalid)
+	if a := allowedOf(t, err); a == nil || len(a) != 0 {
+		t.Errorf("allowed = %#v, want []", a)
+	}
+	if s := e.tripStatus(t, trip.ID); s != enums.TripStatusScheduled {
+		t.Errorf("status = %s", s)
+	}
+}
+
+func TestSetStatus_UndoOneStep(t *testing.T) {
+	e := newHoldEnv(t)
+	dep := holdNow.Add(48 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	uc := e.tripOps()
+	e.setClock(dep)
+	for _, to := range []enums.TripStatus{enums.TripStatusDeparted, enums.TripStatusScheduled, enums.TripStatusDeparted, enums.TripStatusCompleted} {
+		if _, err := uc.SetStatus(t.Context(), *admin, trip.PublicID, to); err != nil {
+			t.Fatalf("to %s: %v", to, err)
+		}
+	}
+	_, err := uc.SetStatus(t.Context(), *admin, trip.PublicID, enums.TripStatusScheduled)
+	wantAppErr(t, err, apperror.ErrTripStatusInvalid)
+	if a := allowedOf(t, err); len(a) != 1 || a[0] != "departed" {
+		t.Errorf("allowed = %v", a)
+	}
+	if s := e.tripStatus(t, trip.ID); s != enums.TripStatusCompleted {
+		t.Errorf("status = %s", s)
+	}
+}
+
+func TestSetStatus_CheckerInScope(t *testing.T) {
+	e := newHoldEnv(t)
+	dep := holdNow.Add(48 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	chk := e.statusActor(t, "c1@example.com", enums.StaffPresetChecker)
+	if err := repository.NewStaffAccessRepository(e.db).AddHomeStation(t.Context(), chk.ID, e.cat.StationA.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+	e.setClock(dep.Add(-time.Minute))
+	if _, err := e.tripOps().SetStatus(t.Context(), chk, trip.PublicID, enums.TripStatusDeparted); err != nil {
+		t.Fatal(err)
+	}
+	if s := e.tripStatus(t, trip.ID); s != enums.TripStatusDeparted {
+		t.Errorf("status = %s", s)
+	}
+}
+
+func TestSetStatus_CheckerOutOfScope404(t *testing.T) {
+	e := newHoldEnv(t)
+	dep := holdNow.Add(48 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	chk := e.statusActor(t, "c1@example.com", enums.StaffPresetChecker)
+	// Home station at the destination only: an arrival grants nothing.
+	if err := repository.NewStaffAccessRepository(e.db).AddHomeStation(t.Context(), chk.ID, e.cat.StationB.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+	e.setClock(dep.Add(-time.Minute))
+	_, err := e.tripOps().SetStatus(t.Context(), chk, trip.PublicID, enums.TripStatusDeparted)
+	wantAppErr(t, err, apperror.ErrTripNotFound)
+	if s := e.tripStatus(t, trip.ID); s != enums.TripStatusScheduled {
+		t.Errorf("status = %s", s)
+	}
+}
+
+func TestSetStatus_ScopeRevokedMidway(t *testing.T) {
+	e := newHoldEnv(t)
+	dep := holdNow.Add(48 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	chk := e.statusActor(t, "c1@example.com", enums.StaffPresetChecker)
+	access := repository.NewStaffAccessRepository(e.db)
+	if err := access.AddHomeStation(t.Context(), chk.ID, e.cat.StationA.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := access.RemoveHomeStation(t.Context(), chk.ID, e.cat.StationA.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.setClock(dep.Add(-time.Minute))
+	_, err := e.tripOps().SetStatus(t.Context(), chk, trip.PublicID, enums.TripStatusDeparted)
+	wantAppErr(t, err, apperror.ErrTripNotFound)
+	if s := e.tripStatus(t, trip.ID); s != enums.TripStatusScheduled {
+		t.Errorf("status = %s", s)
+	}
+}
+
+func TestSetStatus_CancelledFinal(t *testing.T) {
+	e := newHoldEnv(t)
+	dep := holdNow.Add(48 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	if err := e.db.Exec(`UPDATE trips SET status = 'cancelled' WHERE id = ?`, trip.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	e.setClock(dep)
+	for _, to := range []enums.TripStatus{enums.TripStatusScheduled, enums.TripStatusDeparted, enums.TripStatusCompleted} {
+		_, err := e.tripOps().SetStatus(t.Context(), *admin, trip.PublicID, to)
+		wantAppErr(t, err, apperror.ErrTripStatusInvalid)
+		if a := allowedOf(t, err); a == nil || len(a) != 0 {
+			t.Errorf("allowed = %#v", a)
+		}
+	}
+}
+
+func TestSetStatus_UnknownTripAndTarget(t *testing.T) {
+	e := newHoldEnv(t)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	_, err := e.tripOps().SetStatus(t.Context(), *admin, id.New(), enums.TripStatusDeparted)
+	wantAppErr(t, err, apperror.ErrTripNotFound)
 }

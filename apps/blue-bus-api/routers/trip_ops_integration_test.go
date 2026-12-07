@@ -78,3 +78,49 @@ func TestTripOpsRoutes_Detail(t *testing.T) {
 		t.Fatalf("detail body = %s", r.Raw)
 	}
 }
+
+func TestTripOpsRoutes_SetStatus(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	customer := h.token("c@example.com", enums.RoleCustomer)
+	staff := h.token("staff@example.com", enums.RoleStaff)
+	trip := h.cat.Trip(t, h.cat.RouteAB, seatNow.Add(4*time.Minute))
+	path := "/api/v1/trips/" + trip.PublicID + "/status"
+	body := map[string]string{"to": "departed"}
+
+	if r := h.do(http.MethodPost, path, "", body); r.Status != http.StatusUnauthorized {
+		t.Errorf("no token = %d", r.Status)
+	}
+	if r := h.do(http.MethodPost, path, customer, body); r.Status != http.StatusForbidden {
+		t.Errorf("customer = %d", r.Status)
+	}
+	// A Checker with no coverage of the trip sees it as unknown.
+	if r := h.do(http.MethodPost, path, staff, body); r.Status != http.StatusNotFound {
+		t.Errorf("uncovered staff = %d %s", r.Status, r.Raw)
+	}
+	if r := h.do(http.MethodPost, path, admin, map[string]string{"to": "cancelled"}); r.Status != http.StatusBadRequest {
+		t.Errorf("bad target = %d %s", r.Status, r.Raw)
+	}
+	if r := h.do(http.MethodPost, path, admin, map[string]string{"to": "completed"}); r.Status != http.StatusConflict {
+		t.Errorf("invalid step = %d %s", r.Status, r.Raw)
+	}
+	r := h.do(http.MethodPost, path, admin, body)
+	if r.Status != http.StatusOK {
+		t.Fatalf("admin = %d %s", r.Status, r.Raw)
+	}
+	var out struct {
+		Data struct {
+			Kind string `json:"kind"`
+			Item struct {
+				Status       string   `json:"status"`
+				AllowedSteps []string `json:"allowedSteps"`
+			} `json:"item"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(r.Raw), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Data.Kind != "admin.trip" || out.Data.Item.Status != "departed" || len(out.Data.Item.AllowedSteps) != 2 {
+		t.Fatalf("body = %s", r.Raw)
+	}
+}

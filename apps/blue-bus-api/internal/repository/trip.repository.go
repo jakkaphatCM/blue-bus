@@ -71,6 +71,12 @@ type TripRepository interface {
 	// LockForHold depends on it. Closing stops new holds only (ATR-05): confirm
 	// and payment use StillScheduled and ignore booking_open.
 	CloseBooking(ctx context.Context, id uint) error
+	// FindByIDForUpdate returns the trip row locked FOR UPDATE, or ErrNotFound.
+	// Status writes use it; trips are outside the seat lock order.
+	FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error)
+	// SetStatus changes the trip's status. The caller holds the row lock and
+	// has checked the step.
+	SetStatus(ctx context.Context, id uint, s enums.TripStatus) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
 	// ScheduleDays returns the slots' trips with from <= service_date <= to,

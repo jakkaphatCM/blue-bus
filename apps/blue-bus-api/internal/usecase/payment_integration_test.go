@@ -856,3 +856,19 @@ func TestBookingReads_OneSnapshot(t *testing.T) {
 		})
 	}
 }
+
+func TestPayment_DepartedTripRefundRequired(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	mustExecUC(t, e.db, "UPDATE trips SET status = 'departed' WHERE id = ?", e.trip.ID)
+	e.callback(t, e.pay, successCallback(p), "refund_required")
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired {
+		t.Errorf("payment status %s, want refund_required", pr.Status)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
+		t.Errorf("booking status = %s, want pending_payment", s)
+	}
+	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {
+		t.Errorf("tickets = %d, want 0", n)
+	}
+}

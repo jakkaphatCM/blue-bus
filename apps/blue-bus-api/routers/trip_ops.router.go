@@ -35,3 +35,25 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 		errorOut(http.StatusNotFound),
 	)
 }
+
+// RegisterTripStatusRoutes mounts POST /api/v1/trips/:tripId/status for Admin
+// and Staff. A Staff actor must cover the trip; the usecase answers 404 when not.
+func RegisterTripStatusRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *middlewares.Authenticator) {
+	g := e.Group("/api/v1", authn.Require(), middlewares.RequireRoles(enums.RoleAdmin, enums.RoleStaff))
+	errorOut := func(status int) engine.RouteOption { return engine.Out[engine.ErrorResponse](status) }
+
+	g.POST("/trips/:tripId/status", h.SetStatus).Doc(
+		engine.Summary("Move a trip one status step"),
+		engine.Description("to is departed, completed or scheduled. Allowed steps: scheduled to departed from 5 minutes before departure, departed to completed, departed back to scheduled, completed back to departed; "+
+			"cancelled is final. Any other step is TRIP_STATUS_INVALID (409) with fields[0].params.allowed listing the steps open now. "+
+			"A Staff caller must be a Supervisor or a Checker covering the trip; otherwise TRIP_NOT_FOUND. Answers with the trip as GET /admin/trips/{tripId} does."),
+		engine.Tags("trips"),
+		engine.In[requestForm.TripStatusPath](),
+		engine.Out[responseForm.TripOpsEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+}

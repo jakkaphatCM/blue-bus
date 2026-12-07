@@ -229,10 +229,12 @@ func newHoldHarness(t *testing.T) *holdHarness {
 			Access: repository.NewStaffAccessRepository(db), Clock: now,
 		}),
 	), authn)
-	routers.RegisterTripOpsRoutes(e, handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
+	tripOps := handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
 		Tx: db, Trips: tripRepo, Routes: routeRepo, Holds: repository.NewHoldRepository(db),
 		Bookings: repository.NewBookingRepository(db), Access: repository.NewStaffAccessRepository(db), Clock: now,
-	})), authn)
+	}))
+	routers.RegisterTripOpsRoutes(e, tripOps, authn)
+	routers.RegisterTripStatusRoutes(e, tripOps, authn)
 	return &holdHarness{
 		seatHarness: &seatHarness{t: t, db: db, h: e, cat: testsupport.NewCatalogue(t, db)},
 		auth:        auth,

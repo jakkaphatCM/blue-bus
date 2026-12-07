@@ -1,9 +1,13 @@
 package handler
 
 import (
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/responseForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/response"
 )
 
@@ -20,6 +24,30 @@ func NewTripOpsHandler(uc usecase.TripOpsUsecase) *TripOpsHandler {
 // Detail answers GET /api/v1/admin/trips/:tripId.
 func (h *TripOpsHandler) Detail(c *engine.Context) {
 	v, err := h.uc.Detail(c.Request.Context(), c.Param("tripId"))
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
+}
+
+// SetStatus answers POST /api/v1/trips/:tripId/status for Admin and Staff.
+func (h *TripOpsHandler) SetStatus(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	var req requestForm.TripStatusRequest
+	if !bind(c, &req) {
+		return
+	}
+	to := enums.TripStatus(req.To)
+	if to != enums.TripStatusDeparted && to != enums.TripStatusCompleted && to != enums.TripStatusScheduled {
+		response.WriteError(c, apperror.Validation(apperror.InvalidValue("to")))
+		return
+	}
+	v, err := h.uc.SetStatus(c.Request.Context(), p.User, c.Param("tripId"), to)
 	if err != nil {
 		response.WriteError(c, err)
 		return

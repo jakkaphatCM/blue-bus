@@ -3,8 +3,10 @@ package usecase
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
@@ -93,4 +95,48 @@ func (u *tripOpsUsecase) Detail(ctx context.Context, tripID string) (*TripOpsVie
 		return nil, keepAppError(err)
 	}
 	return out, nil
+}
+
+func (u *tripOpsUsecase) SetStatus(ctx context.Context, actor models.User, tripID string, to enums.TripStatus) (*TripOpsView, error) {
+	t, err := u.d.Trips.FindByPublicID(ctx, tripID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return nil, apperror.ErrTripNotFound
+	case err != nil:
+		return nil, err
+	}
+	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
+		locked, err := u.d.Trips.FindByIDForUpdate(ctx, t.ID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrTripNotFound
+		case err != nil:
+			return err
+		}
+		if actor.Role == enums.RoleStaff {
+			ok, err := u.d.Access.CanAccessTrip(ctx, actor, locked.ID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return apperror.ErrTripNotFound
+			}
+		}
+		now := u.d.Clock()
+		allowed := AllowedSteps(locked.Status, locked.DepartureAt, now)
+		if !slices.Contains(allowed, to) {
+			names := make([]string, len(allowed))
+			for i, s := range allowed {
+				names[i] = string(s)
+			}
+			e := *apperror.ErrTripStatusInvalid
+			e.Fields = []apperror.FieldError{apperror.TripStatusStep(names)}
+			return &e
+		}
+		return u.d.Trips.SetStatus(ctx, locked.ID, to)
+	})
+	if err != nil {
+		return nil, keepAppError(err)
+	}
+	return u.Detail(ctx, tripID)
 }

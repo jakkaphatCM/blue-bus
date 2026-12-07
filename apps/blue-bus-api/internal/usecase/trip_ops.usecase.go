@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 )
@@ -46,6 +47,12 @@ type TripOpsUsecase interface {
 	// Detail reads the trip with its rules at one moment (InReadSnapshot).
 	// An unknown trip is TRIP_NOT_FOUND.
 	Detail(ctx context.Context, tripID string) (*TripOpsView, error)
+	// SetStatus moves the trip one step (departed, completed, or back to
+	// scheduled) when AllowedSteps says so at a time read after the trip lock;
+	// otherwise TRIP_STATUS_INVALID with the allowed steps. A Staff actor must
+	// cover the trip (CanAccessTrip), else TRIP_NOT_FOUND. It takes no seat
+	// lock. Returns the trip as Detail shows it.
+	SetStatus(ctx context.Context, actor models.User, tripID string, to enums.TripStatus) (*TripOpsView, error)
 }
 
 // TripOpsDeps are the trip operations usecase's collaborators. Later tasks add

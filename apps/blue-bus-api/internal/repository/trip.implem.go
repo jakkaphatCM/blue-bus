@@ -243,6 +243,19 @@ func (r *tripRepository) CloseBooking(ctx context.Context, id uint) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("booking_open", false).Error)
 }
 
+func (r *tripRepository) FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error) {
+	var t models.Trip
+	err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&t).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return &t, nil
+}
+
+func (r *tripRepository) SetStatus(ctx context.Context, id uint, s enums.TripStatus) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("status", s).Error)
+}
+
 func (r *tripRepository) UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("price", price).Error)
 }
