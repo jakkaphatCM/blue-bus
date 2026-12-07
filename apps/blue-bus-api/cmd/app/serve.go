@@ -129,6 +129,7 @@ func coreProviders() fx.Option {
 		repository.NewTicketRepository,
 		repository.NewCancellationRequestRepository,
 		repository.NewStaffAccessRepository,
+		repository.NewCheckInRepository,
 
 		// usecases
 		usecase.NewAuthUsecase,
@@ -192,11 +193,11 @@ func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips rep
 func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
 	payments repository.PaymentRepository, tickets repository.TicketRepository,
-	cancellationRequests repository.CancellationRequestRepository,
+	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
 	c clock.Clock, cfg *config.Config) usecase.BookingDeps {
 	return usecase.BookingDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
-		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
+		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, CheckIns: checkIns, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 }
 
@@ -227,12 +228,12 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 	buses repository.BusRepository, holds repository.HoldRepository, seats repository.TripSeatRepository,
 	bookings repository.BookingRepository, access repository.StaffAccessRepository, users repository.UserRepository,
 	payments repository.PaymentRepository, tickets repository.TicketRepository,
-	cancellationRequests repository.CancellationRequestRepository, emails usecase.EmailEnqueuer,
-	c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
+	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
+	emails usecase.EmailEnqueuer, c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
 	return usecase.TripOpsDeps{
 		Tx: tx, Trips: trips, Routes: routes, Buses: buses, Holds: holds, Seats: seats, Bookings: bookings,
 		Access: access, Users: users, Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests,
-		Emails: emails, Clock: c, Log: log,
+		CheckIns: checkIns, Emails: emails, Clock: c, Log: log,
 	}
 }
 

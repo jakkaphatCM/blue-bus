@@ -247,12 +247,27 @@ func (u *tripOpsUsecase) StaffTrips(ctx context.Context, actor models.User, date
 		}
 		from = d
 	}
-	to := from.AddDate(0, 0, 1)
+	return u.staffViews(ctx, from, from.AddDate(0, 0, 1), func(ctx context.Context, from, to time.Time) ([]repository.AdminTripRow, error) {
+		return u.d.Trips.ListForStaff(ctx, actor, from, to)
+	})
+}
 
+func (u *tripOpsUsecase) StaffUpcomingTrips(ctx context.Context, actor models.User) ([]StaffTripView, error) {
+	from := clock.StartOfDay(u.d.Clock()).AddDate(0, 0, 1)
+	return u.staffViews(ctx, from, from.AddDate(0, 0, StaffUpcomingDays), func(ctx context.Context, from, to time.Time) ([]repository.AdminTripRow, error) {
+		return u.d.Trips.ListUpcomingForStaff(ctx, actor, from, to)
+	})
+}
+
+// staffViews builds the Staff list rows for [from, to) in one read snapshot:
+// list reads the trip rows, then each gets its picker view, steps and
+// check-in counts. A trip still departed from before from is CarriedOver.
+func (u *tripOpsUsecase) staffViews(ctx context.Context, from, to time.Time,
+	list func(ctx context.Context, from, to time.Time) ([]repository.AdminTripRow, error)) ([]StaffTripView, error) {
 	out := []StaffTripView{}
 	err := u.d.Tx.InReadSnapshot(ctx, func(ctx context.Context) error {
 		now := u.d.Clock()
-		rows, err := u.d.Trips.ListForStaff(ctx, actor, from, to)
+		rows, err := list(ctx, from, to)
 		if err != nil {
 			return err
 		}
@@ -260,8 +275,10 @@ func (u *tripOpsUsecase) StaffTrips(ctx context.Context, actor models.User, date
 			return nil
 		}
 		details := make([]repository.TripDetailRow, len(rows))
+		tripIDs := make([]uint, len(rows))
 		for i, r := range rows {
 			details[i] = r.TripDetailRow
+			tripIDs[i] = r.Trip.ID
 		}
 		picks, err := pickerViews(ctx, u.d.Access, 0, details, now)
 		if err != nil {
@@ -275,14 +292,22 @@ func (u *tripOpsUsecase) StaffTrips(ctx context.Context, actor models.User, date
 		for _, rt := range all {
 			routes[rt.Route.ID] = rt
 		}
+		counts, err := u.d.CheckIns.CountsByTrips(ctx, tripIDs)
+		if err != nil {
+			return err
+		}
 		for i, r := range rows {
 			t := r.Trip
 			r.Overdue = Overdue(t.Status, t.DepartureAt, now)
+			c := counts[t.ID]
 			out = append(out, StaffTripView{
 				AdminTripListItem: listItem(r, picks[i], routes[r.RouteID].Route.PublicID),
 				Status:            t.Status,
 				AllowedSteps:      AllowedSteps(t.Status, t.DepartureAt, now),
 				CarriedOver:       t.Status == enums.TripStatusDeparted && t.DepartureAt.Before(from),
+				CheckedIn:         c.CheckedIn,
+				Passengers:        c.Total,
+				CheckInOpensAt:    CheckInOpensAt(t.DepartureAt),
 			})
 		}
 		return nil

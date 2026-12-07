@@ -408,8 +408,14 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
+	var checkedIn map[uint]time.Time
+	if u.checkIns != nil {
+		if checkedIn, err = u.checkIns.TimesByBooking(ctx, b.ID); err != nil {
+			return nil, apperror.Internal(err)
+		}
+	}
 	v := bookingView(b, ps, items, trips, now)
-	addPaymentsAndTickets(v, b, payments, ps, items, tickets, u.qrSecret, now)
+	addPaymentsAndTickets(v, b, payments, ps, items, tickets, checkedIn, u.qrSecret, now)
 	facts, latest, err := u.cancellationFacts(ctx, b, payments, now)
 	if err != nil {
 		return nil, err
@@ -476,8 +482,9 @@ func cancellationRequestView(r *models.CancellationRequest, firstDeparture, now 
 
 // addPaymentsAndTickets fills the payment and ticket parts of the view.
 // payments is newest first; tickets follow items' order, not booking_item_id.
+// checkedIn is checked_in_at by ticket ID (may be nil).
 func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.Payment,
-	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, qrSecret []byte, now time.Time) {
+	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, checkedIn map[uint]time.Time, qrSecret []byte, now time.Time) {
 	v.ConfirmedAt = b.ConfirmedAt
 	v.PaymentStatus = models.PaymentSummary(*b, payments, now)
 	v.Payments = make([]PaymentView, len(payments))
@@ -501,6 +508,9 @@ func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.
 		tv := TicketView{
 			PublicID: t.PublicID, Status: t.Status, PassengerPosition: position[it.PassengerID],
 			LegIndex: it.LegIndex, SeatNo: it.SeatNo,
+		}
+		if at, ok := checkedIn[t.ID]; ok {
+			tv.CheckedInAt = &at
 		}
 		if t.Status == enums.TicketStatusValid || t.Status == enums.TicketStatusUsed {
 			tok := ticketqr.Sign(qrSecret, t.PublicID)

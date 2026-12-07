@@ -415,6 +415,22 @@ func (r *tripRepository) ListForStaff(ctx context.Context, user models.User, fro
 	return r.adminRows(ctx, trips)
 }
 
+// ListUpcomingForStaff is ListForStaff's window without the carried-over clause.
+func (r *tripRepository) ListUpcomingForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error) {
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Model(&models.Trip{}).Scopes(StaffTripScope(user)).
+		Where("trips.departure_at >= ? AND trips.departure_at < ?", from, to).
+		Order("trips.departure_at, trips.id").
+		Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	if len(trips) == 0 {
+		return nil, nil
+	}
+	return r.adminRows(ctx, trips)
+}
+
 // adminRows decorates trips with their stations, bus, seat counts and slot
 // public ID, keeping their order.
 func (r *tripRepository) adminRows(ctx context.Context, trips []models.Trip) ([]AdminTripRow, error) {

@@ -15,6 +15,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/ticketqr"
 )
@@ -654,4 +655,84 @@ func TestCheckIn_BookingOnOtherTripIsUnknown(t *testing.T) {
 	if n := e.checkInRowCount(t); n != 0 {
 		t.Fatalf("check-in rows = %d", n)
 	}
+}
+
+func TestStaffTrips_CheckInCounts(t *testing.T) {
+	e := newHoldEnv(t)
+	day := clock.StartOfDay(holdNow)
+	dep := day.Add(13 * time.Hour)
+	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A", "1B", "1C"))
+	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+	e.checkInDirect(t, e.ticketsOf(t, b.PublicID)[0], trip.ID, staff.ID)
+
+	_, views := staffTripIDs(t, e, staff, "")
+	if len(views) != 1 {
+		t.Fatalf("views = %d", len(views))
+	}
+	v := views[0]
+	if v.Passengers != 3 || v.CheckedIn != 1 || !v.CheckInOpensAt.Equal(dep.Add(-2*time.Hour)) {
+		t.Fatalf("passengers %d, checked in %d, opens %v", v.Passengers, v.CheckedIn, v.CheckInOpensAt)
+	}
+}
+
+func TestStaffUpcomingTrips_Window(t *testing.T) {
+	e := newHoldEnv(t)
+	day := clock.StartOfDay(holdNow)
+	_ = e.cat.Trip(t, e.cat.RouteAB, day.Add(9*time.Hour))
+	d1 := e.cat.Trip(t, e.cat.RouteAB, day.AddDate(0, 0, 1).Add(6*time.Hour))
+	d7 := e.cat.Trip(t, e.cat.RouteAB, day.AddDate(0, 0, 7).Add(6*time.Hour))
+	_ = e.cat.Trip(t, e.cat.RouteBA, day.AddDate(0, 0, 8).Add(6*time.Hour))
+	sup := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+	got, err := e.tripOps().StaffUpcomingTrips(t.Context(), sup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, len(got))
+	for i, v := range got {
+		ids[i] = v.Trip.PublicID
+		if v.CarriedOver {
+			t.Errorf("%s carried over", v.Trip.PublicID)
+		}
+	}
+	if !sameIDs(ids, d1.PublicID, d7.PublicID) {
+		t.Fatalf("upcoming = %v, want [%s %s]", ids, d1.PublicID, d7.PublicID)
+	}
+	chk := e.statusActor(t, "c@example.com", enums.StaffPresetChecker)
+	empty, err := e.tripOps().StaffUpcomingTrips(t.Context(), chk)
+	if err != nil || empty == nil || len(empty) != 0 {
+		t.Fatalf("checker = %v, %v", empty, err)
+	}
+}
+
+func TestGetBooking_CheckedInAt(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
+	u := e.customer(t, "c@example.com")
+	b := e.paidOn(t, u, leg(trip, "1A", "1B"))
+	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+	tks := e.ticketsOf(t, b.PublicID)
+	e.checkInDirect(t, tks[0], trip.ID, staff.ID)
+
+	check := func(label string) {
+		t.Helper()
+		v, err := e.bk.GetBooking(t.Context(), u.ID, b.PublicID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		by := map[string]*time.Time{}
+		for _, tv := range v.Tickets {
+			by[tv.PublicID] = tv.CheckedInAt
+		}
+		if by[tks[0].PublicID] == nil || !by[tks[0].PublicID].Equal(holdNow) || by[tks[1].PublicID] != nil {
+			t.Fatalf("%s: checkedInAt = %v", label, by)
+		}
+	}
+	check("confirmed")
+
+	admin := e.admin(t, "Admin", "admin@example.com")
+	if _, err := e.tripOps().CancelTrip(t.Context(), admin.ID, trip.PublicID); err != nil {
+		t.Fatal(err)
+	}
+	check("trip cancelled")
 }
