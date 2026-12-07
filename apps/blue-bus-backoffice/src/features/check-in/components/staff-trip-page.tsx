@@ -161,10 +161,22 @@ function TripHeader({
   const t = useTranslations("trips.list.status");
   const locale = useLocale() as Locale;
   const { trip } = manifest;
+  const chips = (
+    <>
+      <span
+        data-testid="staff-trip-status"
+        data-status={trip.status}
+        className={cn(CHIP, STATUS_TONE[trip.status])}
+      >
+        {t(trip.status)}
+      </span>
+      <WindowChip window={window} opensAt={manifest.opensAt} />
+    </>
+  );
   return (
     <header className="flex flex-col gap-1.5">
       <BackLink />
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-heading font-bold tabular-nums">
             {formatTime(trip.departureAt)} → {formatTime(trip.arrivalAt)}
@@ -175,18 +187,11 @@ function TripHeader({
           <p className="text-caption text-muted">
             {trip.busPlate} · {formatTripDate(trip.departureAt, locale)}
           </p>
-          <div className="mt-1 flex flex-wrap gap-2">
-            <span
-              data-testid="staff-trip-status"
-              data-status={trip.status}
-              className={cn(CHIP, STATUS_TONE[trip.status])}
-            >
-              {t(trip.status)}
-            </span>
-            <WindowChip window={window} opensAt={manifest.opensAt} />
-          </div>
         </div>
-        <StepControl tripId={tripId} manifest={manifest} />
+        <div className="flex flex-col gap-2 md:flex-row md:items-end">
+          <div className="flex flex-wrap gap-2 md:py-1">{chips}</div>
+          <StepControl tripId={tripId} manifest={manifest} />
+        </div>
       </div>
     </header>
   );

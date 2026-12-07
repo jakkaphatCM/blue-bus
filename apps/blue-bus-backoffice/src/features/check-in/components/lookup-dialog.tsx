@@ -24,6 +24,16 @@ export function validCount(result: LookupResult): number {
   return result.tickets.filter((v) => v.outcome === "valid").length;
 }
 
+const PAYMENT_STATUSES = new Set([
+  "succeeded",
+  "paid",
+  "pending",
+  "failed",
+  "expired",
+  "refund_required",
+  "refunded",
+]);
+
 const seatList = (vs: CheckInVerdict[]): string => vs.map((v) => v.seatNo).join(", ");
 
 export interface LookupViewProps {
@@ -84,7 +94,9 @@ export function LookupView({
           <p className="text-sm text-muted" data-testid="lookup-sub">
             {t("lookup.seatsInTrip", {
               count: result.tickets.length,
-              payment: result.paymentStatus === "paid" ? t("lookup.paid") : result.paymentStatus,
+              payment: PAYMENT_STATUSES.has(result.paymentStatus)
+                ? t(`lookup.paymentStatus.${result.paymentStatus}`)
+                : t("lookup.paymentStatus.pending"),
             })}
           </p>
         ) : null}

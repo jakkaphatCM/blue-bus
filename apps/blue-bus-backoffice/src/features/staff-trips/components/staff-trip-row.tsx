@@ -8,6 +8,7 @@ import { routeLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
 import { departAvailableAt, primaryStep, undoStep, type TripStep } from "@/features/trips";
 import type { StaffTripView } from "../types";
+import { RouteText } from "./route-text";
 
 const STATUS_TONE: Record<StaffTripView["status"], string> = {
   scheduled: "border-success-border bg-success-subtle text-success-foreground",
@@ -74,6 +75,7 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
   // Device clock, only for this hint: the server enforces the window and the next refetch
   // (any status step or focus) re-renders it.
   const opensAt = trip.status === "scheduled" && Date.now() < Date.parse(trip.checkInOpensAt);
+  const cancelled = trip.status === "cancelled";
   const checkIn = [trip.checkedIn, trip.passengers].join("/");
   const opensTime = formatTime(trip.checkInOpensAt);
   const plate = t("bus", { plate: trip.busPlate.split(" ")[0] ?? trip.busPlate });
@@ -131,25 +133,32 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
           <b className="tabular-nums">{time}</b>
           <StatusChip status={trip.status} />
         </div>
-        <p className="text-sm leading-snug text-ink-soft">{route}</p>
-        <p className="text-caption text-muted tabular-nums">
-          {plate} · {t("soldCount", { count: sold })} ·{" "}
-          <span
-            data-testid="staff-trip-checkin"
-            className={trip.checkedIn > 0 ? "font-bold text-success-foreground" : undefined}
-          >
-            {t("checkInCount", { count: checkIn })}
-          </span>
-          {opensAt ? ` · ${t("checkInOpens", { time: opensTime })}` : null}
+        <p className="text-sm leading-snug text-ink-soft">
+          <RouteText route={route} />
         </p>
-        <CheckInBar trip={trip} className="mt-1.5" />
+        <p className="text-caption text-muted tabular-nums">
+          {plate} · {t("soldCount", { count: sold })}
+          {cancelled ? null : (
+            <>
+              {" · "}
+              <span
+                data-testid="staff-trip-checkin"
+                className={trip.checkedIn > 0 ? "font-bold text-success-foreground" : undefined}
+              >
+                {t("checkInCount", { count: checkIn })}
+              </span>
+              {opensAt ? ` · ${t("checkInOpens", { time: opensTime })}` : null}
+            </>
+          )}
+        </p>
+        {cancelled ? null : <CheckInBar trip={trip} className="mt-1.5" />}
         <div className="mt-2 flex gap-2">
           <Link
             href={tripHref}
             data-testid="staff-trip-open"
             className={cn(buttonVariants({ size: "sm" }), "flex-1 text-center")}
           >
-            {t("openTrip")}
+            {cancelled ? t("viewTrip") : t("openTrip")}
           </Link>
           {stepButton}
         </div>
@@ -172,13 +181,15 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
       </td>
       <td className="px-3.5 py-3 leading-snug">
         <Link href={tripHref} data-testid="staff-trip-open" className="text-brand hover:underline">
-          {route} ›
+          <RouteText route={route} /> ›
         </Link>
       </td>
       <td className="px-3.5 py-3 whitespace-nowrap text-muted">{plate}</td>
       <td className="px-3.5 py-3 text-right text-muted tabular-nums">{sold}</td>
       <td className="px-3.5 py-3 whitespace-nowrap tabular-nums" data-testid="staff-trip-checkin">
-        {opensAt && trip.checkedIn === 0 ? (
+        {cancelled ? (
+          <span className="text-muted">—</span>
+        ) : opensAt && trip.checkedIn === 0 ? (
           <span className="text-muted">
             {checkIn} · {t("checkInOpensShort", { time: opensTime })}
           </span>

@@ -902,6 +902,7 @@
     },
     "availableAt": "กดได้ตั้งแต่ {time}",
     "openTrip": "เปิดเที่ยว · เช็กอิน",
+    "viewTrip": "ดูเที่ยว",
     "soldCount": "ขาย {count}",
     "checkInCount": "เช็กอิน {count}",
     "checkInOpens": "เปิดเช็กอิน {time}",
@@ -975,6 +976,7 @@
       "closedNote": "รถออกแล้ว ปิดเช็กอิน"
     },
     "summary": "{done} / {total} คนเช็กอินแล้ว",
+    "summaryRest": "/ {total} คนเช็กอินแล้ว",
     "remaining": "เหลือ {count} คน",
     "scan": "สแกน QR",
     "scanOpensAt": "สแกน QR · เปิด {time}",
@@ -1005,6 +1007,15 @@
       "heading": "การจอง {reference}",
       "seatsInTrip": "{count} ที่นั่งในเที่ยวนี้ · {payment}",
       "paid": "ชำระแล้ว",
+      "paymentStatus": {
+        "succeeded": "ชำระแล้ว",
+        "paid": "ชำระแล้ว",
+        "pending": "รอชำระ",
+        "failed": "ชำระไม่สำเร็จ",
+        "expired": "หมดเวลาชำระ",
+        "refund_required": "รอคืนเงิน",
+        "refunded": "คืนเงินแล้ว"
+      },
       "bookingNotFound": "ไม่พบการจองนี้ในเที่ยวนี้ ตรวจเลขอีกครั้ง",
       "wrongTripHint": "ถ้าผู้โดยสารมาผิดเที่ยว ให้สแกน QR บนตั๋ว ระบบจะบอกเที่ยวที่ถูกต้อง",
       "usable": "ใช้ได้",

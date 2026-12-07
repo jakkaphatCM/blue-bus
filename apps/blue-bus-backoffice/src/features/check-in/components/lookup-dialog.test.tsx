@@ -53,6 +53,19 @@ describe("LookupView", () => {
     expect(html).toContain("เช็กอินทั้งหมด (3)");
   });
 
+  it.each([
+    ["succeeded", "ชำระแล้ว"],
+    ["pending", "รอชำระ"],
+    ["failed", "ชำระไม่สำเร็จ"],
+    ["expired", "หมดเวลาชำระ"],
+    ["refund_required", "รอคืนเงิน"],
+    ["refunded", "คืนเงินแล้ว"],
+  ])("translates the %s payment status", (status, text) => {
+    const html = render({ result: lookupResult(THREE, { paymentStatus: status }) });
+    expect(html).toContain(`3 ที่นั่งในเที่ยวนี้ · ${text}`);
+    expect(html).not.toContain(status);
+  });
+
   it("closes with ปิด before a check-in and with a single เสร็จ after it", () => {
     const before = render();
     expect(before).toMatch(/data-testid="lookup-done"[^>]*>ปิด</);

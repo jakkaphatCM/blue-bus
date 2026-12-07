@@ -902,6 +902,7 @@
     },
     "availableAt": "Available from {time}",
     "openTrip": "Open trip · check-in",
+    "viewTrip": "View trip",
     "soldCount": "Sold {count}",
     "checkInCount": "Check-in {count}",
     "checkInOpens": "Check-in opens {time}",
@@ -975,6 +976,7 @@
       "closedNote": "Departed, check-in closed"
     },
     "summary": "{done} / {total} checked in",
+    "summaryRest": "/ {total} checked in",
     "remaining": "{count} left",
     "scan": "Scan QR",
     "scanOpensAt": "Scan QR · opens {time}",
@@ -1005,6 +1007,15 @@
       "heading": "Booking {reference}",
       "seatsInTrip": "{count} seats on this trip · {payment}",
       "paid": "Paid",
+      "paymentStatus": {
+        "succeeded": "Paid",
+        "paid": "Paid",
+        "pending": "Awaiting payment",
+        "failed": "Payment failed",
+        "expired": "Payment timed out",
+        "refund_required": "Refund due",
+        "refunded": "Refunded"
+      },
       "bookingNotFound": "This booking is not on this trip. Check the reference again",
       "wrongTripHint": "If the passenger is on the wrong trip, scan the QR on the ticket and the system will name the right one",
       "usable": "Valid",

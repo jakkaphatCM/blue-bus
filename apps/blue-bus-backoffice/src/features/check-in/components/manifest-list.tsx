@@ -148,18 +148,20 @@ export function ManifestList({
 
   return (
     <div className="flex flex-col gap-3">
-      <TextField
-        id="manifest-search"
-        field="manifest-search"
-        type="search"
-        label={<span className="sr-only">{t("search")}</span>}
-        placeholder={t("search")}
-        autoComplete="off"
-        value={query}
-        onChange={(e) => {
-          onQuery(e.target.value);
-        }}
-      />
+      {rows.length > 0 ? (
+        <TextField
+          id="manifest-search"
+          field="manifest-search"
+          type="search"
+          label={<span className="sr-only">{t("search")}</span>}
+          placeholder={t("search")}
+          autoComplete="off"
+          value={query}
+          onChange={(e) => {
+            onQuery(e.target.value);
+          }}
+        />
+      ) : null}
       {rows.length === 0 ? (
         <p data-testid="manifest-empty" className="py-6 text-center text-muted">
           {t("empty")}

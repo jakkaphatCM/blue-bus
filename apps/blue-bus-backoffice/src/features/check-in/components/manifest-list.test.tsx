@@ -111,6 +111,10 @@ describe("ManifestList", () => {
     expect(onCheckIn.mock.calls[0]?.[0].seatNo).toBe("1C");
   });
 
+  it("hides the search box when the manifest has no rows", () => {
+    expect(findByTestId(ManifestList(props({ rows: [] })), "manifest-search")).toHaveLength(0);
+  });
+
   it("reports the typed query", () => {
     const onQuery = vi.fn<(q: string) => void>();
     const inputs = findByTestId(ManifestList(props({ onQuery })), "manifest-search");
@@ -124,7 +128,8 @@ describe("ManifestList", () => {
 describe("CheckInSummary", () => {
   it("shows done / total and the progress", () => {
     const out = renderToStaticMarkup(<CheckInSummary checkedIn={12} total={18} />);
-    expect(out).toContain("12 / 18 คนเช็กอินแล้ว");
+    expect(out).toContain("12</b>");
+    expect(out).toContain("/ 18 คนเช็กอินแล้ว");
     expect(out).toContain("width:67%");
   });
 });

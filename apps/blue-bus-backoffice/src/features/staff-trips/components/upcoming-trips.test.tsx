@@ -25,7 +25,7 @@ describe("UpcomingTrips", () => {
     expect(html).toContain('href="/staff/trips/b%20b"');
     expect(html).toContain("ขาย 18/24");
     expect(html).toContain("ขาย 2/24");
-    expect(html).toContain("กรุงเทพมหานคร (หมอชิต 2) → ภูเก็ต (บขส. 2)");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("กรุงเทพมหานคร (หมอชิต 2) → ภูเก็ต (บขส. 2)");
     expect(html.match(/data-testid="upcoming-day"/g)).toHaveLength(2);
     expect(html).not.toContain("<button");
   });

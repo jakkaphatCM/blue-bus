@@ -75,7 +75,7 @@ export function VerdictCard({
   const booking =
     verdict.paymentStatus === "refunded"
       ? t("verdict.bookingRefunded", { reference: verdict.bookingReference })
-      : verdict.paymentStatus === "paid"
+      : verdict.paymentStatus === "paid" || verdict.paymentStatus === "succeeded"
         ? t("verdict.bookingPaid", { reference: verdict.bookingReference })
         : verdict.bookingReference;
 

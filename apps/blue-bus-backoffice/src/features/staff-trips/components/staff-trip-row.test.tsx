@@ -45,6 +45,14 @@ describe("StaffTripRow check-in", () => {
     expect(render(staffTrip({ checkedIn: 0 }))).not.toContain("เปิดเช็กอิน");
   });
 
+  it("offers only ดูเที่ยว, with no check-in count or bar, on a cancelled trip", () => {
+    const html = render(staffTrip({ status: "cancelled", checkedIn: 0, passengers: 0 }));
+    expect(html).toContain("ดูเที่ยว");
+    expect(html).not.toContain("เปิดเที่ยว");
+    expect(html).not.toContain("เช็กอิน 0/0");
+    expect(html).not.toContain("staff-trip-checkin");
+  });
+
   it("keeps the link on a trip with no step", () => {
     const html = render(staffTrip({ status: "completed" }));
     expect(html).toContain('href="/staff/trips/trip1"');

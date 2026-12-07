@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatTime, formatTripDate, type Locale } from "@/lib/format-date";
 import { routeLabel } from "@/lib/station-label";
 import type { StaffTripView } from "../types";
+import { RouteText } from "./route-text";
 import { groupByBangkokDay } from "../utils/upcoming";
 
 /** C1/C2 bottom: the covered trips of the next 7 days by day, read-only (no step buttons). */
@@ -29,13 +30,16 @@ export function UpcomingTrips({ trips }: { trips: StaffTripView[] }) {
           <ul className="md:hidden rounded-card border border-line bg-surface px-3.5 py-1">
             {group.trips.map((trip) => (
               <li key={trip.id} className="border-b border-line py-2 last:border-b-0">
-                <Link href={href(trip)} className="block hover:no-underline">
+                <Link
+                  href={href(trip)}
+                  className="block font-normal text-ink hover:text-ink hover:no-underline"
+                >
                   <span className="flex justify-between gap-2">
                     <b className="tabular-nums">{formatTime(trip.departureAt)}</b>
                     <span className="text-caption text-muted tabular-nums">{sold(trip)}</span>
                   </span>
                   <span className="text-sm leading-snug text-ink-soft">
-                    {routeLabel(trip.origin, trip.destination, locale)}
+                    <RouteText route={routeLabel(trip.origin, trip.destination, locale)} />
                   </span>
                 </Link>
               </li>
@@ -51,7 +55,7 @@ export function UpcomingTrips({ trips }: { trips: StaffTripView[] }) {
                     </td>
                     <td className="px-3.5 py-3 leading-snug">
                       <Link href={href(trip)} className="text-brand hover:underline">
-                        {routeLabel(trip.origin, trip.destination, locale)} ›
+                        <RouteText route={routeLabel(trip.origin, trip.destination, locale)} /> ›
                       </Link>
                     </td>
                     <td className="px-3.5 py-3 text-right whitespace-nowrap text-muted tabular-nums">
