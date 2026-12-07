@@ -31,7 +31,7 @@ type TripRepository interface {
 	FindSummaryByID(ctx context.Context, tripID uint, now time.Time) (*TripSummaryRow, error)
 	// IsBookable reports whether the trip passes BookableTrips(now).
 	IsBookable(ctx context.Context, tripID uint, now time.Time) (bool, error)
-	// IsStillScheduled reports whether the trip passes OpenForBooking.
+	// IsStillScheduled reports whether the trip passes StillScheduled (status scheduled; booking_open is not checked).
 	IsStillScheduled(ctx context.Context, tripID uint) (bool, error)
 	// SearchBookable returns the bookable trips of the active route from
 	// q.OriginID to q.DestinationID departing in [q.From, q.To), ordered by
