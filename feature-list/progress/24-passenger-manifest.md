@@ -7,7 +7,7 @@ Last updated: 2026-12-07
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, PR #TBD | `GET /api/v1/trips/:tripId/manifest` (Admin and Staff, Staff through `CanAccessTrip`). |
+| API | done, PR #26 | `GET /api/v1/trips/:tripId/manifest` (Admin and Staff, Staff through `CanAccessTrip`). |
 | Client | n/a | Customers never use this screen. |
 | Backoffice | not started (part 2) | |
 

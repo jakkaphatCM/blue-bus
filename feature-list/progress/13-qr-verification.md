@@ -7,7 +7,7 @@ Last updated: 2026-12-07
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, PR #TBD | Verify (`POST /staff/trips/:tripId/verify`) and reference lookup (`GET .../lookup`). |
+| API | done, PR #26 | Verify (`POST /staff/trips/:tripId/verify`) and reference lookup (`GET .../lookup`). |
 | Client | n/a | Customers never use this screen. |
 | Backoffice | not started (part 2) | Part 3 adds the camera scanner where relevant. |
 

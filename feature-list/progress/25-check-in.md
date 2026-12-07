@@ -7,7 +7,7 @@ Last updated: 2026-12-07
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, PR #TBD | `POST /staff/trips/:tripId/check-ins` (single or whole booking), `GET /trips/:tripId/check-ins` history, `checkedInAt` on ticket reads. CHK-09 undo not built. |
+| API | done, PR #26 | `POST /staff/trips/:tripId/check-ins` (single or whole booking), `GET /trips/:tripId/check-ins` history, `checkedInAt` on ticket reads. CHK-09 undo not built. |
 | Client | not started (part 2) | E-ticket and tickets list show `checkedInAt` (CHK-04); the API already returns it on booking reads. |
 | Backoffice | not started (part 2) | Part 3 adds the camera scanner where relevant. |
 

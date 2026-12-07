@@ -7,7 +7,7 @@ Last updated: 2026-12-07
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, PR #TBD | Per-row `checkedIn` / `passengers` on `GET /staff/trips`; `GET /staff/trips/upcoming`. |
+| API | done, PR #26 | Per-row `checkedIn` / `passengers` on `GET /staff/trips`; `GET /staff/trips/upcoming`. |
 | Client | n/a | Customers never use this screen. |
 | Backoffice | not started (part 2) | |
 
