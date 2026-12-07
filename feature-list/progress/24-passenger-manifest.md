@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | done, PR #26 | `GET /api/v1/trips/:tripId/manifest` (Admin and Staff, Staff through `CanAccessTrip`). |
 | Client | n/a | Customers never use this screen. |
-| Backoffice | done, PR #TBD | Staff manifest with client-side search and history tab; Admin read-only box and passengers page. |
+| Backoffice | done, PR #27 | Staff manifest with client-side search and history tab; Admin read-only box and passengers page. |
 
 ## Decisions
 

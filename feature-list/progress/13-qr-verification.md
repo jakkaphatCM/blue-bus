@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | done, PR #26 | Verify (`POST /staff/trips/:tripId/verify`) and reference lookup (`GET .../lookup`). |
 | Client | n/a | Customers never use this screen. |
-| Backoffice | done, PR #TBD | Verdict card and manual reference lookup on the Staff trip page. Part 3 adds the camera scanner. |
+| Backoffice | done, PR #27 | Verdict card and manual reference lookup on the Staff trip page. Part 3 adds the camera scanner. |
 
 ## Decisions
 

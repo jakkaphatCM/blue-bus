@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | done, PR #26 | Per-row `checkedIn` / `passengers` on `GET /staff/trips`; `GET /staff/trips/upcoming`. |
 | Client | n/a | Customers never use this screen. |
-| Backoffice | done, PR #TBD | Staff home counts, check-in bar and upcoming section; Staff trip page. |
+| Backoffice | done, PR #27 | Staff home counts, check-in bar and upcoming section; Staff trip page. |
 
 ## Decisions
 
