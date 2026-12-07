@@ -16,6 +16,8 @@ import { useTripClock } from "../hooks/use-trip-clock";
 import type { TripOpsView } from "../types";
 import { arrivesNextDay, todayInBangkok, tripListHref } from "../utils/trip-list";
 import { overdueMinutes } from "../utils/trip-ops";
+import { CancelTripDialog } from "./cancel-trip-dialog";
+import { DeleteTripDialog } from "./delete-trip-dialog";
 import { EditTripDialog } from "./edit-trip-dialog";
 import { Spinner } from "./spinner";
 import { TripBookingBox } from "./trip-booking-box";
@@ -26,7 +28,7 @@ import { TripSeatsBox } from "./trip-seats-box";
 import { TripStaffBox } from "./trip-staff-box";
 import { TripStatusBox } from "./trip-status-box";
 
-/** The confirm dialogs the page opens (edit: Task 15; cancel and delete: Task 16). */
+/** The dialogs the page opens. */
 type TripDialog = "edit" | "cancel" | "delete";
 
 const codeOf = (error: unknown): string | null => (error ? parseApiError(error).code : null);
@@ -161,7 +163,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   const buses = useBuses();
   const setStatus = useSetStatus(tripId);
   const setBooking = useSetBookingOpen(tripId);
-  // Opened here; the edit dialog renders below, cancel and delete come with Task 16.
+  // Opened by the info card and the danger box; each dialog mounts only while open.
   const [dialog, setDialog] = useState<TripDialog | null>(null);
   // The rules were judged when the server answered; time-based copy reads that moment
   // until the next boundary (cutoff, depart window, departure), which refetches.
@@ -191,11 +193,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   const trip = query.data;
   const busType = buses.data?.find((b) => b.plate === trip.busPlate)?.type;
   return (
-    <div
-      data-testid="trip-page"
-      data-dialog={dialog ?? undefined}
-      className="flex flex-col gap-4 lg:gap-5"
-    >
+    <div data-testid="trip-page" className="flex flex-col gap-4 lg:gap-5">
       {trip.unfinishedCancel > 0 ? (
         <UnfinishedCancelBanner tripId={trip.id} count={trip.unfinishedCancel} />
       ) : null}
@@ -247,6 +245,22 @@ export function TripPage({ tripId }: { tripId: string }) {
       />
       {dialog === "edit" ? (
         <EditTripDialog
+          trip={trip}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      ) : null}
+      {dialog === "cancel" ? (
+        <CancelTripDialog
+          trip={trip}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      ) : null}
+      {dialog === "delete" ? (
+        <DeleteTripDialog
           trip={trip}
           onClose={() => {
             setDialog(null);

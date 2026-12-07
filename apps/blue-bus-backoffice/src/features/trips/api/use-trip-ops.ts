@@ -59,6 +59,25 @@ export function useCancelTrip(id: string) {
   return useTripWrite(() => cancelTrip(id));
 }
 
+/**
+ * A deleted trip is gone: refetching its detail would answer 404 under the admin who just
+ * deleted it. Success refetches everything else; a failure (409) refetches the detail too.
+ */
 export function useDeleteTrip(id: string) {
-  return useTripWrite(() => deleteTrip(id));
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteTrip(id),
+    onSettled: (_data, error) =>
+      queryClient.invalidateQueries({
+        queryKey: tripsKeys.all,
+        predicate: (query) => error !== null || !isTripKey(query.queryKey, id),
+      }),
+  });
+}
+
+/** The trip's own queries (detail and cancel preview), which a delete must not refetch. */
+function isTripKey(key: readonly unknown[], id: string): boolean {
+  return [tripsKeys.detail(id), tripsKeys.cancelPreview(id)].some(
+    (own) => key.length === own.length && own.every((part, i) => key[i] === part),
+  );
 }

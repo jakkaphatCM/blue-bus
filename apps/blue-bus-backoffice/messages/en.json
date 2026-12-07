@@ -791,6 +791,36 @@
         "loading": "Loading",
         "loadError": "Could not load the data",
         "busUnresolved": "This trip's bus is not in the bus list, so it cannot be saved. Reload the page"
+      },
+      "cancel": {
+        "title": "Cancel the {time} {route} trip?",
+        "sub": "{date} · cannot be undone",
+        "overdue": "Departure was {duration} ago. Confirm the bus never left. If it did leave, mark it \"Departed\" instead.",
+        "willHappen": "What will happen",
+        "none": "No bookings or held seats. The trip stays in the history as cancelled.",
+        "paid": "{count} paid booking(s): cancelled and refunded in full, tickets void",
+        "pending": "{count} booking(s) awaiting payment: cancelled, refunded in full if charged",
+        "liveHolds": "{count} seat hold(s) in progress: seats released",
+        "pendingRequests": "{count} pending cancellation request(s): approved automatically",
+        "roundTrips": "{count} of them round-trip: the whole booking is cancelled, other leg included, and refunded in full",
+        "emails": "Email {count} customer(s)",
+        "back": "Back",
+        "confirm": "Cancel trip",
+        "loading": "Loading what will happen",
+        "loadError": "Could not load what will happen"
+      },
+      "delete": {
+        "title": "Delete the {time} {route} trip?",
+        "sub": "{date} · cannot be undone",
+        "body": "This trip never had a booking. It will be removed entirely.",
+        "staff": "including {count} staff assignment(s) ({names})",
+        "back": "Back",
+        "confirm": "Delete trip",
+        "blocked": {
+          "generated": "This trip comes from the timetable and cannot be deleted. Cancel it instead.",
+          "has_bookings": "This trip has bookings and cannot be deleted. Cancel it instead.",
+          "held": "A customer is holding seats right now, so it cannot be deleted yet. Try again or cancel the trip."
+        }
       }
     }
   }

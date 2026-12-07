@@ -1,7 +1,9 @@
+import type { ApiError } from "@/lib/api-error";
 import { formatTime } from "@/lib/format-date";
 import type {
   AdminTrip,
   CancelPreview,
+  DeleteBlock,
   EditLocks,
   LockedField,
   LockReason,
@@ -116,4 +118,30 @@ export function cancelSummary(p: CancelPreview): CancelSummary {
     ...p,
     affected: p.paid + p.pending + p.liveHolds + p.pendingRequests > 0,
   };
+}
+
+export type CancelLineKey =
+  "paid" | "pending" | "liveHolds" | "pendingRequests" | "roundTrips" | "emails";
+
+const CANCEL_LINES: readonly CancelLineKey[] = [
+  "paid",
+  "pending",
+  "liveHolds",
+  "pendingRequests",
+  "roundTrips",
+  "emails",
+];
+
+/** The preview's lines the cancel dialog lists: only counts above zero, in the mockup's order. */
+export function cancelLines(p: CancelPreview): { key: CancelLineKey; count: number }[] {
+  return CANCEL_LINES.filter((key) => p[key] > 0).map((key) => ({ key, count: p[key] }));
+}
+
+const DELETE_REASONS: readonly DeleteBlock[] = ["generated", "has_bookings", "held"];
+
+/** `TRIP_NOT_DELETABLE`'s `params.reason`, or null when the error carries none we know. */
+export function deleteBlockedReason(error: ApiError): DeleteBlock | null {
+  if (error.code !== "TRIP_NOT_DELETABLE") return null;
+  const reason = error.fields.find((f) => f.field === "TRIP_NOT_DELETABLE")?.params?.reason;
+  return DELETE_REASONS.find((r) => r === reason) ?? null;
 }

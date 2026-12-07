@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { CancelPreview, TripOpsView } from "../types";
 import {
   bookingCutoffPassed,
+  cancelLines,
   cancelSummary,
+  deleteBlockedReason,
   departAvailableAt,
   holdDeadlineTime,
   lockedReason,
@@ -188,5 +190,42 @@ describe("nextTripBoundary", () => {
       at: at("2026-12-12T00:55:00Z"),
       refetch: true,
     });
+  });
+});
+
+describe("cancelLines", () => {
+  const preview: CancelPreview = {
+    paid: 2,
+    pending: 0,
+    liveHolds: 1,
+    pendingRequests: 0,
+    roundTrips: 0,
+    emails: 3,
+    overdue: false,
+  };
+
+  it("keeps only the non-zero counts, in display order", () => {
+    expect(cancelLines(preview)).toEqual([
+      { key: "paid", count: 2 },
+      { key: "liveHolds", count: 1 },
+      { key: "emails", count: 3 },
+    ]);
+  });
+});
+
+describe("deleteBlockedReason", () => {
+  const conflict = (reason: unknown) => ({
+    status: 409,
+    code: "TRIP_NOT_DELETABLE",
+    fields: [{ field: "TRIP_NOT_DELETABLE", code: "TRIP_NOT_DELETABLE", params: { reason } }],
+  });
+
+  it("reads the reason of a TRIP_NOT_DELETABLE conflict", () => {
+    expect(deleteBlockedReason(conflict("has_bookings"))).toBe("has_bookings");
+  });
+
+  it("is null for an unknown reason or another error", () => {
+    expect(deleteBlockedReason(conflict("nope"))).toBeNull();
+    expect(deleteBlockedReason({ status: 404, code: "TRIP_NOT_FOUND", fields: [] })).toBeNull();
   });
 });
