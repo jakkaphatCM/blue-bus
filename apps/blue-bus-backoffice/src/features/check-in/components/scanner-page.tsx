@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { parseApiError } from "@/lib/api-error";
 import { useCheckIn, useManifest, useVerify } from "../api/use-check-in";
 import { useCamera } from "../hooks/use-camera";
@@ -16,9 +16,12 @@ export function ScannerPage({ tripId, viewerId }: { tripId: string; viewerId: st
   const checkIn = useCheckIn(tripId);
   const [state, dispatch] = useReducer(scanReducer, { step: "scanning" });
 
-  const window = manifest.data ? checkInWindow(manifest.data) : null;
-  // Never asks for the camera while check-in is not open, and does not depend on scannerMode.
-  const camera = useCamera(window === "open");
+  const checkInState = manifest.data ? checkInWindow(manifest.data) : null;
+  // useQrScan needs the video ref that useCamera owns, so its status is mirrored back here:
+  // a detector that cannot load turns the camera off (no stream, no camera light).
+  const [detectorDown, setDetectorDown] = useState(false);
+  // Never asks for the camera while check-in is not open or scanning cannot run.
+  const camera = useCamera(checkInState === "open" && !detectorDown);
   const cameraLive = camera.status === "live";
 
   const scan = useQrScan({
@@ -37,6 +40,9 @@ export function ScannerPage({ tripId, viewerId }: { tripId: string; viewerId: st
     },
   });
 
+  const down = scan.status === "unavailable";
+  if (down !== detectorDown) setDetectorDown(down);
+
   const mode = scannerMode({
     manifestStatus: manifest.data
       ? "ok"
@@ -45,7 +51,7 @@ export function ScannerPage({ tripId, viewerId }: { tripId: string; viewerId: st
         : parseApiError(manifest.error).status === 404
           ? "error404"
           : "error",
-    window,
+    window: checkInState,
     camera: camera.status,
     detector: scan.status,
   });

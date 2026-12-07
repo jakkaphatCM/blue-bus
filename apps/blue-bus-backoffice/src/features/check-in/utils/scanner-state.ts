@@ -7,7 +7,7 @@ export type ScanState =
   | { step: "verdict"; verdict: CheckInVerdict }
   | { step: "checking"; verdict: CheckInVerdict }
   | { step: "done"; verdict: CheckInVerdict }
-  | { step: "error"; code: string | null };
+  | { step: "error"; code: string | null; during: "verify" | "checkIn" };
 
 export type ScanEvent =
   | { type: "code" }
@@ -26,7 +26,9 @@ export function scanReducer(state: ScanState, event: ScanEvent): ScanState {
     case "verified":
       return state.step === "verifying" ? { step: "verdict", verdict: event.verdict } : state;
     case "verifyFailed":
-      return state.step === "verifying" ? { step: "error", code: event.code } : state;
+      return state.step === "verifying"
+        ? { step: "error", code: event.code, during: "verify" }
+        : state;
     case "checkIn":
       return state.step === "verdict" && state.verdict.outcome === "valid"
         ? { step: "checking", verdict: state.verdict }
@@ -34,13 +36,15 @@ export function scanReducer(state: ScanState, event: ScanEvent): ScanState {
     case "checkedIn": {
       if (state.step !== "checking") return state;
       const first = event.results[0];
-      if (!first) return { step: "error", code: null };
+      if (!first) return { step: "error", code: null, during: "checkIn" };
       return first.outcome === "checked_in"
         ? { step: "done", verdict: first }
         : { step: "verdict", verdict: first };
     }
     case "checkInFailed":
-      return state.step === "checking" ? { step: "error", code: event.code } : state;
+      return state.step === "checking"
+        ? { step: "error", code: event.code, during: "checkIn" }
+        : state;
     case "resume":
       return { step: "scanning" };
   }

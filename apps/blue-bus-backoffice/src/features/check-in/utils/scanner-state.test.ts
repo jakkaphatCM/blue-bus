@@ -16,7 +16,7 @@ describe("scanReducer", () => {
       { step: "verdict", verdict: valid },
       { step: "checking", verdict: valid },
       { step: "done", verdict: verdict({ outcome: "checked_in" }) },
-      { step: "error", code: null },
+      { step: "error", code: null, during: "verify" },
     ] as ScanState[]) {
       expect(scanReducer(state, { type: "code" })).toBe(state);
     }
@@ -31,6 +31,7 @@ describe("scanReducer", () => {
     expect(scanReducer(verifying, { type: "verifyFailed", code: "X" })).toEqual({
       step: "error",
       code: "X",
+      during: "verify",
     });
     expect(scanReducer(scanning, { type: "verified", verdict: valid })).toBe(scanning);
   });
@@ -76,7 +77,7 @@ describe("scanReducer", () => {
   it("moves checking to error when check-in fails", () => {
     expect(
       scanReducer({ step: "checking", verdict: valid }, { type: "checkInFailed", code: null }),
-    ).toEqual({ step: "error", code: null });
+    ).toEqual({ step: "error", code: null, during: "checkIn" });
   });
 
   it("resumes scanning from any state", () => {
@@ -84,7 +85,7 @@ describe("scanReducer", () => {
       { step: "verifying" },
       { step: "verdict", verdict: valid },
       { step: "checking", verdict: valid },
-      { step: "error", code: "X" },
+      { step: "error", code: "X", during: "verify" },
     ] as ScanState[]) {
       expect(scanReducer(state, { type: "resume" })).toEqual({ step: "scanning" });
     }

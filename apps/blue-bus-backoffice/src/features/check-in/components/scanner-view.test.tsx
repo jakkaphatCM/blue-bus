@@ -75,6 +75,7 @@ describe("ScannerView camera mode", () => {
     expect(sheet).toContain("John Carter");
     expect(sheet).toContain("ยกเลิก");
     expect(sheet).toContain("เช็กอิน</button>");
+    expect(sheet).not.toContain("สแกนต่อ");
     expect(buttonTag(sheet, "scanner-check-in")).not.toContain('disabled=""');
     expect(html).not.toContain("✕ ปิด");
   });
@@ -122,18 +123,31 @@ describe("ScannerView camera mode", () => {
       }),
     };
     const sheet = sheetOf(render({ state }));
-    expect(sheet).toContain("John Carter · ที่นั่ง 1C · 07:21");
+    const title = sheet.indexOf("เช็กอินแล้ว");
+    const line = sheet.indexOf("John Carter · ที่นั่ง 1C · 07:21");
+    const next = sheet.indexOf("สแกนต่อ");
+    expect(title).toBeGreaterThan(-1);
+    expect(line).toBeGreaterThan(title);
+    expect(next).toBeGreaterThan(line);
     expect(sheet).not.toContain("<dl");
     expect(buttonTag(sheet, "scanner-resume")).toContain("w-full");
     expect(sheet).toContain("สแกนต่อ");
   });
 
   it("error: the translated code, or the generic text for a network failure", () => {
-    const network = sheetOf(render({ state: { step: "error", code: null } }));
+    const network = sheetOf(render({ state: { step: "error", code: null, during: "verify" } }));
     expect(network).toContain("ตรวจตั๋วไม่สำเร็จ ลองสแกนอีกครั้ง");
     expect(network).toContain("สแกนต่อ");
-    const coded = sheetOf(render({ state: { step: "error", code: "TRIP_NOT_FOUND" } }));
+    const coded = sheetOf(
+      render({ state: { step: "error", code: "TRIP_NOT_FOUND", during: "verify" } }),
+    );
     expect(coded).not.toContain("ตรวจตั๋วไม่สำเร็จ ลองสแกนอีกครั้ง");
+    expect(coded).toContain(th.errors.TRIP_NOT_FOUND);
+    const checkInFailed = sheetOf(
+      render({ state: { step: "error", code: null, during: "checkIn" } }),
+    );
+    expect(checkInFailed).toContain("เช็กอินไม่สำเร็จ สแกนตั๋วอีกครั้งเพื่อดูสถานะล่าสุด");
+    expect(checkInFailed).not.toContain("ตรวจตั๋วไม่สำเร็จ");
     expect(coded).toContain("สแกนต่อ");
   });
 });

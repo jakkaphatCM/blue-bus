@@ -1072,7 +1072,8 @@
       },
       "verifying": "Checking the ticket…",
       "verifyError": "Could not check the ticket. Scan again",
-      "checkIn": "Check in"
+      "checkIn": "Check in",
+      "checkInError": "Check-in failed. Scan the ticket again to see its current status."
     }
   }
 }

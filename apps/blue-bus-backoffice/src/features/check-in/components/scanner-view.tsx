@@ -107,7 +107,11 @@ function Sheet({ state, viewerId, onCheckIn, onResume }: SheetProps) {
       return (
         <>
           <Alert tone="error" data-testid="scanner-error">
-            {state.code === null ? t("scanner.verifyError") : tRoot(errorMessageKey(state.code))}
+            {state.code !== null
+              ? tRoot(errorMessageKey(state.code))
+              : state.during === "checkIn"
+                ? t("scanner.checkInError")
+                : t("scanner.verifyError")}
           </Alert>
           {resume}
         </>
