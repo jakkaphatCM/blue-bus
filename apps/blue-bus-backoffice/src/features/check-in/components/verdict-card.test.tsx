@@ -108,4 +108,22 @@ describe("VerdictCard", () => {
     const html = render(verdict({ outcome: "checked_in" }), "01ME", true);
     expect(html).toContain("John Carter · ที่นั่ง 1C<");
   });
+
+  it("a non-compact verdict is a white card with a tone border and a filled icon", () => {
+    const html = render(verdict());
+    expect(html).toContain("bg-surface");
+    expect(html).not.toContain("bg-success-subtle");
+    expect(html).toContain("border-verdict-ok");
+    expect(html).toContain("bg-verdict-ok");
+    expect(html).toContain("text-white");
+    expect(html).not.toContain("border-current");
+    expect(render(verdict({ outcome: "ticket_cancelled" }))).toContain("bg-verdict-danger");
+  });
+
+  it("only the compact ok card turns green", () => {
+    const done = render(verdict({ outcome: "checked_in" }), "01ME", true);
+    expect(done).toContain("bg-success-subtle");
+    expect(done).not.toContain("bg-surface ");
+    expect(render(verdict({ outcome: "too_early" }), "01ME", true)).toContain("bg-surface");
+  });
 });
