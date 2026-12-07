@@ -103,7 +103,11 @@
     "ROUTE_INACTIVE": "This route or one of its stations is inactive",
     "BUS_NOT_FOUND": "Bus not found",
     "BUS_INACTIVE": "This bus is inactive",
-    "TRIP_BUS_OVERLAP": "This bus has another trip that overlaps this time"
+    "TRIP_BUS_OVERLAP": "This bus has another trip that overlaps this time",
+    "TRIP_NOT_EDITABLE": "This trip can no longer be edited",
+    "TRIP_STATUS_INVALID": "This status change is not available right now",
+    "TRIP_NOT_CANCELLABLE": "This trip cannot be cancelled",
+    "TRIP_NOT_DELETABLE": "This trip cannot be deleted"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -112,7 +116,12 @@
     "TOO_LONG": "No more than {max} characters",
     "INVALID_VALUE": "Invalid value",
     "DATE_IN_PAST": "Must be in the future",
-    "SCHEDULE_BUS_CONFLICT": "This bus is already used in an overlapping slot"
+    "SCHEDULE_BUS_CONFLICT": "This bus is already used in an overlapping slot",
+    "FIELD_LOCKED": "This field cannot be changed because the trip has bookings or live holds",
+    "DATE_MOVE_LOCKED": "The trip cannot move to another day; only the time can change",
+    "BEFORE_HOLD_DEADLINE": "Departure must be after {time}, because seats are still held or awaiting payment",
+    "RETURN_ORDER": "The time conflicts with the return leg of a round-trip booking",
+    "TRIP_STATUS_STEP": "This step is not available"
   },
   "cancellations": {
     "title": "Cancellation requests",

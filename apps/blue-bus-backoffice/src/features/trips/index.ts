@@ -11,6 +11,25 @@ export {
 export { useBuses, useBusUsage } from "./api/use-buses";
 export { useCreateTrip, useTripsForDay } from "./api/use-trips";
 export {
+  useCancelPreview,
+  useCancelTrip,
+  useDeleteTrip,
+  useEditTrip,
+  useSetBookingOpen,
+  useSetStatus,
+  useTrip,
+} from "./api/use-trip-ops";
+export {
+  cancelSummary,
+  departAvailableAt,
+  holdDeadlineTime,
+  lockedReason,
+  primaryStep,
+  sourceChip,
+  undoStep,
+  type CancelSummary,
+} from "./utils/trip-ops";
+export {
   arrivalOf,
   syncSummary,
   timelineSegments,

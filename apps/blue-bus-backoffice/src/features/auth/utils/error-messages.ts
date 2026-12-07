@@ -28,6 +28,10 @@ export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "BUS_NOT_FOUND",
   "BUS_INACTIVE",
   "TRIP_BUS_OVERLAP",
+  "TRIP_NOT_EDITABLE",
+  "TRIP_STATUS_INVALID",
+  "TRIP_NOT_CANCELLABLE",
+  "TRIP_NOT_DELETABLE",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -38,6 +42,11 @@ const FIELD_ERROR_CODES = new Set([
   "INVALID_VALUE",
   "DATE_IN_PAST",
   "SCHEDULE_BUS_CONFLICT",
+  "FIELD_LOCKED",
+  "DATE_MOVE_LOCKED",
+  "BEFORE_HOLD_DEADLINE",
+  "RETURN_ORDER",
+  "TRIP_STATUS_STEP",
 ]);
 
 export function errorMessageKey(code: string): string {

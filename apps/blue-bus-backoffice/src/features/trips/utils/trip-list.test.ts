@@ -175,6 +175,8 @@ const trip = (over: Partial<AdminTrip>): AdminTrip => ({
   seatsSold: 0,
   capacity: 40,
   scheduleId: null,
+  scheduleOverride: false,
+  overdue: false,
   ...over,
 });
 

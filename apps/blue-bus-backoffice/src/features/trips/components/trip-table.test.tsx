@@ -30,6 +30,8 @@ const trip: AdminTrip = {
   seatsSold: 12,
   capacity: 24,
   scheduleId: null,
+  scheduleOverride: false,
+  overdue: false,
 };
 
 const wrap = (node: React.ReactNode) =>

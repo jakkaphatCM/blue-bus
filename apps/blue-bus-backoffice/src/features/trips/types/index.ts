@@ -158,6 +158,10 @@ export interface AdminTrip {
   capacity: number;
   /** null for a one-off trip. */
   scheduleId: string | null;
+  /** A hand edit, close/reopen or cancel: an active slot save skips it. */
+  scheduleOverride: boolean;
+  /** Still `scheduled` at or after its departure time. */
+  overdue: boolean;
 }
 
 /** Body of POST and PUT `/admin/schedules`. */
@@ -222,3 +226,62 @@ export interface ScheduleBusConflictParams {
   arrivalTime: string;
   weekdays: number[];
 }
+
+export type TripSource = "schedule" | "manual" | "override";
+/** A step a trip's status can take (never `cancelled`: that is its own endpoint). */
+export type TripStep = Exclude<TripStatus, "cancelled">;
+export type LockedField = "route" | "bus" | "price" | "dateMove";
+export type LockReason = "live" | "history";
+export type DeleteBlock = "generated" | "has_bookings" | "held";
+
+/** A trip's seats by state; blocked seats appear only in `capacity`. */
+export interface SeatCounts {
+  sold: number;
+  pendingPayment: number;
+  held: number;
+  free: number;
+  capacity: number;
+}
+
+/** Which fields an edit may not change. */
+export interface EditLocks {
+  route: boolean;
+  bus: boolean;
+  price: boolean;
+  dateMove: boolean;
+}
+
+/** A Checker or Supervisor who covers the trip. */
+export interface CoverageRow {
+  staffId: string;
+  name: string;
+  preset: "checker" | "supervisor";
+  via: "home_station" | "assigned";
+}
+
+/** `GET /admin/trips/:tripId`: the list item plus the rules at read time. */
+export interface TripOpsView extends AdminTrip {
+  source: TripSource;
+  seats: SeatCounts;
+  allowedSteps: TripStep[];
+  locks: EditLocks;
+  cancellable: boolean;
+  deleteBlock: DeleteBlock | null;
+  coverage: CoverageRow[];
+  /** Bookings a half-finished cancel still has to settle. */
+  unfinishedCancel: number;
+}
+
+/** `GET /admin/trips/:tripId/cancel-preview`. */
+export interface CancelPreview {
+  paid: number;
+  pending: number;
+  liveHolds: number;
+  pendingRequests: number;
+  roundTrips: number;
+  emails: number;
+  overdue: boolean;
+}
+
+/** Body of PATCH `/admin/trips/:tripId`; every field is required (RFC 3339 instants). */
+export type EditTripInput = CreateTripInput;
