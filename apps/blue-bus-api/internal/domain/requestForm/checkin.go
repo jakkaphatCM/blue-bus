@@ -15,12 +15,12 @@ type CheckInVerifyPath struct {
 // The handler reads reference and the usecase validates it.
 type CheckInLookupQuery struct {
 	TripPath
-	Reference string `query:"reference" description:"Booking reference, trimmed and case-insensitive" example:"K7M2QX"`
+	Reference string `query:"reference" required:"true" description:"Booking reference, trimmed and case-insensitive" example:"K7M2QX"`
 }
 
 // CheckInRequest is the body of POST /api/v1/staff/trips/{tripId}/check-ins.
 type CheckInRequest struct {
-	TicketIDs []string `json:"ticketIds" binding:"required" required:"true" description:"1 to 9 ticket public IDs of one booking"`
+	TicketIDs []string `json:"ticketIds" binding:"required" required:"true" description:"1 to 6 ticket public IDs of one booking"`
 	Method    string   `json:"method" binding:"required" required:"true" enums:"qr,manual" example:"qr"`
 }
 

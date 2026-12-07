@@ -46,6 +46,10 @@ type ManifestView struct {
 	Total      int
 	Rows       []ManifestRowView
 	ServerTime time.Time
+	// AllowedSteps and Overdue are the trip rules at ServerTime, so the Staff
+	// trip page needs no second request for its status button.
+	AllowedSteps []enums.TripStatus
+	Overdue      bool
 }
 
 // CheckInHistoryView is one check-in on a trip.

@@ -153,6 +153,9 @@ func TestCheckInManifest_AdminAndCounts(t *testing.T) {
 		!m.ServerTime.Equal(holdNow) || m.Trip.PublicID != trip.PublicID {
 		t.Fatalf("manifest = %+v", m)
 	}
+	if len(m.AllowedSteps) != 0 || m.Overdue {
+		t.Fatalf("allowedSteps = %v overdue = %v, want none/false 3h before departure", m.AllowedSteps, m.Overdue)
+	}
 	var seats []string
 	checked := 0
 	for _, r := range m.Rows {
@@ -249,6 +252,42 @@ func TestCheckInLookup_OtherTripAndUnknownSame(t *testing.T) {
 		if _, err := uc.Lookup(t.Context(), staff, trip.PublicID, ref); !errors.Is(err, apperror.ErrBookingNotFound) {
 			t.Fatalf("%s: err = %v, want BOOKING_NOT_FOUND", ref, err)
 		}
+	}
+}
+
+func TestCheckInManifest_StatusStepAndOverdue(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
+	e.paidOn(t, e.customer(t, "c1@example.com"), leg(trip, "1A"))
+	dep := holdNow.Add(-time.Minute)
+	if err := e.db.Exec(`UPDATE trips SET departure_at = ?, arrival_at = ? WHERE id = ?`, dep, dep.Add(2*time.Hour), trip.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	admin := e.admin(t, "Admin", "a@example.com")
+	m, err := e.checkInUC().Manifest(t.Context(), *admin, trip.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.AllowedSteps) != 1 || m.AllowedSteps[0] != enums.TripStatusDeparted || !m.Overdue {
+		t.Fatalf("allowedSteps = %v overdue = %v, want [departed]/true", m.AllowedSteps, m.Overdue)
+	}
+}
+
+func TestCheckInLookup_CancelledTripBeatsNotPaid(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
+	u := e.customer(t, "c@example.com")
+	b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+	if err := e.db.Exec(`UPDATE trips SET status = 'cancelled' WHERE id = ?`, trip.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+	v, err := e.checkInUC().Lookup(t.Context(), staff, trip.PublicID, b.Reference)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Outcome == nil || *v.Outcome != enums.CheckInTripCancelled || len(v.Tickets) != 0 {
+		t.Fatalf("lookup = %+v, want trip_cancelled", v)
 	}
 }
 

@@ -42,6 +42,7 @@ func TestJudgeTicket(t *testing.T) {
 			f.TicketStatus = enums.TicketStatusCancelled
 			f.CheckedIn = true
 		}), now, enums.CheckInTicketCancelled},
+		{"ticket expired", with(func(f *TicketFacts) { f.TicketStatus = enums.TicketStatusExpired }), now, enums.CheckInTicketCancelled},
 		{"booking cancelled", with(func(f *TicketFacts) { f.BookingStatus = enums.BookingStatusCancelled }), now, enums.CheckInTicketCancelled},
 		{"booking expired", with(func(f *TicketFacts) { f.BookingStatus = enums.BookingStatusExpired }), now, enums.CheckInNotPaid},
 		{"booking pending payment", with(func(f *TicketFacts) { f.BookingStatus = enums.BookingStatusPendingPayment }), now, enums.CheckInNotPaid},

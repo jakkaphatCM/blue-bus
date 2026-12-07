@@ -32,7 +32,7 @@ func JudgeTicket(f TicketFacts, now time.Time) enums.CheckInOutcome {
 		return enums.CheckInWrongTrip
 	case f.TripStatus == enums.TripStatusCancelled:
 		return enums.CheckInTripCancelled
-	case f.TicketStatus == enums.TicketStatusCancelled || f.BookingStatus == enums.BookingStatusCancelled:
+	case (f.TicketStatus != enums.TicketStatusValid && f.TicketStatus != enums.TicketStatusUsed) || f.BookingStatus == enums.BookingStatusCancelled:
 		return enums.CheckInTicketCancelled
 	case f.BookingStatus != enums.BookingStatusConfirmed:
 		return enums.CheckInNotPaid

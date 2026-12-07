@@ -72,7 +72,7 @@ func RegisterCheckInRoutes(e *engine.Engine, h *handler.CheckInHandler, authn *m
 	)
 	staff.POST("/:tripId/check-ins", h.CheckIn).Doc(
 		engine.Summary("Check in tickets of one booking"),
-		engine.Description("Body {ticketIds (1 to 9, all of one booking with a leg on this trip), method (qr or manual)}. A bad method is INVALID_VALUE on method; unknown or foreign ticket IDs are INVALID_VALUE on ticketIds. "+
+		engine.Description("Body {ticketIds (1 to 6, all of one booking with a leg on this trip), method (qr or manual)}. A bad method is INVALID_VALUE on method; unknown or foreign ticket IDs are INVALID_VALUE on ticketIds. "+
 			"Answers one verdict per ticket in seat order: checked_in for each ticket checked in now, otherwise the reason it was not (already_checked_in, ticket_cancelled, trip_cancelled, not_paid, too_early, departed). "+
 			"Re-sending is idempotent: an already checked-in ticket answers already_checked_in with the original checkIn. Check-in opens 2 hours before departure and closes when the trip is departed or completed."),
 		tags,

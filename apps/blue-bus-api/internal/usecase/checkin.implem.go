@@ -60,6 +60,8 @@ func (u *checkInUsecase) Manifest(ctx context.Context, actor models.User, tripID
 		v := &ManifestView{
 			Trip: adminTripView(row.TripDetailRow), OpensAt: CheckInOpensAt(row.Trip.DepartureAt),
 			Total: len(rows), Rows: make([]ManifestRowView, 0, len(rows)), ServerTime: now,
+			AllowedSteps: AllowedSteps(row.Trip.Status, row.Trip.DepartureAt, now),
+			Overdue:      Overdue(row.Trip.Status, row.Trip.DepartureAt, now),
 		}
 		for _, r := range rows {
 			rv := ManifestRowView{
@@ -294,8 +296,12 @@ func (u *checkInUsecase) Lookup(ctx context.Context, actor models.User, tripID, 
 				return err
 			}
 			v.PaymentStatus = models.PaymentSummary(*b, payments, now)
+			// Same rule order as JudgeTicket: trip cancelled, then cancelled, then not paid.
 			outcome := enums.CheckInNotPaid
-			if v.BookingStatus == enums.BookingStatusCancelled {
+			switch {
+			case sel.Trip.Status == enums.TripStatusCancelled:
+				outcome = enums.CheckInTripCancelled
+			case v.BookingStatus == enums.BookingStatusCancelled:
 				outcome = enums.CheckInTicketCancelled
 			}
 			v.Outcome = &outcome

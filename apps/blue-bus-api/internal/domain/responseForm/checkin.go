@@ -98,6 +98,10 @@ type ManifestResponse struct {
 	Total      int                   `json:"total"`
 	ServerTime string                `json:"serverTime" example:"2026-12-03T00:30:00Z"`
 	Rows       []ManifestRowResponse `json:"rows"`
+	// AllowedSteps are the trip status steps open at serverTime; overdue is a
+	// trip still scheduled at or after departure.
+	AllowedSteps []string `json:"allowedSteps" enums:"scheduled,departed,completed"`
+	Overdue      bool     `json:"overdue"`
 }
 
 func NewManifestResponse(v *usecase.ManifestView) ManifestResponse {
@@ -108,7 +112,12 @@ func NewManifestResponse(v *usecase.ManifestView) ManifestResponse {
 			BookingReference: r.BookingReference, CheckIn: newCheckInRecordResponse(r.CheckIn), BookingCancelled: r.BookingCancelled,
 		}
 	}
+	steps := make([]string, len(v.AllowedSteps))
+	for i, s := range v.AllowedSteps {
+		steps[i] = string(s)
+	}
 	return ManifestResponse{
+		AllowedSteps: steps, Overdue: v.Overdue,
 		Trip: NewAdminTripResponse(v.Trip), OpensAt: formatTime(v.OpensAt), CheckedIn: v.CheckedIn, Total: v.Total,
 		ServerTime: formatTime(v.ServerTime), Rows: rows,
 	}

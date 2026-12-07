@@ -154,6 +154,9 @@ func TestCheckInRoutes_SupervisorFlow(t *testing.T) {
 		r.Body.Data.Item["total"] != float64(len(f.ticketIDs)) {
 		t.Fatalf("manifest = %d %s", r.Status, r.Raw)
 	}
+	if steps, ok := r.Body.Data.Item["allowedSteps"].([]any); !ok || len(steps) != 0 || r.Body.Data.Item["overdue"] != false {
+		t.Errorf("manifest allowedSteps/overdue = %v/%v", r.Body.Data.Item["allowedSteps"], r.Body.Data.Item["overdue"])
+	}
 	for _, k := range []string{"trip", "opensAt", "serverTime", "rows"} {
 		if _, ok := r.Body.Data.Item[k]; !ok {
 			t.Errorf("manifest lacks %q", k)
@@ -173,6 +176,33 @@ func TestCheckInRoutes_SupervisorFlow(t *testing.T) {
 	r = h.do(http.MethodGet, "/api/v1/staff/trips?date=2026-12-03", sup, nil)
 	if r.Status != http.StatusOK || !strings.Contains(r.Raw, `"checkedIn":1`) || !strings.Contains(r.Raw, `"passengers":`) || !strings.Contains(r.Raw, `"checkInOpensAt"`) {
 		t.Errorf("staff trips lack check-in counts: %d %s", r.Status, r.Raw)
+	}
+}
+
+func TestCheckInRoutes_VerifyTamperedTokenLeaksNothing(t *testing.T) {
+	h := newHoldHarness(t)
+	f := h.checkInFixture()
+	sup := h.token("sup@example.com", enums.RoleStaff)
+	h.setPreset("sup@example.com", "supervisor")
+	tampered := f.token[:len(f.token)-1] + "A"
+	if tampered == f.token {
+		tampered = f.token[:len(f.token)-1] + "B"
+	}
+	for _, tok := range []string{tampered, "garbage"} {
+		r := h.do(http.MethodPost, "/api/v1/staff/trips/"+f.tripID+"/verify", sup, map[string]any{"token": tok})
+		if r.Status != http.StatusOK || !strings.Contains(r.Raw, `"outcome":"invalid_code"`) {
+			t.Fatalf("verify %q = %d %s", tok, r.Status, r.Raw)
+		}
+		for _, leak := range []string{f.passenger, f.reference, f.ticketIDs[0]} {
+			if strings.Contains(r.Raw, leak) {
+				t.Errorf("invalid_code body leaks %q: %s", leak, r.Raw)
+			}
+		}
+		for _, k := range []string{"passengerName", "seatNo", "bookingReference", "ticketId"} {
+			if v := r.Body.Data.Item[k]; v != "" && v != nil {
+				t.Errorf("invalid_code %s = %v, want empty", k, v)
+			}
+		}
 	}
 }
 
