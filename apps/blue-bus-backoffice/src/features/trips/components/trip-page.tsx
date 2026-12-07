@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
@@ -158,7 +158,14 @@ function TripHeader({ trip, now }: { trip: TripOpsView; now: number }) {
  * stacks (P2). The server's rules (`allowedSteps`, `cancellable`,
  * `deleteBlock`) decide what is offered; every write re-checks them.
  */
-export function TripPage({ tripId }: { tripId: string }) {
+export function TripPage({
+  tripId,
+  passengersBox,
+}: {
+  tripId: string;
+  /** The passengers box, injected by the route so `trips` need not import `check-in`. */
+  passengersBox?: ReactNode;
+}) {
   const t = useTranslations("trips.page");
   // Set once the trip is deleted: it no longer exists, so nothing may fetch or show it.
   const [deleted, setDeleted] = useState(false);
@@ -228,7 +235,12 @@ export function TripPage({ tripId }: { tripId: string }) {
           {t("noRegenerate", { time: formatTime(trip.departureAt) })}
         </p>
       ) : null}
-      <div className="grid gap-3 lg:grid-cols-[1.3fr_1fr]">
+      <div
+        className={cn(
+          "grid gap-3",
+          passengersBox ? "lg:grid-cols-[1.3fr_1fr_1fr]" : "lg:grid-cols-[1.3fr_1fr]",
+        )}
+      >
         <TripInfoCard
           trip={trip}
           busType={busType}
@@ -237,6 +249,7 @@ export function TripPage({ tripId }: { tripId: string }) {
           }}
         />
         <TripStaffBox coverage={trip.coverage} />
+        {passengersBox}
       </div>
       <TripDangerBox
         trip={trip}

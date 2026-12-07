@@ -19,13 +19,14 @@ import { useAbility } from "@/lib/casl";
 import { formatTime, formatTripDate, type Locale } from "@/lib/format-date";
 import { routeLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
-import { useCheckIn, useCheckInHistory, useManifest } from "../api/use-check-in";
+import { useCheckIn, useManifest } from "../api/use-check-in";
 import type { CheckInVerdict, Manifest, ManifestRow } from "../types";
 import { checkInWindow, remaining, type CheckInWindow } from "../utils/manifest";
 import { controlsFor, isReference, rowVerdict } from "../utils/page";
 import { verdictTone } from "../utils/verdict";
 import { CheckInSummary } from "./check-in-summary";
-import { HistoryList } from "./history-list";
+import { CheckInTabs, type CheckInTab } from "./check-in-tabs";
+import { HistoryPanel } from "./history-panel";
 import { LookupDialog } from "./lookup-dialog";
 import { ManifestList } from "./manifest-list";
 import { VerdictCard } from "./verdict-card";
@@ -40,7 +41,7 @@ const STATUS_TONE: Record<TripStatus, string> = {
 const CHIP =
   "inline-flex items-center rounded-full border px-2.5 py-0.5 text-caption font-semibold";
 
-type Tab = "manifest" | "history";
+type Tab = CheckInTab;
 
 function Skeleton() {
   return (
@@ -272,31 +273,6 @@ function LookupCard({
   );
 }
 
-function HistoryPanel({ tripId, viewerId }: { tripId: string; viewerId: string }) {
-  const t = useTranslations("checkIn");
-  const query = useCheckInHistory(tripId);
-  if (query.isPending) return <Skeleton />;
-  if (!query.data) {
-    return (
-      <Alert tone="error">
-        <div className="flex flex-wrap items-center gap-3">
-          <span>{t("loadError")}</span>
-          <Button
-            intent="outline"
-            size="sm"
-            onClick={() => {
-              void query.refetch();
-            }}
-          >
-            {t("retry")}
-          </Button>
-        </div>
-      </Alert>
-    );
-  }
-  return <HistoryList items={query.data} viewerId={viewerId} />;
-}
-
 export interface StaffTripBodyProps {
   tripId: string;
   viewerId: string;
@@ -377,32 +353,13 @@ export function StaffTripBody({
           ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-3 md:col-start-1 md:row-start-1">
-          <div role="tablist" className="flex gap-1 border-b border-line">
-            {(["manifest", "history"] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`staff-trip-tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls="staff-trip-panel"
-                data-testid={`staff-trip-tab-${id}`}
-                onClick={() => {
-                  onTab(id);
-                }}
-                className={cn(
-                  "-mb-px min-h-touch border-b-2 px-3.5 text-sm font-semibold md:min-h-0 md:py-2",
-                  tab === id
-                    ? "border-brand text-brand"
-                    : "border-transparent text-muted hover:text-ink",
-                )}
-              >
-                {t(`tabs.${id}`, {
-                  count: id === "manifest" ? manifest.total : manifest.checkedIn,
-                })}
-              </button>
-            ))}
-          </div>
+          <CheckInTabs
+            idPrefix="staff-trip"
+            tab={tab}
+            onTab={onTab}
+            manifestCount={manifest.total}
+            historyCount={manifest.checkedIn}
+          />
           <div
             role="tabpanel"
             id="staff-trip-panel"

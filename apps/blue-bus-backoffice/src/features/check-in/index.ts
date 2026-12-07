@@ -28,3 +28,5 @@ export { ManifestList, type ManifestListProps } from "./components/manifest-list
 export { VerdictCard, type VerdictCardProps } from "./components/verdict-card";
 export { LookupDialog, type LookupDialogProps } from "./components/lookup-dialog";
 export { StaffTripPage } from "./components/staff-trip-page";
+export { AdminPassengersPage } from "./components/admin-passengers-page";
+export { TripPassengersBox } from "./components/trip-passengers-box";

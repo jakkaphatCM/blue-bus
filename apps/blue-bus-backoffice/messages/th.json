@@ -1034,7 +1034,11 @@
       "box": "ผู้โดยสาร",
       "summary": "เช็กอิน {done}/{total}",
       "link": "รายชื่อและประวัติ",
-      "back": "เที่ยว {time} → {arrive} · {date}"
+      "back": "เที่ยว {time} → {arrive} · {date}",
+      "loadError": "โหลดไม่สำเร็จ",
+      "backFallback": "เที่ยว",
+      "notFound": "ไม่พบเที่ยวนี้",
+      "toTrips": "กลับไปรายการเที่ยว"
     }
   }
 }

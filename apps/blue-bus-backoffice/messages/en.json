@@ -1034,7 +1034,11 @@
       "box": "Passengers",
       "summary": "Checked in {done}/{total}",
       "link": "Passengers and history",
-      "back": "Trip {time} → {arrive} · {date}"
+      "back": "Trip {time} → {arrive} · {date}",
+      "loadError": "Could not load",
+      "backFallback": "Trip",
+      "notFound": "This trip was not found",
+      "toTrips": "Back to trips"
     }
   }
 }
