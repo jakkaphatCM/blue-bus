@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockFailureSeats,
+  pruneSelection,
   selectionActions,
   seatCounts,
   seatWriteFailureText,
@@ -147,5 +148,18 @@ describe("seatWriteFailureText", () => {
       fields: [{ field: "seatNos", code: "UNKNOWN_SEAT", params: { seatNos: ["9Z"] } }],
     });
     expect(seatWriteFailureText(error, tTh)).toBe(tTh("fieldErrors.UNKNOWN_SEAT"));
+  });
+});
+
+describe("pruneSelection", () => {
+  it("keeps free and blocked seats and drops seats a customer took or that vanished", () => {
+    const map = seatMap({ "7A": { state: "booked" } });
+    const next = pruneSelection(new Set(["7A", "7B", "7C", "8A", "9Z"]), map);
+    expect([...next].sort()).toEqual(["7B", "8A"]);
+  });
+
+  it("returns the same set when nothing drops, so state does not churn", () => {
+    const selected = new Set(["7A", "8A"]);
+    expect(pruneSelection(selected, seatMap())).toBe(selected);
   });
 });

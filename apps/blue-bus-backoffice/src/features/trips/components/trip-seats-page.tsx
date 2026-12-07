@@ -18,6 +18,7 @@ import {
   seatCounts,
   seatLook,
   seatWriteFailureText,
+  pruneSelection,
   selectionActions,
   toggleSeat,
   type MapCounts,
@@ -33,7 +34,7 @@ const CHIP = "rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace
 
 const COUNT_TONE: Record<keyof MapCounts, string> = {
   sold: "border-navy-muted bg-brand-subtle text-brand-subtle-foreground",
-  pending: "border-warn-border bg-warn-subtle text-warn-foreground",
+  pending: "border-pending bg-pending-subtle text-pending-foreground",
   held: "border-held bg-held-subtle text-held-foreground",
   blocked: "border-divider bg-surface-sunken text-ink-soft",
   free: "border-success-border bg-success-subtle text-success-foreground",
@@ -175,7 +176,7 @@ function SeatDetail({ seat, onClose }: { seat: AdminSeat; onClose: () => void })
 export function TripSeatsPage({ tripId }: { tripId: string }) {
   const t = useTranslations("trips.seatsPage");
   const tRoot = useTranslations();
-  const tripQuery = useTrip(tripId);
+  const tripQuery = useTrip(tripId, { refetchOnWindowFocus: true });
   const seatsQuery = useTripSeats(tripId);
   const blockSeats = useBlockSeats(tripId);
   const unblockSeats = useUnblockSeats(tripId);
@@ -213,6 +214,9 @@ export function TripSeatsPage({ tripId }: { tripId: string }) {
 
   const trip = tripQuery.data;
   const map = seatsQuery.data;
+  // Drop seats a customer took since the last map (adjusting state while rendering, no effect).
+  const pruned = pruneSelection(selected, map);
+  if (pruned !== selected) setSelected(pruned);
   const editable = trip.status === "scheduled";
   const actions = selectionActions(selected, map);
   const selectedCount = editable ? actions.block.length + actions.unblock.length : 0;

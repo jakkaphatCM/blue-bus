@@ -48,6 +48,20 @@ export function toggleSeat(
 }
 
 /**
+ * The selection kept to seats still free or blocked in a fresh map, so a seat a
+ * customer took does not come back selected when their hold lapses. The same
+ * set is returned when nothing drops.
+ */
+export function pruneSelection(
+  selected: ReadonlySet<string>,
+  map: AdminSeatMap,
+): ReadonlySet<string> {
+  const pickable = new Set(map.seats.filter(isSelectable).map((s) => s.seatNo));
+  const kept = [...selected].filter((no) => pickable.has(no));
+  return kept.length === selected.size ? selected : new Set(kept);
+}
+
+/**
  * The selection as the map stands now: free seats to block, blocked seats to
  * unblock, each in seat order. A seat a customer took since it was picked drops out.
  */
