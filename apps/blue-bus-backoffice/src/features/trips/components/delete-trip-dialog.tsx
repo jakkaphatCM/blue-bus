@@ -103,7 +103,13 @@ export interface DeleteTripDialogProps {
 
 export function DeleteTripDialog({ trip, onClose, onDeleted }: DeleteTripDialogProps) {
   const router = useRouter();
-  const remove = useDeleteTrip(trip.id);
+  const remove = useDeleteTrip(trip.id, {
+    flag: onDeleted,
+    // The trip is gone: leave for its day's list rather than refetch it.
+    navigate: () => {
+      router.replace(tripListHref({ date: todayInBangkok(new Date(trip.departureAt)) }));
+    },
+  });
   return (
     <DeleteTripView
       trip={trip}
@@ -111,13 +117,7 @@ export function DeleteTripDialog({ trip, onClose, onDeleted }: DeleteTripDialogP
       deleted={remove.isSuccess}
       error={remove.error ? parseApiError(remove.error) : null}
       onConfirm={() => {
-        remove.mutate(undefined, {
-          // The trip is gone: leave for its day's list rather than refetch it.
-          onSuccess: () => {
-            router.replace(tripListHref({ date: todayInBangkok(new Date(trip.departureAt)) }));
-            onDeleted();
-          },
-        });
+        remove.mutate();
       }}
       onClose={onClose}
     />

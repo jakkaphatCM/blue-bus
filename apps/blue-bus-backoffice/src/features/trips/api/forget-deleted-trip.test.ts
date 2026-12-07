@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { forgetDeletedTrip } from "./forget-deleted-trip";
+import { finishDelete, forgetDeletedTrip } from "./forget-deleted-trip";
 import { tripsKeys } from "./keys";
 
 describe("forgetDeletedTrip", () => {
@@ -18,5 +18,26 @@ describe("forgetDeletedTrip", () => {
     expect(qc.getQueryData(tripsKeys.cancelPreview("t1"))).toBeUndefined();
     expect(qc.getQueryData(tripsKeys.detail("t2"))).toEqual({ id: "t2" });
     expect(qc.getQueryState(day)?.isInvalidated).toBe(true);
+  });
+});
+
+describe("finishDelete", () => {
+  it("flags the page before the detail query is removed, and navigates last", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(tripsKeys.detail("t1"), { id: "t1" });
+    const seen: string[] = [];
+    await finishDelete(qc, "t1", {
+      flag: () => {
+        seen.push(
+          `flag (detail cached: ${String(qc.getQueryData(tripsKeys.detail("t1")) !== undefined)})`,
+        );
+      },
+      navigate: () => {
+        seen.push(
+          `navigate (detail cached: ${String(qc.getQueryData(tripsKeys.detail("t1")) !== undefined)})`,
+        );
+      },
+    });
+    expect(seen).toEqual(["flag (detail cached: true)", "navigate (detail cached: false)"]);
   });
 });

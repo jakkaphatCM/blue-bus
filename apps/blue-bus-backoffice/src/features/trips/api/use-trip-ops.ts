@@ -10,7 +10,7 @@ import {
   setTripStatus,
 } from "./trips-api";
 import { tripsKeys } from "./keys";
-import { forgetDeletedTrip } from "./forget-deleted-trip";
+import { finishDelete, type DeleteSteps } from "./forget-deleted-trip";
 import { retryPolicy } from "./retry";
 
 export function useTrip(id: string) {
@@ -64,11 +64,11 @@ export function useCancelTrip(id: string) {
  * A deleted trip is gone: refetching its detail would answer 404 under the admin who just
  * deleted it. Success forgets the trip's own queries, a failure (409) refetches everything.
  */
-export function useDeleteTrip(id: string) {
+export function useDeleteTrip(id: string, steps: DeleteSteps) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => deleteTrip(id),
-    onSuccess: () => forgetDeletedTrip(queryClient, id),
+    onSuccess: () => finishDelete(queryClient, id, steps),
     onError: () => queryClient.invalidateQueries({ queryKey: tripsKeys.all }),
   });
 }

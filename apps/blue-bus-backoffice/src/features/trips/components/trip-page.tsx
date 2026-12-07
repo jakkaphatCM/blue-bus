@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { errorMessageKey } from "@/features/auth";
@@ -266,7 +267,10 @@ export function TripPage({ tripId }: { tripId: string }) {
         <DeleteTripDialog
           trip={trip}
           onDeleted={() => {
-            setDeleted(true);
+            // Committed before the detail query is removed, so no re-render can refetch it.
+            flushSync(() => {
+              setDeleted(true);
+            });
           }}
           onClose={() => {
             setDialog(null);
