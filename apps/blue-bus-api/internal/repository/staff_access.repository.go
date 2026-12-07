@@ -52,6 +52,9 @@ type StaffAccessRepository interface {
 	RemoveHomeStation(ctx context.Context, userID, stationID uint) error
 	AssignTrip(ctx context.Context, userID, tripID, by uint, at time.Time) error
 	UnassignTrip(ctx context.Context, userID, tripID uint) error
+	// DeleteTripAssignments removes every staff assignment of the trip (the
+	// FK is RESTRICT); used when the trip itself is deleted.
+	DeleteTripAssignments(ctx context.Context, tripID uint) error
 	FindTripAssignment(ctx context.Context, userID, tripID uint) (*TripAssignmentRow, error)
 	// ListTripAssignments lists a user's extra trips: upcoming (departure >=
 	// from) ascending, past descending. Cancelled trips are included.

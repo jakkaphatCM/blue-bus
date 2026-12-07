@@ -93,6 +93,13 @@ type TripOpsUsecase interface {
 	// emails a booking twice. Returns the trip as Detail shows it, whose
 	// UnfinishedCancel counts the bookings still live.
 	CancelTrip(ctx context.Context, adminID uint, tripID string) (*TripOpsView, error)
+	// DeleteTrip deletes a one-off trip that was never booked: no slot key
+	// (generated), no booking of any status and no live hold, else
+	// TRIP_NOT_DELETABLE with the reason (generated, has_bookings, held),
+	// judged under the locks. It locks the trip's seats, then the trip row,
+	// removes the staff assignments, then the trip (its seats cascade). An
+	// unknown trip is TRIP_NOT_FOUND. Admin only.
+	DeleteTrip(ctx context.Context, tripID string) error
 }
 
 // CancelPreview is what cancelling a trip would touch, from

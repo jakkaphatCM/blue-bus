@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"net/http"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/responseForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
@@ -115,4 +117,13 @@ func (h *TripOpsHandler) CancelTrip(c *engine.Context) {
 		return
 	}
 	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
+}
+
+// DeleteTrip answers DELETE /api/v1/admin/trips/:tripId.
+func (h *TripOpsHandler) DeleteTrip(c *engine.Context) {
+	if err := h.uc.DeleteTrip(c.Request.Context(), c.Param("tripId")); err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

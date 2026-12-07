@@ -101,6 +101,19 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 		errorOut(http.StatusNotFound),
 		errorOut(http.StatusConflict),
 	)
+
+	g.DELETE("/trips/:tripId", h.DeleteTrip).Doc(
+		engine.Summary("Delete a one-off trip that was never booked"),
+		engine.Description("Deletes the trip, its seat map and its staff assignments; answers 204 with no body. "+
+			"A generated trip (it has a timetable day: cancel it instead), a trip with a booking of any status, or a trip with a live seat hold is TRIP_NOT_DELETABLE (409) "+
+			"with fields[0].params.reason generated, has_bookings or held. An unknown trip is TRIP_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.TripPath](),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
 }
 
 // RegisterTripStatusRoutes mounts POST /api/v1/trips/:tripId/status for Admin

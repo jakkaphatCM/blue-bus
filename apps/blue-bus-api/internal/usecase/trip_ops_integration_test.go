@@ -1098,3 +1098,76 @@ func TestEditTrip_InactiveRouteBusOnlyWhenChanged(t *testing.T) {
 	_, err = uc.EditTrip(t.Context(), trip.PublicID, in)
 	wantAppErr(t, err, apperror.ErrBusNotFound)
 }
+
+func wantNotDeletable(t *testing.T, err error, reason string) {
+	t.Helper()
+	var ae *apperror.AppError
+	if !errors.As(err, &ae) || ae.Code != "TRIP_NOT_DELETABLE" || len(ae.Fields) != 1 || ae.Fields[0].Params["reason"] != reason {
+		t.Fatalf("err = %v, want TRIP_NOT_DELETABLE reason %q", err, reason)
+	}
+}
+
+func (e *holdEnv) tripExists(t *testing.T, tripID uint) bool {
+	t.Helper()
+	var n int64
+	if err := e.db.Raw(`SELECT count(*) FROM trips WHERE id = ?`, tripID).Scan(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n == 1
+}
+
+func TestDeleteTrip_OneOffNoBookings(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	admin := e.customer(t, "admin@example.com")
+	staff := e.statusActor(t, "c@example.com", enums.StaffPresetChecker)
+	if err := repository.NewStaffAccessRepository(e.db).AssignTrip(t.Context(), staff.ID, trip.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.tripOps().DeleteTrip(t.Context(), trip.PublicID); err != nil {
+		t.Fatal(err)
+	}
+	var seats, assigns int64
+	e.db.Raw(`SELECT count(*) FROM trip_seats WHERE trip_id = ?`, trip.ID).Scan(&seats)
+	e.db.Raw(`SELECT count(*) FROM trip_staff_assignments WHERE trip_id = ?`, trip.ID).Scan(&assigns)
+	if e.tripExists(t, trip.ID) || seats != 0 || assigns != 0 {
+		t.Fatalf("left behind: trip %v seats %d assignments %d", e.tripExists(t, trip.ID), seats, assigns)
+	}
+	if err := e.tripOps().DeleteTrip(t.Context(), trip.PublicID); !errors.Is(err, apperror.ErrTripNotFound) {
+		t.Errorf("second delete err = %v", err)
+	}
+}
+
+func TestDeleteTrip_GeneratedRefused(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	slot := e.cat.Schedule(t, e.cat.RouteAB, e.cat.Buses[3], "10:00", 120, []int{1, 2, 3, 4, 5, 6, 7}, "650", true)
+	mustExecUC(t, e.db, `UPDATE trips SET schedule_id = ?, service_date = '2026-12-09' WHERE id = ?`, slot.ID, trip.ID)
+	wantNotDeletable(t, e.tripOps().DeleteTrip(t.Context(), trip.PublicID), "generated")
+	if !e.tripExists(t, trip.ID) {
+		t.Fatal("trip deleted")
+	}
+}
+
+func TestDeleteTrip_ExpiredBookingRefused(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	u := e.customers(t, 1)[0]
+	e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+	e.clk.Advance(time.Hour) // past the booking deadline
+	wantNotDeletable(t, e.tripOps().DeleteTrip(t.Context(), trip.PublicID), "has_bookings")
+	if !e.tripExists(t, trip.ID) {
+		t.Fatal("trip deleted")
+	}
+}
+
+func TestDeleteTrip_LiveHoldRefused(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	u := e.customers(t, 1)[0]
+	e.mustHold(t, u, leg(trip, "1A"))
+	wantNotDeletable(t, e.tripOps().DeleteTrip(t.Context(), trip.PublicID), "held")
+	if !e.tripExists(t, trip.ID) {
+		t.Fatal("trip deleted")
+	}
+}

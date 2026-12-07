@@ -175,3 +175,56 @@ func (u *tripOpsUsecase) SetBookingOpen(ctx context.Context, tripID string, open
 	}
 	return u.Detail(ctx, tripID)
 }
+
+func (u *tripOpsUsecase) DeleteTrip(ctx context.Context, tripID string) error {
+	t, err := u.d.Trips.FindByPublicID(ctx, tripID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return apperror.ErrTripNotFound
+	case err != nil:
+		return err
+	}
+	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
+		// Seat lock order: trip_seats first, then the trip row.
+		if err := u.d.Seats.LockByTrips(ctx, []uint{t.ID}); err != nil {
+			return err
+		}
+		if err := u.d.Trips.LockByIDs(ctx, []uint{t.ID}); err != nil {
+			return err
+		}
+		locked, err := u.d.Trips.FindByIDForUpdate(ctx, t.ID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrTripNotFound
+		case err != nil:
+			return err
+		}
+		anyBooking, err := u.d.Bookings.HasAnyByTrip(ctx, locked.ID)
+		if err != nil {
+			return err
+		}
+		holds, err := u.d.Holds.LiveByTrip(ctx, locked.ID, u.d.Clock())
+		if err != nil {
+			return err
+		}
+		if reason, blocked := DeleteBlock(locked.ScheduleID != nil, anyBooking, len(holds) > 0); blocked {
+			e := *apperror.ErrTripNotDeletable
+			e.Fields = []apperror.FieldError{apperror.TripNotDeletable(reason)}
+			return &e
+		}
+		if err := u.d.Access.DeleteTripAssignments(ctx, locked.ID); err != nil {
+			return err
+		}
+		if err := u.d.Trips.Delete(ctx, locked.ID); err != nil {
+			if errors.Is(err, repository.ErrReferenced) {
+				// History appeared that DeleteBlock does not see; refuse as booked.
+				e := *apperror.ErrTripNotDeletable
+				e.Fields = []apperror.FieldError{apperror.TripNotDeletable("has_bookings")}
+				return &e
+			}
+			return err
+		}
+		return nil
+	})
+	return keepAppErrorNil(err)
+}

@@ -119,6 +119,10 @@ func (r *staffAccessRepository) UnassignTrip(ctx context.Context, userID, tripID
 		Where("user_id = ? AND trip_id = ?", userID, tripID).Delete(&models.TripStaffAssignment{}).Error)
 }
 
+func (r *staffAccessRepository) DeleteTripAssignments(ctx context.Context, tripID uint) error {
+	return mapErr(r.db.Conn(ctx).Where("trip_id = ?", tripID).Delete(&models.TripStaffAssignment{}).Error)
+}
+
 type assignmentScan struct {
 	TripID         uint      `gorm:"column:trip_id"`
 	AssignedAt     time.Time `gorm:"column:assigned_at"`
