@@ -511,3 +511,32 @@ func TestBusRepo_ListAndLock(t *testing.T) {
 		t.Errorf("LockNoKeyUpdate: %v", err)
 	}
 }
+
+func TestTripRepo_ScheduleOverridePersists(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	trips := repository.NewTripRepository(db)
+
+	dep := time.Now().Add(48 * time.Hour).Truncate(time.Minute)
+	mk := func(bus *models.Bus, override bool) *models.Trip {
+		trip := &models.Trip{
+			PublicID: id.New(), RouteID: cat.RouteAB.ID, BusID: bus.ID, DepartureAt: dep, ArrivalAt: dep.Add(2 * time.Hour),
+			Price: decimal.RequireFromString("650.00"), Status: enums.TripStatusScheduled, BookingOpen: true,
+			ScheduleOverride: override,
+		}
+		if err := trips.Create(ctx, trip); err != nil {
+			t.Fatal(err)
+		}
+		got, err := trips.FindByPublicID(ctx, trip.PublicID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if !mk(cat.Buses[0], true).ScheduleOverride {
+		t.Error("ScheduleOverride true did not round trip")
+	}
+	if mk(cat.Buses[1], false).ScheduleOverride {
+		t.Error("ScheduleOverride default must be false")
+	}
+}

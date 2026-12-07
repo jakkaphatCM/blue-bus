@@ -42,7 +42,7 @@ func TestBookingTab_Valid(t *testing.T) {
 }
 
 func TestCancellationEnums_Valid(t *testing.T) {
-	for _, v := range []CancellationReason{CancellationReasonCustomer, CancellationReasonReplaced, CancellationReasonRequestApproved, CancellationReasonAdmin} {
+	for _, v := range []CancellationReason{CancellationReasonCustomer, CancellationReasonReplaced, CancellationReasonRequestApproved, CancellationReasonAdmin, CancellationReasonTripCancelled} {
 		if !v.Valid() {
 			t.Errorf("CancellationReason %q must be valid", v)
 		}
