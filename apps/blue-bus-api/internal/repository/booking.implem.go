@@ -86,6 +86,12 @@ func (r *bookingRepository) FindByPublicID(ctx context.Context, publicID string)
 	return r.first(ctx, false, "public_id = ?", publicID)
 }
 
+func (r *bookingRepository) FindByReferenceOnTrip(ctx context.Context, reference string, tripID uint) (*models.Booking, error) {
+	return r.first(ctx, false,
+		"reference = ? AND EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = bookings.id AND bi.trip_id = ?)",
+		reference, tripID)
+}
+
 func (r *bookingRepository) FindByID(ctx context.Context, id uint) (*models.Booking, error) {
 	return r.first(ctx, false, "id = ?", id)
 }

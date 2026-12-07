@@ -119,6 +119,10 @@ type StaffTripResponse struct {
 	Status       string   `json:"status" enums:"scheduled,departed,completed,cancelled" example:"scheduled"`
 	AllowedSteps []string `json:"allowedSteps" enums:"scheduled,departed,completed"`
 	CarriedOver  bool     `json:"carriedOver"`
+	// CheckedIn of Passengers (the manifest size); CheckInOpensAt is 2 hours before departure.
+	CheckedIn      int    `json:"checkedIn"`
+	Passengers     int    `json:"passengers"`
+	CheckInOpensAt string `json:"checkInOpensAt" example:"2026-12-03T00:00:00Z"`
 }
 
 func NewStaffTripResponse(v usecase.StaffTripView) StaffTripResponse {
@@ -129,6 +133,7 @@ func NewStaffTripResponse(v usecase.StaffTripView) StaffTripResponse {
 	return StaffTripResponse{
 		AdminTripListResponse: NewAdminTripListResponse(v.AdminTripListItem),
 		Status:                string(v.Status), AllowedSteps: steps, CarriedOver: v.CarriedOver,
+		CheckedIn: v.CheckedIn, Passengers: v.Passengers, CheckInOpensAt: formatTime(v.CheckInOpensAt),
 	}
 }
 

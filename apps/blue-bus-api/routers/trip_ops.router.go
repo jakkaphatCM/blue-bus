@@ -196,11 +196,20 @@ func RegisterStaffTripRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn 
 		engine.Description("Query date=YYYY-MM-DD (Asia/Bangkok, default today; a malformed date is VALIDATION_FAILED with INVALID_VALUE on date). "+
 			"A Supervisor sees every trip; a Checker sees trips departing from a home station or assigned to them; the scope is decided by the server. "+
 			"Trips of earlier days that are still departed come first with carriedOver true, then the day's trips by departure time. "+
-			"Each item carries status, allowedSteps (the steps open now) and overdue (still scheduled at or after departure)."),
+			"Each item carries status, allowedSteps (the steps open now), overdue (still scheduled at or after departure), checkedIn, passengers and checkInOpensAt."),
 		engine.Tags("staff"),
 		engine.In[requestForm.StaffDayTripsQuery](),
 		engine.Out[responseForm.StaffTripListEnvelope](http.StatusOK),
 		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
+	g.GET("/trips/upcoming", h.StaffUpcomingTrips).Doc(
+		engine.Summary("List the trips a Staff member covers from tomorrow"),
+		engine.Description("Same scope as GET /staff/trips, for the next 7 Bangkok days after today (tomorrow 00:00 on), any status, ordered by departure. "+
+			"Each item is a Staff trip row with checkedIn, passengers and checkInOpensAt."),
+		engine.Tags("staff"),
+		engine.Out[responseForm.StaffTripListEnvelope](http.StatusOK),
 		errorOut(http.StatusUnauthorized),
 		errorOut(http.StatusForbidden),
 	)

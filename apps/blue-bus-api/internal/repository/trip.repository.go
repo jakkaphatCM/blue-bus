@@ -76,6 +76,9 @@ type TripRepository interface {
 	// FindByIDForUpdate returns the trip row locked FOR UPDATE, or ErrNotFound.
 	// Status writes use it; trips are outside the seat lock order.
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error)
+	// LockForShare returns the trip row locked FOR SHARE (it blocks status and
+	// edit writes, not other shared readers), or ErrNotFound.
+	LockForShare(ctx context.Context, id uint) (*models.Trip, error)
 	// SetStatus changes the trip's status. The caller holds the row lock and
 	// has checked the step.
 	SetStatus(ctx context.Context, id uint, s enums.TripStatus) error
@@ -110,6 +113,10 @@ type TripRepository interface {
 	// before from (carried over from an earlier day). Carried-over trips come
 	// first, then departure_at, id. Any other status is listed as is.
 	ListForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error)
+	// ListUpcomingForStaff returns the trips StaffTripScope(user) selects that
+	// depart in [from, to), any status, ordered departure_at, id. Unlike
+	// ListForStaff it carries nothing over.
+	ListUpcomingForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error)
 	// FindAdminRow returns the trip as an admin list row whatever its status,
 	// or ErrNotFound. No lock.
 	FindAdminRow(ctx context.Context, publicID string) (*AdminTripRow, error)

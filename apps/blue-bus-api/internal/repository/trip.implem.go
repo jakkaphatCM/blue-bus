@@ -287,6 +287,15 @@ func (r *tripRepository) FindByIDForUpdate(ctx context.Context, id uint) (*model
 	return &t, nil
 }
 
+func (r *tripRepository) LockForShare(ctx context.Context, id uint) (*models.Trip, error) {
+	var t models.Trip
+	err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "SHARE"}).Where("id = ?", id).Take(&t).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return &t, nil
+}
+
 func (r *tripRepository) SetStatus(ctx context.Context, id uint, s enums.TripStatus) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("status", s).Error)
 }
@@ -395,6 +404,22 @@ func (r *tripRepository) ListForStaff(ctx context.Context, user models.User, fro
 	err := r.db.Conn(ctx).Model(&models.Trip{}).Scopes(StaffTripScope(user)).
 		Where(`((trips.departure_at >= @from AND trips.departure_at < @to)
 			OR (trips.status = 'departed' AND trips.departure_at < @from))`, sql.Named("from", from), sql.Named("to", to)).
+		Order("trips.departure_at, trips.id").
+		Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	if len(trips) == 0 {
+		return nil, nil
+	}
+	return r.adminRows(ctx, trips)
+}
+
+// ListUpcomingForStaff is ListForStaff's window without the carried-over clause.
+func (r *tripRepository) ListUpcomingForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error) {
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Model(&models.Trip{}).Scopes(StaffTripScope(user)).
+		Where("trips.departure_at >= ? AND trips.departure_at < ?", from, to).
 		Order("trips.departure_at, trips.id").
 		Find(&trips).Error
 	if err != nil {

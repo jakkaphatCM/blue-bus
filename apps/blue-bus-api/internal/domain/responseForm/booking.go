@@ -62,6 +62,8 @@ type TicketResponse struct {
 	SeatNo            string `json:"seatNo" example:"1A"`
 	// QRToken is null for cancelled and expired tickets.
 	QRToken *string `json:"qrToken" example:"BBT1.01JDX3M8Q5Z7K2V9W4Y6T1R0PC.ABCDEFGHIJKLMNOPQRSTUVWXYZ"`
+	// CheckedInAt is when Staff checked the ticket in, null until then.
+	CheckedInAt *string `json:"checkedInAt" example:"2026-12-03T00:40:00Z"`
 }
 
 // BookingResponse is a customer's booking. Times are RFC 3339 in UTC;
@@ -159,7 +161,7 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 	for i, t := range v.Tickets {
 		tickets[i] = TicketResponse{
 			ID: t.PublicID, Status: string(t.Status), PassengerPosition: t.PassengerPosition,
-			LegIndex: t.LegIndex, SeatNo: t.SeatNo, QRToken: t.QRToken,
+			LegIndex: t.LegIndex, SeatNo: t.SeatNo, QRToken: t.QRToken, CheckedInAt: formatTimePtr(t.CheckedInAt),
 		}
 	}
 	return BookingResponse{

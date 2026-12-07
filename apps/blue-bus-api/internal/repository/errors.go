@@ -41,6 +41,10 @@ var (
 	// violated: the booking already has a pending request. The driver error
 	// stays wrapped too.
 	ErrCancellationRequestExists = errors.New("repository: cancellation request already pending")
+	// ErrTicketCheckedIn means ticket_check_ins_ticket_id_key was violated: the
+	// ticket already has a check-in. A backstop; the booking lock keeps the
+	// usecase from reaching it.
+	ErrTicketCheckedIn = errors.New("repository: ticket already checked in")
 	// ErrScheduleDayTaken means trips_schedule_day_key was violated: the slot
 	// already has a trip for that service date.
 	ErrScheduleDayTaken = errors.New("repository: schedule already has a trip that day")
@@ -76,6 +80,8 @@ func mapErr(err error) error {
 				return ErrRouteExists
 			case "buses_plate_number_key":
 				return ErrPlateTaken
+			case "ticket_check_ins_ticket_id_key":
+				return ErrTicketCheckedIn
 			case "trips_schedule_day_key":
 				return ErrScheduleDayTaken
 			}

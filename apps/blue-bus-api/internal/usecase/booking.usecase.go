@@ -48,6 +48,9 @@ type TicketView struct {
 	// QRToken is signed on every read, never stored; nil for cancelled and
 	// expired tickets, which must not be shown as admissible.
 	QRToken *string
+	// CheckedInAt is when Staff checked the ticket in, whatever the ticket's
+	// status is now; nil when it was never checked in.
+	CheckedInAt *time.Time
 }
 
 // BookingView is a booking as its owner sees it. Status is the shown status
@@ -189,7 +192,9 @@ type BookingDeps struct {
 	Payments             repository.PaymentRepository
 	Tickets              repository.TicketRepository
 	CancellationRequests repository.CancellationRequestRepository
-	Clock                clock.Clock
+	// CheckIns supplies TicketView.CheckedInAt; nil means no check-in data.
+	CheckIns repository.CheckInRepository
+	Clock    clock.Clock
 	// QRSecret signs ticket QR tokens (TICKET_QR_SECRET).
 	QRSecret []byte
 }
@@ -204,6 +209,7 @@ type bookingUsecase struct {
 	payments             repository.PaymentRepository
 	tickets              repository.TicketRepository
 	cancellationRequests repository.CancellationRequestRepository
+	checkIns             repository.CheckInRepository
 	now                  clock.Clock
 	qrSecret             []byte
 }
@@ -214,6 +220,6 @@ func NewBookingUsecase(d BookingDeps) BookingUsecase { return newBookingUsecase(
 func newBookingUsecase(d BookingDeps) *bookingUsecase {
 	return &bookingUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
-		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, cancellationRequests: d.CancellationRequests, now: d.Clock, qrSecret: d.QRSecret,
+		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, cancellationRequests: d.CancellationRequests, checkIns: d.CheckIns, now: d.Clock, qrSecret: d.QRSecret,
 	}
 }

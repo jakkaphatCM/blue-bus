@@ -108,6 +108,11 @@ type TripOpsUsecase interface {
 	// day come first with CarriedOver set, then the day's trips by departure.
 	// One read snapshot; the scope is never taken from the client.
 	StaffTrips(ctx context.Context, actor models.User, date string) ([]StaffTripView, error)
+	// StaffUpcomingTrips lists the trips the Staff actor covers (same scope as
+	// StaffTrips) departing from tomorrow 00:00 Asia/Bangkok for
+	// StaffUpcomingDays days, any status, ordered by departure. CarriedOver is
+	// never set. One read snapshot.
+	StaffUpcomingTrips(ctx context.Context, actor models.User) ([]StaffTripView, error)
 	// SeatMap reads the trip's seats for the Admin seat page at one moment
 	// (InReadSnapshot): each seat's state (SeatStateSQL), whether a held seat
 	// awaits payment, and the owning booking's reference. Any trip status is
@@ -138,14 +143,21 @@ type AdminSeatMapView struct {
 	ServerTime          time.Time
 }
 
+// StaffUpcomingDays is how many days after today StaffUpcomingTrips lists.
+const StaffUpcomingDays = 7
+
 // StaffTripView is one row of the Staff trip list: the list item (Overdue
-// included) plus the status, the steps open now and whether the trip is an
-// earlier day's trip still departed.
+// included) plus the status, the steps open now, whether the trip is an
+// earlier day's trip still departed, the check-in counts (Passengers is the
+// manifest size) and when check-in opens (CheckInOpensAt).
 type StaffTripView struct {
 	AdminTripListItem
-	Status       enums.TripStatus
-	AllowedSteps []enums.TripStatus
-	CarriedOver  bool
+	Status         enums.TripStatus
+	AllowedSteps   []enums.TripStatus
+	CarriedOver    bool
+	CheckedIn      int
+	Passengers     int
+	CheckInOpensAt time.Time
 }
 
 // CancelPreview is what cancelling a trip would touch, from
@@ -176,6 +188,7 @@ type TripOpsDeps struct {
 	Payments             repository.PaymentRepository
 	Tickets              repository.TicketRepository
 	CancellationRequests repository.CancellationRequestRepository
+	CheckIns             repository.CheckInRepository
 	Emails               EmailEnqueuer
 	Clock                clock.Clock
 	Log                  *zap.Logger

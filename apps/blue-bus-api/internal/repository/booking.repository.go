@@ -68,6 +68,10 @@ type BookingRepository interface {
 	// FindByPublicID does not lock and does not filter by owner: callers
 	// decide who may read it (admin).
 	FindByPublicID(ctx context.Context, publicID string) (*models.Booking, error)
+	// FindByReferenceOnTrip finds the booking with that reference that has an
+	// item on the trip, else ErrNotFound. No lock and no owner filter (staff
+	// lookup). reference must already be normalized (upper case, trimmed).
+	FindByReferenceOnTrip(ctx context.Context, reference string, tripID uint) (*models.Booking, error)
 	// FindByID does not lock: use it only for columns that never change
 	// (user_id, hold_id) before taking the seat lock order.
 	FindByID(ctx context.Context, id uint) (*models.Booking, error)
