@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { tripFieldOf, tripFormSchema, tripInstants, toCreateTripInput } from "./trip-form";
+import {
+  editFieldOf,
+  editFormDefaults,
+  timeChangeWarning,
+  toCreateTripInput,
+  toEditTripInput,
+  tripFieldOf,
+  tripFormSchema,
+  tripInstants,
+} from "./trip-form";
+import { tripView } from "./test-trip";
 
 const today = "2026-12-06";
 const base = {
@@ -74,5 +84,62 @@ describe("tripFieldOf", () => {
     expect(tripFieldOf("arrivalAt")).toBe("arrivalTime");
     expect(tripFieldOf("price")).toBe("price");
     expect(tripFieldOf("nope")).toBeNull();
+  });
+});
+
+describe("editFormDefaults", () => {
+  it("fills the route, bus, Bangkok date, times and price from the trip", () => {
+    expect(editFormDefaults(tripView(), "b1")).toEqual({
+      routeId: "r1",
+      date: "2026-12-07",
+      departureTime: "08:00",
+      arrivalTime: "20:00",
+      busId: "b1",
+      price: "1000.00",
+    });
+  });
+  it("reads the date in Bangkok, not UTC", () => {
+    const v = tripView({
+      departureAt: "2026-12-06T18:30:00Z",
+      arrivalAt: "2026-12-07T04:00:00Z",
+    });
+    const d = editFormDefaults(v, "b1");
+    expect(d.date).toBe("2026-12-07");
+    expect(d.departureTime).toBe("01:30");
+  });
+});
+
+describe("toEditTripInput", () => {
+  it("sends +07:00 instants like create", () => {
+    const out = tripFormSchema("2026-12-06").parse({ ...base, date: "2026-12-07" });
+    expect(toEditTripInput(out)).toEqual(toCreateTripInput(out));
+    expect(toEditTripInput(out).departureAt).toBe("2026-12-07T20:00:00+07:00");
+  });
+});
+
+describe("timeChangeWarning", () => {
+  const view = tripView();
+  const same = { date: "2026-12-07", departureTime: "08:00", arrivalTime: "20:00" };
+  it("counts sold plus pending-payment seats when a time changed", () => {
+    expect(timeChangeWarning(view, { ...same, departureTime: "09:30" })).toBe(20);
+    expect(timeChangeWarning(view, { ...same, arrivalTime: "21:00" })).toBe(20);
+  });
+  it("is null when nothing moved or no one is booked", () => {
+    expect(timeChangeWarning(view, same)).toBeNull();
+    const none = tripView({ seats: { ...view.seats, sold: 0, pendingPayment: 0 } });
+    expect(timeChangeWarning(none, { ...same, departureTime: "09:30" })).toBeNull();
+  });
+  it("is null while the times are incomplete", () => {
+    expect(timeChangeWarning(view, { ...same, departureTime: "" })).toBeNull();
+  });
+});
+
+describe("editFieldOf", () => {
+  it("puts a moved day under the date and other time errors under the departure", () => {
+    expect(editFieldOf("departureAt", "DATE_MOVE_LOCKED")).toBe("date");
+    expect(editFieldOf("departureAt", "BEFORE_HOLD_DEADLINE")).toBe("departureTime");
+    expect(editFieldOf("departureAt", "RETURN_ORDER")).toBe("departureTime");
+    expect(editFieldOf("busId", "FIELD_LOCKED")).toBe("busId");
+    expect(editFieldOf("other", "X")).toBeNull();
   });
 });

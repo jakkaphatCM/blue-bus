@@ -43,4 +43,11 @@ describe("busesParams", () => {
       arrivalAt: "b",
     });
   });
+  it("sends the trip being edited so it never clashes with itself", () => {
+    expect(busesParams({ departureAt: "a", arrivalAt: "b", excludeTripId: "t1" })).toEqual({
+      departureAt: "a",
+      arrivalAt: "b",
+      excludeTripId: "t1",
+    });
+  });
 });

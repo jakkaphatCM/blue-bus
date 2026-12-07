@@ -1,6 +1,7 @@
 import { z } from "zod";
-import type { CreateTripInput } from "../types";
-import { shiftDate } from "./trip-list";
+import { formatTime } from "@/lib/format-date";
+import type { CreateTripInput, EditTripInput, TripOpsView } from "../types";
+import { shiftDate, todayInBangkok } from "./trip-list";
 import { toDuration } from "./timetable";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -102,4 +103,50 @@ export function tripFieldOf(apiField: string): TripFormField | null {
     default:
       return null;
   }
+}
+
+/** The edit form's start values: the trip as it is now (`busId` comes from the bus list, the trip names only a plate). */
+export function editFormDefaults(v: TripOpsView, busId: string): TripFormInput {
+  return {
+    routeId: v.routeId,
+    date: todayInBangkok(new Date(v.departureAt)),
+    departureTime: formatTime(v.departureAt),
+    arrivalTime: formatTime(v.arrivalAt),
+    busId,
+    price: v.price,
+  };
+}
+
+/** Body of PATCH `/admin/trips/:tripId`: the same fields as create, all required. */
+export function toEditTripInput(values: TripFormOutput): EditTripInput {
+  return toCreateTripInput(values);
+}
+
+/**
+ * How many bookings (sold plus awaiting payment) the time-change email reaches,
+ * when the form moves the departure or arrival; null when no time changed or
+ * nobody is booked.
+ */
+export function timeChangeWarning(
+  v: Pick<TripOpsView, "departureAt" | "arrivalAt" | "seats">,
+  values: Pick<TripFormInput, "date" | "departureTime" | "arrivalTime">,
+): number | null {
+  const count = v.seats.sold + v.seats.pendingPayment;
+  if (count === 0) return null;
+  const next = tripInstants(values.date, values.departureTime, values.arrivalTime);
+  if (!next) return null;
+  const moved =
+    Date.parse(next.departureAt) !== Date.parse(v.departureAt) ||
+    Date.parse(next.arrivalAt) !== Date.parse(v.arrivalAt);
+  return moved ? count : null;
+}
+
+/**
+ * The edit form field an API field error belongs under: a refused move to
+ * another day sits under the date, every other `departureAt` error under the
+ * departure time.
+ */
+export function editFieldOf(apiField: string, code: string): TripFormField | null {
+  if (apiField === "departureAt" && code === "DATE_MOVE_LOCKED") return "date";
+  return tripFieldOf(apiField);
 }

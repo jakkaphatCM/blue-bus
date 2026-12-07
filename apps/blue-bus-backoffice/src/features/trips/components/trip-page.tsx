@@ -16,6 +16,7 @@ import { useTripClock } from "../hooks/use-trip-clock";
 import type { TripOpsView } from "../types";
 import { arrivesNextDay, todayInBangkok, tripListHref } from "../utils/trip-list";
 import { overdueMinutes } from "../utils/trip-ops";
+import { EditTripDialog } from "./edit-trip-dialog";
 import { Spinner } from "./spinner";
 import { TripBookingBox } from "./trip-booking-box";
 import { TripDangerBox } from "./trip-danger-box";
@@ -160,7 +161,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   const buses = useBuses();
   const setStatus = useSetStatus(tripId);
   const setBooking = useSetBookingOpen(tripId);
-  // Opened here, rendered by the edit (Task 15) and cancel/delete (Task 16) dialogs.
+  // Opened here; the edit dialog renders below, cancel and delete come with Task 16.
   const [dialog, setDialog] = useState<TripDialog | null>(null);
   // The rules were judged when the server answered; time-based copy reads that moment
   // until the next boundary (cutoff, depart window, departure), which refetches.
@@ -244,6 +245,14 @@ export function TripPage({ tripId }: { tripId: string }) {
           setDialog("delete");
         }}
       />
+      {dialog === "edit" ? (
+        <EditTripDialog
+          trip={trip}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

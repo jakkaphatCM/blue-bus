@@ -197,6 +197,8 @@ export interface SlotProbe {
 export interface TripProbe {
   departureAt: string;
   arrivalAt: string;
+  /** The trip being edited, which never conflicts with itself. */
+  excludeTripId?: string;
 }
 
 export interface TripFilters {

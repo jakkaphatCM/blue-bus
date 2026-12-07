@@ -766,6 +766,30 @@
         "cancelOverdue": "Use this when the bus never left, e.g. a breakdown",
         "deleteBody": "Delete the trip: it never had a booking, so it can be removed entirely",
         "cancelInstead": "Or cancel the trip: it stays in the history"
+      },
+      "edit": {
+        "title": "Edit trip {time} {route}",
+        "hintFree": "Every field can be changed",
+        "hintSlot": "From the timetable; saving marks it as \"edited by hand\"",
+        "hintHistory": "It had bookings before, so the bus cannot change; other fields can",
+        "close": "Close",
+        "route": "Route",
+        "date": "Departure day",
+        "departure": "Departs",
+        "arrival": "Arrives",
+        "bus": "Bus",
+        "price": "Price (THB)",
+        "lockedLive": "Bookings or held seats exist; this cannot be changed",
+        "lockedHistory": "It had bookings before; this cannot be changed",
+        "liveNote": "{count} bookings exist, so only the time can change, within the same day. To move the day, cancel the trip and create a new one",
+        "busChange": "The seat map will be rebuilt for the new bus",
+        "timeChange": "Time changes {from} → {to}; {count} bookings will get an email",
+        "nextDay": "(+1 day) arrives {date}",
+        "inactiveRoute": "{route} (inactive)",
+        "save": "Save",
+        "cancel": "Cancel",
+        "loading": "Loading",
+        "loadError": "Could not load the data"
       }
     }
   }

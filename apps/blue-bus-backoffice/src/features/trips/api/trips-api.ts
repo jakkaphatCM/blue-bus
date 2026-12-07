@@ -60,7 +60,11 @@ export function busesParams(probe?: SlotProbe | TripProbe): Record<string, strin
       ...(probe.excludeScheduleId ? { excludeScheduleId: probe.excludeScheduleId } : {}),
     };
   }
-  return { departureAt: probe.departureAt, arrivalAt: probe.arrivalAt };
+  return {
+    departureAt: probe.departureAt,
+    arrivalAt: probe.arrivalAt,
+    ...(probe.excludeTripId ? { excludeTripId: probe.excludeTripId } : {}),
+  };
 }
 
 export async function listSchedules(routeId?: string): Promise<Schedule[]> {
