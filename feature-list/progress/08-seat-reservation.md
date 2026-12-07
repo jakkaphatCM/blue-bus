@@ -1,7 +1,7 @@
 # 08 — Seat reservation
 
 Spec: [features/08-seat-reservation.md](../features/08-seat-reservation.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-07
 
 ## Status
 

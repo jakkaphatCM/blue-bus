@@ -1,7 +1,7 @@
 # 07 — Seat selection
 
 Spec: [features/07-seat-selection.md](../features/07-seat-selection.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-07
 
 ## Status
 

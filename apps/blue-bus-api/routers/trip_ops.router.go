@@ -131,7 +131,7 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 	)
 
 	seatRules := "Body {seatNos}: 1 to 60 unique seat numbers such as 7A, otherwise VALIDATION_FAILED on seatNos (REQUIRED, TOO_LONG or INVALID_VALUE); " +
-		"a number the trip does not have is VALIDATION_FAILED with UNKNOWN_SEAT on seatNos and params.seatNos (sorted). " +
+		"a number the trip does not have is VALIDATION_FAILED with UNKNOWN_SEAT on seatNos and fields[0].params.seatNos (sorted). " +
 		"The trip must be scheduled, otherwise TRIP_NOT_EDITABLE (409). The request is all or nothing. " +
 		"Customers' seat maps update live; the trip is not marked hand-edited. Answers with the map as GET /admin/trips/{tripId}/seats does."
 
