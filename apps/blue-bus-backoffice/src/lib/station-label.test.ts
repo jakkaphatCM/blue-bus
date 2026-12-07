@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeLabel, stationLabel } from "./station-label";
+import { routeLabel, stationLabel, stationName } from "./station-label";
 
 const station = (nameTh: string, province: string, nameEn: string | null = null) => ({
   id: "x",
@@ -22,5 +22,13 @@ describe("stationLabel", () => {
     expect(routeLabel(station("หมอชิต 2", "กรุงเทพมหานคร"), station("บขส. 3", "ขอนแก่น"))).toBe(
       "กรุงเทพมหานคร (หมอชิต 2) → ขอนแก่น (บขส. 3)",
     );
+  });
+});
+
+describe("stationName", () => {
+  it("is the bare name in the locale, falling back to nameTh", () => {
+    expect(stationName(station("หมอชิต 2", "กรุงเทพมหานคร"))).toBe("หมอชิต 2");
+    expect(stationName(station("หมอชิต 2", "Bangkok", "Mo Chit 2"), "en")).toBe("Mo Chit 2");
+    expect(stationName(station("บขส. 3", "Khon Kaen"), "en")).toBe("บขส. 3");
   });
 });

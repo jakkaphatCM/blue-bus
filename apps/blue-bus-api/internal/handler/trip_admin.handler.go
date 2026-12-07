@@ -219,19 +219,55 @@ func (h *TripAdminHandler) BusUsage(c *engine.Context) {
 // Trips answers GET /api/v1/admin/trips: the Admin trip list, which also
 // serves the staff assignment picker.
 func (h *TripAdminHandler) Trips(c *engine.Context) {
-	items, err := h.admin.TripsForDay(c.Request.Context(), usecase.TripDayQuery{
+	q := usecase.TripDayQuery{
 		Date: c.Query("date"), OriginProvince: c.Query("originProvince"), RouteID: c.Query("routeId"),
 		Status: c.Query("status"), StaffID: c.Query("staffId"),
-	})
+	}
+	// Paged only when page is present; the staff picker sends neither.
+	pageParam := c.Query("page")
+	page, perPage, fields := parseTripPaging(pageParam, c.Query("perPage"))
+	if len(fields) > 0 {
+		response.WriteError(c, apperror.Validation(fields...))
+		return
+	}
+	if pageParam != "" {
+		q.Page, q.PerPage = page, perPage
+	}
+	res, err := h.admin.TripsForDay(c.Request.Context(), q)
 	if err != nil {
 		response.WriteError(c, err)
 		return
 	}
-	out := make([]responseForm.AdminTripListResponse, len(items))
-	for i, it := range items {
+	out := make([]responseForm.AdminTripListResponse, len(res.Items))
+	for i, it := range res.Items {
 		out[i] = responseForm.NewAdminTripListResponse(it)
 	}
-	c.OK(engine.Data{Kind: KindAdminTrip, Items: out})
+	data := engine.Data{Kind: KindAdminTrip, Items: out}
+	if q.Page > 0 {
+		pg := engine.NewPagination(int64(q.Page), int64(q.PerPage), res.Total)
+		data.Pagination = &pg
+	}
+	c.OK(data)
+}
+
+const (
+	defaultTripPerPage = 20
+	maxTripPerPage     = 100
+)
+
+// parseTripPaging validates page and perPage, one field error per bad field.
+// Empty page is 1 and empty perPage the default.
+func parseTripPaging(page, perPage string) (int, int, []apperror.FieldError) {
+	var errs []apperror.FieldError
+	pg, bad := parseIntIn(page, 1, 1, maxBookingPage)
+	if bad {
+		errs = append(errs, apperror.InvalidValue("page"))
+	}
+	pp, bad := parseIntIn(perPage, defaultTripPerPage, 1, maxTripPerPage)
+	if bad {
+		errs = append(errs, apperror.InvalidValue("perPage"))
+	}
+	return pg, pp, errs
 }
 
 // CreateTrip answers POST /api/v1/admin/trips.

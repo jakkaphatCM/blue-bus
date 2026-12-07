@@ -21,6 +21,13 @@ export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "STATION_NOT_ASSIGNABLE",
   "TRIP_NOT_FOUND",
   "TRIP_NOT_ASSIGNABLE",
+  "SCHEDULE_NOT_FOUND",
+  "SCHEDULE_BUS_CONFLICT",
+  "ROUTE_NOT_FOUND",
+  "ROUTE_INACTIVE",
+  "BUS_NOT_FOUND",
+  "BUS_INACTIVE",
+  "TRIP_BUS_OVERLAP",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -29,6 +36,8 @@ const FIELD_ERROR_CODES = new Set([
   "TOO_SHORT",
   "TOO_LONG",
   "INVALID_VALUE",
+  "DATE_IN_PAST",
+  "SCHEDULE_BUS_CONFLICT",
 ]);
 
 export function errorMessageKey(code: string): string {

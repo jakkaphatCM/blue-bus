@@ -3,6 +3,8 @@ import type { PickerTrip, StaffMember, StationOption } from "../types";
 import {
   filterStations,
   filterTrips,
+  filterTripsByProvince,
+  tripProvinces,
   homeStationSummary,
   pickerRowState,
   todayInBangkok,
@@ -159,5 +161,26 @@ describe("writeErrorView", () => {
       code: "INTERNAL_SERVER_ERROR",
       refreshed: false,
     });
+  });
+});
+
+describe("province filters", () => {
+  const trips = [
+    trip({ id: "a", origin: st("หมอชิต 2", "กรุงเทพมหานคร"), destination: st("บขส. 3", "ขอนแก่น") }),
+    trip({ id: "b", origin: st("บขส. 1", "เชียงราย"), destination: st("หมอชิต 2", "กรุงเทพมหานคร") }),
+    trip({ id: "c", origin: st("เอกมัย", "กรุงเทพมหานคร"), destination: st("พัทยา", "ชลบุรี") }),
+  ];
+
+  it("lists each province of a side once, in Thai order", () => {
+    expect(tripProvinces(trips, "origin")).toEqual(["กรุงเทพมหานคร", "เชียงราย"]);
+    expect(tripProvinces(trips, "destination")).toEqual(["กรุงเทพมหานคร", "ขอนแก่น", "ชลบุรี"]);
+  });
+  it("keeps trips matching both sides; an empty side keeps all", () => {
+    expect(filterTripsByProvince(trips, "กรุงเทพมหานคร", undefined).map((t) => t.id)).toEqual([
+      "a",
+      "c",
+    ]);
+    expect(filterTripsByProvince(trips, "กรุงเทพมหานคร", "ชลบุรี").map((t) => t.id)).toEqual(["c"]);
+    expect(filterTripsByProvince(trips, undefined, undefined)).toHaveLength(3);
   });
 });

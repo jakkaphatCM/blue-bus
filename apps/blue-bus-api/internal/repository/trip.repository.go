@@ -82,8 +82,11 @@ type TripRepository interface {
 	// range overlaps [from, to).
 	OverlappingTrips(ctx context.Context, busIDs []uint, from, to time.Time) ([]TripDetailRow, error)
 	// ListDay returns the trips matching q, any status, ordered by
-	// departure_at, id.
+	// departure_at, id. A positive q.Limit returns one page (q.Offset rows
+	// skipped); zero returns every match.
 	ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error)
+	// CountDay counts the trips matching q's filters, ignoring Limit and Offset.
+	CountDay(ctx context.Context, q AdminTripQuery) (int64, error)
 }
 
 // TripDetailRow is a trip with its origin and destination stations and bus plate.
@@ -189,6 +192,8 @@ type AdminTripQuery struct {
 	OriginProvince *string
 	RouteID        *uint
 	Status         *enums.TripStatus
+	// Limit and Offset page the list; Limit 0 means no paging.
+	Limit, Offset int
 }
 
 // AdminTripRow is a trip detail row plus what the admin list shows.

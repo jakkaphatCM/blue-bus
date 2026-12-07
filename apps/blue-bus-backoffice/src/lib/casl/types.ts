@@ -7,6 +7,7 @@ export type Subjects =
   | "StaffArea"
   | "Bus"
   | "Route"
+  | "Schedule"
   | "Station"
   | "Trip"
   | "Booking"

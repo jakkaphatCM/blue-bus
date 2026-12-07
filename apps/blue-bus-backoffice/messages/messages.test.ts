@@ -9,12 +9,15 @@ const FIELD_ERROR_CODES = [
   "TOO_SHORT",
   "TOO_LONG",
   "INVALID_VALUE",
+  "DATE_IN_PAST",
+  "SCHEDULE_BUS_CONFLICT",
 ] as const;
 
 const NAV_SUBJECTS = [
   "Bus",
   "Route",
   "Station",
+  "Schedule",
   "Trip",
   "Booking",
   "CancellationRequest",

@@ -100,6 +100,15 @@ type TripDayQuery struct {
 	RouteID        string
 	Status         string
 	StaffID        string
+	// Page (1-based) and PerPage page the list; Page 0 means the whole day.
+	Page, PerPage int
+}
+
+// TripDayResult is the trips of a day (one page when paged) and the total
+// matching the filters, ignoring paging.
+type TripDayResult struct {
+	Items []AdminTripListItem
+	Total int64
 }
 
 // AdminTripListItem is a picker trip plus what the Admin trip list shows.
@@ -133,8 +142,9 @@ type TripAdminUsecase interface {
 	Buses(ctx context.Context, q BusQuery) ([]AdminBusView, error)
 	// BusUsage lists every bus, inactive included, with its slots.
 	BusUsage(ctx context.Context) ([]BusUsageView, error)
-	// TripsForDay lists every trip departing on q.Date, any status.
-	TripsForDay(ctx context.Context, q TripDayQuery) ([]AdminTripListItem, error)
+	// TripsForDay lists the trips departing on q.Date, any status: all of
+	// them, or one page when q.Page is set.
+	TripsForDay(ctx context.Context, q TripDayQuery) (*TripDayResult, error)
 	// CreateTrip creates a one-off trip with its seats.
 	CreateTrip(ctx context.Context, in CreateTripInput) (*AdminTripListItem, error)
 }

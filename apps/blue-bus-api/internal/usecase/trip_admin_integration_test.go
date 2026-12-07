@@ -245,7 +245,10 @@ func TestTripsForDay_Filters(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%+v: %v", q, err)
 		}
-		return got
+		if got.Total != int64(len(got.Items)) {
+			t.Fatalf("unpaged total = %d, items = %d", got.Total, len(got.Items))
+		}
+		return got.Items
 	}
 	ids := func(items []AdminTripListItem) []string {
 		var out []string
@@ -287,7 +290,7 @@ func TestTripsForDay_Filters(t *testing.T) {
 	if got := list(TripDayQuery{Status: "cancelled"}); !slices.Equal(ids(got), []string{cx.PublicID}) {
 		t.Fatalf("status = %v", ids(got))
 	}
-	if got, err := e.ta.TripsForDay(ctx, TripDayQuery{Date: "2026-12-09"}); err != nil || len(got) != 0 {
+	if got, err := e.ta.TripsForDay(ctx, TripDayQuery{Date: "2026-12-09"}); err != nil || len(got.Items) != 0 || got.Total != 0 {
 		t.Fatalf("empty day: %v, %v", got, err)
 	}
 
@@ -385,4 +388,62 @@ func TestCreateTrip_Rules(t *testing.T) {
 	overlap.DepartureAt, overlap.ArrivalAt = rfc(bangkok(8, 9, 0)), rfc(bangkok(8, 11, 0))
 	_, err = e.ta.CreateTrip(ctx, overlap)
 	wantAppErr(t, err, apperror.ErrTripBusOverlap)
+}
+
+func TestTripsForDay_Paging(t *testing.T) {
+	e := newTAEnv(t)
+	ctx := t.Context()
+	// 23 short trips of one bus, hourly on 2026-12-13 (Bangkok); the cancelled ones
+	// (every fifth) let the status filter shrink the total.
+	var want []string
+	var cancelled []string
+	for h := 0; h < 23; h++ {
+		dep := bangkok(13, h, 0)
+		isCx := h%5 == 0
+		tr := e.cat.Trip(t, e.cat.RouteAB, dep, func(tr *models.Trip) {
+			tr.BusID = e.cat.Buses[0].ID
+			tr.ArrivalAt = dep.Add(30 * time.Minute)
+			if isCx {
+				tr.Status = enums.TripStatusCancelled
+			}
+		})
+		want = append(want, tr.PublicID)
+		if isCx {
+			cancelled = append(cancelled, tr.PublicID)
+		}
+	}
+	page := func(q TripDayQuery) *TripDayResult {
+		t.Helper()
+		q.Date = "2026-12-13"
+		got, err := e.ta.TripsForDay(ctx, q)
+		if err != nil {
+			t.Fatalf("%+v: %v", q, err)
+		}
+		return got
+	}
+	ids := func(r *TripDayResult) []string {
+		var out []string
+		for _, it := range r.Items {
+			out = append(out, it.Trip.PublicID)
+		}
+		return out
+	}
+
+	if all := page(TripDayQuery{}); len(all.Items) != 23 || all.Total != 23 {
+		t.Fatalf("unpaged = %d items, total %d", len(all.Items), all.Total)
+	}
+	p1 := page(TripDayQuery{Page: 1, PerPage: 20})
+	p2 := page(TripDayQuery{Page: 2, PerPage: 20})
+	p3 := page(TripDayQuery{Page: 3, PerPage: 20})
+	if p1.Total != 23 || p2.Total != 23 || p3.Total != 23 {
+		t.Fatalf("totals = %d %d %d", p1.Total, p2.Total, p3.Total)
+	}
+	if !slices.Equal(ids(p1), want[:20]) || !slices.Equal(ids(p2), want[20:]) || len(p3.Items) != 0 {
+		t.Fatalf("pages = %v | %v | %v", ids(p1), ids(p2), ids(p3))
+	}
+	// Filters apply before paging: the total is the filtered count.
+	cx := page(TripDayQuery{Status: "cancelled", Page: 2, PerPage: 3})
+	if cx.Total != int64(len(cancelled)) || !slices.Equal(ids(cx), cancelled[3:]) {
+		t.Fatalf("cancelled page 2 = %v total %d, want %v of %d", ids(cx), cx.Total, cancelled[3:], len(cancelled))
+	}
 }

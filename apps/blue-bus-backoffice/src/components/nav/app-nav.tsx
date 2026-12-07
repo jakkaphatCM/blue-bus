@@ -6,36 +6,8 @@ import { useTranslations } from "next-intl";
 import { useCancellationCount } from "@/features/cancellation-requests";
 import { useAbility } from "@/lib/casl";
 import { cn } from "@/lib/utils";
-import { isActiveNavItem, isAreaHome, visibleNavItems } from "./nav-items";
-
-function HomeIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="flex-none"
-    >
-      <path d="M4 11l8-7 8 7v9H4z" />
-    </svg>
-  );
-}
-
-/** Placeholder module icon from the mockup until each module gets its own. */
-function ModuleIcon() {
-  return (
-    <span
-      aria-hidden="true"
-      className="size-[18px] flex-none rounded-[5px] border-2 border-line-strong"
-    />
-  );
-}
+import { NavIcon } from "./nav-icons";
+import { isActiveNavItem, visibleNavItems } from "./nav-items";
 
 /** Pending cancellation requests; renders nothing at 0 or while the count is not allowed or loaded. */
 function CancellationBadge() {
@@ -78,7 +50,7 @@ export function AppNav() {
                     : "font-medium text-slate-700 hover:bg-page hover:text-ink",
                 )}
               >
-                {isAreaHome(item) ? <HomeIcon /> : <ModuleIcon />}
+                <NavIcon name={item.icon} />
                 {t(item.labelKey)}
                 {item.subject === "CancellationRequest" ? <CancellationBadge /> : null}
               </Link>

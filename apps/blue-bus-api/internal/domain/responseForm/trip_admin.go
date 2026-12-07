@@ -345,6 +345,8 @@ type BusUsageListEnvelope struct {
 type AdminTripListData struct {
 	Kind  string                  `json:"kind" example:"admin.trip"`
 	Items []AdminTripListResponse `json:"items"`
+	// Pagination is present only when the request carried page.
+	Pagination *BookingListPagination `json:"pagination,omitempty"`
 }
 
 type AdminTripListEnvelope struct {

@@ -239,18 +239,23 @@ func (u *seedUsecase) seedSlots(ctx context.Context, routeIDs map[[2]string]uint
 
 // adoptTrips links old unlinked trips that match a slot occurrence exactly
 // (route, bus, departure) to the slot, so older databases keep those trips.
+// Adoption spans max(in.Days, repository.ScheduleHorizonDays), the window the
+// hourly worker generates over, so a short --days run (E2E uses 2) still
+// links old trips the worker would otherwise report as bus_busy; generation
+// keeps using in.Days.
 func (u *seedUsecase) adoptTrips(ctx context.Context, scheduleIDs []uint, routeIDs map[[2]string]uint,
 	busIDs map[string]uint, in SeedInput, res *SeedResult) error {
 	week, err := timetable.FromISO([]int{1, 2, 3, 4, 5, 6, 7})
 	if err != nil {
 		return err
 	}
+	days := max(in.Days, repository.ScheduleHorizonDays)
 	for i, f := range seed.Slots() {
 		slot := timetable.Slot{
 			DepartureMinute: int(f.Departure / time.Minute), DurationMinutes: int(f.Duration / time.Minute), Weekdays: week,
 		}
 		routeID, busID := routeIDs[[2]string{f.Origin, f.Destination}], busIDs[NormalizePlate(f.Plate)]
-		for _, occ := range timetable.Occurrences(slot, in.Now, in.Days) {
+		for _, occ := range timetable.Occurrences(slot, in.Now, days) {
 			y, m, d := occ.ServiceDate.Date()
 			adopted, err := u.trips.AdoptForSchedule(ctx, scheduleIDs[i], time.Date(y, m, d, 0, 0, 0, 0, time.UTC),
 				routeID, busID, occ.DepartureAt)

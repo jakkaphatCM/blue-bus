@@ -240,7 +240,7 @@ func (u *tripAdminUsecase) BusUsage(ctx context.Context) ([]BusUsageView, error)
 	return out, nil
 }
 
-func (u *tripAdminUsecase) TripsForDay(ctx context.Context, q TripDayQuery) ([]AdminTripListItem, error) {
+func (u *tripAdminUsecase) TripsForDay(ctx context.Context, q TripDayQuery) (*TripDayResult, error) {
 	var fields []apperror.FieldError
 	var day time.Time
 	switch d, err := time.ParseInLocation(searchDateLayout, q.Date, clock.Bangkok); {
@@ -266,8 +266,12 @@ func (u *tripAdminUsecase) TripsForDay(ctx context.Context, q TripDayQuery) ([]A
 		return nil, apperror.Validation(fields...)
 	}
 	filter.From, filter.To = day, day.AddDate(0, 0, 1)
+	if q.Page > 0 {
+		filter.Limit, filter.Offset = q.PerPage, (q.Page-1)*q.PerPage
+	}
 
 	var out []AdminTripListItem
+	var total int64
 	err := u.d.Tx.InReadSnapshot(ctx, func(ctx context.Context) error {
 		now := u.d.Clock()
 		if q.RouteID != "" {
@@ -291,6 +295,11 @@ func (u *tripAdminUsecase) TripsForDay(ctx context.Context, q TripDayQuery) ([]A
 			}
 			staffUserID = row.User.ID
 		}
+		n, err := u.d.Trips.CountDay(ctx, filter)
+		if err != nil {
+			return err
+		}
+		total = n
 		rows, err := u.d.Trips.ListDay(ctx, filter)
 		if err != nil {
 			return err
@@ -316,7 +325,7 @@ func (u *tripAdminUsecase) TripsForDay(ctx context.Context, q TripDayQuery) ([]A
 	if err != nil {
 		return nil, keepAppError(err)
 	}
-	return out, nil
+	return &TripDayResult{Items: out, Total: total}, nil
 }
 
 func listItem(r repository.AdminTripRow, p PickerTripView, routePublicID string) AdminTripListItem {

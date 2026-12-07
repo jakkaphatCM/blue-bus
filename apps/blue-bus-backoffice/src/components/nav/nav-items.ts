@@ -1,7 +1,21 @@
 import type { Actions, AppAbility, Subjects } from "@/lib/casl";
 
+export type NavIconKey =
+  | "home"
+  | "schedule"
+  | "trip"
+  | "bus"
+  | "route"
+  | "station"
+  | "booking"
+  | "cancellation"
+  | "staff"
+  | "manifest"
+  | "checkin";
+
 export interface NavItem {
   subject: Subjects;
+  icon: NavIconKey;
   action: Actions;
   labelKey: string;
   href: string | null;
@@ -9,22 +23,36 @@ export interface NavItem {
 
 // Matrix order. href is null for modules whose page is not built yet.
 export const NAV_ITEMS: NavItem[] = [
-  { subject: "AdminArea", action: "read", labelKey: "nav.home", href: "/admin" },
-  { subject: "StaffArea", action: "read", labelKey: "nav.home", href: "/staff" },
-  { subject: "Bus", action: "manage", labelKey: "nav.Bus", href: null },
-  { subject: "Route", action: "manage", labelKey: "nav.Route", href: null },
-  { subject: "Station", action: "manage", labelKey: "nav.Station", href: null },
-  { subject: "Trip", action: "read", labelKey: "nav.Trip", href: null },
-  { subject: "Booking", action: "manage", labelKey: "nav.Booking", href: null },
+  { subject: "AdminArea", icon: "home", action: "read", labelKey: "nav.home", href: "/admin" },
+  { subject: "StaffArea", icon: "home", action: "read", labelKey: "nav.home", href: "/staff" },
+  { subject: "Bus", icon: "bus", action: "manage", labelKey: "nav.Bus", href: null },
+  { subject: "Route", icon: "route", action: "manage", labelKey: "nav.Route", href: null },
+  { subject: "Station", icon: "station", action: "manage", labelKey: "nav.Station", href: null },
+  {
+    subject: "Schedule",
+    icon: "schedule",
+    action: "manage",
+    labelKey: "nav.Schedule",
+    href: "/admin/schedules",
+  },
+  { subject: "Trip", icon: "trip", action: "manage", labelKey: "nav.Trip", href: "/admin/trips" },
+  { subject: "Booking", icon: "booking", action: "manage", labelKey: "nav.Booking", href: null },
   {
     subject: "CancellationRequest",
+    icon: "cancellation",
     action: "manage",
     labelKey: "nav.CancellationRequest",
     href: "/admin/cancellations",
   },
-  { subject: "Staff", action: "manage", labelKey: "nav.Staff", href: "/admin/staff" },
-  { subject: "Manifest", action: "read", labelKey: "nav.Manifest", href: null },
-  { subject: "CheckIn", action: "manage", labelKey: "nav.CheckIn", href: null },
+  {
+    subject: "Staff",
+    icon: "staff",
+    action: "manage",
+    labelKey: "nav.Staff",
+    href: "/admin/staff",
+  },
+  { subject: "Manifest", icon: "manifest", action: "read", labelKey: "nav.Manifest", href: null },
+  { subject: "CheckIn", icon: "checkin", action: "manage", labelKey: "nav.CheckIn", href: null },
 ];
 
 export function visibleNavItems(

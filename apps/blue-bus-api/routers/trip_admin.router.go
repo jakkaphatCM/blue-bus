@@ -105,7 +105,8 @@ func RegisterTripAdminRoutes(e *engine.Engine, h *handler.TripAdminHandler, auth
 	)
 	g.GET("/trips", h.Trips).Doc(
 		engine.Summary("List the trips of a day"),
-		engine.Description("Every trip departing on date (YYYY-MM-DD, Asia/Bangkok), any status, not paginated. Optional filters: originProvince (exact match on the origin station's province), routeId, status. "+
+		engine.Description("The trips departing on date (YYYY-MM-DD, Asia/Bangkok), any status, ordered by departureAt then id. Without page the whole day is returned and the response has no pagination (the staff picker's mode); "+
+			"with page (1-based, optional perPage 1 to 100, default 20) one page is returned with the pagination envelope, total being the count after the filters. A bad page or perPage is INVALID_VALUE (VALIDATION_FAILED). Optional filters: originProvince (exact match on the origin station's province), routeId, status. "+
 			"Each item carries the staff picker's fields (assignable is false with notAssignableReason cancelled, completed or past) plus routeId, price, bookingOpen, seatsSold, capacity and scheduleId (null for a one-off trip). "+
 			"With staffId, assigned and coveredByHomeStation say how that staff member already reaches the trip; without it both are false. "+
 			"A missing date is REQUIRED and a malformed date or status INVALID_VALUE (VALIDATION_FAILED); an unknown staffId is STAFF_NOT_FOUND and an unknown routeId ROUTE_NOT_FOUND."),

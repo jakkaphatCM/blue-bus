@@ -12,6 +12,7 @@ import (
 	"github.com/swaggest/openapi-go/openapi3"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
@@ -216,6 +217,48 @@ func TestTripsRoute_StaffPickerUnchanged(t *testing.T) {
 	}
 	if it["routeId"] != h.cat.RouteAB.PublicID {
 		t.Errorf("routeId = %v", it["routeId"])
+	}
+}
+
+func TestTripsRoute_Paging(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	for i := 0; i < 5; i++ {
+		dep := time.Date(2026, 12, 3, i, 0, 0, 0, time.UTC)
+		h.cat.Trip(t, h.cat.RouteAB, dep, func(tr *models.Trip) {
+			tr.BusID = h.cat.Buses[0].ID
+			tr.ArrivalAt = dep.Add(30 * time.Minute)
+		})
+	}
+	path := adminBase + "/trips?date=2026-12-03"
+
+	_, all := h.list2(admin, path)
+	if len(all.Data.Items) != 5 || all.Data.Pagination != nil {
+		t.Fatalf("no page = %d items, pagination %v; want the whole day without pagination", len(all.Data.Items), all.Data.Pagination)
+	}
+	_, p1 := h.list2(admin, path+"&page=1&perPage=2")
+	_, p3 := h.list2(admin, path+"&page=3&perPage=2")
+	if len(p1.Data.Items) != 2 || p1.Data.Pagination["total"] != float64(5) || p1.Data.Pagination["currentPage"] != float64(1) ||
+		p1.Data.Pagination["lastPage"] != float64(3) || p1.Data.Pagination["perPage"] != float64(2) {
+		t.Fatalf("page 1 = %d items, %v", len(p1.Data.Items), p1.Data.Pagination)
+	}
+	if len(p3.Data.Items) != 1 || p3.Data.Items[0]["id"] != all.Data.Items[4]["id"] || p3.Data.Pagination["nextPage"] != nil {
+		t.Fatalf("page 3 = %v, %v", p3.Data.Items, p3.Data.Pagination)
+	}
+	// The default perPage is 20.
+	_, d := h.list2(admin, path+"&page=1")
+	if len(d.Data.Items) != 5 || d.Data.Pagination["perPage"] != float64(20) {
+		t.Fatalf("default perPage = %d items, %v", len(d.Data.Items), d.Data.Pagination)
+	}
+	_, f := h.list2(admin, path+"&status=cancelled&page=1&perPage=2")
+	if len(f.Data.Items) != 0 || f.Data.Pagination["total"] != float64(0) {
+		t.Fatalf("filtered = %v, %v", f.Data.Items, f.Data.Pagination)
+	}
+	for _, q := range []string{"&page=0", "&page=x", "&perPage=0", "&perPage=101", "&page=1&perPage=-1", "&perPage=abc"} {
+		r := h.do(http.MethodGet, path+q, admin, nil)
+		if r.Status != http.StatusBadRequest || r.Body.Error.Code != "VALIDATION_FAILED" {
+			t.Errorf("%s = %d %s, want 400 VALIDATION_FAILED", q, r.Status, r.Raw)
+		}
 	}
 }
 

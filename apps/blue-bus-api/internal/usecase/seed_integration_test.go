@@ -25,6 +25,7 @@ type seedEnv struct {
 	buses    repository.BusRepository
 	trips    repository.TripRepository
 	uc       SeedUsecase
+	gen      TripScheduleUsecase
 }
 
 // seedSlotCount is len(seed.Slots()): two per service.
@@ -50,6 +51,7 @@ func newSeedEnv(t *testing.T) *seedEnv {
 		Tx: db, Schedules: schedules, Trips: e.trips, Seats: repository.NewTripSeatRepository(db),
 		Buses: e.buses, Routes: e.routes, Clock: func() time.Time { return bangkok(2, 0, 0) },
 	})
+	e.gen = generator
 	e.uc = NewSeedUsecase(db, e.stations, e.routes, e.buses, e.trips, schedules, generator)
 	return e
 }
@@ -252,6 +254,50 @@ WHERE id = (SELECT min(id) FROM trips) RETURNING public_id`).Scan(&moved).Error;
 	// The adopted trips keep the closed flag the first run gave them.
 	if got, err := e.uc.SeedCatalogue(t.Context(), in); err != nil || got.TripsAdopted != 0 || got.TripsCreated != 0 {
 		t.Fatalf("third seed = %+v, %v; want nothing created or adopted", got, err)
+	}
+}
+
+// Adoption spans the worker's whole generation window, not just --days: an
+// old unlinked trip on today+10 is adopted by a --days 2 run, so the worker
+// does not later report that day as bus_busy or duplicate it.
+func TestSeed_AdoptsBeyondDaysWindow(t *testing.T) {
+	e := newSeedEnv(t)
+	now := bangkok(2, 0, 0)
+	if _, err := e.uc.SeedCatalogue(t.Context(), SeedInput{Now: now, Days: repository.ScheduleHorizonDays}); err != nil {
+		t.Fatalf("first seed: %v", err)
+	}
+	total := e.count(t, "trips")
+	if n := e.unlinkTrips(t); n != total {
+		t.Fatalf("unlinked %d, want %d", n, total)
+	}
+
+	got, err := e.uc.SeedCatalogue(t.Context(), SeedInput{Now: now, Days: 2})
+	if err != nil {
+		t.Fatalf("second seed: %v", err)
+	}
+	if got.TripsAdopted != total || got.TripsCreated != 0 {
+		t.Fatalf("result = %+v, want %d adopted and none created", got, total)
+	}
+	day10 := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	var linked int
+	e.db.Raw("SELECT count(*) FROM trips WHERE service_date = ? AND schedule_id IS NOT NULL", day10).Scan(&linked)
+	if linked != seedSlotCount {
+		t.Errorf("linked trips on today+10 = %d, want %d", linked, seedSlotCount)
+	}
+	if c := e.count(t, "trips WHERE schedule_id IS NULL"); c != 0 {
+		t.Errorf("unlinked trips = %d, want 0", c)
+	}
+
+	var ids []uint
+	e.db.Raw("SELECT id FROM trip_schedules").Scan(&ids)
+	for _, id := range ids {
+		res, err := e.gen.GenerateSchedule(t.Context(), id, now, repository.ScheduleHorizonDays)
+		if err != nil || res.Created != 0 {
+			t.Fatalf("generate %d = %+v, %v; want nothing created", id, res, err)
+		}
+	}
+	if c := e.count(t, "trips"); c != total {
+		t.Errorf("trips = %d, want %d (no duplicates)", c, total)
 	}
 }
 
