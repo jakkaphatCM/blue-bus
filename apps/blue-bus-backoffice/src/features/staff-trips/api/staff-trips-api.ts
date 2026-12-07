@@ -12,3 +12,9 @@ export async function listStaffTrips(date: string): Promise<StaffTripView[]> {
   });
   return res.data.data.items;
 }
+
+/** The covered trips of the next 7 Bangkok days after today, by departure. */
+export async function listUpcomingStaffTrips(): Promise<StaffTripView[]> {
+  const res = await api.get<ListEnvelope<StaffTripView>>("/api/v1/staff/trips/upcoming");
+  return res.data.data.items;
+}

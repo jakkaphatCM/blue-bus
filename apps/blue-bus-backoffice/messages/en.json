@@ -897,9 +897,17 @@
       "bus": "Bus",
       "sold": "Sold",
       "status": "Status",
-      "action": "Next step"
+      "action": "Next step",
+      "checkIn": "Check-in"
     },
-    "availableAt": "Available from {time}"
+    "availableAt": "Available from {time}",
+    "openTrip": "Open trip · check-in",
+    "soldCount": "Sold {count}",
+    "checkInCount": "Check-in {count}",
+    "checkInOpens": "Check-in opens {time}",
+    "checkInOpensShort": "opens {time}",
+    "upcomingTitle": "Upcoming trips",
+    "upcomingSub": "Next 7 days"
   },
   "checkIn": {
     "title": "Passengers",

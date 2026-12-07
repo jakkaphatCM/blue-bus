@@ -897,9 +897,17 @@
       "bus": "รถ",
       "sold": "ขายแล้ว",
       "status": "สถานะ",
-      "action": "ขั้นถัดไป"
+      "action": "ขั้นถัดไป",
+      "checkIn": "เช็กอิน"
     },
-    "availableAt": "กดได้ตั้งแต่ {time}"
+    "availableAt": "กดได้ตั้งแต่ {time}",
+    "openTrip": "เปิดเที่ยว · เช็กอิน",
+    "soldCount": "ขาย {count}",
+    "checkInCount": "เช็กอิน {count}",
+    "checkInOpens": "เปิดเช็กอิน {time}",
+    "checkInOpensShort": "เปิด {time}",
+    "upcomingTitle": "เที่ยวถัดไป",
+    "upcomingSub": "7 วันข้างหน้า"
   },
   "checkIn": {
     "title": "ผู้โดยสาร",

@@ -1,6 +1,6 @@
 import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import th from "../../../../messages/th.json";
 import type { StaffTripView } from "../types";
 import { staffTrip } from "../utils/test-staff-trip";
@@ -23,6 +23,33 @@ function render(trip: StaffTripView, canStep = true): string {
 
 const stepTag = (html: string) =>
   /<button[^>]*data-testid="staff-trip-step"[^>]*>/.exec(html)?.[0] ?? "";
+
+describe("StaffTripRow check-in", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the check-in count and a link to the trip page", () => {
+    const html = render(staffTrip());
+    expect(html).toContain("เช็กอิน 12/18");
+    expect(html).toContain('href="/staff/trips/trip1"');
+    expect(html).toContain("เปิดเที่ยว · เช็กอิน");
+  });
+
+  it("shows when check-in opens until then", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-06T22:00:00Z"));
+    const early = render(staffTrip({ checkedIn: 0 }));
+    expect(early).toContain("เปิดเช็กอิน 06:00");
+    vi.setSystemTime(new Date("2026-12-06T23:00:00Z"));
+    expect(render(staffTrip({ checkedIn: 0 }))).not.toContain("เปิดเช็กอิน");
+  });
+
+  it("keeps the link on a trip with no step", () => {
+    const html = render(staffTrip({ status: "completed" }));
+    expect(html).toContain('href="/staff/trips/trip1"');
+  });
+});
 
 describe("StaffTripRow", () => {
   it("marks a carried-over trip and offers ถึงแล้ว", () => {

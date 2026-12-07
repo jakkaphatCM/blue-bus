@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { Button } from "@/components/button";
+import { Button, buttonVariants } from "@/components/button";
 import { formatTime, type Locale } from "@/lib/format-date";
 import { routeLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,20 @@ export interface StaffTripRowProps {
   /** `can("update", "TripStatus")`. */
   canStep: boolean;
   onStep: (to: TripStep) => void;
+}
+
+function CheckInBar({ trip, className }: { trip: StaffTripView; className?: string }) {
+  if (trip.passengers <= 0) return null;
+  const pct = Math.min(100, Math.round((trip.checkedIn / trip.passengers) * 100));
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="staff-trip-checkin-bar"
+      className={cn("h-1.5 overflow-hidden rounded-full bg-success-subtle", className)}
+    >
+      <span className="block h-full bg-success-foreground" style={{ width: `${String(pct)}%` }} />
+    </div>
+  );
 }
 
 function StatusChip({ status }: { status: StaffTripView["status"] }) {
@@ -55,6 +70,12 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
   const route = routeLabel(trip.origin, trip.destination, locale);
   const time = `${formatTime(trip.departureAt)} → ${formatTime(trip.arrivalAt)}`;
   const sold = [trip.seatsSold, trip.capacity].join("/");
+  const tripHref = `/staff/trips/${encodeURIComponent(trip.id)}`;
+  // Device clock, only for this hint: the server enforces the window and the next refetch
+  // (any status step or focus) re-renders it.
+  const opensAt = trip.status === "scheduled" && Date.now() < Date.parse(trip.checkInOpensAt);
+  const checkIn = [trip.checkedIn, trip.passengers].join("/");
+  const opensTime = formatTime(trip.checkInOpensAt);
   const plate = t("bus", { plate: trip.busPlate.split(" ")[0] ?? trip.busPlate });
 
   const stepButton =
@@ -64,7 +85,7 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
         data-testid="staff-trip-step"
         disabled={waiting || busy}
         aria-busy={busy}
-        className={layout === "card" ? "mt-2 w-full" : undefined}
+        className={layout === "card" ? "flex-1" : undefined}
         onClick={() => {
           onStep(step);
         }}
@@ -112,9 +133,26 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
         </div>
         <p className="text-sm leading-snug text-ink-soft">{route}</p>
         <p className="text-caption text-muted tabular-nums">
-          {plate} · {sold}
+          {plate} · {t("soldCount", { count: sold })} ·{" "}
+          <span
+            data-testid="staff-trip-checkin"
+            className={trip.checkedIn > 0 ? "font-bold text-success-foreground" : undefined}
+          >
+            {t("checkInCount", { count: checkIn })}
+          </span>
+          {opensAt ? ` · ${t("checkInOpens", { time: opensTime })}` : null}
         </p>
-        {stepButton}
+        <CheckInBar trip={trip} className="mt-1.5" />
+        <div className="mt-2 flex gap-2">
+          <Link
+            href={tripHref}
+            data-testid="staff-trip-open"
+            className={cn(buttonVariants({ size: "sm" }), "flex-1 text-center")}
+          >
+            {t("openTrip")}
+          </Link>
+          {stepButton}
+        </div>
         {undoButton ? <div className="mt-1.5">{undoButton}</div> : null}
       </li>
     );
@@ -132,9 +170,27 @@ export function StaffTripRow({ trip, layout, busy, canStep, onStep }: StaffTripR
         ) : null}
         <b>{formatTime(trip.departureAt)}</b> → {formatTime(trip.arrivalAt)}
       </td>
-      <td className="px-3.5 py-3 leading-snug">{route}</td>
+      <td className="px-3.5 py-3 leading-snug">
+        <Link href={tripHref} data-testid="staff-trip-open" className="text-brand hover:underline">
+          {route} ›
+        </Link>
+      </td>
       <td className="px-3.5 py-3 whitespace-nowrap text-muted">{plate}</td>
       <td className="px-3.5 py-3 text-right text-muted tabular-nums">{sold}</td>
+      <td className="px-3.5 py-3 whitespace-nowrap tabular-nums" data-testid="staff-trip-checkin">
+        {opensAt && trip.checkedIn === 0 ? (
+          <span className="text-muted">
+            {checkIn} · {t("checkInOpensShort", { time: opensTime })}
+          </span>
+        ) : (
+          <>
+            <b className={trip.checkedIn > 0 ? "text-success-foreground" : "text-muted"}>
+              {checkIn}
+            </b>
+            <CheckInBar trip={trip} className="mt-1 w-24" />
+          </>
+        )}
+      </td>
       <td className="px-3.5 py-3">
         <StatusChip status={trip.status} />
       </td>

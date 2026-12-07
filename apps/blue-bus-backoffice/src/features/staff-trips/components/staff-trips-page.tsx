@@ -9,9 +9,14 @@ import { useTripClock, type TripStep } from "@/features/trips";
 import { formatTripDate, type Locale } from "@/lib/format-date";
 import { parseApiError } from "@/lib/api-error";
 import { useAbility } from "@/lib/casl";
-import { useMoveTripStatus, useStaffTripsForDay } from "../api/use-staff-trips";
+import {
+  useMoveTripStatus,
+  useStaffTripsForDay,
+  useUpcomingStaffTrips,
+} from "../api/use-staff-trips";
 import { useBangkokToday } from "../hooks/use-bangkok-today";
 import { StaffTripList } from "./staff-trip-list";
+import { UpcomingTrips } from "./upcoming-trips";
 
 function Skeleton() {
   return (
@@ -34,6 +39,7 @@ export function StaffTripsPage() {
   const date = useBangkokToday();
   const [province, setProvince] = useState("");
   const query = useStaffTripsForDay(date);
+  const upcoming = useUpcomingStaffTrips();
   const move = useMoveTripStatus(date);
   // The depart window opens by the clock: refetch there so the disabled step enables itself.
   useTripClock(query.data ?? NO_TRIPS, query.dataUpdatedAt, () => {
@@ -93,6 +99,7 @@ export function StaffTripsPage() {
           </div>
         </Alert>
       )}
+      {upcoming.data ? <UpcomingTrips trips={upcoming.data} /> : null}
     </div>
   );
 }

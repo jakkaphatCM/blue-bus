@@ -72,15 +72,17 @@ export function StaffTripList({
         <table className="w-full border-collapse text-sm" data-testid="staff-trip-table">
           <thead>
             <tr className="border-b border-line">
-              {(["time", "route", "bus", "sold", "status", "action"] as const).map((c) => (
-                <th
-                  key={c}
-                  scope="col"
-                  className={c === "sold" || c === "action" ? `${th} text-right` : th}
-                >
-                  {t(`columns.${c}`)}
-                </th>
-              ))}
+              {(["time", "route", "bus", "sold", "checkIn", "status", "action"] as const).map(
+                (c) => (
+                  <th
+                    key={c}
+                    scope="col"
+                    className={c === "sold" || c === "action" ? `${th} text-right` : th}
+                  >
+                    {t(`columns.${c}`)}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>{rows("row")}</tbody>
