@@ -370,7 +370,7 @@ func (u *tripScheduleUsecase) savedView(ctx context.Context, s models.TripSchedu
 // reconcile brings the slot's future scheduled trips in line with s (its new
 // state), under the seat and trip locks. Per trip, the first rule that
 // applies wins: live business keeps it, a price-only difference updates it
-// in place, history cancels and detaches it, anything else deletes it.
+// in place, history or a blocked seat cancels and detaches it, anything else deletes it.
 // Matching trips are not touched, and while s is active a trip with
 // schedule_override set is skipped too (a disabled or deleted slot still
 // applies the rules to it).
@@ -453,7 +453,7 @@ func (u *tripScheduleUsecase) reconcile(ctx context.Context, s models.TripSchedu
 				return err
 			}
 			rep.Repriced++
-		case a.History:
+		case a.History || a.Blocked:
 			if err := u.d.Trips.CancelAndDetach(ctx, c.trip.ID); err != nil {
 				return err
 			}

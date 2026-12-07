@@ -120,9 +120,10 @@ type TripRepository interface {
 
 // SeatCounts is a trip's seats by state at one moment. A held seat counts as
 // PendingPayment when its hold is converted (a booking awaits payment) and as
-// Held when the hold is still active. Blocked seats are in Capacity only.
+// Held when the hold is still active. Blocked seats count in Blocked and
+// Capacity only (never Free).
 type SeatCounts struct {
-	Sold, PendingPayment, Held, Free, Capacity int
+	Sold, PendingPayment, Held, Free, Blocked, Capacity int
 }
 
 // TripDetailRow is a trip with its origin and destination stations and bus plate.
@@ -218,7 +219,11 @@ type TripActivity struct {
 	// seat hold before its deadline (the StatusAt and SeatStateSQL rules).
 	Live bool
 	// History: any booking_items row or staff assignment; blocks a delete.
-	History   bool
+	History bool
+	// Blocked: any seat of the trip is blocked. Like History it stops reconcile
+	// deleting the trip (it is cancelled and detached instead), but it does not
+	// block a manual delete.
+	Blocked   bool
 	SeatsSold int
 	// Staff holds the names of the staff assigned to the trip.
 	Staff []string

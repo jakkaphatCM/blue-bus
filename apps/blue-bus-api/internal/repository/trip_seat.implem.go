@@ -30,6 +30,37 @@ func (r *tripSeatRepository) SeatMap(ctx context.Context, tripID uint, now time.
 	return rows, mapErr(err)
 }
 
+func (r *tripSeatRepository) AdminSeatMap(ctx context.Context, tripID uint, now time.Time) ([]AdminSeatRow, error) {
+	var rows []AdminSeatRow
+	err := r.db.Conn(ctx).Table("trip_seats").
+		Select(`trip_seats.seat_no, trip_seats.row_no, trip_seats.col_no, ? AS state, trip_seats.version,
+			COALESCE(holds.status = 'converted' AND trip_seats.hold_id IS NOT NULL AND trip_seats.held_until > ?, false) AS pending_payment,
+			CASE WHEN trip_seats.status = 'booked' THEN
+				(SELECT b.reference FROM booking_items bi JOIN bookings b ON b.id = bi.booking_id
+				 WHERE bi.trip_seat_id = trip_seats.id AND b.status <> 'cancelled' ORDER BY b.id LIMIT 1)
+			WHEN trip_seats.hold_id IS NOT NULL AND trip_seats.held_until > ? THEN
+				(SELECT b.reference FROM bookings b WHERE b.hold_id = trip_seats.hold_id LIMIT 1)
+			END AS booking_reference`, SeatStateSQL(now), now, now).
+		Joins("LEFT JOIN holds ON holds.id = trip_seats.hold_id").
+		Where("trip_seats.trip_id = ?", tripID).
+		Order("trip_seats.row_no, trip_seats.col_no").
+		Scan(&rows).Error
+	return rows, mapErr(err)
+}
+
+func (r *tripSeatRepository) SetBlocked(ctx context.Context, seatIDs []uint, blocked bool) (int64, error) {
+	if len(seatIDs) == 0 {
+		return 0, nil
+	}
+	from, to := enums.SeatStatusBlocked, enums.SeatStatusAvailable
+	if blocked {
+		from, to = to, from
+	}
+	res := r.db.Conn(ctx).Model(&models.TripSeat{}).Where("id IN ? AND status = ?", seatIDs, from).
+		Update("status", to)
+	return res.RowsAffected, mapErr(res.Error)
+}
+
 func (r *tripSeatRepository) LockForHold(ctx context.Context, keys []SeatKey, alsoHoldID *uint) ([]models.TripSeat, error) {
 	if len(keys) == 0 && alsoHoldID == nil {
 		return nil, nil

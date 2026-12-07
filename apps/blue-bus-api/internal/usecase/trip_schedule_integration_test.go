@@ -620,6 +620,35 @@ func TestReconcile_HistoryCancelsAndDetaches(t *testing.T) {
 	}
 }
 
+func TestReconcile_BlockedOnlyTripIsDetached(t *testing.T) {
+	e := newTTEnv(t)
+	v, _ := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true))
+	s := e.slot(t, v.PublicID)
+	trips := e.slotTrips(t, s.ID)
+	blocked := trips[0]
+	e.exec(t, "UPDATE trip_seats SET status = 'blocked' WHERE id = ?", e.firstSeat(t, blocked).ID)
+
+	_, rep := e.update(t, v.PublicID, e.input(e.cat.RouteAB, e.cat.Buses[0], "09:00", 120, everyDay, "850", true))
+	if rep.Removed != 14 || len(rep.Kept) != 0 {
+		t.Fatalf("report = %+v", rep)
+	}
+	tr := e.trip(t, blocked.PublicID)
+	if tr.Status != enums.TripStatusCancelled || tr.ScheduleID != nil || tr.ServiceDate != nil {
+		t.Fatalf("blocked trip = %+v, want cancelled and detached", tr)
+	}
+
+	// Price-only change keeps the trip and its block, updating the price in place.
+	v2, _ := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[1], "08:00", 120, []int{1}, "850", true))
+	s2 := e.slot(t, v2.PublicID)
+	t2 := e.slotTrips(t, s2.ID)[0]
+	e.exec(t, "UPDATE trip_seats SET status = 'blocked' WHERE id = ?", e.firstSeat(t, t2).ID)
+	e.update(t, v2.PublicID, e.input(e.cat.RouteAB, e.cat.Buses[1], "08:00", 120, []int{1}, "900", true))
+	after := e.trip(t, t2.PublicID)
+	if after.Status != enums.TripStatusScheduled || after.ScheduleID == nil || after.Price.StringFixed(2) != "900.00" {
+		t.Fatalf("repriced trip = %+v", after)
+	}
+}
+
 func TestReconcile_MatchingTripUntouched(t *testing.T) {
 	e := newTTEnv(t)
 	v, rep := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, []int{1}, "850", true))
