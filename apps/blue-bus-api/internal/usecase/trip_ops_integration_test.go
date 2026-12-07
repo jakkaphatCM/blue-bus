@@ -517,6 +517,9 @@ func TestEditTrip_NoBookingsAllFields(t *testing.T) {
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour)) // bus 0, 2-2 x 10
 	newBus := e.cat.Buses[3]                                        // 2-1 x 8
 	dep := holdNow.Add(72 * time.Hour)                              // another day: free without live business
+	// Blocking a seat bumps it to version 1; the old bus's block is dropped
+	// and the new rows continue from version 2.
+	mustExecUC(t, e.db, "UPDATE trip_seats SET status = 'blocked' WHERE trip_id = ? AND seat_no = '1A'", trip.ID)
 
 	v, err := e.tripOps().EditTrip(t.Context(), trip.PublicID, EditTripInput{
 		RouteID: e.cat.RouteBA.PublicID, BusID: newBus.PublicID,
@@ -545,6 +548,14 @@ func TestEditTrip_NoBookingsAllFields(t *testing.T) {
 	}
 	if all != busSeats || onNewBus != busSeats {
 		t.Errorf("trip seats = %d (%d on the new bus), want %d", all, onNewBus, busSeats)
+	}
+	var minV, maxV, blocked int64
+	if err := e.db.Raw(`SELECT min(version), max(version), count(*) FILTER (WHERE status <> 'available') FROM trip_seats WHERE trip_id = ?`,
+		trip.ID).Row().Scan(&minV, &maxV, &blocked); err != nil {
+		t.Fatal(err)
+	}
+	if minV != 2 || maxV != 2 || blocked != 0 {
+		t.Errorf("rebuilt seats: versions %d..%d, %d not available; want all version 2 and available", minV, maxV, blocked)
 	}
 	if rows := e.outbox(t); len(rows) != 0 {
 		t.Errorf("outbox = %d rows, want none without bookings", len(rows))
@@ -1052,4 +1063,36 @@ func TestEditTrip_RollbackSendsNothing(t *testing.T) {
 	if got := e.tripRow(t, trip.ID); !got.DepartureAt.Equal(d) || got.ScheduleOverride {
 		t.Errorf("trip = %+v", got)
 	}
+}
+
+// Route and bus checks apply only to a field that changes: a time-only shift
+// of a trip whose route and bus were deactivated later is fine.
+func TestEditTrip_InactiveRouteBusOnlyWhenChanged(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour)) // bus 0
+	mustExecUC(t, e.db, "UPDATE buses SET status = 'inactive' WHERE id IN (?, ?)", e.cat.Buses[0].ID, e.cat.Buses[3].ID)
+	mustExecUC(t, e.db, "UPDATE routes SET status = 'inactive' WHERE id IN (?, ?)", e.cat.RouteAB.ID, e.cat.RouteBA.ID)
+	uc := e.tripOps()
+
+	in := e.editOf(t, trip)
+	dep := holdNow.Add(49 * time.Hour)
+	in.DepartureAt, in.ArrivalAt = rfc(dep), rfc(dep.Add(2*time.Hour))
+	if _, err := uc.EditTrip(t.Context(), trip.PublicID, in); err != nil {
+		t.Fatalf("time-only shift on an inactive route and bus: %v", err)
+	}
+
+	in = e.editOf(t, trip)
+	in.BusID = e.cat.Buses[3].PublicID
+	_, err := uc.EditTrip(t.Context(), trip.PublicID, in)
+	wantAppErr(t, err, apperror.ErrBusInactive)
+
+	in = e.editOf(t, trip)
+	in.RouteID = e.cat.RouteBA.PublicID
+	_, err = uc.EditTrip(t.Context(), trip.PublicID, in)
+	wantAppErr(t, err, apperror.ErrRouteInactive)
+
+	in = e.editOf(t, trip)
+	in.BusID = id.New()
+	_, err = uc.EditTrip(t.Context(), trip.PublicID, in)
+	wantAppErr(t, err, apperror.ErrBusNotFound)
 }

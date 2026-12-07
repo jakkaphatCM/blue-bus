@@ -196,3 +196,68 @@ func TestListener_SkipsMalformedPayload(t *testing.T) {
 		t.Fatalf("got %+v, want only the real event %+v", got, want)
 	}
 }
+
+// A bus change on edit replaces the trip's seat rows. The DELETE trigger
+// notifies a resync for that trip only, and the rebuilt rows continue the
+// old versions, so a client's cached versions never outrank later events.
+func TestListener_BusChangeResyncsTrip(t *testing.T) {
+	env := newListenerEnv(t)
+	s1 := env.broker.Subscribe(env.trip1.PublicID)
+	s2 := env.broker.Subscribe(env.trip2.PublicID)
+
+	// Bump seat 1A to version 2 (held, then released) so the old rows carry
+	// a version a client would have cached.
+	env.holdSeat(t, env.trip1, "1A")
+	recv(t, s1)
+	if err := env.db.Exec("UPDATE trip_seats SET hold_id = NULL, held_until = NULL WHERE trip_id = ? AND seat_no = '1A'",
+		env.trip1.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got := recv(t, s1); got.Event.Version != 2 {
+		t.Fatalf("release = %+v, want version 2", got)
+	}
+
+	cfg := testsupport.Config(t)
+	var bus models.Bus
+	if err := env.db.Where("id NOT IN (?, ?)", env.trip1.BusID, env.trip2.BusID).Order("id").First(&bus).Error; err != nil {
+		t.Fatal(err)
+	}
+	var route models.Route
+	if err := env.db.Where("id = ?", env.trip1.RouteID).First(&route).Error; err != nil {
+		t.Fatal(err)
+	}
+	ops := usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
+		Tx: env.db, Trips: repository.NewTripRepository(env.db), Routes: repository.NewRouteRepository(env.db),
+		Buses: repository.NewBusRepository(env.db), Holds: repository.NewHoldRepository(env.db),
+		Seats: repository.NewTripSeatRepository(env.db), Bookings: repository.NewBookingRepository(env.db),
+		Access: repository.NewStaffAccessRepository(env.db), Clock: time.Now,
+		Emails: usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(env.db), time.Now, cfg),
+	})
+	if _, err := ops.EditTrip(t.Context(), env.trip1.PublicID, usecase.EditTripInput{
+		RouteID: route.PublicID, BusID: bus.PublicID, Price: env.trip1.Price.StringFixed(2),
+		DepartureAt: env.trip1.DepartureAt.Format(time.RFC3339), ArrivalAt: env.trip1.ArrivalAt.Format(time.RFC3339),
+	}); err != nil {
+		t.Fatalf("edit bus: %v", err)
+	}
+	if got := recv(t, s1); !got.Resync {
+		t.Fatalf("trip1 got %+v, want resync", got)
+	}
+
+	var minVersion int64
+	if err := env.db.Raw("SELECT min(version) FROM trip_seats WHERE trip_id = ?", env.trip1.ID).Scan(&minVersion).Error; err != nil {
+		t.Fatal(err)
+	}
+	if minVersion != 3 {
+		t.Errorf("rebuilt rows start at version %d, want 3 (old max 2 + 1)", minVersion)
+	}
+	env.holdSeat(t, env.trip1, "1A")
+	if got, want := recv(t, s1), seatSignal("1A", enums.SeatStateHeld, 4); got != want {
+		t.Fatalf("after rebuild got %+v, want %+v", got, want)
+	}
+
+	// trip2's stream heard nothing: its own change is its first signal.
+	env.holdSeat(t, env.trip2, "2A")
+	if got, want := recv(t, s2), seatSignal("2A", enums.SeatStateHeld, 1); got != want {
+		t.Fatalf("trip2 got %+v, want only its own %+v", got, want)
+	}
+}

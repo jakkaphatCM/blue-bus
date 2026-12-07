@@ -60,6 +60,11 @@ type TripSeatRepository interface {
 	// Rebuild deletes the trip's trip_seats rows and materializes them again
 	// from the bus's layout, as TripRepository.Create does. Call it only for a
 	// trip with no booking rows and no live hold, holding the LockByTrips lock.
+	// Seats blocked on the old bus are dropped (the new layout starts
+	// available). Every new row starts at the old rows' highest version + 1,
+	// so no later seat event loses to a version a client cached, and the
+	// DELETE makes the database notify a resync for the trip
+	// (trip_seats_layout_notify_trg), so open seat streams reload.
 	Rebuild(ctx context.Context, tripID, busID uint) error
 	// SeatsOfHold lists the hold's rows ordered by trip_id, row_no, col_no.
 	// No lock.

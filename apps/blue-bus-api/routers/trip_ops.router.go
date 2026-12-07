@@ -38,7 +38,8 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 	g.PATCH("/trips/:tripId", h.EditTrip).Doc(
 		engine.Summary("Edit a trip"),
 		engine.Description("Body {routeId, busId, departureAt, arrivalAt (RFC 3339), price}, every field required; send the current values for the fields that stay. "+
-			"Only a scheduled trip can be edited, otherwise TRIP_NOT_EDITABLE (409). The checks of POST /admin/trips apply (field errors, ROUTE_NOT_FOUND, ROUTE_INACTIVE, BUS_NOT_FOUND, BUS_INACTIVE, TRIP_BUS_OVERLAP); the trip never overlaps itself. "+
+			"Only a scheduled trip can be edited, otherwise TRIP_NOT_EDITABLE (409). The checks of POST /admin/trips apply (field errors, ROUTE_NOT_FOUND, BUS_NOT_FOUND, TRIP_BUS_OVERLAP); the trip never overlaps itself. "+
+			"ROUTE_INACTIVE and BUS_INACTIVE apply only when routeId or busId changes, so the times of a trip whose route or bus was deactivated later can still move. "+
 			"With live business (a confirmed booking, a pending one before its deadline, or a live hold) only the times may change, within the same Asia/Bangkok service day; any booking at all locks the bus. "+
 			"Refusals are VALIDATION_FAILED with fields: FIELD_LOCKED on routeId, busId or price; DATE_MOVE_LOCKED on departureAt; BEFORE_HOLD_DEADLINE on departureAt when it is less than 5 minutes after the latest live hold or pending booking deadline (params.deadline); "+
 			"RETURN_ORDER on departureAt when a round-trip booking's outbound would no longer arrive by its return departure. "+

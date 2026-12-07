@@ -88,10 +88,12 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 			return apperror.Validation(fields...)
 		}
 
-		if !rr.Usable() {
+		// A route or bus deactivated after the trip was made does not stop a
+		// time-only edit: only a field that changes must name an active one.
+		if next.RouteID != cur.RouteID && !rr.Usable() {
 			return apperror.ErrRouteInactive
 		}
-		if bus.Status != enums.CatalogueStatusActive {
+		if next.BusID != cur.BusID && bus.Status != enums.CatalogueStatusActive {
 			return apperror.ErrBusInactive
 		}
 		busy, err := u.d.Trips.OverlappingTrips(ctx, []uint{bus.ID}, next.DepartureAt, next.ArrivalAt)

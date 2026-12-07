@@ -65,7 +65,8 @@ type TripOpsUsecase interface {
 	// a time read after the locks: live business locks route, bus, price and
 	// the service day, and the departure must clear every live deadline by
 	// HoldDeadlineMargin and keep round trips in order. Refusals are field
-	// errors (VALIDATION_FAILED). A bus change rebuilds the seats. When a
+	// errors (VALIDATION_FAILED). ROUTE_INACTIVE and BUS_INACTIVE apply only
+	// to a route or bus that changes. A bus change rebuilds the seats. When a
 	// time changes, every live booking on the trip gets a time-change email
 	// queued in the same transaction. Returns the trip as Detail shows it.
 	EditTrip(ctx context.Context, tripID string, in EditTripInput) (*TripOpsView, error)
