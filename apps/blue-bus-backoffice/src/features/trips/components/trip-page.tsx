@@ -12,6 +12,7 @@ import { routeLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
 import { useBuses } from "../api/use-buses";
 import { useCancelTrip, useSetBookingOpen, useSetStatus, useTrip } from "../api/use-trip-ops";
+import { useTripClock } from "../hooks/use-trip-clock";
 import type { TripOpsView } from "../types";
 import { arrivesNextDay, todayInBangkok, tripListHref } from "../utils/trip-list";
 import { overdueMinutes } from "../utils/trip-ops";
@@ -161,6 +162,11 @@ export function TripPage({ tripId }: { tripId: string }) {
   const setBooking = useSetBookingOpen(tripId);
   // Opened here, rendered by the edit (Task 15) and cancel/delete (Task 16) dialogs.
   const [dialog, setDialog] = useState<TripDialog | null>(null);
+  // The rules were judged when the server answered; time-based copy reads that moment
+  // until the next boundary (cutoff, depart window, departure), which refetches.
+  const now = useTripClock(query.data ? [query.data] : [], query.dataUpdatedAt, () => {
+    void query.refetch();
+  });
 
   const error = query.error ? parseApiError(query.error) : null;
   if (error?.status === 404) return <NotFound />;
@@ -182,8 +188,6 @@ export function TripPage({ tripId }: { tripId: string }) {
   }
 
   const trip = query.data;
-  // The rules were judged when the server answered; read time-based copy at that moment too.
-  const now = query.dataUpdatedAt;
   const busType = buses.data?.find((b) => b.plate === trip.busPlate)?.type;
   return (
     <div

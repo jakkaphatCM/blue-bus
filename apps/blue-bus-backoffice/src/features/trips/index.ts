@@ -10,6 +10,7 @@ export {
 } from "./api/use-schedules";
 export { useBuses, useBusUsage } from "./api/use-buses";
 export { useCreateTrip, useTripsForDay } from "./api/use-trips";
+export { useTripClock } from "./hooks/use-trip-clock";
 export {
   useCancelPreview,
   useCancelTrip,

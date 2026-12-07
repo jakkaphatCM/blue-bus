@@ -42,6 +42,41 @@ export function bookingCutoffPassed(departureAt: string, now: number): boolean {
   return now >= Date.parse(departureAt) - BOOKING_CUTOFF_MS;
 }
 
+/** A moment the trip UI changes: `refetch` when the server's rules change there too. */
+export interface TripBoundary {
+  /** Epoch ms. */
+  at: number;
+  refetch: boolean;
+}
+
+/**
+ * The next moment after `now` at which a scheduled trip's UI changes: the
+ * booking cutoff (−15m), the depart window (−5m) and departure (overdue
+ * starts), each judged by the server, so refetched; then the overdue
+ * duration's next minute (under an hour) or hour, a re-render only. The
+ * nearest across `trips`; null when none is scheduled.
+ */
+export function nextTripBoundary(
+  trips: readonly Pick<TripOpsView, "status" | "departureAt">[],
+  now: number,
+): TripBoundary | null {
+  let best: TripBoundary | null = null;
+  for (const trip of trips) {
+    if (trip.status !== "scheduled") continue;
+    const dep = Date.parse(trip.departureAt);
+    const fixed = [dep - BOOKING_CUTOFF_MS, dep - DEPART_WINDOW_MS, dep].find((b) => b > now);
+    let next: TripBoundary;
+    if (fixed !== undefined) {
+      next = { at: fixed, refetch: true };
+    } else {
+      const step = now - dep < 3_600_000 ? 60_000 : 3_600_000;
+      next = { at: dep + (Math.floor((now - dep) / step) + 1) * step, refetch: false };
+    }
+    if (best === null || next.at < best.at || (next.at === best.at && next.refetch)) best = next;
+  }
+  return best;
+}
+
 /** The first allowed step that moves the trip forward, or null. */
 export function primaryStep(v: Pick<TripOpsView, "status" | "allowedSteps">): TripStatus | null {
   return v.allowedSteps.find((s) => rank(s) > rank(v.status)) ?? null;

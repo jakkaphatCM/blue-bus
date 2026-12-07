@@ -6,6 +6,7 @@ import {
   departAvailableAt,
   holdDeadlineTime,
   lockedReason,
+  nextTripBoundary,
   overdueMinutes,
   primaryStep,
   sourceChip,
@@ -138,5 +139,54 @@ describe("bookingCutoffPassed", () => {
   it("passes 15 minutes before departure (API BookingCutoff)", () => {
     expect(bookingCutoffPassed(dep, Date.parse("2026-12-12T00:44:59Z"))).toBe(false);
     expect(bookingCutoffPassed(dep, Date.parse("2026-12-12T00:45:00Z"))).toBe(true);
+  });
+});
+
+describe("nextTripBoundary", () => {
+  const dep = "2026-12-12T01:00:00Z"; // 08:00 Bangkok
+  const at = (iso: string) => Date.parse(iso);
+  const sched = { status: "scheduled" as const, departureAt: dep };
+
+  it("is the booking cutoff first, then the depart window, then departure, each refetched", () => {
+    expect(nextTripBoundary([sched], at("2026-12-12T00:00:00Z"))).toEqual({
+      at: at("2026-12-12T00:45:00Z"),
+      refetch: true,
+    });
+    expect(nextTripBoundary([sched], at("2026-12-12T00:45:00Z"))).toEqual({
+      at: at("2026-12-12T00:55:00Z"),
+      refetch: true,
+    });
+    expect(nextTripBoundary([sched], at("2026-12-12T00:57:00Z"))).toEqual({
+      at: at(dep),
+      refetch: true,
+    });
+  });
+
+  it("then ticks the overdue duration without refetching: each minute, then each hour", () => {
+    expect(nextTripBoundary([sched], at("2026-12-12T01:10:30Z"))).toEqual({
+      at: at("2026-12-12T01:11:00Z"),
+      refetch: false,
+    });
+    expect(nextTripBoundary([sched], at("2026-12-12T03:05:00Z"))).toEqual({
+      at: at("2026-12-12T04:00:00Z"),
+      refetch: false,
+    });
+  });
+
+  it("is null for a trip that is no longer scheduled", () => {
+    for (const status of ["departed", "completed", "cancelled"] as const) {
+      expect(nextTripBoundary([{ status, departureAt: dep }], at("2026-12-12T00:00:00Z"))).toBe(
+        null,
+      );
+    }
+    expect(nextTripBoundary([], at("2026-12-12T00:00:00Z"))).toBeNull();
+  });
+
+  it("is the nearest boundary across several trips", () => {
+    const later = { status: "scheduled" as const, departureAt: "2026-12-12T02:00:00Z" };
+    expect(nextTripBoundary([later, sched], at("2026-12-12T00:50:00Z"))).toEqual({
+      at: at("2026-12-12T00:55:00Z"),
+      refetch: true,
+    });
   });
 });
