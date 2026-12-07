@@ -26,7 +26,7 @@ import {
   editFormDefaults,
   placeTripError,
   resolveBusId,
-  timeChangeWarning,
+  timeChangeSeats,
   toEditTripInput,
   tripFieldText,
   tripFormSchema,
@@ -206,7 +206,7 @@ function EditTripForm({
   const routeLocked = reason("route");
   const busLocked = reason("bus");
   const priceLocked = reason("price");
-  const liveCount = trip.seats.sold + trip.seats.pendingPayment;
+  const liveSeats = trip.seats.sold + trip.seats.pendingPayment;
 
   const {
     register,
@@ -231,7 +231,7 @@ function EditTripForm({
   const when = instants
     ? `${formatDepartureTime(instants.departureAt, locale)}–${formatTime(instants.arrivalAt)}`
     : undefined;
-  const emailCount = timeChangeWarning(trip, { date, departureTime, arrivalTime });
+  const movedSeats = timeChangeSeats(trip, { date, departureTime, arrivalTime });
   const busChanged = !trip.locks.bus && busId !== "" && busId !== defaults.busId;
 
   const usableRoutes = routes.filter((r) => r.usable || r.id === trip.routeId);
@@ -523,9 +523,9 @@ function EditTripForm({
             )}
           </div>
         </fieldset>
-        {trip.locks.route && liveCount > 0 ? (
+        {trip.locks.route && liveSeats > 0 ? (
           <Alert tone="info" data-testid="edit-live-note">
-            {t("liveNote", { count: liveCount })}
+            {t("liveNote", { count: liveSeats })}
           </Alert>
         ) : null}
         {busChanged ? (
@@ -533,12 +533,12 @@ function EditTripForm({
             {t("busChange")}
           </Alert>
         ) : null}
-        {emailCount !== null ? (
+        {movedSeats !== null ? (
           <Alert tone="warn" data-testid="edit-time-warning">
             {t("timeChange", {
               from: `${formatTime(trip.departureAt)} – ${formatTime(trip.arrivalAt)}`,
               to: `${departureTime} – ${arrivalTime}`,
-              count: emailCount,
+              count: movedSeats,
             })}
           </Alert>
         ) : null}

@@ -7,7 +7,7 @@ import {
   tripFieldText,
   type TripFieldText,
   editFormDefaults,
-  timeChangeWarning,
+  timeChangeSeats,
   toCreateTripInput,
   toEditTripInput,
   tripFieldOf,
@@ -123,20 +123,20 @@ describe("toEditTripInput", () => {
   });
 });
 
-describe("timeChangeWarning", () => {
+describe("timeChangeSeats", () => {
   const view = tripView();
   const same = { date: "2026-12-07", departureTime: "08:00", arrivalTime: "20:00" };
-  it("counts sold plus pending-payment seats when a time changed", () => {
-    expect(timeChangeWarning(view, { ...same, departureTime: "09:30" })).toBe(20);
-    expect(timeChangeWarning(view, { ...same, arrivalTime: "21:00" })).toBe(20);
+  it("counts the sold plus pending-payment seats when a time changed", () => {
+    expect(timeChangeSeats(view, { ...same, departureTime: "09:30" })).toBe(20);
+    expect(timeChangeSeats(view, { ...same, arrivalTime: "21:00" })).toBe(20);
   });
   it("is null when nothing moved or no one is booked", () => {
-    expect(timeChangeWarning(view, same)).toBeNull();
+    expect(timeChangeSeats(view, same)).toBeNull();
     const none = tripView({ seats: { ...view.seats, sold: 0, pendingPayment: 0 } });
-    expect(timeChangeWarning(none, { ...same, departureTime: "09:30" })).toBeNull();
+    expect(timeChangeSeats(none, { ...same, departureTime: "09:30" })).toBeNull();
   });
   it("is null while the times are incomplete", () => {
-    expect(timeChangeWarning(view, { ...same, departureTime: "" })).toBeNull();
+    expect(timeChangeSeats(view, { ...same, departureTime: "" })).toBeNull();
   });
 });
 

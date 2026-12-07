@@ -125,11 +125,11 @@ export function toEditTripInput(values: TripFormOutput): EditTripInput {
 }
 
 /**
- * How many bookings (sold plus awaiting payment) the time-change email reaches,
- * when the form moves the departure or arrival; null when no time changed or
- * nobody is booked.
+ * How many seats (sold plus awaiting payment) the time change touches, when the form
+ * moves the departure or arrival; null when no time changed or no seat is booked.
+ * A seat count, not a booking count: one booking holds several seats.
  */
-export function timeChangeWarning(
+export function timeChangeSeats(
   v: Pick<TripOpsView, "departureAt" | "arrivalAt" | "seats">,
   values: Pick<TripFormInput, "date" | "departureTime" | "arrivalTime">,
 ): number | null {

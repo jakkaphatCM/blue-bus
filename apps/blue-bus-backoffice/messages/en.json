@@ -716,7 +716,7 @@
           "completed": "Arrived"
         },
         "undo": {
-          "scheduled": "Back to on schedule",
+          "scheduled": "Back to scheduled",
           "departed": "Back to departed"
         },
         "availableAt": "Available from {time}"
@@ -779,9 +779,9 @@
         "price": "Price (THB)",
         "lockedLive": "Bookings or held seats exist; this cannot be changed",
         "lockedHistory": "It had bookings before; this cannot be changed",
-        "liveNote": "{count} bookings exist, so only the time can change, within the same day. To move the day, cancel the trip and create a new one",
+        "liveNote": "{count} seats are booked or awaiting payment, so only the time can change, within the same day. To move the day, cancel the trip and create a new one",
         "busChange": "The seat map will be rebuilt for the new bus",
-        "timeChange": "Time changes {from} → {to}; {count} bookings will get an email",
+        "timeChange": "Time changes {from} → {to}; {count} seats are booked or awaiting payment, and those customers will get an email",
         "nextDay": "(+1 day) arrives {date}",
         "inactiveRoute": "{route} (inactive)",
         "save": "Save",
