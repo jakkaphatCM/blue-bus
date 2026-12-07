@@ -103,3 +103,41 @@ func TestCancellable(t *testing.T) {
 		}
 	}
 }
+
+func TestSameServiceDay(t *testing.T) {
+	if !SameServiceDay(at(0, 0), at(23, 59)) {
+		t.Error("00:00 and 23:59 Bangkok are the same day")
+	}
+	// 23:30 and 00:30 Bangkok fall on one UTC date but two Bangkok days.
+	if SameServiceDay(at(23, 30), at(23, 30).Add(time.Hour)) {
+		t.Error("crossing Bangkok midnight changes the day")
+	}
+}
+
+func TestClearsHoldDeadline(t *testing.T) {
+	deadline := at(8, 10)
+	for dep, want := range map[time.Time]bool{at(8, 14): false, at(8, 15): true, at(9, 0): true} {
+		if got := ClearsHoldDeadline(dep, deadline); got != want {
+			t.Errorf("ClearsHoldDeadline(%s) = %v", dep.Format("15:04"), got)
+		}
+	}
+	if !ClearsHoldDeadline(at(8, 0), time.Time{}) {
+		t.Error("no deadline means no limit")
+	}
+}
+
+func TestLegsInOrder(t *testing.T) {
+	for _, c := range []struct {
+		outDep, outArr, retDep time.Time
+		want                   bool
+	}{
+		{at(8, 0), at(10, 0), at(12, 0), true},
+		{at(8, 0), at(10, 0), at(10, 0), true},   // return leaves as the outbound arrives
+		{at(8, 0), at(10, 30), at(10, 0), false}, // outbound arrives after the return leaves
+		{at(11, 0), at(13, 0), at(10, 0), false}, // outbound leaves after the return
+	} {
+		if got := LegsInOrder(c.outDep, c.outArr, c.retDep); got != c.want {
+			t.Errorf("LegsInOrder(%s, %s, %s) = %v", c.outDep.Format("15:04"), c.outArr.Format("15:04"), c.retDep.Format("15:04"), got)
+		}
+	}
+}

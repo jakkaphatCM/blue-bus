@@ -107,4 +107,16 @@ type BookingRepository interface {
 	// HasAnyByTrip reports whether any booking item, whatever the booking's
 	// status, references the trip. No lock.
 	HasAnyByTrip(ctx context.Context, tripID uint) (bool, error)
+	// LiveByTrip lists the bookings with a leg on the trip that are live at
+	// now (confirmed, or pending_payment with expires_at > now: the StatusAt
+	// rule), ordered by id, each with the trips of its other legs ordered by
+	// departure. No lock.
+	LiveByTrip(ctx context.Context, tripID uint, now time.Time) ([]LiveTripBooking, error)
+}
+
+// LiveTripBooking is a live booking on a trip and the trips of its other
+// legs (empty for a one-way booking).
+type LiveTripBooking struct {
+	Booking   models.Booking
+	OtherLegs []models.Trip
 }

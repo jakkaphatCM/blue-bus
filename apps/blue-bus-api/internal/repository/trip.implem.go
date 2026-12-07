@@ -28,9 +28,22 @@ func (r *tripRepository) Create(ctx context.Context, t *models.Trip) error {
 		if err := r.trips.Create(ctx, t); err != nil {
 			return err
 		}
-		return r.db.Conn(ctx).Exec(`INSERT INTO trip_seats (trip_id, bus_seat_id, seat_no, row_no, col_no)
-			SELECT ?, id, seat_no, row_no, col_no FROM bus_seats WHERE bus_id = ?`, t.ID, t.BusID).Error
+		return materializeSeats(r.db.Conn(ctx), t.ID, t.BusID)
 	}))
+}
+
+// materializeSeats copies the bus's seat layout into the trip's trip_seats
+// rows. Trip creation and a bus change on edit both use it.
+func materializeSeats(conn *gorm.DB, tripID, busID uint) error {
+	return conn.Exec(`INSERT INTO trip_seats (trip_id, bus_seat_id, seat_no, row_no, col_no)
+		SELECT ?, id, seat_no, row_no, col_no FROM bus_seats WHERE bus_id = ?`, tripID, busID).Error
+}
+
+func (r *tripRepository) Update(ctx context.Context, t *models.Trip) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", t.ID).Updates(map[string]any{
+		"route_id": t.RouteID, "bus_id": t.BusID, "departure_at": t.DepartureAt, "arrival_at": t.ArrivalAt,
+		"price": t.Price, "schedule_override": t.ScheduleOverride,
+	}).Error)
 }
 
 func (r *tripRepository) ExistsForBusAt(ctx context.Context, busID uint, departureAt time.Time) (bool, error) {

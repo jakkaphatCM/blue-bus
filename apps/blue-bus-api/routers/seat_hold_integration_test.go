@@ -230,8 +230,9 @@ func newHoldHarness(t *testing.T) *holdHarness {
 		}),
 	), authn)
 	tripOps := handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
-		Tx: db, Trips: tripRepo, Routes: routeRepo, Holds: repository.NewHoldRepository(db), Seats: repository.NewTripSeatRepository(db),
+		Tx: db, Trips: tripRepo, Routes: routeRepo, Buses: busRepo, Holds: repository.NewHoldRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Bookings: repository.NewBookingRepository(db), Access: repository.NewStaffAccessRepository(db), Clock: now,
+		Emails: usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(db), now, cfg),
 	}))
 	routers.RegisterTripOpsRoutes(e, tripOps, authn)
 	routers.RegisterTripStatusRoutes(e, tripOps, authn)

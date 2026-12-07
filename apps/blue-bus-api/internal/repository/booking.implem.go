@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -248,4 +249,57 @@ func (r *bookingRepository) HasAnyByTrip(ctx context.Context, tripID uint) (bool
 	var n int64
 	err := r.db.Conn(ctx).Table("booking_items").Where("trip_id = ?", tripID).Limit(1).Count(&n).Error
 	return n > 0, mapErr(err)
+}
+
+func (r *bookingRepository) LiveByTrip(ctx context.Context, tripID uint, now time.Time) ([]LiveTripBooking, error) {
+	conn := r.db.Conn(ctx)
+	var bs []models.Booking
+	err := conn.Where(`(bookings.status = ? OR (bookings.status = ? AND bookings.expires_at > ?))
+		AND EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = bookings.id AND bi.trip_id = ?)`,
+		enums.BookingStatusConfirmed, enums.BookingStatusPendingPayment, now, tripID).
+		Order("bookings.id").Find(&bs).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	if len(bs) == 0 {
+		return nil, nil
+	}
+	ids := make([]uint, len(bs))
+	for i, b := range bs {
+		ids[i] = b.ID
+	}
+	var legs []struct {
+		BookingID uint
+		TripID    uint
+	}
+	err = conn.Table("booking_items").Distinct("booking_id", "trip_id").
+		Where("booking_id IN ? AND trip_id <> ?", ids, tripID).Scan(&legs).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	byTrip := map[uint]models.Trip{}
+	if len(legs) > 0 {
+		tripIDs := make([]uint, len(legs))
+		for i, l := range legs {
+			tripIDs[i] = l.TripID
+		}
+		var trips []models.Trip
+		if err := conn.Where("id IN ?", tripIDs).Find(&trips).Error; err != nil {
+			return nil, mapErr(err)
+		}
+		for _, t := range trips {
+			byTrip[t.ID] = t
+		}
+	}
+	others := map[uint][]models.Trip{}
+	for _, l := range legs {
+		others[l.BookingID] = append(others[l.BookingID], byTrip[l.TripID])
+	}
+	out := make([]LiveTripBooking, len(bs))
+	for i, b := range bs {
+		o := others[b.ID]
+		slices.SortFunc(o, func(a, b models.Trip) int { return a.DepartureAt.Compare(b.DepartureAt) })
+		out[i] = LiveTripBooking{Booking: b, OtherLegs: o}
+	}
+	return out, nil
 }

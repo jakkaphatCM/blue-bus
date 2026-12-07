@@ -79,6 +79,11 @@ type TripRepository interface {
 	SetStatus(ctx context.Context, id uint, s enums.TripStatus) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
+	// Update writes the trip's route, bus, departure and arrival times, price
+	// and schedule_override (t.ID names the row). The caller holds the trip's
+	// seat locks, then the trip row lock. A bus double-booked over the new
+	// time range returns ErrTripBusOverlap.
+	Update(ctx context.Context, t *models.Trip) error
 	// ScheduleDays returns the slots' trips with from <= service_date <= to,
 	// any status, keyed by schedule id and then "YYYY-MM-DD".
 	ScheduleDays(ctx context.Context, scheduleIDs []uint, from, to time.Time) (map[uint]map[string]models.Trip, error)

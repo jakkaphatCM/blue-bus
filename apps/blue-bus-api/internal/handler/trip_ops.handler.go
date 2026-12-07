@@ -72,3 +72,19 @@ func (h *TripOpsHandler) SetBookingOpen(c *engine.Context) {
 	}
 	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
 }
+
+// EditTrip answers PATCH /api/v1/admin/trips/:tripId.
+func (h *TripOpsHandler) EditTrip(c *engine.Context) {
+	var req requestForm.EditTripRequest
+	if !bind(c, &req) {
+		return
+	}
+	v, err := h.uc.EditTrip(c.Request.Context(), c.Param("tripId"), usecase.EditTripInput{
+		RouteID: req.RouteID, BusID: req.BusID, DepartureAt: req.DepartureAt, ArrivalAt: req.ArrivalAt, Price: req.Price,
+	})
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
+}

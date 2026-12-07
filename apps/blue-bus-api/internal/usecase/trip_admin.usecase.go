@@ -50,8 +50,11 @@ type SlotProbe struct {
 }
 
 // TripProbe asks which buses are free for [DepartureAt, ArrivalAt).
+// ExcludeTripID is the public ID of the trip being edited, which never
+// conflicts with itself.
 type TripProbe struct {
 	DepartureAt, ArrivalAt time.Time
+	ExcludeTripID          string
 }
 
 // BusQuery filters the bus list. Slot and Trip are mutually exclusive

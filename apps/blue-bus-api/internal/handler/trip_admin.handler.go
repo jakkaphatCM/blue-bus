@@ -164,9 +164,9 @@ func busQuery(c *engine.Context) (usecase.BusQuery, []apperror.FieldError) {
 		q.Slot = &p
 	}
 
-	dep, arr := c.Query("departureAt"), c.Query("arrivalAt")
-	if dep != "" || arr != "" {
-		var p usecase.TripProbe
+	dep, arr, exclTrip := c.Query("departureAt"), c.Query("arrivalAt"), c.Query("excludeTripId")
+	if dep != "" || arr != "" || exclTrip != "" {
+		p := usecase.TripProbe{ExcludeTripID: exclTrip}
 		var err error
 		if dep != "" {
 			if p.DepartureAt, err = time.Parse(time.RFC3339, dep); err != nil {

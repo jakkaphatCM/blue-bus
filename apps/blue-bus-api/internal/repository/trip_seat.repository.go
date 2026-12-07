@@ -57,6 +57,10 @@ type TripSeatRepository interface {
 	// UPDATE ordered by (trip_id, bus_seat_id). Call it only with a ctx from
 	// InTx, in seat lock order.
 	LockByTrips(ctx context.Context, tripIDs []uint) error
+	// Rebuild deletes the trip's trip_seats rows and materializes them again
+	// from the bus's layout, as TripRepository.Create does. Call it only for a
+	// trip with no booking rows and no live hold, holding the LockByTrips lock.
+	Rebuild(ctx context.Context, tripID, busID uint) error
 	// SeatsOfHold lists the hold's rows ordered by trip_id, row_no, col_no.
 	// No lock.
 	SeatsOfHold(ctx context.Context, holdID uint) ([]models.TripSeat, error)

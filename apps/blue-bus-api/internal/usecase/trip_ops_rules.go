@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 )
 
 // DepartWindow is how long before departure_at a trip may be marked departed.
@@ -54,6 +55,33 @@ func EditLocksFor(hasLive, hasBookings bool) EditLocks {
 		return EditLocks{Route: true, Bus: true, Price: true, DateMove: true}
 	}
 	return EditLocks{Bus: hasBookings}
+}
+
+// HoldDeadlineMargin is how long before departure every live hold and
+// pending booking on a trip must have ended. Starting a hold already ensures
+// it (BookingCutoff is at least the hold TTL); an edit that moves the
+// departure must keep it.
+const HoldDeadlineMargin = 5 * time.Minute
+
+// SameServiceDay reports whether two departures fall on the same service day,
+// the Asia/Bangkok date. With live business an edit may not change it.
+func SameServiceDay(a, b time.Time) bool {
+	return clock.DayNumber(a) == clock.DayNumber(b)
+}
+
+// ClearsHoldDeadline reports whether a departure stays at least
+// HoldDeadlineMargin after deadline, the latest end of the trip's live holds
+// and pending bookings. A zero deadline (none live) never limits it.
+func ClearsHoldDeadline(departure, deadline time.Time) bool {
+	return deadline.IsZero() || !departure.Before(deadline.Add(HoldDeadlineMargin))
+}
+
+// LegsInOrder reports whether an outbound leg and the return leg departing at
+// retDep still form a round trip: the outbound departs before the return
+// departs, and the return departs at or after the outbound arrives (the rule
+// CreateHold applies when the legs are first held).
+func LegsInOrder(outDep, outArr, retDep time.Time) bool {
+	return outDep.Before(retDep) && !retDep.Before(outArr)
 }
 
 // DeleteBlock is the only definition of deletability. A trip generated from

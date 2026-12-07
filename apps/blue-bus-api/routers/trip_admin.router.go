@@ -86,7 +86,7 @@ func RegisterTripAdminRoutes(e *engine.Engine, h *handler.TripAdminHandler, auth
 		engine.Summary("List buses, optionally with availability"),
 		engine.Description("Buses ordered by plate; status filters active or inactive. Two optional availability probes reuse the save-time rules, so the picker and the save never disagree. "+
 			"Slot mode (departureTime, durationMinutes, weekdays as comma-separated ISO numbers, optional excludeScheduleId) adds slotConflicts[]: the bus's other active slots that overlap, by the SCHEDULE_BUS_CONFLICT rule. "+
-			"Trip mode (departureAt and arrivalAt, RFC 3339) adds tripConflicts[]: non-cancelled trips overlapping [departureAt, arrivalAt), by the trips_bus_no_overlap rule. "+
+			"Trip mode (departureAt and arrivalAt, RFC 3339, optional excludeTripId) adds tripConflicts[]: non-cancelled trips overlapping [departureAt, arrivalAt), by the trips_bus_no_overlap rule; the excluded trip (the one being edited) is never listed. "+
 			"A malformed or partial probe, or both probes at once, is VALIDATION_FAILED with fields[]."),
 		tags,
 		engine.In[requestForm.AdminBusesQuery](),

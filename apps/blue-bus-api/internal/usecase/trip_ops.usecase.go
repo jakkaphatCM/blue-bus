@@ -59,19 +59,34 @@ type TripOpsUsecase interface {
 	// first; closing stops new holds only, existing holds and pending bookings
 	// still confirm and pay (ATR-05). Admin only.
 	SetBookingOpen(ctx context.Context, tripID string, open bool) (*TripOpsView, error)
+	// EditTrip changes a scheduled trip's route, bus, times and price
+	// (ATR-03; otherwise TRIP_NOT_EDITABLE) and marks it hand-edited. It
+	// locks the trip's seats, then the trip row, and judges live business at
+	// a time read after the locks: live business locks route, bus, price and
+	// the service day, and the departure must clear every live deadline by
+	// HoldDeadlineMargin and keep round trips in order. Refusals are field
+	// errors (VALIDATION_FAILED). A bus change rebuilds the seats. When a
+	// time changes, every live booking on the trip gets a time-change email
+	// queued in the same transaction. Returns the trip as Detail shows it.
+	EditTrip(ctx context.Context, tripID string, in EditTripInput) (*TripOpsView, error)
 }
 
+// EditTripInput is the raw body of a trip edit, like CreateTripInput: every
+// field is required and the times are RFC 3339.
+type EditTripInput struct{ RouteID, BusID, DepartureAt, ArrivalAt, Price string }
+
 // TripOpsDeps are the trip operations usecase's collaborators. Later tasks add
-// the write-side repositories (Users, Seats, Payments, CancellationRequests)
-// and the email enqueuer here.
+// the write-side repositories (Users, Payments, CancellationRequests) here.
 type TripOpsDeps struct {
 	Tx       TxRunner
 	Trips    repository.TripRepository
 	Routes   repository.RouteRepository
+	Buses    repository.BusRepository
 	Holds    repository.HoldRepository
 	Seats    repository.TripSeatRepository
 	Bookings repository.BookingRepository
 	Access   repository.StaffAccessRepository
+	Emails   EmailEnqueuer
 	Clock    clock.Clock
 }
 
