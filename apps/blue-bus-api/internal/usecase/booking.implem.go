@@ -601,6 +601,7 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 				Legs:          legs[b.ID],
 
 				CancellationRequestPending: pendingReq[b.ID],
+				CancellationReason:         b.CancellationReason,
 			}
 			if item.Legs == nil {
 				item.Legs = []BookingListLegView{}

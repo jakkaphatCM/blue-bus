@@ -253,6 +253,8 @@ type BookingSummaryResponse struct {
 	// CancellationRequestPending is true while a request is pending and the
 	// first departure is still ahead.
 	CancellationRequestPending bool `json:"cancellationRequestPending" example:"false"`
+	// CancellationReason is null until the booking is cancelled.
+	CancellationReason *string `json:"cancellationReason" example:"trip_cancelled" enums:"customer,replaced,request_approved,admin,trip_cancelled"`
 }
 
 func newBookingSummaryLegResponse(l usecase.BookingListLegView) BookingSummaryLegResponse {
@@ -279,6 +281,7 @@ func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Ti
 		ServerTime: formatTime(serverTime), PassengerCount: v.PassengerCount, Total: v.Total.StringFixed(2),
 		PaymentStatus: string(v.PaymentStatus), LatestPaymentStatus: latest, Legs: legs,
 		CancellationRequestPending: v.CancellationRequestPending,
+		CancellationReason:         nilIfEmpty(derefReason(v.CancellationReason)),
 	}
 }
 

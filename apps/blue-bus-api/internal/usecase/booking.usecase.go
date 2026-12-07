@@ -122,6 +122,8 @@ type BookingListItemView struct {
 	// CancellationRequestPending is true while a cancellation request is
 	// pending and the first departure is still ahead.
 	CancellationRequestPending bool
+	// CancellationReason is set once the booking is cancelled, nil otherwise.
+	CancellationReason *enums.CancellationReason
 }
 
 // BookingListInput is one page of one tab. Tab must be valid.
