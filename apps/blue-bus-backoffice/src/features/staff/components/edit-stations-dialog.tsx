@@ -10,7 +10,7 @@ import { parseApiError } from "@/lib/api-error";
 import type { Locale } from "@/lib/format-date";
 import { stationLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
-import { useAddHomeStation, useStations } from "../api/use-staff";
+import { useAddHomeStation, useRemoveHomeStation, useStations } from "../api/use-staff";
 import type { StaffMember, StationOption } from "../types";
 import { filterStations, writeErrorView, type WriteErrorView } from "../utils/staff";
 import { Spinner } from "./spinner";
@@ -57,40 +57,52 @@ function StationRow({
 }) {
   const t = useTranslations("staff.stationPicker");
   const label = stationLabel(station, locale);
-  const locked = home || disabled;
+  const change = checked === home ? null : checked ? "adding" : "removing";
   return (
     <li data-testid="station-picker-row" className="border-b border-line last:border-b-0">
       {/* The whole row is the checkbox's label, so a tap anywhere on it ticks. */}
       <label
         className={cn(
           "flex min-h-12 items-center gap-3 px-3.5 py-1 text-lead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand",
-          locked ? "cursor-not-allowed text-muted" : "cursor-pointer hover:bg-page",
-          checked && !home && "bg-brand-subtle/50 hover:bg-brand-subtle/70",
+          disabled ? "cursor-not-allowed text-muted" : "cursor-pointer hover:bg-page",
+          change === "adding" && "bg-brand-subtle/50 hover:bg-brand-subtle/70",
+          change === "removing" && "bg-danger-subtle hover:bg-danger-subtle",
         )}
       >
         <input
           type="checkbox"
           className="sr-only"
-          checked={home || checked}
-          disabled={locked}
+          checked={checked}
+          disabled={disabled}
           onChange={onToggle}
         />
-        <CheckBox checked={home || checked} />
+        <CheckBox checked={checked} />
         <span className="min-w-0 flex-1">{label}</span>
-        {home ? <span className="text-caption">{t("alreadyHome")}</span> : null}
+        {change ? (
+          <span
+            className={cn(
+              "text-caption font-semibold",
+              change === "adding" ? "text-brand" : "text-danger",
+            )}
+          >
+            {t(change)}
+          </span>
+        ) : home ? (
+          <span className="text-caption text-muted">{t("current")}</span>
+        ) : null}
       </label>
     </li>
   );
 }
 
 /**
- * S3 (desktop modal) / full-height sheet on mobile: tick any number of
- * stations (the ticks survive a new search), then "เพิ่ม N สถานี" adds them
- * one by one and closes. A failure keeps the dialog open with the stations
- * that were not added still ticked. Current home stations show ticked and
- * locked; removing one stays on the card, behind its confirmation.
+ * S3 (desktop modal) / full-height sheet on mobile: the staff member's home
+ * stations as ticks. Ticking adds, unticking removes; nothing is written until
+ * "บันทึก", which applies the changes one call at a time and closes. The ticks
+ * survive a new search. A failure keeps the dialog open; what was applied has
+ * already reached the member, so only what is left still shows as a change.
  */
-export function AddStationDialog({
+export function EditStationsDialog({
   member,
   onClose,
 }: {
@@ -104,12 +116,17 @@ export function AddStationDialog({
   const searchRef = useRef<HTMLInputElement>(null);
   const stations = useStations(true);
   const add = useAddHomeStation(member.id);
+  const remove = useRemoveHomeStation(member.id);
+  const home = new Set(member.homeStations.map((h) => h.station.id));
   const [query, setQuery] = useState("");
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(home));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<WriteErrorView | null>(null);
-  const home = new Set(member.homeStations.map((h) => h.station.id));
   const inactive = member.status === "inactive";
+
+  const toAdd = [...chosen].filter((id) => !home.has(id));
+  const toRemove = [...home].filter((id) => !chosen.has(id));
+  const changes = toAdd.length + toRemove.length;
 
   const toggle = (id: string) => {
     setChosen((ids) => {
@@ -121,22 +138,23 @@ export function AddStationDialog({
   };
 
   const submit = async () => {
-    if (saving || chosen.size === 0) return;
+    if (saving || changes === 0) return;
     setError(null);
     setSaving(true);
-    const left = new Set(chosen);
     let failure: WriteErrorView | null = null;
-    // One at a time: the API adds one station per call and locks the staff row.
-    for (const id of chosen) {
+    // One at a time: the API changes one station per call and locks the staff row.
+    const steps = [
+      ...toRemove.map((id) => () => remove.mutateAsync(id)),
+      ...toAdd.map((id) => () => add.mutateAsync(id)),
+    ];
+    for (const step of steps) {
       try {
-        await add.mutateAsync(id);
-        left.delete(id);
+        await step();
       } catch (raw) {
         failure ??= writeErrorView(parseApiError(raw));
       }
     }
     setSaving(false);
-    setChosen(left);
     if (!failure) {
       onClose();
       return;
@@ -159,8 +177,8 @@ export function AddStationDialog({
       onClose={onClose}
       initialFocusRef={searchRef}
       labelledBy={titleId}
-      testId="add-station-dialog"
-      className="open:flex open:flex-col max-lg:h-[92dvh] lg:w-140"
+      testId="edit-stations-dialog"
+      className="open:flex open:flex-col max-lg:h-[92dvh] lg:h-[min(46rem,calc(100dvh-4rem))] lg:w-140"
     >
       <h2 id={titleId} className="text-lg font-bold">
         {t("title", { name: member.name })}
@@ -198,44 +216,56 @@ export function AddStationDialog({
             {t("empty")}
           </p>
         ) : (
-          <fieldset disabled={saving} className="flex min-h-0 min-w-0 flex-col">
-            <legend className="sr-only">{t("legend")}</legend>
-            <ul className="min-h-0 overflow-y-auto rounded-xl border border-line">
-              {shown.map((station) => (
-                <StationRow
-                  key={station.id}
-                  station={station}
-                  locale={locale}
-                  home={home.has(station.id)}
-                  checked={chosen.has(station.id)}
-                  disabled={inactive}
-                  onToggle={() => {
-                    toggle(station.id);
-                  }}
-                />
-              ))}
-            </ul>
-          </fieldset>
+          <ul
+            aria-label={t("listLabel")}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border border-line"
+          >
+            {shown.map((station) => (
+              <StationRow
+                key={station.id}
+                station={station}
+                locale={locale}
+                home={home.has(station.id)}
+                checked={chosen.has(station.id)}
+                disabled={inactive || saving}
+                onToggle={() => {
+                  toggle(station.id);
+                }}
+              />
+            ))}
+          </ul>
         )}
       </div>
-      <div className="mt-auto flex flex-col gap-2.5 lg:mt-1 lg:flex-row lg:items-center">
+      {toRemove.length > 0 ? (
+        <p data-testid="station-picker-remove-note" className="text-caption text-danger">
+          {t("removeNote", { name: member.name })}
+        </p>
+      ) : null}
+      <div className="flex flex-none flex-col gap-2.5 lg:flex-row lg:items-center">
         <span
           aria-live="polite"
-          data-testid="station-picker-count"
+          data-testid="station-picker-summary"
           className="text-sm text-muted max-lg:text-center lg:mr-auto"
         >
-          {chosen.size > 0 ? t("selected", { count: chosen.size }) : t("hint")}
+          {changes === 0
+            ? t("noChanges")
+            : [
+                toAdd.length > 0 ? t("summaryAdd", { count: toAdd.length }) : null,
+                toRemove.length > 0 ? t("summaryRemove", { count: toRemove.length }) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
         </span>
         <div className={DIALOG_ACTIONS}>
           <Button
             size="lg"
-            data-testid="station-picker-submit"
-            disabled={chosen.size === 0 || saving}
+            data-testid="station-picker-save"
+            disabled={changes === 0 || saving}
             aria-busy={saving}
             onClick={() => void submit()}
           >
             {saving ? <Spinner /> : null}
-            {chosen.size > 0 ? t("submit", { count: chosen.size }) : t("submitNone")}
+            {t("save")}
           </Button>
           <Button
             intent="outline"

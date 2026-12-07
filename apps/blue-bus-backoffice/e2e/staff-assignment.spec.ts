@@ -27,16 +27,16 @@ test("an admin changes a preset, a home station and a trip assignment of a staff
   await save.click();
   await expect(page.getByTestId("preset-saved")).toBeVisible();
 
-  // Home station: tick the first available one, add it, then remove it.
-  await page.getByTestId("home-stations-add").click();
+  // Home station: tick the first available one and save, then remove it.
+  await page.getByTestId("home-stations-edit").click();
   await page
     .getByTestId("station-picker-row")
     .filter({ has: page.getByRole("checkbox", { checked: false }) })
     .first()
     .click();
-  await expect(page.getByTestId("station-picker-count")).toContainText("1");
-  await page.getByTestId("station-picker-submit").click();
-  await expect(page.getByTestId("add-station-dialog")).toBeHidden();
+  await expect(page.getByTestId("station-picker-summary")).toContainText("1");
+  await page.getByTestId("station-picker-save").click();
+  await expect(page.getByTestId("edit-stations-dialog")).toBeHidden();
   const chip = page.getByTestId("home-station-chip");
   await expect(chip).toHaveCount(1);
   await chip.getByRole("button").click();

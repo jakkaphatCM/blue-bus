@@ -8,16 +8,16 @@ import { stationLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
 import { useRemoveHomeStation } from "../api/use-staff";
 import type { HomeStation, StaffMember } from "../types";
-import { AddStationDialog } from "./add-station-dialog";
+import { EditStationsDialog } from "./edit-stations-dialog";
 import { ConfirmRemoveDialog } from "./confirm-remove-dialog";
 
-/** "สถานีประจำ" (S2, S9): chips with ✕, "+ เพิ่มสถานี" (disabled for inactive staff, S7). */
+/** "สถานีประจำ" (S2, S9): chips with ✕, "แก้ไขสถานี" (disabled for inactive staff, S7). */
 export function HomeStationsCard({ member }: { member: StaffMember }) {
   const t = useTranslations("staff.homeStations");
   const locale = useLocale() as Locale;
   const headingId = useId();
   const remove = useRemoveHomeStation(member.id);
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<HomeStation | null>(null);
   const inactive = member.status === "inactive";
 
@@ -33,15 +33,13 @@ export function HomeStationsCard({ member }: { member: StaffMember }) {
         </h2>
         <Button
           size="sm"
-          data-testid="home-stations-add"
-          aria-label={t("addLabel")}
+          data-testid="home-stations-edit"
           disabled={inactive}
           onClick={() => {
-            setAdding(true);
+            setEditing(true);
           }}
         >
-          <span className="max-md:hidden">{t("add")}</span>
-          <span className="md:hidden">{t("addShort")}</span>
+          {t("edit")}
         </Button>
       </div>
       <p className="-mt-1.5 text-caption leading-normal text-muted">{t("hint")}</p>
@@ -91,11 +89,11 @@ export function HomeStationsCard({ member }: { member: StaffMember }) {
         </ul>
       )}
 
-      {adding ? (
-        <AddStationDialog
+      {editing ? (
+        <EditStationsDialog
           member={member}
           onClose={() => {
-            setAdding(false);
+            setEditing(false);
           }}
         />
       ) : null}

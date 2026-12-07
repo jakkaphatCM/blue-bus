@@ -308,29 +308,30 @@
     "homeStations": {
       "title": "Home stations",
       "hint": "Works every trip departing from these stations, new trips included, with no day-by-day assigning",
-      "add": "+ Add station",
-      "addShort": "+ Add",
       "remove": "Remove station {station}",
       "empty": "No home stations",
       "removeTitle": "Remove home station {station}?",
       "removeBody": "{name} will no longer be able to work trips departing from this station, except trips assigned separately.",
       "removeConfirm": "Remove",
       "cancel": "Cancel",
-      "addLabel": "Add a home station"
+      "edit": "Edit stations"
     },
     "stationPicker": {
-      "title": "Add a home station for {name}",
+      "title": "Edit home stations of {name}",
       "search": "Search province or station",
       "placeholder": "e.g. Chiang Mai",
-      "alreadyHome": "Home station",
       "empty": "No station matches",
       "loadError": "Could not load the stations",
-      "legend": "Stations to add",
-      "hint": "Tick as many as you need",
-      "selected": "{count, plural, one {# station} other {# stations}} selected",
-      "submit": "Add {count, plural, one {# station} other {# stations}}",
-      "submitNone": "Add stations",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "listLabel": "Stations; ticked ones are home stations",
+      "current": "Home station",
+      "adding": "Will add",
+      "removing": "Will remove",
+      "removeNote": "Removed stations: {name} can no longer work trips leaving them, except extra assigned trips",
+      "noChanges": "Tick to add, untick to remove",
+      "summaryAdd": "Add {count, plural, one {# station} other {# stations}}",
+      "summaryRemove": "Remove {count, plural, one {# station} other {# stations}}",
+      "save": "Save"
     },
     "trips": {
       "title": "Extra assigned trips",
