@@ -3,16 +3,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
-import { Select } from "@/components/select";
+import { Dropdown } from "@/components/dropdown";
 import { TextField } from "@/components/text-field";
 import { errorMessageKey, fieldErrorMessageKey } from "@/features/auth";
 import { parseApiError } from "@/lib/api-error";
 import { formatDepartureTime, formatTime, formatTripDate, type Locale } from "@/lib/format-date";
-import { routeLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
 import { useCreateTrip } from "../api/use-trips";
 import type { AdminBus, AdminRoute, AdminTrip, TripProbe } from "../types";
@@ -26,6 +25,7 @@ import {
   type TripFormInput,
   type TripFormOutput,
 } from "../utils/trip-form";
+import { routeOptions } from "../utils/trip-list";
 import { BusPicker } from "./bus-picker";
 import { CloseIcon } from "./icons";
 import { Spinner } from "./spinner";
@@ -73,7 +73,7 @@ export function CreateTripDialog({
   const priceErrorId = useId();
   const routeId = useId();
   const routeErrorId = useId();
-  const firstRef = useRef<HTMLSelectElement | null>(null);
+  const firstRef = useRef<HTMLButtonElement | null>(null);
   const create = useCreateTrip();
   const [selected, setSelected] = useState<AdminBus | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -152,7 +152,6 @@ export function CreateTripDialog({
   const routeError = fieldText("routeId", routeCode);
   const priceError = fieldText("price", errors.price?.message);
   const dateError = fieldText("date", errors.date?.message);
-  const route = register("routeId");
 
   return (
     <ModalDialog
@@ -189,28 +188,30 @@ export function CreateTripDialog({
             <label htmlFor={routeId} className="text-sm font-semibold">
               {t("route")}
             </label>
-            <Select
-              id={routeId}
-              data-testid="trip-route"
-              aria-invalid={routeError ? true : undefined}
-              aria-describedby={routeError ? routeErrorId : undefined}
-              {...route}
-              onChange={(e) => {
-                clearErrors("routeId");
-                void route.onChange(e);
-              }}
-              ref={(el) => {
-                route.ref(el);
-                firstRef.current = el;
-              }}
-            >
-              <option value="">{t("chooseRoute")}</option>
-              {routes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {routeLabel(r.origin, r.destination, locale)}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={control}
+              name="routeId"
+              render={({ field }) => (
+                <Dropdown
+                  id={routeId}
+                  data-testid="trip-route"
+                  aria-invalid={routeError ? true : undefined}
+                  aria-describedby={routeError ? routeErrorId : undefined}
+                  placeholder={t("chooseRoute")}
+                  value={field.value}
+                  options={routeOptions(routes, locale)}
+                  onChange={(v) => {
+                    clearErrors("routeId");
+                    field.onChange(v);
+                  }}
+                  onBlur={field.onBlur}
+                  ref={(el) => {
+                    field.ref(el);
+                    firstRef.current = el;
+                  }}
+                />
+              )}
+            />
             {routes.length === 0 ? (
               <p className="text-caption text-muted">{t("noRoutes")}</p>
             ) : null}

@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { Select } from "@/components/select";
+import { Dropdown, type DropdownOption } from "@/components/dropdown";
 import { formatTripDate, type Locale } from "@/lib/format-date";
-import { routeLabel } from "@/lib/station-label";
 import type { AdminRoute, TripStatus } from "../types";
 import {
   changeFilters,
   dayInstant,
   originProvinces,
+  routeOptions,
   routesOfProvince,
   shiftDate,
   tripListHref,
@@ -18,34 +18,31 @@ import {
 
 const STATUSES: readonly TripStatus[] = ["scheduled", "departed", "completed", "cancelled"];
 
-function FilterSelect({
+function FilterDropdown({
   label,
   value,
+  options,
   onChange,
   testId,
   wrapperClassName,
-  children,
 }: {
   wrapperClassName?: string;
   label: string;
   value: string;
+  options: DropdownOption[];
   onChange: (value: string) => void;
   testId: string;
-  children: React.ReactNode;
 }) {
   return (
-    <Select
+    <Dropdown
       aria-label={label}
       data-testid={testId}
       value={value}
-      onChange={(e) => {
-        onChange(e.target.value);
-      }}
-      wrapperClassName={wrapperClassName ?? "max-md:w-full md:max-w-72"}
+      options={options}
+      onChange={onChange}
+      wrapperClassName={wrapperClassName ?? "max-md:w-full md:w-48"}
       className="h-11 text-sm text-ink-soft"
-    >
-      {children}
-    </Select>
+    />
   );
 }
 
@@ -74,6 +71,7 @@ export function TripFilters({
   const t = useTranslations("trips.list");
   const locale = useLocale() as Locale;
   const known = routes ?? [];
+  const provinces = originProvinces(known);
   const arrow =
     "flex min-h-touch w-11 items-center justify-center text-xl font-semibold text-brand no-underline hover:bg-brand-subtle hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand max-md:w-12";
   return (
@@ -124,26 +122,22 @@ export function TripFilters({
           <span aria-hidden="true">›</span>
         </Link>
       </div>
-      <FilterSelect
+      <FilterDropdown
         label={t("filters.province")}
         testId="trip-filter-province"
         value={query.province ?? ""}
         onChange={(v) => {
           onProvince(v === "" ? undefined : v);
         }}
-      >
-        <option value="">{t("filters.allProvinces")}</option>
-        {/* A province from the URL stays visible while the routes load. */}
-        {query.province && !originProvinces(known).includes(query.province) ? (
-          <option value={query.province}>{query.province}</option>
-        ) : null}
-        {originProvinces(known).map((p) => (
-          <option key={p} value={p}>
-            {p}
-          </option>
-        ))}
-      </FilterSelect>
-      <FilterSelect
+        options={[
+          { value: "", label: t("filters.allProvinces") },
+          // A province from the URL stays visible while the routes load.
+          ...(query.province && !provinces.includes(query.province) ? [query.province] : [])
+            .concat(provinces)
+            .map((p) => ({ value: p, label: p })),
+        ]}
+      />
+      <FilterDropdown
         label={t("filters.route")}
         testId="trip-filter-route"
         wrapperClassName="max-md:w-full md:min-w-56 md:max-w-md md:flex-1"
@@ -151,32 +145,25 @@ export function TripFilters({
         onChange={(v) => {
           onChange(changeFilters(query, { routeId: v === "" ? undefined : v }));
         }}
-      >
-        <option value="">{t("filters.allRoutes")}</option>
-        {routesOfProvince(known, query.province).map((r) => {
-          const label = routeLabel(r.origin, r.destination, locale);
-          return (
-            <option key={r.id} value={r.id}>
-              {r.usable ? label : t("filters.routeInactive", { route: label })}
-            </option>
-          );
-        })}
-      </FilterSelect>
-      <FilterSelect
+        options={[
+          { value: "", label: t("filters.allRoutes") },
+          ...routeOptions(routesOfProvince(known, query.province), locale, (route) =>
+            t("filters.routeInactive", { route }),
+          ),
+        ]}
+      />
+      <FilterDropdown
         label={t("filters.status")}
         testId="trip-filter-status"
         value={query.status ?? ""}
         onChange={(v) => {
           onChange(changeFilters(query, { status: STATUSES.find((s) => s === v) }));
         }}
-      >
-        <option value="">{t("filters.allStatuses")}</option>
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {t(`status.${s}`)}
-          </option>
-        ))}
-      </FilterSelect>
+        options={[
+          { value: "", label: t("filters.allStatuses") },
+          ...STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) })),
+        ]}
+      />
       {count !== undefined ? (
         <span data-testid="trip-count" aria-live="polite" className="text-sm text-muted md:ml-auto">
           {t("count", { count })}

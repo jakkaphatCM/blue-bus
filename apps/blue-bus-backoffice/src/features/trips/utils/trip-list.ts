@@ -1,3 +1,6 @@
+import type { DropdownOption } from "@/components/dropdown";
+import type { Locale } from "@/lib/format-date";
+import { routeLabel, stationLabel, stationName } from "@/lib/station-label";
 import type { AdminRoute, AdminTrip, TripStatus } from "../types";
 
 const TRIP_STATUSES: readonly TripStatus[] = ["scheduled", "departed", "completed", "cancelled"];
@@ -147,4 +150,30 @@ export function arrivesNextDay(trip: Pick<AdminTrip, "departureAt" | "arrivalAt"
 /** Noon of a `YYYY-MM-DD` Bangkok day as an instant, for the date formatters. */
 export function dayInstant(date: string): string {
   return `${date}T12:00:00+07:00`;
+}
+
+/**
+ * Route choices for a dropdown, grouped under their origin province (a stable
+ * sort, so each province is one run): the row reads "หมอชิต 2 → ภูเก็ต (บขส. 2)"
+ * under the heading "กรุงเทพมหานคร", the trigger shows the full route.
+ * `mark` rewrites both for a route that cannot take a trip ("(ปิดใช้งาน)").
+ */
+export function routeOptions(
+  routes: readonly AdminRoute[],
+  locale: Locale,
+  mark?: (text: string) => string,
+): DropdownOption[] {
+  return [...routes]
+    .sort((a, b) => a.origin.province.localeCompare(b.origin.province, "th"))
+    .map((r) => {
+      const label = routeLabel(r.origin, r.destination, locale);
+      const row = `${stationName(r.origin, locale)} → ${stationLabel(r.destination, locale)}`;
+      const inactive = !r.usable && mark;
+      return {
+        value: r.id,
+        label: inactive ? mark(label) : label,
+        content: inactive ? mark(row) : row,
+        group: r.origin.province,
+      };
+    });
 }

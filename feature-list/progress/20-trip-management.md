@@ -1,7 +1,7 @@
 # 20 — Trip management
 
 Spec: [features/20-trip-management.md](../features/20-trip-management.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 ## Status
 
@@ -27,7 +27,7 @@ Last updated: 2026-12-06
 - 2026-12-06 (C10 superseded): the seed no longer runs in one transaction. Catalogue, slots and adoption of matching unlinked trips (adoption spans `max(--days, ScheduleHorizonDays)` = 14 days, the worker's window, so a short `--days` run leaves no old trip for the worker to report as `bus_busy`) commit first, then `Generate` runs with `--days` capped at `seed.MaxDays`, because `InTx` joins without a savepoint and one expected overlap would abort everything.
 - 2026-12-06 (backoffice): The timetable page is a province master-detail with a search box and the provinces that need attention (slots with gaps, shown with a warning mark) pinned on top; the panel shows from 1280px, a select below that. Chosen because 20+ routes in one list are unusable.
 - 2026-12-06 (backoffice): The bus picker asks the availability probe once departure, arrival and weekdays are complete and lists free buses first ("ว่าง"), busy ones disabled with the clash reason; the bus being edited stays pickable. A second view, "ตามรถ", shows each bus's usage timeline.
-- 2026-12-06 (api + backoffice): `GET /admin/trips` is paginated when `page` is sent (`perPage` default 20, max 100, envelope `pagination`, total after the filters); without `page` it returns the whole day, which the staff picker (feature 22) relies on. `/admin/trips` keeps `?page=` (from 2) in the URL; changing the date, province, route or status returns to page 1; a page past the end jumps to the last one. Selects use the shared `components/select.tsx` (own chevron); the pager is the shared link-based `components/pager.tsx`.
+- 2026-12-06 (api + backoffice): `GET /admin/trips` is paginated when `page` is sent (`perPage` default 20, max 100, envelope `pagination`, total after the filters); without `page` it returns the whole day, which the staff picker (feature 22) relies on. `/admin/trips` keeps `?page=` (from 2) in the URL; changing the date, province, route or status returns to page 1; a page past the end jumps to the last one. Choice fields use the shared `components/dropdown.tsx` (2026-12-07: replaced the native `<select>`, whose OS menu cannot be styled; a select-only combobox with native-select keys and type-ahead, its menu a manual popover in the top layer so a scrolling dialog never clips it, routes grouped under their origin province); the pager is the shared link-based `components/pager.tsx`.
 - 2026-12-06 (backoffice): Per-module sidebar icons (inline SVG, no new dependency) were added at the user's request.
 - 2026-12-06 (backoffice): Utils return structured data (counts, weekdays, clash reasons) and components format the copy through next-intl, so the th/en text lives only in `messages/`.
 - 2026-12-06: VIP plate class is 11 (fixed-route) instead of 30 (non-fixed): `11-1101`..`11-1115 กรุงเทพมหานคร`, renamed in place from `30-30NN` by the seed.

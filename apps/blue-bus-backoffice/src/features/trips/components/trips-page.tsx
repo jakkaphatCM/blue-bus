@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
+import { Dropdown } from "@/components/dropdown";
 import { Pager } from "@/components/pager";
-import { Select } from "@/components/select";
 import { cn } from "@/lib/utils";
 import { useBuses } from "../api/use-buses";
 import { useAdminRoutes } from "../api/use-schedules";
@@ -44,6 +44,7 @@ function Skeleton() {
  */
 export function TripsPage({ query, today }: { query: TripListQuery; today: string }) {
   const t = useTranslations("trips.list");
+  const perPageLabelId = useId();
   const router = useRouter();
   const routes = useAdminRoutes();
   const buses = useBuses();
@@ -161,24 +162,20 @@ export function TripsPage({ query, today }: { query: TripListQuery; today: strin
                   total: total ?? list.length,
                 })}
               </span>
-              <label className="flex items-center gap-2 text-sm text-muted">
-                {t("perPage.label")}
-                <Select
+              <div className="flex items-center gap-2 text-sm text-muted">
+                <span id={perPageLabelId}>{t("perPage.label")}</span>
+                <Dropdown
+                  aria-labelledby={perPageLabelId}
                   data-testid="trip-per-page"
                   value={String(perPage)}
-                  onChange={(e) => {
-                    go(changeFilters(effective, { perPage: Number(e.target.value) }));
+                  options={PER_PAGE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))}
+                  onChange={(v) => {
+                    go(changeFilters(effective, { perPage: Number(v) }));
                   }}
                   wrapperClassName="w-24"
                   className="h-11 text-sm text-ink-soft"
-                >
-                  {PER_PAGE_OPTIONS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+                />
+              </div>
             </div>
             <Pager
               page={page}

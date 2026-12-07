@@ -6,6 +6,7 @@ import {
   changeProvince,
   originProvinces,
   parseListQuery,
+  routeOptions,
   routesOfProvince,
   shiftDate,
   statusChipOf,
@@ -204,5 +205,36 @@ describe("arrivesNextDay", () => {
         trip({ departureAt: "2026-12-06T16:00:00Z", arrivalAt: "2026-12-06T18:00:00Z" }),
       ),
     ).toBe(true);
+  });
+});
+
+describe("routeOptions", () => {
+  const routes = [
+    route("a", "เชียงใหม่"),
+    route("b", "กรุงเทพมหานคร", "inactive"),
+    route("c", "เชียงใหม่"),
+    route("d", "กรุงเทพมหานคร"),
+  ];
+
+  it("groups by origin province, keeping the order inside a province", () => {
+    const out = routeOptions(routes, "th");
+    expect(out.map((o) => [o.group, o.value])).toEqual([
+      ["กรุงเทพมหานคร", "b"],
+      ["กรุงเทพมหานคร", "d"],
+      ["เชียงใหม่", "a"],
+      ["เชียงใหม่", "c"],
+    ]);
+  });
+  it("shows the full route on the trigger and the origin's own name under its province", () => {
+    const [first] = routeOptions([route("a", "เชียงใหม่")], "th");
+    expect(first?.label).toBe("เชียงใหม่ (x) → ชลบุรี (x)");
+    expect(first?.content).toBe("x → ชลบุรี (x)");
+  });
+  it("marks a route that cannot take a trip, only when asked", () => {
+    const mark = (text: string) => `${text} (off)`;
+    const marked = routeOptions(routes, "th", mark).find((o) => o.value === "b");
+    expect(marked?.label).toBe("กรุงเทพมหานคร (x) → ชลบุรี (x) (off)");
+    expect(marked?.content).toBe("x → ชลบุรี (x) (off)");
+    expect(routeOptions(routes, "th").find((o) => o.value === "b")?.label).not.toContain("(off)");
   });
 });
