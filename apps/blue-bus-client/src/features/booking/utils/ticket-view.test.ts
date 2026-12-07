@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkedInClock,
   initialTicketIndex,
   pdfErrorFrom,
   pdfFilename,
@@ -101,5 +102,21 @@ describe("pdfErrorFrom", () => {
       axiosError({ status: 404, data: { error: { code: "BOOKING_NOT_FOUND" } } }),
     );
     expect(err.code).toBe("BOOKING_NOT_FOUND");
+  });
+});
+
+describe("checkedInClock", () => {
+  const [valid, used] = roundTripTicketsFixture().tickets;
+  if (!valid || used?.status !== "used") throw new Error("fixture shape changed");
+  const at = "2026-12-06T23:42:00Z";
+
+  it("shows the Bangkok clock of a used ticket's check-in", () => {
+    expect(checkedInClock({ ...used, checkedInAt: at }, "th")).toBe("06:42");
+    expect(checkedInClock({ ...used, checkedInAt: at }, "en")).toBe("06:42");
+  });
+
+  it("is null without a check-in time or for a ticket that is not used", () => {
+    expect(checkedInClock({ ...used, checkedInAt: null }, "th")).toBeNull();
+    expect(checkedInClock({ ...valid, checkedInAt: at }, "th")).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import { TICKET_BADGE } from "../utils/booking-display";
-import type { TicketCardData } from "../utils/ticket-view";
+import { checkedInClock, type TicketCardData } from "../utils/ticket-view";
 import { SeatChip } from "./seat-chip";
 
 /** Cards in order, cut into runs of the same leg. */
@@ -54,39 +54,44 @@ export function TicketsAside({
                 {stationLabel(trip.origin, locale)} → {stationLabel(trip.destination, locale)}
               </span>
               <ul className="flex flex-col gap-1.5">
-                {items.map(([card, i]) => (
-                  <li key={card.ticket.id}>
-                    <button
-                      type="button"
-                      aria-current={i === index ? "true" : undefined}
-                      data-testid="tickets-aside-row"
-                      onClick={() => {
-                        onSelect(i);
-                      }}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2.5 rounded-field border px-2.5 py-2 text-left text-lead focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-                        i === index
-                          ? "border-brand-subtle-border bg-brand-subtle/40"
-                          : "border-transparent hover:bg-subtle",
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <SeatChip seatNo={card.ticket.seatNo} className="flex-none" />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">
-                          {card.passengerName}
-                        </span>
-                      </span>
-                      <span
+                {items.map(([card, i]) => {
+                  const usedAt = checkedInClock(card.ticket, locale);
+                  return (
+                    <li key={card.ticket.id}>
+                      <button
+                        type="button"
+                        aria-current={i === index ? "true" : undefined}
+                        data-testid="tickets-aside-row"
+                        onClick={() => {
+                          onSelect(i);
+                        }}
                         className={cn(
-                          "flex-none rounded-full border px-2.5 py-1 text-caption font-semibold",
-                          TICKET_BADGE[card.ticket.status],
+                          "flex w-full items-center justify-between gap-2.5 rounded-field border px-2.5 py-2 text-left text-lead focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                          i === index
+                            ? "border-brand-subtle-border bg-brand-subtle/40"
+                            : "border-transparent hover:bg-subtle",
                         )}
                       >
-                        {tPay(`ticketStatus.${card.ticket.status}`)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <SeatChip seatNo={card.ticket.seatNo} className="flex-none" />
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            {card.passengerName}
+                          </span>
+                        </span>
+                        <span
+                          className={cn(
+                            "flex-none rounded-full border px-2.5 py-1 text-caption font-semibold",
+                            TICKET_BADGE[card.ticket.status],
+                          )}
+                        >
+                          {usedAt
+                            ? tPay("ticketUsedAt", { time: usedAt })
+                            : tPay(`ticketStatus.${card.ticket.status}`)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           );

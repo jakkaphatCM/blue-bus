@@ -3,9 +3,11 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { buttonVariants } from "@/components/button";
+import { useTimeLocale } from "@/hooks/use-time-locale";
 import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
 import { TICKET_BADGE, ticketGroups } from "../utils/booking-display";
+import { checkedInClock } from "../utils/ticket-view";
 import { SeatChip } from "./seat-chip";
 import { TicketsDownload } from "./tickets-download";
 
@@ -19,6 +21,7 @@ const CANCELLED_BADGE = "border-divider bg-neutral-subtle text-muted";
 export function TicketsCard({ booking }: { booking: Booking }) {
   const t = useTranslations("payment");
   const tBooking = useTranslations("booking");
+  const locale = useTimeLocale();
   const groups = ticketGroups(booking);
   const multiLeg = booking.legs.length > 1;
   const cancelled = booking.status === "cancelled";
@@ -41,28 +44,33 @@ export function TicketsCard({ booking }: { booking: Booking }) {
             </span>
           ) : null}
           <ul className="flex flex-col gap-2.5">
-            {group.tickets.map(({ ticket, name, seatNo }) => (
-              <li
-                key={ticket.id}
-                data-testid="ticket"
-                data-status={ticket.status}
-                className="flex items-center justify-between gap-3 text-lead"
-              >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <SeatChip seatNo={seatNo} muted={cancelled} />
-                  <span className={cn("truncate", cancelled && "text-faint")}>{name}</span>
-                </span>
-                <span
-                  className={cn(
-                    "flex-none rounded-full border px-2.5 py-1 text-caption font-semibold",
-                    // A cancelled booking's whole list is greyed out (C4), not red.
-                    cancelled ? CANCELLED_BADGE : TICKET_BADGE[ticket.status],
-                  )}
+            {group.tickets.map(({ ticket, name, seatNo }) => {
+              const usedAt = checkedInClock(ticket, locale);
+              return (
+                <li
+                  key={ticket.id}
+                  data-testid="ticket"
+                  data-status={ticket.status}
+                  className="flex items-center justify-between gap-3 text-lead"
                 >
-                  {t(`ticketStatus.${ticket.status}`)}
-                </span>
-              </li>
-            ))}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <SeatChip seatNo={seatNo} muted={cancelled} />
+                    <span className={cn("truncate", cancelled && "text-faint")}>{name}</span>
+                  </span>
+                  <span
+                    className={cn(
+                      "flex-none rounded-full border px-2.5 py-1 text-caption font-semibold",
+                      // A cancelled booking's whole list is greyed out (C4), not red.
+                      cancelled ? CANCELLED_BADGE : TICKET_BADGE[ticket.status],
+                    )}
+                  >
+                    {usedAt
+                      ? t("ticketUsedAt", { time: usedAt })
+                      : t(`ticketStatus.${ticket.status}`)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}
