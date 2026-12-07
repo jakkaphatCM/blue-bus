@@ -42,7 +42,9 @@ export function DeleteTripView({
   const titleId = useId();
   const backRef = useRef<HTMLButtonElement | null>(null);
   const assigned = trip.coverage.filter((c) => c.via === "assigned");
-  const reason = error ? deleteBlockedReason(error) : null;
+  // A failed delete reads its own reason; else a refetch may have blocked it since the page loaded.
+  const reason = error ? deleteBlockedReason(error) : trip.deleteBlock;
+  const showError = error !== null || trip.deleteBlock !== null;
   return (
     <ModalDialog
       busy={busy}
@@ -69,9 +71,9 @@ export function DeleteTripView({
           ? ` ${t("staff", { count: assigned.length, names: assigned.map((c) => c.name).join(", ") })}`
           : null}
       </p>
-      {error ? (
+      {showError ? (
         <Alert tone="error" data-testid="delete-trip-error">
-          {reason ? t(`blocked.${reason}`) : tRoot(errorMessageKey(error.code))}
+          {reason ? t(`blocked.${reason}`) : error ? tRoot(errorMessageKey(error.code)) : null}
         </Alert>
       ) : null}
       <div className={cn(DIALOG_ACTIONS, "max-lg:flex-row-reverse max-lg:*:flex-1")}>

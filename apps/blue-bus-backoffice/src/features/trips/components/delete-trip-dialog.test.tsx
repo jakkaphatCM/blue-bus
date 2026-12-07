@@ -54,6 +54,11 @@ describe("DeleteTripView", () => {
     expect(render(oneOff(), error)).toContain("มีลูกค้ากำลังจองที่นั่งอยู่");
   });
 
+  it("explains why when a refetch blocked the delete and no request failed", () => {
+    const html = render(oneOff({ deleteBlock: "has_bookings" }));
+    expect(html).toContain("เที่ยวนี้มีการจองแล้ว");
+  });
+
   it("disables the confirm once the server says the trip can no longer be deleted", () => {
     const html = render(oneOff({ deleteBlock: "has_bookings" }));
     expect(/<button[^>]*delete-trip-confirm[^>]*>/.exec(html)?.[0]).toContain('disabled=""');
