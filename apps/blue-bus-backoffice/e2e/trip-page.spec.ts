@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { API_URL } from "./env";
-import { ACCOUNTS, login } from "./helpers";
+import { ACCOUNTS, createPaidBooking, login } from "./helpers";
 
 const bangkokDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Bangkok",
@@ -14,7 +14,7 @@ interface Item {
 }
 
 async function call<T>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   token?: string,
   body?: unknown,
@@ -158,5 +158,85 @@ test("an admin runs the trip page and the staff home renders", async ({ page, br
     await expect(staffPage.getByTestId("staff-home")).toBeVisible();
   } finally {
     await staffContext.close();
+  }
+});
+
+// Feature 25: a staff member checks in a whole booking by its reference; the admin sees the count.
+test("staff checks in a booking by reference and the admin sees it", async ({ page, browser }) => {
+  const token = await adminToken();
+  // Leaves in 60 minutes: inside the 2h check-in window, outside the 15m booking cutoff.
+  const departure = new Date(Date.now() + 60 * 60_000);
+  const tripId = await createOneOffTrip(
+    token,
+    departure.toISOString(),
+    new Date(departure.getTime() + 60 * 60_000).toISOString(),
+  );
+  const staffList = await call<Item & { email: string }>("GET", "/api/v1/admin/staff", token);
+  const staff = staffList.items.find((s) => s.email === ACCOUNTS.staff.email);
+  if (!staff) throw new Error("the E2E staff account is not listed");
+  // Only this trip is assigned (and removed again): staff-assignment.spec shares the account.
+  await call("PUT", `/api/v1/admin/staff/${staff.id}/trips/${tripId}`, token);
+
+  const staffContext = await browser.newContext();
+  try {
+    const booking = await createPaidBooking(
+      ACCOUNTS.customer,
+      tripId,
+      ["1A", "1B"],
+      [
+        { fullName: "สมชาย ใจดี", idNumber: "1103701234521" },
+        { fullName: "สมหญิง ใจงาม", idNumber: "1103701234539" },
+      ],
+    );
+
+    // The Staff home shows 0/2 on this trip (table and cards both exist; the visible one is used).
+    const staffPage = await staffContext.newPage();
+    await login(staffPage, ACCOUNTS.staff);
+    await staffPage.goto("/staff");
+    const row = staffPage
+      .locator('[data-testid="staff-trip-row"]:visible')
+      .filter({ has: staffPage.locator(`a[href$="/staff/trips/${tripId}"]`) });
+    await expect(row.getByTestId("staff-trip-checkin")).toContainText("0/2");
+    await row.getByTestId("staff-trip-open").click();
+    await expect(staffPage.getByTestId("staff-trip-page")).toBeVisible();
+
+    // Look the booking up by its reference and check every ticket in.
+    await staffPage.getByTestId("lookup-reference").fill(booking.reference);
+    await staffPage.getByTestId("lookup-submit").click();
+    await expect(staffPage.getByTestId("lookup-ticket")).toHaveCount(2);
+    await staffPage.getByTestId("lookup-check-in-all").click();
+    await expect(staffPage.getByTestId("lookup-summary-note")).toBeVisible();
+    await staffPage.getByTestId("lookup-done").click();
+    await expect(staffPage.getByTestId("check-in-summary")).toContainText(/2\s*\/\s*2/);
+    await expect(
+      staffPage.locator('[data-testid="manifest-row"]:visible [data-testid="manifest-check-in"]'),
+    ).toHaveCount(0);
+
+    // The same lookup again: both rows read as already checked in, with no button.
+    await staffPage.getByTestId("lookup-reference").fill(booking.reference);
+    await staffPage.getByTestId("lookup-submit").click();
+    const tickets = staffPage.getByTestId("lookup-ticket");
+    await expect(tickets).toHaveCount(2);
+    for (const ticket of await tickets.all()) {
+      await expect(ticket).toHaveAttribute("data-outcome", "already_checked_in");
+    }
+    await expect(staffPage.getByTestId("lookup-check-in")).toHaveCount(0);
+    await expect(staffPage.getByTestId("lookup-check-in-all")).toHaveCount(0);
+    await staffPage.getByTestId("lookup-done").click();
+
+    // The admin sees the count on the trip page and no check-in buttons on the passengers page.
+    await login(page, ACCOUNTS.admin);
+    await page.goto(`/admin/trips/${tripId}`);
+    await expect(page.getByTestId("trip-passengers-summary")).toContainText("เช็กอิน 2/2");
+    await page.getByTestId("trip-passengers-link").click();
+    await expect(page.getByTestId("admin-passengers-page")).toBeVisible();
+    await expect(page.locator('[data-testid="manifest-row"]:visible')).toHaveCount(2);
+    await expect(page.getByTestId("manifest-check-in")).toHaveCount(0);
+  } finally {
+    await staffContext.close();
+    await call("DELETE", `/api/v1/admin/staff/${staff.id}/trips/${tripId}`, token).catch(
+      () => undefined,
+    );
+    await call("POST", `/api/v1/admin/trips/${tripId}/cancel`, token);
   }
 });
