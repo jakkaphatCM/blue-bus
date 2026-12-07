@@ -106,7 +106,8 @@
     "TRIP_STATUS_INVALID": "เปลี่ยนสถานะเที่ยวนี้เป็นขั้นนี้ไม่ได้ในตอนนี้",
     "TRIP_NOT_CANCELLABLE": "เที่ยวนี้ยกเลิกไม่ได้",
     "SEATS_UNAVAILABLE": "บล็อกไม่ได้: มีที่นั่งที่ลูกค้ากำลังเลือกหรือจองแล้ว",
-    "TRIP_NOT_DELETABLE": "เที่ยวนี้ลบไม่ได้"
+    "TRIP_NOT_DELETABLE": "เที่ยวนี้ลบไม่ได้",
+    "BOOKING_NOT_FOUND": "ไม่พบการจองนี้"
   },
   "fieldErrors": {
     "REQUIRED": "จำเป็นต้องกรอก",
@@ -885,6 +886,7 @@
       "completed": "ถึงแล้ว"
     },
     "stepWaiting": "ออกแล้ว · กดได้ตั้งแต่ {time}",
+    "stepWaitingShort": "ออกแล้ว · {time}",
     "undo": {
       "scheduled": "ย้อนเป็นตามกำหนด",
       "departed": "ย้อนเป็นออกแล้ว"
@@ -893,11 +895,161 @@
     "columns": {
       "time": "เวลา",
       "route": "เส้นทาง",
-      "bus": "รถ",
-      "sold": "ขายแล้ว",
+      "sold": "ขาย",
       "status": "สถานะ",
-      "action": "ขั้นถัดไป"
+      "action": "ขั้นถัดไป",
+      "checkIn": "เช็กอิน"
     },
-    "availableAt": "กดได้ตั้งแต่ {time}"
+    "availableAt": "กดได้ตั้งแต่ {time}",
+    "openTrip": "เปิดเที่ยว · เช็กอิน",
+    "cardLink": "ดูเที่ยว {time} {route}",
+    "soldCount": "ขาย {count}",
+    "checkInCount": "เช็กอิน {count}",
+    "checkInOpens": "เปิดเช็กอิน {time}",
+    "checkInOpensShort": "เปิด {time}",
+    "upcomingTitle": "เที่ยวถัดไป",
+    "upcomingSub": "7 วันข้างหน้า"
+  },
+  "checkIn": {
+    "title": "ผู้โดยสาร",
+    "page": {
+      "title": "เช็กอินผู้โดยสาร",
+      "notFound": "ไม่พบเที่ยวนี้ หรือคุณไม่ได้ดูแลเที่ยวนี้",
+      "back": "กลับไปเที่ยวของฉัน"
+    },
+    "outcome": {
+      "valid": {
+        "title": "ใช้ได้",
+        "body": ""
+      },
+      "checked_in": {
+        "title": "เช็กอินแล้ว",
+        "body": ""
+      },
+      "already_checked_in": {
+        "title": "เช็กอินไปแล้ว",
+        "body": "เมื่อ {time} โดย {staff} ({method})"
+      },
+      "wrong_trip": {
+        "title": "ผิดเที่ยว",
+        "body": "ตั๋วนี้เป็นของเที่ยว {trip}"
+      },
+      "too_early": {
+        "title": "ยังไม่ถึงเวลาเช็กอิน",
+        "body": "เปิดเช็กอิน {time}"
+      },
+      "departed": {
+        "title": "รถออกแล้ว",
+        "body": "เที่ยวนี้ถูกกด \"ออกแล้ว\" จึงปิดเช็กอิน"
+      },
+      "ticket_cancelled": {
+        "title": "ตั๋วถูกยกเลิก",
+        "body": "การจองนี้ถูกยกเลิกแล้ว ตั๋วใช้เดินทางไม่ได้"
+      },
+      "trip_cancelled": {
+        "title": "เที่ยวนี้ถูกยกเลิก",
+        "body": "ผู้ให้บริการยกเลิกเที่ยวนี้ ตั๋วทั้งหมดใช้ไม่ได้"
+      },
+      "not_paid": {
+        "title": "ยังไม่ชำระเงิน",
+        "body": "การจอง {reference} ยังไม่ได้ชำระ หรือหมดเวลาชำระแล้ว จึงยังไม่มีตั๋ว"
+      },
+      "invalid_code": {
+        "title": "รหัสไม่ถูกต้อง",
+        "body": "QR นี้ไม่ใช่ตั๋วของ Blue Bus หรือถูกแก้ไข"
+      }
+    },
+    "verdict": {
+      "passenger": "ผู้โดยสาร",
+      "seat": "ที่นั่ง",
+      "booking": "การจอง",
+      "bookingPaid": "{reference} · ชำระแล้ว",
+      "bookingRefunded": "{reference} · คืนเงินแล้ว"
+    },
+    "window": {
+      "notYet": "เปิดเช็กอิน {time}",
+      "open": "เปิดเช็กอินแล้ว (ตั้งแต่ {time})",
+      "openSince": "เปิดเช็กอินตั้งแต่ {time}",
+      "closedBody": "เปิดเช็กอินตั้งแต่ {time} · ปิดเมื่อกด \"ออกแล้ว\"",
+      "cancelledBody": "ผู้ให้บริการยกเลิกเที่ยวนี้แล้ว ไม่มีการเช็กอิน ลูกค้าได้รับเงินคืนและอีเมลแจ้ง",
+      "cancelledChip": "ยกเลิกแล้ว",
+      "closedNote": "รถออกแล้ว ปิดเช็กอิน"
+    },
+    "summary": "{done} / {total} คนเช็กอินแล้ว",
+    "summaryRest": "/ {total} คนเช็กอินแล้ว",
+    "remaining": "เหลือ {count} คน",
+    "scan": "สแกน QR",
+    "scanOpensAt": "สแกน QR · เปิด {time}",
+    "tabs": {
+      "manifest": "รายชื่อ {count}",
+      "history": "ประวัติ {count}"
+    },
+    "search": "ค้นชื่อ ที่นั่ง หรือเลขการจอง",
+    "checkInAction": "เช็กอิน",
+    "checkedInAt": "✓ {time}",
+    "checkedInBy": "✓ {time} · {staff} ({method})",
+    "method": {
+      "qr": "QR",
+      "manual": "เลขการจอง"
+    },
+    "you": "คุณ",
+    "bookingCancelledLater": "การจองถูกยกเลิกภายหลัง",
+    "cancelledLaterShort": "ยกเลิกภายหลัง",
+    "checkInAll": "เช็กอินทั้งหมด ({count})",
+    "lookup": {
+      "title": "ค้นเลขการจอง",
+      "titleFor": "ค้นเลขการจอง {reference}",
+      "cardTitle": "ค้นด้วยเลขการจอง",
+      "placeholder": "เลขการจอง 6 หลัก",
+      "referenceLabel": "เลขการจอง",
+      "hint": "ใส่เลขการจอง 6 หลัก",
+      "submit": "ค้นหา",
+      "heading": "การจอง {reference}",
+      "seatsInTrip": "{count} ที่นั่งในเที่ยวนี้ · {payment}",
+      "paid": "ชำระแล้ว",
+      "paymentStatus": {
+        "succeeded": "ชำระแล้ว",
+        "paid": "ชำระแล้ว",
+        "pending": "รอชำระ",
+        "failed": "ชำระไม่สำเร็จ",
+        "expired": "หมดเวลาชำระ",
+        "refund_required": "รอคืนเงิน",
+        "refunded": "คืนเงินแล้ว"
+      },
+      "bookingNotFound": "ไม่พบการจองนี้ในเที่ยวนี้ ตรวจเลขอีกครั้ง",
+      "wrongTripHint": "ถ้าผู้โดยสารมาผิดเที่ยว ให้สแกน QR บนตั๋ว ระบบจะบอกเที่ยวที่ถูกต้อง",
+      "usable": "ใช้ได้",
+      "checkedInLine": "เช็กอินแล้ว {time} · {staff}",
+      "close": "ปิด",
+      "done": "เสร็จ"
+    },
+    "resultSummary": "เช็กอินแล้ว {done} คน ({seats}) · ข้าม {skipped} คนที่เช็กอินไปก่อนแล้ว ({skippedSeats})",
+    "resultDone": "เช็กอินแล้ว {count} คน ({seats})",
+    "resultSkipped": "ข้าม {count} คนที่เช็กอินไปก่อนแล้ว ({seats})",
+    "resultRefused": "เช็กอินไม่ได้ {count} คน ({seats})",
+    "columns": {
+      "seat": "ที่นั่ง",
+      "passenger": "ผู้โดยสาร",
+      "booking": "การจอง",
+      "checkIn": "เช็กอิน",
+      "time": "เวลา",
+      "staff": "Staff",
+      "method": "วิธี"
+    },
+    "empty": "ไม่มีผู้โดยสารในเที่ยวนี้",
+    "emptyHistory": "ยังไม่มีการเช็กอิน",
+    "noMatch": "ไม่พบผู้โดยสารที่ค้นหา",
+    "loadError": "โหลดรายชื่อผู้โดยสารไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง",
+    "admin": {
+      "box": "ผู้โดยสาร",
+      "summary": "เช็กอิน {done}/{total}",
+      "link": "รายชื่อและประวัติ",
+      "back": "เที่ยว {time} → {arrive} · {date}",
+      "loadError": "โหลดไม่สำเร็จ",
+      "backFallback": "เที่ยว",
+      "notFound": "ไม่พบเที่ยวนี้",
+      "toTrips": "กลับไปรายการเที่ยว"
+    }
   }
 }

@@ -451,6 +451,7 @@
       "cancelled": "Cancelled",
       "expired": "Expired"
     },
+    "ticketUsedAt": "Used · checked in {time}",
     "viewTicket": "View e-ticket",
     "refundNotice": "We received your payment result of {amount} after the booking expired ({time}), so the booking cannot be confirmed.",
     "refundNote": "This amount will be refunded (simulated).",
@@ -494,6 +495,7 @@
       "expired": "Expired"
     },
     "usedHint": "Checked in",
+    "usedAt": "Checked in {time}",
     "void": {
       "unusable": "Not valid for travel",
       "cancelled": "This ticket has been cancelled",

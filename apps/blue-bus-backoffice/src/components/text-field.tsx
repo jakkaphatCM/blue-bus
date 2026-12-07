@@ -10,6 +10,11 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   /** Already translated error text. */
   error?: string;
   hint?: ReactNode;
+  /**
+   * Keep the label for screen readers only. The input then starts at the top of the field,
+   * so a control overlaid on it (an icon, an inline button) can centre on the input.
+   */
+  hideLabel?: boolean;
   ref?: Ref<HTMLInputElement>;
 };
 
@@ -20,6 +25,7 @@ export function TextField({
   field,
   error,
   hint,
+  hideLabel = false,
   className,
   ...inputProps
 }: TextFieldProps) {
@@ -30,7 +36,7 @@ export function TextField({
     .join(" ");
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-sm font-medium"}>
         {label}
       </label>
       <input

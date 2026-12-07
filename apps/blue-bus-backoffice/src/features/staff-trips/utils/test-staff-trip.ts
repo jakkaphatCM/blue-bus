@@ -24,6 +24,9 @@ export function staffTrip(over: Partial<StaffTripView> = {}): StaffTripView {
     overdue: false,
     allowedSteps: [],
     carriedOver: false,
+    checkedIn: 12,
+    passengers: 18,
+    checkInOpensAt: "2026-12-06T23:00:00Z",
     ...over,
   };
 }

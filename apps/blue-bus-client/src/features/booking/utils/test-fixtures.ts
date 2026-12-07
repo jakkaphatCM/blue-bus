@@ -109,6 +109,7 @@ export function roundTripTicketsFixture(): Booking {
         legIndex: 0,
         seatNo: "6A",
         qrToken: token("1"),
+        checkedInAt: null,
       },
       {
         id: "K2",
@@ -117,6 +118,7 @@ export function roundTripTicketsFixture(): Booking {
         legIndex: 0,
         seatNo: "6B",
         qrToken: token("2"),
+        checkedInAt: null,
       },
       {
         id: "K3",
@@ -125,6 +127,7 @@ export function roundTripTicketsFixture(): Booking {
         legIndex: 1,
         seatNo: "7A",
         qrToken: null,
+        checkedInAt: null,
       },
       {
         id: "K4",
@@ -133,6 +136,7 @@ export function roundTripTicketsFixture(): Booking {
         legIndex: 1,
         seatNo: "7B",
         qrToken: null,
+        checkedInAt: null,
       },
     ],
   };

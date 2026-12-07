@@ -6,8 +6,13 @@ import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock, formatTripDate, formatTripDay } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
-import type { TicketStatus } from "@/types/booking";
-import { ticketTone, type TicketCardData, type TicketTone } from "../utils/ticket-view";
+import type { Ticket, TicketStatus } from "@/types/booking";
+import {
+  checkedInClock,
+  ticketTone,
+  type TicketCardData,
+  type TicketTone,
+} from "../utils/ticket-view";
 import { LiveClock } from "./live-clock";
 import { TicketQr } from "./ticket-qr";
 
@@ -35,8 +40,11 @@ function StatusIcon({ path }: { path: string }) {
 }
 
 /** The band on top: live (moving, dot, clock), used (slate, check) or off (grey). */
-function TicketHead({ status }: { status: TicketStatus }) {
+function TicketHead({ ticket }: { ticket: Ticket }) {
   const t = useTranslations("ticket");
+  const locale = useTimeLocale();
+  const { status } = ticket;
+  const checkedIn = checkedInClock(ticket, locale);
   const tone = ticketTone(status);
   let lead: ReactNode;
   let side: ReactNode;
@@ -50,7 +58,11 @@ function TicketHead({ status }: { status: TicketStatus }) {
     side = <LiveClock className="text-xl font-bold tracking-[0.02em]" />;
   } else if (tone === "used") {
     lead = <StatusIcon path="m5 12 4.5 4.5L19 7" />;
-    side = <span className="text-caption font-medium opacity-85">{t("usedHint")}</span>;
+    side = (
+      <span className="text-caption font-medium opacity-85">
+        {checkedIn ? t("usedAt", { time: checkedIn }) : t("usedHint")}
+      </span>
+    );
   } else {
     lead = status === "cancelled" ? <StatusIcon path="M6 6l12 12M18 6 6 18" /> : null;
     side = <span className="text-caption font-medium">{t("void.unusable")}</span>;
@@ -138,7 +150,7 @@ export function ETicketCard({ card, reference }: { card: TicketCardData; referen
       data-status={ticket.status}
       className="relative rounded-[1.125rem] border border-line bg-surface shadow-ticket"
     >
-      <TicketHead status={ticket.status} />
+      <TicketHead ticket={ticket} />
       <div className="flex flex-col gap-3 px-4.5 pt-4 pb-4.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col">

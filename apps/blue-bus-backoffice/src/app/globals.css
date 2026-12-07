@@ -30,6 +30,8 @@
   --color-danger-subtle: #fef2f2;
   --color-danger-border: #fca5a5;
   --color-danger-foreground: #991b1b;
+  /* Check-in progress fill (mockup staff-check-in .gbar). */
+  --color-success: #059669;
   --color-success-subtle: #ecfdf5;
   --color-success-border: #6ee7b7;
   --color-success-foreground: #065f46;

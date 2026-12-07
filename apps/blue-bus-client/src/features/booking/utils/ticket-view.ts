@@ -1,3 +1,4 @@
+import { formatClock, type TimeLocale } from "@/lib/bangkok-time";
 import { parseApiError, type ApiError } from "@/lib/api-error";
 import { isAxiosError } from "@/service/api";
 import type { BookingLeg, Booking, Ticket, TicketStatus } from "@/types/booking";
@@ -50,6 +51,13 @@ export function ticketTone(status: TicketStatus): TicketTone {
     case "expired":
       return "off";
   }
+}
+
+/** Bangkok HH:mm of a used ticket's check-in, or null when unknown or not used. */
+export function checkedInClock(ticket: Ticket, locale: TimeLocale): string | null {
+  return ticket.status === "used" && ticket.checkedInAt
+    ? formatClock(ticket.checkedInAt, locale)
+    : null;
 }
 
 export function pdfFilename(reference: string): string {

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
+import { UndoIcon } from "@/components/undo-icon";
 import { errorMessageKey } from "@/features/auth";
 import type { TripOpsView, TripStep } from "../types";
 import { departAvailableAt, primaryStep, undoStep } from "../utils/trip-ops";
@@ -70,7 +71,7 @@ export function TripStatusBox({
           }}
           className="mt-2 inline-flex min-h-touch items-center gap-1 self-start text-caption font-semibold text-brand hover:underline disabled:opacity-60 md:min-h-0"
         >
-          <span aria-hidden="true">↶</span>
+          <UndoIcon />
           {t(`undo.${undo}`)}
         </button>
       ) : null}

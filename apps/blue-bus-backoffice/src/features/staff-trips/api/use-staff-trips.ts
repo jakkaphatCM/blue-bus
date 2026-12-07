@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { retryPolicy, setTripStatus, type TripStep } from "@/features/trips";
 import { staffTripsKeys } from "./keys";
-import { listStaffTrips } from "./staff-trips-api";
+import { listStaffTrips, listUpcomingStaffTrips } from "./staff-trips-api";
 
 export function useStaffTripsForDay(date: string) {
   return useQuery({
@@ -11,6 +11,15 @@ export function useStaffTripsForDay(date: string) {
     staleTime: 0,
     // A tab left in the background shows stale statuses: refetch when it is back.
     refetchOnWindowFocus: true,
+  });
+}
+
+export function useUpcomingStaffTrips() {
+  return useQuery({
+    queryKey: staffTripsKeys.upcoming(),
+    queryFn: listUpcomingStaffTrips,
+    retry: retryPolicy,
+    staleTime: 0,
   });
 }
 

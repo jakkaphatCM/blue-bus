@@ -25,3 +25,19 @@ export function filterByProvince(
 export function resolveProvince(chosen: string, trips: readonly StaffTripView[]): string {
   return originProvinces(trips).includes(chosen) ? chosen : "";
 }
+
+/**
+ * A scheduled trip whose check-in window has opened (`checkInOpensAt` is the server's rule).
+ * Device clock, only for the card's emphasis: the server enforces the window on every write.
+ */
+export function checkInOpen(trip: StaffTripView, now: number = Date.now()): boolean {
+  return trip.status === "scheduled" && now >= Date.parse(trip.checkInOpensAt);
+}
+
+/**
+ * The check-in bar shows only while the window is open (C1: a departed trip keeps its count but
+ * loses the bar), and never on a trip with no passengers.
+ */
+export function showCheckInBar(trip: StaffTripView, now: number = Date.now()): boolean {
+  return trip.passengers > 0 && checkInOpen(trip, now);
+}

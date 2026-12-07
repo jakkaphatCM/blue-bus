@@ -3,6 +3,7 @@ import {
   formatDateTime,
   formatDepartureTime,
   formatMonthYear,
+  formatShortDate,
   formatTime,
   formatTripDate,
 } from "./format-date";
@@ -51,6 +52,18 @@ describe("formatTripDate", () => {
   });
   it("uses the Bangkok day at midnight", () => {
     expect(formatTripDate("2026-12-07T18:30:00Z")).toBe("อ. 8 ธ.ค. 2569");
+  });
+});
+
+describe("formatShortDate", () => {
+  it("shows the Bangkok weekday and date without the year", () => {
+    expect(formatShortDate("2026-12-08T05:00:00Z")).toBe("อ. 8 ธ.ค.");
+  });
+  it("honours the en locale", () => {
+    expect(formatShortDate("2026-12-08T05:00:00Z", "en")).toBe("Tue 8 Dec");
+  });
+  it("uses the Bangkok day at midnight", () => {
+    expect(formatShortDate("2026-12-07T18:30:00Z")).toBe("อ. 8 ธ.ค.");
   });
 });
 

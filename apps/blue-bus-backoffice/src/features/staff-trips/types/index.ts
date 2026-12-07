@@ -6,4 +6,9 @@ export interface StaffTripView extends AdminTrip {
   allowedSteps: TripStep[];
   /** Departed on an earlier Bangkok day and still `departed`. */
   carriedOver: boolean;
+  /** Passengers checked in, of `passengers` (confirmed, non-cancelled tickets). */
+  checkedIn: number;
+  passengers: number;
+  /** RFC 3339: when check-in opens (the server's rule; never computed here). */
+  checkInOpensAt: string;
 }

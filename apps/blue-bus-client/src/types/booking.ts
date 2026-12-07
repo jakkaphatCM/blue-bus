@@ -51,6 +51,8 @@ export interface Ticket {
   seatNo: string;
   /** Signed QR payload: a string for valid and used tickets, null for cancelled and expired. */
   qrToken: string | null;
+  /** When staff checked the ticket in (RFC 3339); null until then. */
+  checkedInAt: string | null;
 }
 
 /** Why a booking was cancelled (`cancellationReason`). */

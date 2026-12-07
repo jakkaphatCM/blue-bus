@@ -33,6 +33,12 @@ export const ACCOUNTS = {
     password: "staff-pass-123",
     role: "staff",
   },
+  checkInStaff: {
+    name: "Kanya Checker",
+    email: "checkin.staff@e2e-bo.bluebus.local",
+    password: "checkin-pass-123",
+    role: "staff",
+  },
   inactiveStaff: {
     name: "Idle Staff",
     email: "inactive.staff@e2e-bo.bluebus.local",
@@ -64,6 +70,7 @@ export const ACCOUNTS = {
 export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.admin,
   ACCOUNTS.staff,
+  ACCOUNTS.checkInStaff,
   ACCOUNTS.inactiveStaff,
   ACCOUNTS.customer,
   ACCOUNTS.resetStaff,
@@ -194,13 +201,65 @@ interface Booking {
   status: string;
 }
 
+export interface E2EPassenger {
+  fullName: string;
+  idNumber: string;
+}
+
+/**
+ * Drives the API as `account` (a seeded customer): holds `seats` on `tripId`, books them for
+ * `passengers` (one per seat, in order), pays with a simulated success and waits for the
+ * callback to confirm the booking. Returns the booking's id and reference.
+ */
+export async function createPaidBooking(
+  account: Pick<Account, "email" | "password">,
+  tripId: string,
+  seats: string[],
+  passengers: E2EPassenger[],
+): Promise<{ id: string; reference: string }> {
+  const session = await api<{ accessToken: string }>("POST", "/api/v1/auth/login", {
+    body: { email: account.email, password: account.password, app: "client" },
+  });
+  const token = session.item.accessToken;
+
+  const hold = await api<{ id: string }>("POST", "/api/v1/holds", {
+    token,
+    body: { legs: [{ tripId, seatNos: seats }] },
+  });
+  const created = await api<Booking>("POST", "/api/v1/bookings", {
+    token,
+    body: {
+      holdId: hold.item.id,
+      contact: { phone: "081-234-5678", email: account.email },
+      passengers: passengers.map((p, i) => ({
+        fullName: p.fullName,
+        idType: "national_id",
+        idNumber: p.idNumber,
+        seats: [{ tripId, seatNo: seats[i] }],
+      })),
+    },
+  });
+  const bookingPath = `/api/v1/bookings/${created.item.id}`;
+
+  await api("POST", `${bookingPath}/payments`, {
+    token,
+    body: { outcome: "success" },
+    headers: { "Idempotency-Key": `e2e-bo-${created.item.id}` },
+  });
+  // Only the simulator's signed callback confirms the booking.
+  await expect(async () => {
+    const { item } = await api<Booking>("GET", bookingPath, { token });
+    expect(item.status).toBe("confirmed");
+  }).toPass({ timeout: 15_000 });
+  return { id: created.item.id, reference: created.item.reference };
+}
+
 /**
  * Drives the API as `account` (a seeded customer) to leave one pending
- * cancellation request: holds `seat` on the first seeded หมอชิต 2 → อาเขต
+ * cancellation request: books `seat` on the first seeded หมอชิต 2 → อาเขต
  * trip two Bangkok days ahead (always more than the 24h request cutoff),
- * books it, pays with a simulated success, waits for the callback to confirm
- * the booking and asks to cancel it. Returns the booking reference the queue
- * shows.
+ * pays it (`createPaidBooking`) and asks to cancel it. Returns the booking
+ * reference the queue shows.
  */
 export async function createPendingCancellationRequest(
   account: Pick<Account, "email" | "password">,
@@ -224,41 +283,15 @@ export async function createPendingCancellationRequest(
   const trip = trips.items[0];
   if (!trip) throw new Error(`no seeded trip on ${date}`);
 
-  const hold = await api<{ id: string }>("POST", "/api/v1/holds", {
-    token,
-    body: { legs: [{ tripId: trip.id, seatNos: [seat] }] },
-  });
-  const created = await api<Booking>("POST", "/api/v1/bookings", {
-    token,
-    body: {
-      holdId: hold.item.id,
-      contact: { phone: "081-234-5678", email: account.email },
-      passengers: [
-        {
-          fullName: "สมชาย ใจดี",
-          idType: "national_id",
-          idNumber: "1103701234521",
-          seats: [{ tripId: trip.id, seatNo: seat }],
-        },
-      ],
-    },
-  });
-  const bookingPath = `/api/v1/bookings/${created.item.id}`;
-
-  await api("POST", `${bookingPath}/payments`, {
-    token,
-    body: { outcome: "success" },
-    headers: { "Idempotency-Key": `e2e-bo-${created.item.id}` },
-  });
-  // Only the simulator's signed callback confirms the booking.
-  await expect(async () => {
-    const { item } = await api<Booking>("GET", bookingPath, { token });
-    expect(item.status).toBe("confirmed");
-  }).toPass({ timeout: 15_000 });
-
-  await api("POST", `${bookingPath}/cancellation-request`, {
+  const booking = await createPaidBooking(
+    account,
+    trip.id,
+    [seat],
+    [{ fullName: "สมชาย ใจดี", idNumber: "1103701234521" }],
+  );
+  await api("POST", `/api/v1/bookings/${booking.id}/cancellation-request`, {
     token,
     body: { reason: "change_of_plans" },
   });
-  return { reference: created.item.reference };
+  return { reference: booking.reference };
 }

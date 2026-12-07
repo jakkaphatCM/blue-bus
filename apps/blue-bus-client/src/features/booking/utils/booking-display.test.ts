@@ -114,6 +114,7 @@ describe("ticketGroups", () => {
     passengerPosition: position,
     legIndex,
     seatNo,
+    checkedInAt: null,
   });
 
   it("groups by leg and names passengers by position", () => {
