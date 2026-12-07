@@ -5,7 +5,7 @@ import { BoxLabel, PageBox } from "./trip-parts";
 
 const pct = (n: number, of: number) => `${String(of > 0 ? (n / of) * 100 : 0)}%`;
 
-/** P1 seats box: sold of capacity, a bar of sold / awaiting payment / held, and the counts. */
+/** P1 seats box: sold of capacity, a bar of sold / awaiting payment / held / blocked, and the counts. */
 export function TripSeatsBox({ tripId, seats }: { tripId: string; seats: SeatCounts }) {
   const t = useTranslations("trips.page.seats");
   return (
@@ -19,6 +19,7 @@ export function TripSeatsBox({ tripId, seats }: { tripId: string; seats: SeatCou
         <span className="bg-brand" style={{ width: pct(seats.sold, seats.capacity) }} />
         <span className="bg-pending" style={{ width: pct(seats.pendingPayment, seats.capacity) }} />
         <span className="bg-held" style={{ width: pct(seats.held, seats.capacity) }} />
+        <span className="seat-stripes" style={{ width: pct(seats.blocked, seats.capacity) }} />
       </div>
       <p className="text-caption text-faint tabular-nums">
         {t("breakdown", {
