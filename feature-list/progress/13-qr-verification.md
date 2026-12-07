@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | done, PR #26 | Verify (`POST /staff/trips/:tripId/verify`) and reference lookup (`GET .../lookup`). |
 | Client | n/a | Customers never use this screen. |
-| Backoffice | not started (part 2) | Part 3 adds the camera scanner where relevant. |
+| Backoffice | done, PR #TBD | Verdict card and manual reference lookup on the Staff trip page. Part 3 adds the camera scanner. |
 
 ## Decisions
 
@@ -19,11 +19,12 @@ Last updated: 2026-12-07
 
 ## Open items / next steps
 
-- [ ] Backoffice verdict card and manual lookup (part 2)
+- [x] Backoffice verdict card and manual lookup (part 2)
 - [ ] Camera scanner, permission handling, HTTPS dev script (part 3, QR-01, QR-06)
 
 ## Gotchas
 
+- The lookup always sends `method: manual`; the scan button is deferred to part 3 (the page has no placeholder for it).
 - Role and trip-access rules: see the Check-in bullet in CLAUDE.md.
 
 ## Key files

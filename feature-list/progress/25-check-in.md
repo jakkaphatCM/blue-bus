@@ -8,8 +8,8 @@ Last updated: 2026-12-07
 | App | State | Notes |
 | --- | --- | --- |
 | API | done, PR #26 | `POST /staff/trips/:tripId/check-ins` (single or whole booking), `GET /trips/:tripId/check-ins` history, `checkedInAt` on ticket reads. CHK-09 undo not built. |
-| Client | not started (part 2) | E-ticket and tickets list show `checkedInAt` (CHK-04); the API already returns it on booking reads. |
-| Backoffice | not started (part 2) | Part 3 adds the camera scanner where relevant. |
+| Client | done, PR #TBD | E-ticket and tickets list show `checkedInAt` (CHK-04); the API already returns it on booking reads. |
+| Backoffice | done, PR #TBD | Row, booking and whole-booking check-in from the lookup dialog; E2E in `trip-page.spec.ts`. Part 3 adds the camera scanner where relevant. |
 
 ## Decisions
 
@@ -21,8 +21,8 @@ Last updated: 2026-12-07
 
 ## Open items / next steps
 
-- [ ] Backoffice check-in actions, history tab, E2E (one-off trip departing ~1h ahead so it is inside the window) (part 2)
-- [ ] Client `checkedInAt` display (part 2)
+- [x] Backoffice check-in actions, history tab, E2E (part 2)
+- [x] Client `checkedInAt` display (part 2)
 - [ ] CHK-09 undo (P2, not planned)
 
 ## Gotchas
