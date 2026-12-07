@@ -588,7 +588,10 @@
         "prev": "Previous day",
         "next": "Next day",
         "today": "Today",
-        "goToday": "Go to today"
+        "goToday": "Go to today",
+        "pick": "Pick a date",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month"
       },
       "filters": {
         "label": "Filter trips",

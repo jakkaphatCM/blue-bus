@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -13,6 +12,7 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import { groupRuns, moveIndex, typeaheadIndex } from "./dropdown-nav";
+import { useAnchoredPopover } from "./use-anchored-popover";
 
 export interface DropdownOption {
   value: string;
@@ -51,9 +51,6 @@ export interface DropdownProps {
 
 /** Most the menu grows before it scrolls, in px. */
 const MENU_MAX_HEIGHT = 320;
-/** Space kept between the menu and the trigger, and the menu and the viewport edge. */
-const GAP = 4;
-const EDGE = 8;
 /** Type-ahead forgets what was typed after this pause, like a native select. */
 const TYPEAHEAD_RESET_MS = 500;
 
@@ -152,52 +149,15 @@ export function Dropdown({
     if (option.value !== value) onChange(option.value);
   };
 
-  // Top layer + placement: below the trigger, or above it when that has more room.
-  const place = useCallback(() => {
-    const trigger = triggerRef.current;
-    const list = listRef.current;
-    if (!trigger || !list) return;
-    const r = trigger.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom - GAP - EDGE;
-    const above = r.top - GAP - EDGE;
-    const natural = Math.min(list.scrollHeight, MENU_MAX_HEIGHT);
-    const up = below < natural && above > below;
-    list.style.minWidth = `${String(r.width)}px`;
-    list.style.maxHeight = `${String(Math.max(0, Math.min(MENU_MAX_HEIGHT, up ? above : below)))}px`;
-    const left = Math.min(r.left, window.innerWidth - EDGE - list.offsetWidth);
-    list.style.left = `${String(Math.max(EDGE, left))}px`;
-    list.style.top = `${String(up ? r.top - GAP - list.offsetHeight : r.bottom + GAP)}px`;
-  }, []);
-
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!open || !list) return;
-    if (typeof list.showPopover === "function" && !list.matches(":popover-open")) {
-      list.showPopover();
-    }
-    place();
-    const onMove = () => {
-      place();
-    };
-    window.addEventListener("resize", onMove);
-    window.addEventListener("scroll", onMove, true);
-    return () => {
-      window.removeEventListener("resize", onMove);
-      window.removeEventListener("scroll", onMove, true);
-    };
-  }, [open, place]);
-
-  // A press outside closes it (Safari does not focus a clicked button, so blur alone is not enough).
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) close();
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-    };
-  }, [open, close]);
+  useAnchoredPopover({
+    open,
+    anchorRef: triggerRef,
+    popoverRef: listRef,
+    rootRef,
+    onClose: close,
+    maxHeight: MENU_MAX_HEIGHT,
+    matchWidth: true,
+  });
 
   // Keep the active option in view.
   useEffect(() => {
