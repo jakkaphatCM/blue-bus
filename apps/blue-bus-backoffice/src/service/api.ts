@@ -1,8 +1,16 @@
 import axios from "axios";
+import { apiBaseURL } from "@/lib/api-base";
 import { getAccessToken, setAccessToken } from "./token-store";
 
-// Trailing slash trimmed so `${baseURL}/path` never produces a double slash.
-const baseURL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api").replace(/\/+$/, "");
+// Relative base ("/", the default): the browser calls its own origin and Next
+// rewrites /api/v1 to the API; the server side uses the absolute proxy target.
+const baseURL = apiBaseURL(
+  {
+    publicBase: process.env.NEXT_PUBLIC_API_BASE_URL,
+    proxyTarget: process.env.API_PROXY_TARGET,
+  },
+  typeof window === "undefined",
+);
 
 /**
  * Shared singleton axios instance — the only place the app touches the

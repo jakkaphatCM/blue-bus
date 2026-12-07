@@ -35,3 +35,6 @@ next-env.d.ts.bak
 # playwright
 test-results/
 playwright-report/
+
+# next --experimental-https (mkcert files)
+certificates/
