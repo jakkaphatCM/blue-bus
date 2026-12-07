@@ -345,11 +345,10 @@ func (u *checkInUsecase) CheckIn(ctx context.Context, actor models.User, tripID 
 	if err := validateCheckIn(in); err != nil {
 		return nil, err
 	}
-	t, err := u.d.Trips.FindByPublicID(ctx, tripID)
-	switch {
-	case errors.Is(err, repository.ErrNotFound):
-		return nil, apperror.ErrTripNotFound
-	case err != nil:
+	// Access before any ticket read, so an uncovered Staff member learns
+	// nothing about tickets; re-checked under the locks below.
+	sel, err := u.tripFor(ctx, actor, tripID)
+	if err != nil {
 		return nil, keepAppError(err)
 	}
 	// Which booking to lock. A ticket's booking_id never changes, so reading
@@ -374,14 +373,14 @@ func (u *checkInUsecase) CheckIn(ctx context.Context, actor models.User, tripID 
 		if err != nil {
 			return err
 		}
-		trip, err := u.d.Trips.LockForShare(ctx, t.ID)
+		trip, err := u.d.Trips.LockForShare(ctx, sel.Trip.ID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrTripNotFound
 		case err != nil:
 			return err
 		}
-		if actor.Role == enums.RoleStaff {
+		if actor.Role == enums.RoleStaff { // scope may have been revoked since tripFor
 			ok, err := u.d.Access.CanAccessTrip(ctx, actor, trip.ID)
 			if err != nil {
 				return err

@@ -578,6 +578,16 @@ func TestCheckIn_CheckerOutOfScope404(t *testing.T) {
 	if _, err := uc.CheckIn(t.Context(), checker, id.New(), checkInIn(enums.CheckInMethodQR, tk)); !errors.Is(err, apperror.ErrTripNotFound) {
 		t.Fatalf("unknown trip err = %v", err)
 	}
+	// Ticket IDs are not resolved before the access check: an unknown or
+	// mixed-booking ID still answers TRIP_NOT_FOUND, not VALIDATION_FAILED.
+	if _, err := uc.CheckIn(t.Context(), checker, trip.PublicID, CheckInInput{
+		TicketIDs: []string{id.New()}, Method: enums.CheckInMethodQR,
+	}); !errors.Is(err, apperror.ErrTripNotFound) {
+		t.Fatalf("unknown ticket err = %v", err)
+	}
+	if _, err := uc.Lookup(t.Context(), checker, trip.PublicID, "ZZZZZZ"); !errors.Is(err, apperror.ErrTripNotFound) {
+		t.Fatalf("Lookup unknown reference err = %v", err)
+	}
 	if n := e.checkInRowCount(t); n != 0 {
 		t.Fatalf("check-in rows = %d", n)
 	}
