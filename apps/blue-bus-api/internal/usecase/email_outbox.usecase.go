@@ -7,11 +7,14 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
 
-// Email delivery limits: a claimed row is leased for EmailLease, at most
-// EmailBatch rows are claimed per tick, one send may take EmailSendTimeout,
-// and a row is given up after EmailMaxAttempts claims.
+// Email delivery limits: at most EmailBatch rows are claimed per tick and sent
+// one after another, each send bounded by EmailSendTimeout, and a row is given
+// up after EmailMaxAttempts claims. EmailLease must exceed
+// EmailBatch*EmailSendTimeout (5m) so a claimed row stays leased until the
+// whole batch is done; otherwise another instance can re-claim later rows
+// mid-batch and send duplicate emails.
 const (
-	EmailLease       = 2 * time.Minute
+	EmailLease       = 6 * time.Minute
 	EmailBatch       = 20
 	EmailSendTimeout = 15 * time.Second
 	EmailMaxAttempts = 10
