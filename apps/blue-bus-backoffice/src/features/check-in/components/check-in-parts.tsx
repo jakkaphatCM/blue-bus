@@ -1,0 +1,53 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
+import type { CheckInRecord } from "../types";
+import type { VerdictTone } from "../utils/verdict";
+
+export const TONE_CLASS: Record<VerdictTone, string> = {
+  ok: "border-success-border bg-success-subtle text-success-foreground",
+  info: "border-brand/30 bg-brand-subtle text-brand-subtle-foreground",
+  warn: "border-warn-border bg-warn-subtle text-warn-foreground",
+  muted: "border-divider bg-surface-sunken text-ink-soft",
+  danger: "border-danger-border bg-danger-subtle text-danger-foreground",
+};
+
+/** The staff name, or "คุณ" when the viewer did the check-in; plus the method label. */
+export function useWho() {
+  const t = useTranslations("checkIn");
+  return {
+    staff: (r: Pick<CheckInRecord, "staffId" | "staffName">, viewerId: string) =>
+      r.staffId === viewerId ? t("you") : r.staffName,
+    method: (m: CheckInRecord["method"]) => t(`method.${m}`),
+  };
+}
+
+/** A seat chip; green once the ticket is checked in. */
+export function SeatChip({ seatNo, checkedIn }: { seatNo: string; checkedIn: boolean }) {
+  return (
+    <span
+      data-checked-in={checkedIn}
+      className={cn(
+        "inline-flex min-w-10 items-center justify-center rounded-field border px-2 py-0.5 text-sm font-bold tabular-nums",
+        checkedIn
+          ? "border-success-border bg-success-subtle text-success-foreground"
+          : "border-line-strong bg-surface text-ink",
+      )}
+    >
+      {seatNo}
+    </span>
+  );
+}
+
+export function CancelledLaterChip({ short = false }: { short?: boolean }) {
+  const t = useTranslations("checkIn");
+  return (
+    <span
+      data-testid="booking-cancelled-later"
+      className="inline-flex items-center rounded-full border border-danger-border bg-danger-subtle px-2.5 py-0.5 text-caption font-semibold whitespace-nowrap text-danger-foreground"
+    >
+      {short ? t("cancelledLaterShort") : t("bookingCancelledLater")}
+    </span>
+  );
+}

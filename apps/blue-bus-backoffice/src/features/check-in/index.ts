@@ -22,3 +22,7 @@ export {
   type CheckInWindow,
 } from "./utils/manifest";
 export { checkInSummary, verdictTone, type VerdictTone } from "./utils/verdict";
+export { CheckInSummary } from "./components/check-in-summary";
+export { HistoryList } from "./components/history-list";
+export { ManifestList, type ManifestListProps } from "./components/manifest-list";
+export { VerdictCard, type VerdictCardProps } from "./components/verdict-card";
