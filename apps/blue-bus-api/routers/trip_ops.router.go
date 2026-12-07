@@ -204,4 +204,13 @@ func RegisterStaffTripRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn 
 		errorOut(http.StatusUnauthorized),
 		errorOut(http.StatusForbidden),
 	)
+	g.GET("/trips/upcoming", h.StaffUpcomingTrips).Doc(
+		engine.Summary("List the trips a Staff member covers from tomorrow"),
+		engine.Description("Same scope as GET /staff/trips, for the next days starting tomorrow 00:00 Asia/Bangkok, any status, ordered by departure. "+
+			"Each item is a Staff trip row with checkedIn, passengers and checkInOpensAt."),
+		engine.Tags("staff"),
+		engine.Out[responseForm.StaffTripListEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
 }

@@ -57,6 +57,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewStaffAdminHandler,
 					handler.NewTripAdminHandler,
 					handler.NewTripOpsHandler,
+					handler.NewCheckInHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
@@ -74,6 +75,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterTripOpsRoutes,
 					routers.RegisterTripStatusRoutes,
 					routers.RegisterStaffTripRoutes,
+					routers.RegisterCheckInRoutes,
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
@@ -152,6 +154,8 @@ func coreProviders() fx.Option {
 		usecase.NewTripAdminUsecase,
 		newTripOpsDeps,
 		usecase.NewTripOpsUsecase,
+		newCheckInDeps,
+		usecase.NewCheckInUsecase,
 	)
 }
 
@@ -221,6 +225,16 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 	routes repository.RouteRepository, schedules repository.TripScheduleRepository,
 	access repository.StaffAccessRepository, c clock.Clock) usecase.TripAdminDeps {
 	return usecase.TripAdminDeps{Tx: tx, Trips: trips, Buses: buses, Routes: routes, Schedules: schedules, Access: access, Clock: c}
+}
+
+// newCheckInDeps builds the check-in usecase's dependencies.
+func newCheckInDeps(tx usecase.TxRunner, trips repository.TripRepository, bookings repository.BookingRepository,
+	tickets repository.TicketRepository, payments repository.PaymentRepository, checkIns repository.CheckInRepository,
+	access repository.StaffAccessRepository, c clock.Clock, cfg *config.Config) usecase.CheckInDeps {
+	return usecase.CheckInDeps{
+		Tx: tx, Trips: trips, Bookings: bookings, Tickets: tickets, Payments: payments, CheckIns: checkIns,
+		Access: access, QRSecret: []byte(cfg.TicketQRSecret), Clock: c,
+	}
 }
 
 // newTripOpsDeps builds the trip operations usecase's dependencies.

@@ -62,6 +62,25 @@ func (h *TripOpsHandler) StaffTrips(c *engine.Context) {
 	c.OK(engine.Data{Kind: KindStaffTrip, Items: out})
 }
 
+// StaffUpcomingTrips answers GET /api/v1/staff/trips/upcoming for Staff.
+func (h *TripOpsHandler) StaffUpcomingTrips(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	views, err := h.uc.StaffUpcomingTrips(c.Request.Context(), p.User)
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	out := make([]responseForm.StaffTripResponse, len(views))
+	for i, v := range views {
+		out[i] = responseForm.NewStaffTripResponse(v)
+	}
+	c.OK(engine.Data{Kind: KindStaffTrip, Items: out})
+}
+
 // SetStatus answers POST /api/v1/trips/:tripId/status for Admin and Staff.
 func (h *TripOpsHandler) SetStatus(c *engine.Context) {
 	p, ok := middlewares.PrincipalFrom(c)
