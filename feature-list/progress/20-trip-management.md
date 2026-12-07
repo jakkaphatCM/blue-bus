@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | part 1 done, merged (PR #19); part 2 done, merged (PR #21) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Part 2: trip detail, edit, status, open/close booking, cancel with refunds and emails, delete, staff trips, email outbox. Part 3 is open. |
 | Client | n/a | |
-| Backoffice | part 1 done, merged (PR #20) | Timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2 (trip page, edit, status) is open. |
+| Backoffice | part 1 done, merged (PR #20); part 2 done on branch feat/backoffice-trip-page, PR pending | Part 1: timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2: trip page `/admin/trips/[tripId]` (status step and undo, booking switch, seats, info, staff, danger box), edit/cancel/delete dialogs, list chips and links, Staff home `/staff` with status steps. |
 
 ## Decisions
 
@@ -37,16 +37,19 @@ Last updated: 2026-12-07
 - 2026-12-07 (ruling): Bus change keeps seat `version` (old max + 1) and migration 000019 adds a `trip_seats` DELETE trigger sending a per-trip resync, so open seat streams do not drop later events. Route/bus usability checks on edit apply only to a changed field.
 - 2026-12-07 (ruling): A success payment callback for a booking of an already cancelled trip ends `refunded` (was `refund_required`); departed trips stay `refund_required`.
 - 2026-12-07 (ruling): Email outbox lease is 6m (at least batch 20 x 15s send timeout) so a second instance cannot re-claim a live batch; delivery is at-least-once. Refund amounts in emails use a thousands separator (`1,300.00`).
+- 2026-12-07 (backoffice, ruling): The Staff home shows the origin-province dropdown only when the day's list spans 2 or more origin provinces, because the backoffice has no staff preset to key it on (the API scopes the list itself). CASL gains action `update` on subject `TripStatus` (Staff: update; Admin: in its manage list); it gates the step buttons only, the API still checks role and `CanAccessTrip`.
+- 2026-12-07 (backoffice): The "ออกแล้ว" button enables itself when `departAvailableAt` (departure - 5m) passes, through a time-boundary clock, so an open page needs no refetch; the overdue chip uses the same clock.
+- 2026-12-07 (backoffice): Gaps against the mockup, because the API does not return the data: no actual departed time, no result box after a cancel finishes, no weekday text for the slot link. The "ทำต่อ" bar for an unfinished cancel exists but is not covered by E2E (needs the API to stop mid-cancel).
 
 ## Open items / next steps
 
 - [x] Part 2 API (2026-12-07, merged PR #21): schedule-override flag, trip detail with rules, edit, status, open/close booking, cancel, delete, trip list filters, email outbox. Closing booking no longer refuses an existing hold's confirm or payment (ATR-05, `StillScheduled`).
-- [ ] Part 2 backoffice: trip page, edit/cancel/delete dialogs, status buttons, staff section.
+- [x] Part 2 backoffice (2026-12-07, branch feat/backoffice-trip-page): trip page, edit/cancel/delete dialogs, status buttons, staff section, Staff home.
 - [ ] Part 3: ATR-07. Decide whether admin-blocked seats count as live business or history in `TripRepository.Activity`; otherwise reconcile could delete a trip whose only state is blocked seats.
 - [ ] Later: bus position and turnaround between legs (not modelled).
 - [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (PR 2, on branch feat/backoffice-trip-timetable).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
-- [ ] Staff section on the trip page (part 2 backoffice), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
+- [x] Staff section on the trip page (part 2 backoffice, done), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
 - [x] Recurring timetable (part 1, 2026-12-06): Admin sets time + weekdays per slot and trips are generated. One-off create (ATR-01) exists as `POST /admin/trips`.
 - [ ] Trip cancel must not rely on assignments being absent for cancelled trips: feature 22 reads trip and station status without a lock when assigning (trips are outside the seat lock order), so an assignment can land on a trip that is being cancelled. Trip cancel does not touch home stations or assignments.
 
