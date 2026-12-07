@@ -76,6 +76,9 @@ type TripRepository interface {
 	// FindByIDForUpdate returns the trip row locked FOR UPDATE, or ErrNotFound.
 	// Status writes use it; trips are outside the seat lock order.
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error)
+	// LockForShare returns the trip row locked FOR SHARE (it blocks status and
+	// edit writes, not other shared readers), or ErrNotFound.
+	LockForShare(ctx context.Context, id uint) (*models.Trip, error)
 	// SetStatus changes the trip's status. The caller holds the row lock and
 	// has checked the step.
 	SetStatus(ctx context.Context, id uint, s enums.TripStatus) error

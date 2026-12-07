@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 
+	"gorm.io/gorm"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -38,4 +40,24 @@ func (r *ticketRepository) CancelByBooking(ctx context.Context, bookingID uint) 
 		Where("booking_id = ? AND status <> ?", bookingID, enums.TicketStatusCancelled).
 		Update("status", enums.TicketStatusCancelled)
 	return res.RowsAffected, mapErr(res.Error)
+}
+
+func (r *ticketRepository) ListByPublicIDs(ctx context.Context, publicIDs []string) ([]models.Ticket, error) {
+	if len(publicIDs) == 0 {
+		return nil, nil
+	}
+	var out []models.Ticket
+	if err := r.db.Conn(ctx).Where("public_id IN ?", publicIDs).Find(&out).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
+func (r *ticketRepository) MarkUsed(ctx context.Context, ids []uint) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return mapErr(r.db.Conn(ctx).Model(&models.Ticket{}).
+		Where("id IN ? AND status = ?", ids, enums.TicketStatusValid).
+		Updates(map[string]any{"status": enums.TicketStatusUsed, "updated_at": gorm.Expr("now()")}).Error)
 }
