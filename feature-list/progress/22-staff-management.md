@@ -1,7 +1,7 @@
 # 22 — Staff management
 
 Spec: [features/22-staff-management.md](../features/22-staff-management.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 ## Status
 
@@ -17,6 +17,7 @@ Design: `.context/plans/2026-12-06-05-staff-assignment-design.md`.
 
 - 2026-12-06: Reduced scope agreed with the user: presets + home stations + per-trip assignment + minimal staff list. STF-02/03/04/07 (create, edit, deactivate, reset password in the UI) are deferred; staff are still created with the CLI.
 - 2026-12-06: Home stations are an addition to the spec. The user asked whether an Admin must assign every day; trips are single dated rows, so assigning per trip would be daily work. A Checker therefore gets home stations (all departures from them) and per-trip assignment is for exceptions. Only departures count: a trip that only arrives at a home station grants nothing, because check-in happens at the origin.
+- 2026-12-07 (backoffice): The add-home-station dialog is now tick-then-add: each whole row is a real checkbox (the old checkbox was decoration and only the per-row "เพิ่ม" button worked, which the user found hard to use), ticks survive a new search, and "เพิ่ม N สถานี" adds them one call at a time and closes; on a failure it stays open with the rest still ticked. Current home stations show ticked and locked; removal stays on the card behind its confirmation.
 - 2026-12-06: Assignment is done from the staff side, not "on a trip" as STF-06 words it. Feature 20 adds the trip-side view on the same API.
 - 2026-12-06: Assignable trip = status `scheduled` or `departed` and departs today (Bangkok) or later; the refusal reasons are `cancelled`, `completed`, `past`, checked in that order on PUT. A cancelled trip assigned earlier stays listed and removable, but is not counted.
 

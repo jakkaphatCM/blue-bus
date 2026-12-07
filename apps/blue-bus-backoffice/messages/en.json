@@ -322,12 +322,15 @@
       "title": "Add a home station for {name}",
       "search": "Search province or station",
       "placeholder": "e.g. Chiang Mai",
-      "add": "Add",
       "alreadyHome": "Home station",
       "empty": "No station matches",
-      "done": "Done",
-      "addLabel": "Add {station}",
-      "loadError": "Could not load the stations"
+      "loadError": "Could not load the stations",
+      "legend": "Stations to add",
+      "hint": "Tick as many as you need",
+      "selected": "{count, plural, one {# station} other {# stations}} selected",
+      "submit": "Add {count, plural, one {# station} other {# stations}}",
+      "submitNone": "Add stations",
+      "cancel": "Cancel"
     },
     "trips": {
       "title": "Extra assigned trips",

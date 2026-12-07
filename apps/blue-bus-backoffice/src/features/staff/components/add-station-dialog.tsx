@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
-import { ModalDialog } from "@/components/modal-dialog";
+import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
 import { TextField } from "@/components/text-field";
 import { parseApiError } from "@/lib/api-error";
 import type { Locale } from "@/lib/format-date";
@@ -44,49 +44,52 @@ function StationRow({
   station,
   locale,
   home,
-  pending,
+  checked,
   disabled,
-  onAdd,
+  onToggle,
 }: {
   station: StationOption;
   locale: Locale;
   home: boolean;
-  pending: boolean;
+  checked: boolean;
   disabled: boolean;
-  onAdd: () => void;
+  onToggle: () => void;
 }) {
   const t = useTranslations("staff.stationPicker");
   const label = stationLabel(station, locale);
+  const locked = home || disabled;
   return (
-    <li
-      data-testid="station-picker-row"
-      className={cn(
-        "flex min-h-12 items-center gap-3 border-b border-line px-3.5 py-1 text-lead last:border-b-0",
-        home && "text-muted",
-      )}
-    >
-      <CheckBox checked={home} />
-      <span className="min-w-0 flex-1">{label}</span>
-      {home ? (
-        <span className="text-caption">{t("alreadyHome")}</span>
-      ) : (
-        <Button
-          intent="outline"
-          size="sm"
-          disabled={pending || disabled}
-          aria-busy={pending}
-          aria-label={t("addLabel", { station: label })}
-          onClick={onAdd}
-        >
-          {pending ? <Spinner /> : null}
-          {t("add")}
-        </Button>
-      )}
+    <li data-testid="station-picker-row" className="border-b border-line last:border-b-0">
+      {/* The whole row is the checkbox's label, so a tap anywhere on it ticks. */}
+      <label
+        className={cn(
+          "flex min-h-12 items-center gap-3 px-3.5 py-1 text-lead has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand",
+          locked ? "cursor-not-allowed text-muted" : "cursor-pointer hover:bg-page",
+          checked && !home && "bg-brand-subtle/50 hover:bg-brand-subtle/70",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="sr-only"
+          checked={home || checked}
+          disabled={locked}
+          onChange={onToggle}
+        />
+        <CheckBox checked={home || checked} />
+        <span className="min-w-0 flex-1">{label}</span>
+        {home ? <span className="text-caption">{t("alreadyHome")}</span> : null}
+      </label>
     </li>
   );
 }
 
-/** S3 (desktop modal) / full-height sheet on mobile: add home stations; stays open. */
+/**
+ * S3 (desktop modal) / full-height sheet on mobile: tick any number of
+ * stations (the ticks survive a new search), then "เพิ่ม N สถานี" adds them
+ * one by one and closes. A failure keeps the dialog open with the stations
+ * that were not added still ticked. Current home stations show ticked and
+ * locked; removing one stays on the card, behind its confirmation.
+ */
 export function AddStationDialog({
   member,
   onClose,
@@ -102,27 +105,45 @@ export function AddStationDialog({
   const stations = useStations(true);
   const add = useAddHomeStation(member.id);
   const [query, setQuery] = useState("");
-  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<WriteErrorView | null>(null);
   const home = new Set(member.homeStations.map((h) => h.station.id));
+  const inactive = member.status === "inactive";
 
-  const onAdd = async (station: StationOption) => {
+  const toggle = (id: string) => {
+    setChosen((ids) => {
+      const next = new Set(ids);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const submit = async () => {
+    if (saving || chosen.size === 0) return;
     setError(null);
-    setPendingIds((ids) => new Set(ids).add(station.id));
-    try {
-      await add.mutateAsync(station.id);
-    } catch (raw) {
-      const view = writeErrorView(parseApiError(raw));
-      setError(view);
-      // A deactivated station must drop out of the list too.
-      if (view.kind === "code" && view.refreshed) void stations.refetch();
-    } finally {
-      setPendingIds((ids) => {
-        const next = new Set(ids);
-        next.delete(station.id);
-        return next;
-      });
+    setSaving(true);
+    const left = new Set(chosen);
+    let failure: WriteErrorView | null = null;
+    // One at a time: the API adds one station per call and locks the staff row.
+    for (const id of chosen) {
+      try {
+        await add.mutateAsync(id);
+        left.delete(id);
+      } catch (raw) {
+        failure ??= writeErrorView(parseApiError(raw));
+      }
     }
+    setSaving(false);
+    setChosen(left);
+    if (!failure) {
+      onClose();
+      return;
+    }
+    setError(failure);
+    // A deactivated station must drop out of the list too.
+    if (failure.kind === "code" && failure.refreshed) void stations.refetch();
   };
 
   // Alphabetical by label (province first), as the mockup lists them.
@@ -134,7 +155,7 @@ export function AddStationDialog({
 
   return (
     <ModalDialog
-      busy={pendingIds.size > 0}
+      busy={saving}
       onClose={onClose}
       initialFocusRef={searchRef}
       labelledBy={titleId}
@@ -177,30 +198,56 @@ export function AddStationDialog({
             {t("empty")}
           </p>
         ) : (
-          <ul className="min-h-0 overflow-y-auto rounded-xl border border-line">
-            {shown.map((station) => (
-              <StationRow
-                key={station.id}
-                station={station}
-                locale={locale}
-                home={home.has(station.id)}
-                pending={pendingIds.has(station.id)}
-                disabled={member.status === "inactive"}
-                onAdd={() => void onAdd(station)}
-              />
-            ))}
-          </ul>
+          <fieldset disabled={saving} className="flex min-h-0 min-w-0 flex-col">
+            <legend className="sr-only">{t("legend")}</legend>
+            <ul className="min-h-0 overflow-y-auto rounded-xl border border-line">
+              {shown.map((station) => (
+                <StationRow
+                  key={station.id}
+                  station={station}
+                  locale={locale}
+                  home={home.has(station.id)}
+                  checked={chosen.has(station.id)}
+                  disabled={inactive}
+                  onToggle={() => {
+                    toggle(station.id);
+                  }}
+                />
+              ))}
+            </ul>
+          </fieldset>
         )}
       </div>
-      <Button
-        intent="outline"
-        size="lg"
-        data-testid="station-picker-done"
-        className="mt-auto lg:mt-1 lg:self-end"
-        onClick={onClose}
-      >
-        {t("done")}
-      </Button>
+      <div className="mt-auto flex flex-col gap-2.5 lg:mt-1 lg:flex-row lg:items-center">
+        <span
+          aria-live="polite"
+          data-testid="station-picker-count"
+          className="text-sm text-muted max-lg:text-center lg:mr-auto"
+        >
+          {chosen.size > 0 ? t("selected", { count: chosen.size }) : t("hint")}
+        </span>
+        <div className={DIALOG_ACTIONS}>
+          <Button
+            size="lg"
+            data-testid="station-picker-submit"
+            disabled={chosen.size === 0 || saving}
+            aria-busy={saving}
+            onClick={() => void submit()}
+          >
+            {saving ? <Spinner /> : null}
+            {chosen.size > 0 ? t("submit", { count: chosen.size }) : t("submitNone")}
+          </Button>
+          <Button
+            intent="outline"
+            size="lg"
+            data-testid="station-picker-cancel"
+            disabled={saving}
+            onClick={onClose}
+          >
+            {t("cancel")}
+          </Button>
+        </div>
+      </div>
     </ModalDialog>
   );
 }
