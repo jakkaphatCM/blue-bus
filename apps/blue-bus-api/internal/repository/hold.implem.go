@@ -77,3 +77,12 @@ func (r *holdRepository) FindByIDForUpdate(ctx context.Context, id uint) (*model
 func (r *holdRepository) SetStatus(ctx context.Context, holdID uint, s enums.HoldStatus) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Hold{}).Where("id = ?", holdID).Update("status", s).Error)
 }
+
+func (r *holdRepository) LiveByTrip(ctx context.Context, tripID uint, now time.Time) ([]models.Hold, error) {
+	var out []models.Hold
+	err := r.db.Conn(ctx).
+		Where(`holds.status = ? AND holds.id IN (SELECT hold_id FROM trip_seats
+			WHERE trip_id = ? AND hold_id IS NOT NULL AND held_until > ?)`, enums.HoldStatusActive, tripID, now).
+		Order("holds.id").Find(&out).Error
+	return out, mapErr(err)
+}

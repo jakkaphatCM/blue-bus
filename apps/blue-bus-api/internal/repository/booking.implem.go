@@ -229,3 +229,23 @@ func (r *bookingRepository) ListLegs(ctx context.Context, bookingIDs []uint) ([]
 	}
 	return out, nil
 }
+
+func (r *bookingRepository) CountLiveByTrip(ctx context.Context, tripID uint, now time.Time) (paid, pending int, err error) {
+	var row struct{ Paid, Pending int }
+	err = r.db.Conn(ctx).Table("bookings").
+		Select(`count(*) FILTER (WHERE bookings.status = ?) AS paid,
+			count(*) FILTER (WHERE bookings.status = ? AND bookings.expires_at > ?) AS pending`,
+			enums.BookingStatusConfirmed, enums.BookingStatusPendingPayment, now).
+		Where("EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = bookings.id AND bi.trip_id = ?)", tripID).
+		Scan(&row).Error
+	if err != nil {
+		return 0, 0, mapErr(err)
+	}
+	return row.Paid, row.Pending, nil
+}
+
+func (r *bookingRepository) HasAnyByTrip(ctx context.Context, tripID uint) (bool, error) {
+	var n int64
+	err := r.db.Conn(ctx).Table("booking_items").Where("trip_id = ?", tripID).Limit(1).Count(&n).Error
+	return n > 0, mapErr(err)
+}

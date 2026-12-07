@@ -30,4 +30,7 @@ type HoldRepository interface {
 	// FindByIDForUpdate finds the hold by its internal id and locks it.
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Hold, error)
 	SetStatus(ctx context.Context, holdID uint, s enums.HoldStatus) error
+	// LiveByTrip lists the active holds that hold a seat of the trip with
+	// held_until > now (the SeatStateSQL rule), ordered by id. No lock.
+	LiveByTrip(ctx context.Context, tripID uint, now time.Time) ([]models.Hold, error)
 }

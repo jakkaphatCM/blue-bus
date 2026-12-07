@@ -87,6 +87,19 @@ type TripRepository interface {
 	ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error)
 	// CountDay counts the trips matching q's filters, ignoring Limit and Offset.
 	CountDay(ctx context.Context, q AdminTripQuery) (int64, error)
+	// FindAdminRow returns the trip as an admin list row whatever its status,
+	// or ErrNotFound. No lock.
+	FindAdminRow(ctx context.Context, publicID string) (*AdminTripRow, error)
+	// SeatCounts counts the trip's seats by state at now (SeatStateSQL). No
+	// lock: run it with the other reads inside InReadSnapshot.
+	SeatCounts(ctx context.Context, tripID uint, now time.Time) (SeatCounts, error)
+}
+
+// SeatCounts is a trip's seats by state at one moment. A held seat counts as
+// PendingPayment when its hold is converted (a booking awaits payment) and as
+// Held when the hold is still active. Blocked seats are in Capacity only.
+type SeatCounts struct {
+	Sold, PendingPayment, Held, Free, Capacity int
 }
 
 // TripDetailRow is a trip with its origin and destination stations and bus plate.
@@ -205,4 +218,8 @@ type AdminTripRow struct {
 	SeatsSold        int
 	Capacity         int
 	SchedulePublicID *string
+	// ScheduleOverride mirrors Trip.ScheduleOverride for the list chips.
+	ScheduleOverride bool
+	// Overdue is set by the usecase (rule Overdue); the repository leaves it false.
+	Overdue bool
 }

@@ -5,6 +5,7 @@ package apperror
 import (
 	"errors"
 	"net/http"
+	"time"
 )
 
 // FieldError describes one invalid field. Code is a stable machine-readable
@@ -105,6 +106,14 @@ var (
 	ErrBusNotFound         = New(http.StatusNotFound, "BUS_NOT_FOUND")
 	ErrBusInactive         = New(http.StatusConflict, "BUS_INACTIVE")
 	ErrTripBusOverlap      = New(http.StatusConflict, "TRIP_BUS_OVERLAP")
+
+	// Trip operations (feature 20 part 2).
+	ErrTripNotEditable = New(http.StatusConflict, "TRIP_NOT_EDITABLE")
+	// ErrTripStatusInvalid carries one TripStatusStep field naming the steps allowed.
+	ErrTripStatusInvalid  = New(http.StatusConflict, "TRIP_STATUS_INVALID")
+	ErrTripNotCancellable = New(http.StatusConflict, "TRIP_NOT_CANCELLABLE")
+	// ErrTripNotDeletable carries one TripNotDeletable field naming why.
+	ErrTripNotDeletable = New(http.StatusConflict, "TRIP_NOT_DELETABLE")
 )
 
 // Required reports a missing field.
@@ -206,4 +215,38 @@ func TripNotAssignable(reason string) FieldError {
 // arrivalTime and weekdays.
 func ScheduleBusConflict(params map[string]any) FieldError {
 	return FieldError{Field: "busId", Code: "SCHEDULE_BUS_CONFLICT", Params: params}
+}
+
+// FieldLocked says the field cannot change while the trip has live business.
+func FieldLocked(field string) FieldError { return FieldError{Field: field, Code: "FIELD_LOCKED"} }
+
+// DateMoveLocked says the trip cannot move to another day while it has live
+// business.
+func DateMoveLocked(field string) FieldError {
+	return FieldError{Field: field, Code: "DATE_MOVE_LOCKED"}
+}
+
+// BeforeHoldDeadline says the new departure falls before a live hold's
+// deadline; deadline is that hold's latest expiry.
+func BeforeHoldDeadline(field string, deadline time.Time) FieldError {
+	return FieldError{Field: field, Code: "BEFORE_HOLD_DEADLINE", Params: map[string]any{"deadline": deadline.UTC().Format(time.RFC3339)}}
+}
+
+// ReturnOrder says a trip may not depart before the outbound leg of a booking
+// arrives, or arrive after the return leg departs.
+func ReturnOrder(field string) FieldError { return FieldError{Field: field, Code: "RETURN_ORDER"} }
+
+// TripStatusStep says which status steps the trip may take; allowed holds the
+// trip status values.
+func TripStatusStep(allowed []string) FieldError {
+	if allowed == nil {
+		allowed = []string{}
+	}
+	return FieldError{Field: "status", Code: "TRIP_STATUS_STEP", Params: map[string]any{"allowed": allowed}}
+}
+
+// TripNotDeletable says why a trip cannot be deleted; reason is generated,
+// has_bookings or held.
+func TripNotDeletable(reason string) FieldError {
+	return FieldError{Field: "trip", Code: "TRIP_NOT_DELETABLE", Params: map[string]any{"reason": reason}}
 }

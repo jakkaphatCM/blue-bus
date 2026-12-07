@@ -318,6 +318,7 @@ func (u *tripAdminUsecase) TripsForDay(ctx context.Context, q TripDayQuery) (*Tr
 		}
 		out = make([]AdminTripListItem, len(rows))
 		for i, r := range rows {
+			r.Overdue = Overdue(r.Trip.Status, r.Trip.DepartureAt, now)
 			out[i] = listItem(r, picks[i], routes[r.RouteID].Route.PublicID)
 		}
 		return nil
@@ -332,6 +333,7 @@ func listItem(r repository.AdminTripRow, p PickerTripView, routePublicID string)
 	return AdminTripListItem{
 		PickerTripView: p, RouteID: routePublicID, Price: r.Trip.Price, BookingOpen: r.Trip.BookingOpen,
 		SeatsSold: r.SeatsSold, Capacity: r.Capacity, ScheduleID: r.SchedulePublicID,
+		ScheduleOverride: r.ScheduleOverride, Overdue: r.Overdue,
 	}
 }
 

@@ -100,4 +100,11 @@ type BookingRepository interface {
 	CountByUser(ctx context.Context, userID uint, tab enums.BookingTab, now time.Time) (int64, error)
 	// ListLegs returns one row per (booking, leg_index), ordered by booking_id, leg_index.
 	ListLegs(ctx context.Context, bookingIDs []uint) ([]BookingListLegRow, error)
+	// CountLiveByTrip counts the bookings with a leg on the trip that are live
+	// at now: paid (confirmed) and pending (pending_payment, expires_at > now,
+	// the StatusAt rule). No lock.
+	CountLiveByTrip(ctx context.Context, tripID uint, now time.Time) (paid, pending int, err error)
+	// HasAnyByTrip reports whether any booking item, whatever the booking's
+	// status, references the trip. No lock.
+	HasAnyByTrip(ctx context.Context, tripID uint) (bool, error)
 }

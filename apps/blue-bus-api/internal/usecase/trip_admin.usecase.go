@@ -121,6 +121,10 @@ type AdminTripListItem struct {
 	SeatsSold   int
 	Capacity    int
 	ScheduleID  *string
+	// ScheduleOverride marks a hand-edited trip that timetable reconcile
+	// skips; Overdue a trip still scheduled at or after its departure.
+	ScheduleOverride bool
+	Overdue          bool
 }
 
 // CreateTripInput is the raw body of a one-off trip (ATR-01). DepartureAt

@@ -61,6 +61,19 @@ type StaffAccessRepository interface {
 	HomeStationIDs(ctx context.Context, userID uint) (map[uint]bool, error)
 	// CanAccessTrip reports whether StaffTripScope(user) selects the trip.
 	CanAccessTrip(ctx context.Context, user models.User, tripID uint) (bool, error)
+	// TripCoverage lists the active Checkers who cover the trip without an
+	// Admin acting: those whose home station is the trip's origin ("home_station")
+	// and those assigned to it ("assigned"), one row per user (home station
+	// wins), ordered by name, id. Supervisors cover every trip and are not listed.
+	TripCoverage(ctx context.Context, tripID uint) ([]CoverageRow, error)
+}
+
+// CoverageRow is one Checker who covers a trip. Via is "home_station" or "assigned".
+type CoverageRow struct {
+	UserPublicID string
+	Name         string
+	Preset       enums.StaffPreset
+	Via          string
 }
 
 // StaffTripScope is the only definition of which trips a user may work: a

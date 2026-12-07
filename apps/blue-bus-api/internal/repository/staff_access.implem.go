@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"slices"
 	"time"
 
@@ -268,6 +269,45 @@ func hydrateTrips(q *gorm.DB, trips []models.Trip) ([]TripDetailRow, error) {
 			Trip: t, Origin: stationByID[rt.OriginStationID], Destination: stationByID[rt.DestinationStationID],
 			BusPlate: plateByID[t.BusID],
 		}
+	}
+	return out, nil
+}
+
+func (r *staffAccessRepository) TripCoverage(ctx context.Context, tripID uint) ([]CoverageRow, error) {
+	var rows []struct {
+		UserPublicID string
+		Name         string
+		Preset       enums.StaffPreset
+		Via          string
+		ID           uint
+	}
+	err := r.db.Conn(ctx).Raw(`
+SELECT u.id, u.public_id AS user_public_id, u.name, u.staff_preset AS preset, c.via
+FROM (
+  SELECT h.user_id, 'home_station' AS via
+  FROM trips t
+  JOIN routes ro ON ro.id = t.route_id
+  JOIN staff_home_stations h ON h.station_id = ro.origin_station_id
+  WHERE t.id = @trip
+  UNION ALL
+  SELECT a.user_id, 'assigned' AS via FROM trip_staff_assignments a WHERE a.trip_id = @trip
+) c
+JOIN users u ON u.id = c.user_id
+WHERE u.role = @role AND u.status = @status AND u.staff_preset = @preset
+ORDER BY u.name, u.id, c.via DESC`,
+		sql.Named("trip", tripID), sql.Named("role", enums.RoleStaff), sql.Named("status", enums.UserStatusActive),
+		sql.Named("preset", enums.StaffPresetChecker)).Scan(&rows).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	out := make([]CoverageRow, 0, len(rows))
+	seen := map[uint]bool{}
+	for _, row := range rows {
+		if seen[row.ID] {
+			continue
+		}
+		seen[row.ID] = true
+		out = append(out, CoverageRow{UserPublicID: row.UserPublicID, Name: row.Name, Preset: row.Preset, Via: row.Via})
 	}
 	return out, nil
 }

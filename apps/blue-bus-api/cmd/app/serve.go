@@ -56,6 +56,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewCancellationReviewHandler,
 					handler.NewStaffAdminHandler,
 					handler.NewTripAdminHandler,
+					handler.NewTripOpsHandler,
 				),
 				fx.Invoke(
 					// routes (one line per feature)
@@ -70,6 +71,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterCancellationReviewRoutes,
 					routers.RegisterStaffAdminRoutes,
 					routers.RegisterTripAdminRoutes,
+					routers.RegisterTripOpsRoutes,
 
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
@@ -145,6 +147,8 @@ func coreProviders() fx.Option {
 		usecase.NewTripScheduleUsecase,
 		newTripAdminDeps,
 		usecase.NewTripAdminUsecase,
+		newTripOpsDeps,
+		usecase.NewTripOpsUsecase,
 	)
 }
 
@@ -214,6 +218,13 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 	routes repository.RouteRepository, schedules repository.TripScheduleRepository,
 	access repository.StaffAccessRepository, c clock.Clock) usecase.TripAdminDeps {
 	return usecase.TripAdminDeps{Tx: tx, Trips: trips, Buses: buses, Routes: routes, Schedules: schedules, Access: access, Clock: c}
+}
+
+// newTripOpsDeps builds the trip operations usecase's dependencies.
+func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes repository.RouteRepository,
+	holds repository.HoldRepository, bookings repository.BookingRepository,
+	access repository.StaffAccessRepository, c clock.Clock) usecase.TripOpsDeps {
+	return usecase.TripOpsDeps{Tx: tx, Trips: trips, Routes: routes, Holds: holds, Bookings: bookings, Access: access, Clock: c}
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the
