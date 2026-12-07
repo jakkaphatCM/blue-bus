@@ -68,6 +68,7 @@ func (u *cancellationReviewUsecase) List(ctx context.Context, in CancellationQue
 				PassengerCount: r.PassengerCount, RoundTrip: legCount[r.BookingID] > 1,
 				FirstLeg: firstLeg[r.BookingID], Total: r.BookingTotal,
 				PreviousRequests: r.PreviousRequests, DecidedByName: r.DecidedByName,
+				CancellationReason: r.BookingCancellationReason,
 			})
 		}
 		return nil

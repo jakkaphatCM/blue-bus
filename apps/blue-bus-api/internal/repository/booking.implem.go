@@ -233,12 +233,11 @@ func (r *bookingRepository) ListLegs(ctx context.Context, bookingIDs []uint) ([]
 
 func (r *bookingRepository) CountLiveByTrip(ctx context.Context, tripID uint, now time.Time) (paid, pending int, err error) {
 	var row struct{ Paid, Pending int }
-	err = r.db.Conn(ctx).Table("bookings").
-		Select(`count(*) FILTER (WHERE bookings.status = ?) AS paid,
-			count(*) FILTER (WHERE bookings.status = ? AND bookings.expires_at > ?) AS pending`,
-			enums.BookingStatusConfirmed, enums.BookingStatusPendingPayment, now).
-		Where("EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = bookings.id AND bi.trip_id = ?)", tripID).
-		Scan(&row).Error
+	err = r.db.Conn(ctx).Raw(`
+WITH live AS (SELECT bookings.status FROM bookings WHERE `+liveOnTripPredicate+`)
+SELECT count(*) FILTER (WHERE live.status = 'confirmed') AS paid,
+       count(*) FILTER (WHERE live.status = 'pending_payment') AS pending
+FROM live`, sql.Named("now", now), sql.Named("trip", tripID)).Scan(&row).Error
 	if err != nil {
 		return 0, 0, mapErr(err)
 	}

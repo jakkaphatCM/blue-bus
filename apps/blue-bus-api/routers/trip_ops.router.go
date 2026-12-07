@@ -109,6 +109,7 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 			"with fields[0].params.reason generated, has_bookings or held. An unknown trip is TRIP_NOT_FOUND."),
 		tags,
 		engine.In[requestForm.TripPath](),
+		engine.Out[any](http.StatusNoContent),
 		errorOut(http.StatusUnauthorized),
 		errorOut(http.StatusForbidden),
 		errorOut(http.StatusNotFound),
@@ -151,6 +152,7 @@ func RegisterStaffTripRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn 
 			"Trips of earlier days that are still departed come first with carriedOver true, then the day's trips by departure time. "+
 			"Each item carries status, allowedSteps (the steps open now) and overdue (still scheduled at or after departure)."),
 		engine.Tags("staff"),
+		engine.In[requestForm.StaffDayTripsQuery](),
 		engine.Out[responseForm.StaffTripListEnvelope](http.StatusOK),
 		errorOut(http.StatusBadRequest),
 		errorOut(http.StatusUnauthorized),

@@ -21,18 +21,22 @@ type CancellationQueueInput struct {
 // booking has more than one leg. PreviousRequests counts the customer's
 // requests created before this one, any status. DecidedByName is the deciding
 // Admin's name, nil for pending, withdrawn and lapsed requests.
+// CancellationReason is the booking's, nil while the booking is not
+// cancelled; a request settled by a trip cancel reads approved with
+// trip_cancelled.
 type CancellationQueueItem struct {
-	Request          CancellationRequestView
-	BookingPublicID  string
-	Reference        string
-	CustomerName     string
-	CustomerEmail    string
-	PassengerCount   int
-	RoundTrip        bool
-	FirstLeg         BookingListLegView
-	Total            decimal.Decimal
-	PreviousRequests int
-	DecidedByName    *string
+	Request            CancellationRequestView
+	BookingPublicID    string
+	Reference          string
+	CustomerName       string
+	CustomerEmail      string
+	PassengerCount     int
+	RoundTrip          bool
+	FirstLeg           BookingListLegView
+	Total              decimal.Decimal
+	PreviousRequests   int
+	DecidedByName      *string
+	CancellationReason *enums.CancellationReason
 }
 
 // CancellationQueueResult is a page of the queue. Total counts the whole tab;

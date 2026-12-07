@@ -313,4 +313,25 @@ func TestTripAdminRoutes_OpenAPISpec(t *testing.T) {
 	if got := paramNames(update.Parameters); len(got) != 1 || got[0] != "scheduleId" {
 		t.Errorf("PUT /schedules/{scheduleId} path params = %v, want [scheduleId]", got)
 	}
+
+	staffTrips, ok := spec.Paths.MapOfPathItemValues["/api/v1/staff/trips"].MapOfOperationValues["get"]
+	if !ok {
+		t.Fatal("GET /api/v1/staff/trips is not documented")
+	}
+	var query []string
+	for _, p := range staffTrips.Parameters {
+		if p.Parameter != nil && p.Parameter.In == openapi3.ParameterInQuery {
+			query = append(query, p.Parameter.Name)
+		}
+	}
+	if len(query) != 1 || query[0] != "date" {
+		t.Errorf("GET /staff/trips query params = %v, want [date]", query)
+	}
+	del, ok := spec.Paths.MapOfPathItemValues["/api/v1/admin/trips/{tripId}"].MapOfOperationValues["delete"]
+	if !ok {
+		t.Fatal("DELETE /api/v1/admin/trips/{tripId} is not documented")
+	}
+	if _, ok := del.Responses.MapOfResponseOrRefValues["204"]; !ok {
+		t.Errorf("DELETE /admin/trips/{tripId} documents no 204")
+	}
 }

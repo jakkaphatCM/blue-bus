@@ -648,3 +648,35 @@ func TestCancelTrip_WaitsForInflightBooking(t *testing.T) {
 		t.Fatalf("outbox = %d, want 1", n)
 	}
 }
+
+// TestCancelTrip_QueueShowsReason: the Admin queue shows a request settled by
+// a trip cancel as approved, with the booking's reason trip_cancelled.
+func TestCancelTrip_QueueShowsReason(t *testing.T) {
+	e := newHoldEnv(t)
+	f := e.cancelFixture(t)
+	rv := e.reviewUC(e.clk.Now)
+	list := func(tab enums.CancellationQueueTab) []CancellationQueueItem {
+		t.Helper()
+		res, err := rv.List(t.Context(), CancellationQueueInput{Tab: tab, Page: 1, PerPage: 10})
+		if err != nil {
+			t.Fatalf("List %s: %v", tab, err)
+		}
+		return res.Items
+	}
+	if items := list(enums.CancellationQueueTabPending); len(items) != 1 || items[0].CancellationReason != nil {
+		t.Fatalf("pending before cancel = %+v, want one item with no booking reason", items)
+	}
+
+	if _, err := e.tripOps().CancelTrip(t.Context(), f.admin.ID, f.trip.PublicID); err != nil {
+		t.Fatalf("CancelTrip: %v", err)
+	}
+	items := list(enums.CancellationQueueTabDecided)
+	if len(items) != 1 {
+		t.Fatalf("decided = %+v, want one item", items)
+	}
+	it := items[0]
+	if it.Request.PublicID != f.requestID || it.Request.Status != enums.CancellationRequestStatusApproved ||
+		it.CancellationReason == nil || *it.CancellationReason != enums.CancellationReasonTripCancelled {
+		t.Errorf("decided item = %+v (reason %v), want approved with trip_cancelled", it, it.CancellationReason)
+	}
+}

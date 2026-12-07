@@ -73,7 +73,12 @@ func (u *tripOpsUsecase) Detail(ctx context.Context, tripID string) (*TripOpsVie
 			return err
 		}
 
-		hasLive := paid+pending > 0 || len(holds) > 0
+		// Live business as EditTrip judges it (TripRepository.Activity), so
+		// the locks shown are the locks an edit applies.
+		act, err := u.d.Trips.Activity(ctx, []uint{t.ID}, now)
+		if err != nil {
+			return err
+		}
 		v := &TripOpsView{
 			AdminTripListItem: listItem(*row, picks[0], rr.Route.PublicID),
 			Status:            t.Status, BookingOpen: t.BookingOpen, ScheduleOverride: t.ScheduleOverride,
@@ -81,7 +86,7 @@ func (u *tripOpsUsecase) Detail(ctx context.Context, tripID string) (*TripOpsVie
 			Seats:        seats,
 			Overdue:      row.Overdue,
 			AllowedSteps: AllowedSteps(t.Status, t.DepartureAt, now),
-			Locks:        EditLocksFor(hasLive, anyBooking),
+			Locks:        EditLocksFor(act[t.ID].Live, anyBooking),
 			Cancellable:  Cancellable(t.Status),
 			Coverage:     coverage,
 		}

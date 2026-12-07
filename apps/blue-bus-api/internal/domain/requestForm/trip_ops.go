@@ -16,3 +16,9 @@ type EditTripPath struct {
 	TripPath
 	EditTripRequest
 }
+
+// StaffDayTripsQuery is the query of GET /api/v1/staff/trips. Documentation
+// only: the handler reads date and the usecase validates it.
+type StaffDayTripsQuery struct {
+	Date string `query:"date" description:"YYYY-MM-DD in Asia/Bangkok, default today; a malformed date is INVALID_VALUE" example:"2026-12-03"`
+}
