@@ -2,18 +2,20 @@ import type { CheckInVerdict } from "../types";
 import type { CheckInWindow } from "./manifest";
 
 export interface WindowControls {
-  /** Row check-in buttons and the lookup card are rendered. */
+  /** Row check-in buttons are rendered. */
   show: boolean;
   /** Rendered but not usable yet (before the window opens). */
   disabled: boolean;
+  /** The reference lookup is rendered: only while the window is open. */
+  lookup: boolean;
 }
 
 /** Which check-in controls a window state offers; `canManage` is `can("manage", "CheckIn")`. */
 export function controlsFor(window: CheckInWindow, canManage: boolean): WindowControls {
   if (!canManage || window === "closed" || window === "cancelled") {
-    return { show: false, disabled: true };
+    return { show: false, disabled: true, lookup: false };
   }
-  return { show: true, disabled: window === "notYet" };
+  return { show: true, disabled: window === "notYet", lookup: window === "open" };
 }
 
 /** The booking reference is 6 characters; the API normalises case and padding. */

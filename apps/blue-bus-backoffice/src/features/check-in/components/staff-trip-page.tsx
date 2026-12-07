@@ -202,17 +202,7 @@ function TripHeader({
 }
 
 /** The reference box (C4 right column): opens the lookup dialog for a 6-character value. */
-function LookupCard({
-  tripId,
-  viewerId,
-  disabled,
-  opensAt,
-}: {
-  tripId: string;
-  viewerId: string;
-  disabled: boolean;
-  opensAt: string;
-}) {
+function LookupCard({ tripId, viewerId }: { tripId: string; viewerId: string }) {
   const t = useTranslations("checkIn.lookup");
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
@@ -220,7 +210,6 @@ function LookupCard({
 
   const submit = (e: SyntheticEvent) => {
     e.preventDefault();
-    if (disabled) return;
     if (!isReference(value)) {
       setInvalid(true);
       return;
@@ -246,7 +235,6 @@ function LookupCard({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            disabled={disabled}
             value={value}
             error={invalid ? t("hint") : undefined}
             className="max-lg:pr-28"
@@ -260,10 +248,9 @@ function LookupCard({
           type="submit"
           intent="outline"
           data-testid="lookup-submit"
-          disabled={disabled}
           className={cn(SMALL_BUTTON, "max-lg:absolute max-lg:top-2 max-lg:right-2")}
         >
-          {disabled ? t("opensAt", { time: formatTime(opensAt) }) : t("submit")}
+          {t("submit")}
         </Button>
       </form>
       {reference !== null ? (
@@ -352,14 +339,7 @@ export function StaffTripBody({
               {t("window.closedNote")}
             </p>
           ) : null}
-          {controls.show ? (
-            <LookupCard
-              tripId={tripId}
-              viewerId={viewerId}
-              disabled={controls.disabled}
-              opensAt={manifest.opensAt}
-            />
-          ) : null}
+          {controls.lookup ? <LookupCard tripId={tripId} viewerId={viewerId} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-3 md:rounded-card md:border md:border-line md:bg-surface md:p-4 lg:col-start-1 lg:row-start-1">
           <CheckInTabs

@@ -5,10 +5,12 @@ import { verdict } from "./test-check-in";
 
 describe("controlsFor", () => {
   it("enables the controls only while the window is open", () => {
-    expect(controlsFor("open", true)).toEqual({ show: true, disabled: false });
-    expect(controlsFor("notYet", true)).toEqual({ show: true, disabled: true });
+    expect(controlsFor("open", true)).toEqual({ show: true, disabled: false, lookup: true });
+    expect(controlsFor("notYet", true)).toEqual({ show: true, disabled: true, lookup: false });
     expect(controlsFor("closed", true).show).toBe(false);
     expect(controlsFor("cancelled", true).show).toBe(false);
+    expect(controlsFor("closed", true).lookup).toBe(false);
+    expect(controlsFor("cancelled", true).lookup).toBe(false);
   });
 
   it("hides them from a role that cannot check in", () => {

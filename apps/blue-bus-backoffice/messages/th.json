@@ -1003,7 +1003,6 @@
       "placeholder": "เลขการจอง 6 หลัก",
       "referenceLabel": "เลขการจอง",
       "hint": "ใส่เลขการจอง 6 หลัก",
-      "opensAt": "เปิด {time}",
       "submit": "ค้นหา",
       "heading": "การจอง {reference}",
       "seatsInTrip": "{count} ที่นั่งในเที่ยวนี้ · {payment}",

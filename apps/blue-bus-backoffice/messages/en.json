@@ -1003,7 +1003,6 @@
       "placeholder": "6-character booking reference",
       "referenceLabel": "Booking reference",
       "hint": "Enter the 6-character booking reference",
-      "opensAt": "Opens {time}",
       "submit": "Search",
       "heading": "Booking {reference}",
       "seatsInTrip": "{count} seats on this trip · {payment}",

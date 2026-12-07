@@ -106,14 +106,15 @@ describe("StaffTripBody", () => {
     expect(tags(html, "lookup-submit")[0]).toContain("min-h-8");
   });
 
-  it("notYet: disables the lookup and every check-in button and names the opening time", () => {
+  it("notYet: renders no lookup, disables every check-in button and names the opening time", () => {
     const html = body({ manifest: manifest({ serverTime: "2026-12-06T20:00:00Z" }) });
     expect(html).toContain("เปิดเช็กอิน 06:00");
-    expect(html).toContain("เปิด 06:00");
     const buttons = tags(html, "manifest-check-in");
     expect(buttons.length).toBeGreaterThan(0);
     expect(buttons.every((b) => b.includes('disabled=""'))).toBe(true);
-    expect(tags(html, "lookup-submit")[0]).toContain('disabled=""');
+    expect(html).not.toContain('data-testid="lookup-card"');
+    expect(html).not.toContain('data-testid="lookup-submit"');
+    expect(html).not.toContain('id="lookup-reference"');
     expect(html).toContain("สมชาย ใจดี");
   });
 
