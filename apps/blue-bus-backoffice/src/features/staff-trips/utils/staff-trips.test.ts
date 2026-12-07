@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkInOpen,
   filterByProvince,
   originProvinces,
   resolveProvince,
+  showCheckInBar,
   showProvinceFilter,
 } from "./staff-trips";
 import { staffTrip } from "./test-staff-trip";
@@ -43,5 +45,44 @@ describe("resolveProvince", () => {
   it("falls back to all when the chosen province left the list", () => {
     expect(resolveProvince("เชียงใหม่", [bkk, cnx])).toBe("เชียงใหม่");
     expect(resolveProvince("เชียงใหม่", [bkk])).toBe("");
+  });
+});
+
+describe("checkInOpen", () => {
+  // The fixture opens check-in at 2026-12-06T23:00:00Z (06:00 Bangkok).
+  const before = Date.parse("2026-12-06T22:59:59Z");
+  const at = Date.parse("2026-12-06T23:00:00Z");
+
+  it("opens a scheduled trip at checkInOpensAt", () => {
+    expect(checkInOpen(staffTrip(), before)).toBe(false);
+    expect(checkInOpen(staffTrip(), at)).toBe(true);
+  });
+
+  it("is never open on a departed, completed or cancelled trip", () => {
+    for (const status of ["departed", "completed", "cancelled"] as const) {
+      expect(checkInOpen(staffTrip({ status }), at)).toBe(false);
+    }
+  });
+});
+
+describe("showCheckInBar", () => {
+  const before = Date.parse("2026-12-06T22:00:00Z");
+  const after = Date.parse("2026-12-06T23:30:00Z");
+
+  it("shows on an open window, even with nobody checked in", () => {
+    expect(showCheckInBar(staffTrip({ checkedIn: 0 }), after)).toBe(true);
+  });
+
+  it("hides before the window while nobody has checked in", () => {
+    expect(showCheckInBar(staffTrip({ checkedIn: 0 }), before)).toBe(false);
+  });
+
+  it("shows once someone has checked in, also after departure", () => {
+    expect(showCheckInBar(staffTrip({ status: "departed", checkedIn: 3 }), after)).toBe(true);
+  });
+
+  it("hides on a cancelled trip and on a trip with no passengers", () => {
+    expect(showCheckInBar(staffTrip({ status: "cancelled", checkedIn: 2 }), after)).toBe(false);
+    expect(showCheckInBar(staffTrip({ checkedIn: 0, passengers: 0 }), after)).toBe(false);
   });
 });

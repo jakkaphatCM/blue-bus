@@ -29,10 +29,7 @@ export function CheckInSummary({
         aria-label={t("summary", { done: checkedIn, total })}
         className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-sunken"
       >
-        <div
-          className="h-full rounded-full bg-success-border"
-          style={{ width: `${String(pct)}%` }}
-        />
+        <div className="h-full rounded-full bg-success" style={{ width: `${String(pct)}%` }} />
       </div>
       {note ? <p className="mt-2 text-caption text-muted">{note}</p> : null}
     </div>

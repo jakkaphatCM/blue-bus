@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Dropdown, type DropdownOption } from "@/components/dropdown";
 import type { TripStep } from "@/features/trips";
+import { cn } from "@/lib/utils";
 import type { StaffTripView } from "../types";
 import {
   filterByProvince,
@@ -21,6 +22,45 @@ export interface StaffTripListProps {
   busyId: string | null;
   canStep: boolean;
   onStep: (id: string, to: TripStep) => void;
+}
+
+const COLUMNS = ["time", "route", "sold", "checkIn", "status", "action"] as const;
+
+/** Fixed widths for every column but the route, so the today and upcoming tables line up. */
+const COLUMN_WIDTH: Record<(typeof COLUMNS)[number], string> = {
+  time: "w-30",
+  route: "",
+  sold: "w-20",
+  checkIn: "w-36",
+  status: "w-28",
+  action: "w-32",
+};
+
+/** C2 header: เวลา | เส้นทาง | ขาย | เช็กอิน | สถานะ | (the step column, named for screen readers only). */
+export function StaffTripTableHead() {
+  const t = useTranslations("staffTrips");
+  return (
+    <thead>
+      <tr className="border-b border-line">
+        {COLUMNS.map((c) => (
+          <th
+            key={c}
+            scope="col"
+            className={cn(
+              "bg-page px-3.5 py-3 text-left text-caption font-semibold whitespace-nowrap text-muted",
+              COLUMN_WIDTH[c],
+            )}
+          >
+            {c === "action" ? (
+              <span className="sr-only">{t("columns.action")}</span>
+            ) : (
+              t(`columns.${c}`)
+            )}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
 }
 
 /** Cards on mobile (P7), a table from md (P8); a dropdown by origin province when there are several. */
@@ -51,8 +91,6 @@ export function StaffTripList({
         }}
       />
     ));
-  const th =
-    "bg-page px-3.5 py-3 text-left text-caption font-semibold whitespace-nowrap text-muted";
   return (
     <div className="flex flex-col gap-3">
       {showProvinceFilter(trips) ? (
@@ -70,21 +108,7 @@ export function StaffTripList({
       </ul>
       <div className="overflow-x-auto rounded-card border border-line bg-surface max-md:hidden">
         <table className="w-full border-collapse text-sm" data-testid="staff-trip-table">
-          <thead>
-            <tr className="border-b border-line">
-              {(["time", "route", "bus", "sold", "checkIn", "status", "action"] as const).map(
-                (c) => (
-                  <th
-                    key={c}
-                    scope="col"
-                    className={c === "sold" || c === "action" ? `${th} text-right` : th}
-                  >
-                    {t(`columns.${c}`)}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
+          <StaffTripTableHead />
           <tbody>{rows("row")}</tbody>
         </table>
       </div>

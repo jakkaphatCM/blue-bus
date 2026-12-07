@@ -165,7 +165,8 @@ export function ManifestList({
             id="manifest-search"
             field="manifest-search"
             type="search"
-            label={<span className="sr-only">{t("search")}</span>}
+            label={t("search")}
+            hideLabel
             placeholder={t("search")}
             autoComplete="off"
             value={query}

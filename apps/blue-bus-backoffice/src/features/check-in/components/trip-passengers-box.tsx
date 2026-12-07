@@ -48,10 +48,7 @@ export function TripPassengersBox({ tripId }: { tripId: string }) {
             aria-label={label}
             className="h-2 overflow-hidden rounded-full bg-surface-sunken"
           >
-            <div
-              className="h-full rounded-full bg-success-border"
-              style={{ width: `${String(pct)}%` }}
-            />
+            <div className="h-full rounded-full bg-success" style={{ width: `${String(pct)}%` }} />
           </div>
           <p data-testid="trip-passengers-window" className="text-caption text-muted">
             {cancelled

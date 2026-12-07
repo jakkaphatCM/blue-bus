@@ -886,6 +886,7 @@
       "completed": "ถึงแล้ว"
     },
     "stepWaiting": "ออกแล้ว · กดได้ตั้งแต่ {time}",
+    "stepWaitingShort": "ออกแล้ว · {time}",
     "undo": {
       "scheduled": "ย้อนเป็นตามกำหนด",
       "departed": "ย้อนเป็นออกแล้ว"
@@ -894,15 +895,14 @@
     "columns": {
       "time": "เวลา",
       "route": "เส้นทาง",
-      "bus": "รถ",
-      "sold": "ขายแล้ว",
+      "sold": "ขาย",
       "status": "สถานะ",
       "action": "ขั้นถัดไป",
       "checkIn": "เช็กอิน"
     },
     "availableAt": "กดได้ตั้งแต่ {time}",
     "openTrip": "เปิดเที่ยว · เช็กอิน",
-    "viewTrip": "ดูเที่ยว",
+    "cardLink": "ดูเที่ยว {time} {route}",
     "soldCount": "ขาย {count}",
     "checkInCount": "เช็กอิน {count}",
     "checkInOpens": "เปิดเช็กอิน {time}",

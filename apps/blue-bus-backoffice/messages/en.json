@@ -886,6 +886,7 @@
       "completed": "Arrived"
     },
     "stepWaiting": "Departed · available from {time}",
+    "stepWaitingShort": "Departed · {time}",
     "undo": {
       "scheduled": "Back to scheduled",
       "departed": "Back to departed"
@@ -894,7 +895,6 @@
     "columns": {
       "time": "Time",
       "route": "Route",
-      "bus": "Bus",
       "sold": "Sold",
       "status": "Status",
       "action": "Next step",
@@ -902,7 +902,7 @@
     },
     "availableAt": "Available from {time}",
     "openTrip": "Open trip · check-in",
-    "viewTrip": "View trip",
+    "cardLink": "View trip {time} {route}",
     "soldCount": "Sold {count}",
     "checkInCount": "Check-in {count}",
     "checkInOpens": "Check-in opens {time}",

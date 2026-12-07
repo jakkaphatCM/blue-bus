@@ -218,7 +218,7 @@ function LookupCard({ tripId, viewerId }: { tripId: string; viewerId: string }) 
     setReference(value.trim());
   };
 
-  // C3: one field with the button inside it; C4: a card with a title and the button below.
+  // C3: one field with the button inside it, centred; C4: a card with a title and the button below.
   return (
     <section
       data-testid="lookup-card"
@@ -230,7 +230,8 @@ function LookupCard({ tripId, viewerId }: { tripId: string; viewerId: string }) 
           <TextField
             id="lookup-reference"
             field="lookup-reference"
-            label={<span className="sr-only">{t("title")}</span>}
+            label={t("title")}
+            hideLabel
             placeholder={t("placeholder")}
             autoComplete="off"
             autoCapitalize="characters"
@@ -248,7 +249,11 @@ function LookupCard({ tripId, viewerId }: { tripId: string; viewerId: string }) 
           type="submit"
           intent="outline"
           data-testid="lookup-submit"
-          className={cn(SMALL_BUTTON, "max-lg:absolute max-lg:top-2 max-lg:right-2")}
+          // Centred on the 48px input (top 24px, then up by half its own height), C3.
+          className={cn(
+            SMALL_BUTTON,
+            "max-lg:absolute max-lg:top-6 max-lg:right-2 max-lg:-translate-y-1/2",
+          )}
         >
           {t("submit")}
         </Button>

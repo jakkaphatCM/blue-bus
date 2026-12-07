@@ -62,6 +62,18 @@ export function formatTripDate(iso: string, locale: Locale = "th"): string {
   return `${weekday} ${part(parts, "day")} ${part(parts, "month")} ${part(parts, "year")}`;
 }
 
+/** "อ. 8 ธ.ค." / "Tue 8 Dec" in Asia/Bangkok: a day header with no year. */
+export function formatShortDate(iso: string, locale: Locale = "th"): string {
+  const parts = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", {
+    timeZone: TZ,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).formatToParts(new Date(iso));
+  const weekday = weekdayOf(iso, locale, part(parts, "weekday"));
+  return `${weekday} ${part(parts, "day")} ${part(parts, "month")}`;
+}
+
 /** "08:00" in Asia/Bangkok. */
 export function formatTime(iso: string): string {
   const parts = new Intl.DateTimeFormat("en-GB", {
