@@ -1,3 +1,5 @@
+import { formatCurrency } from "@/lib/format-currency";
+import { cancelledNotice } from "./cancellation";
 import type {
   Booking,
   BookingStatus,
@@ -126,6 +128,10 @@ export interface SummaryCardModel {
   requestPending: boolean;
   /** Cancelled after payment and the money is returned (simulated). */
   refunded: boolean;
+  /** Cancelled by the operator (a cancelled trip): the badge and notice differ. */
+  operator: boolean;
+  /** The refunded money for an operator cancel; null when it was never charged. */
+  operatorRefund: string | null;
 }
 
 /**
@@ -146,6 +152,7 @@ export function summaryCardModel(
   let action: SummaryAction = null;
   if (status === "pending_payment") action = isSummaryAwaiting(s) ? "awaiting" : "pay";
   else if (status === "confirmed" && tab === "upcoming") action = "tickets";
+  const operator = status === "cancelled" && cancelledNotice(s) === "operator";
   return {
     status,
     muted,
@@ -154,5 +161,9 @@ export function summaryCardModel(
     showCountdown: status === "pending_payment",
     requestPending: status === "confirmed" && s.cancellationRequestPending,
     refunded: s.paymentStatus === "refunded",
+    operator,
+    // A trip cancel always refunds in full, so the total is the refunded amount.
+    operatorRefund:
+      operator && s.paymentStatus === "refunded" ? formatCurrency(Number(s.total)) : null,
   };
 }

@@ -190,7 +190,9 @@ export function BookingSummaryCard({
               BOOKING_BADGE[model.status],
             )}
           >
-            {tBooking(`status.${model.status}`)}
+            {model.operator
+              ? tBooking("status.cancelledOperator")
+              : tBooking(`status.${model.status}`)}
           </span>
         </div>
         <div className="flex items-start gap-3.5">
@@ -269,6 +271,17 @@ export function BookingSummaryCard({
             <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warn-strong" />
             {tCxl("requestPendingBadge")}
           </span>
+        ) : null}
+        {model.operator ? (
+          <p
+            data-testid="booking-summary-operator-notice"
+            className="rounded-field bg-neutral-subtle px-3 py-2 text-sm text-neutral-foreground"
+          >
+            <b className="font-semibold">{tCxl("cancelled.operatorTitle")}</b>{" "}
+            {model.operatorRefund === null
+              ? tCxl("cancelled.operatorUnpaidBody")
+              : tCxl("cancelled.operatorRefundBody", { amount: model.operatorRefund })}
+          </p>
         ) : null}
       </div>
       <div

@@ -160,4 +160,6 @@ export interface BookingSummary {
   legs: BookingSummaryLeg[];
   /** A request is pending and the first departure is still ahead. */
   cancellationRequestPending: boolean;
+  /** Why it was cancelled; null until then. */
+  cancellationReason: CancellationReason | null;
 }

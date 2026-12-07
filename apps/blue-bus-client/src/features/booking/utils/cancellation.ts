@@ -126,7 +126,9 @@ const NOTICE: Record<CancellationReason, CancelledNotice> = {
 };
 
 /** Which banner a cancelled booking shows. */
-export function cancelledNotice(booking: Booking): CancelledNotice | null {
+export function cancelledNotice(
+  booking: Pick<Booking, "cancellationReason">,
+): CancelledNotice | null {
   return booking.cancellationReason === null ? null : NOTICE[booking.cancellationReason];
 }
 
