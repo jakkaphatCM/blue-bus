@@ -1,7 +1,10 @@
 import { z } from "zod";
-import type { CreateTripInput } from "../types";
-import { shiftDate } from "./trip-list";
-import { toDuration } from "./timetable";
+import { formatTime } from "@/lib/format-date";
+import type { ApiError } from "@/lib/api-error";
+import type { CreateTripInput, EditTripInput, TripOpsView } from "../types";
+import { shiftDate, todayInBangkok } from "./trip-list";
+import { toDuration, type Translate } from "./timetable";
+import { holdDeadlineTime } from "./trip-ops";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -102,4 +105,139 @@ export function tripFieldOf(apiField: string): TripFormField | null {
     default:
       return null;
   }
+}
+
+/** The edit form's start values: the trip as it is now (`busId` comes from the bus list, the trip names only a plate). */
+export function editFormDefaults(v: TripOpsView, busId: string): TripFormInput {
+  return {
+    routeId: v.routeId,
+    date: todayInBangkok(new Date(v.departureAt)),
+    departureTime: formatTime(v.departureAt),
+    arrivalTime: formatTime(v.arrivalAt),
+    busId,
+    price: v.price,
+  };
+}
+
+/** Body of PATCH `/admin/trips/:tripId`: the same fields as create, all required. */
+export function toEditTripInput(values: TripFormOutput): EditTripInput {
+  return toCreateTripInput(values);
+}
+
+/**
+ * How many seats (sold plus awaiting payment) the time change touches, when the form
+ * moves the departure or arrival; null when no time changed or no seat is booked.
+ * A seat count, not a booking count: one booking holds several seats.
+ */
+export function timeChangeSeats(
+  v: Pick<TripOpsView, "departureAt" | "arrivalAt" | "seats">,
+  values: Pick<TripFormInput, "date" | "departureTime" | "arrivalTime">,
+): number | null {
+  const count = v.seats.sold + v.seats.pendingPayment;
+  if (count === 0) return null;
+  const next = tripInstants(values.date, values.departureTime, values.arrivalTime);
+  if (!next) return null;
+  const moved =
+    Date.parse(next.departureAt) !== Date.parse(v.departureAt) ||
+    Date.parse(next.arrivalAt) !== Date.parse(v.arrivalAt);
+  return moved ? count : null;
+}
+
+/**
+ * The edit form field an API field error belongs under: a refused move to
+ * another day sits under the date, every other `departureAt` error under the
+ * departure time.
+ */
+export function editFieldOf(apiField: string, code: string): TripFormField | null {
+  if (apiField === "departureAt" && code === "DATE_MOVE_LOCKED") return "date";
+  return tripFieldOf(apiField);
+}
+
+/** Top-level API codes shown under the field they are about. */
+export const TRIP_CODE_FIELD: Readonly<Record<string, TripFormField>> = {
+  TRIP_BUS_OVERLAP: "busId",
+  BUS_INACTIVE: "busId",
+  BUS_NOT_FOUND: "busId",
+  ROUTE_INACTIVE: "routeId",
+  ROUTE_NOT_FOUND: "routeId",
+};
+/** Codes that mean a list under a field was stale; it has refetched. */
+export const STALE_BUS = new Set(["TRIP_BUS_OVERLAP", "BUS_INACTIVE", "BUS_NOT_FOUND"]);
+export const STALE_ROUTE = new Set(["ROUTE_INACTIVE", "ROUTE_NOT_FOUND"]);
+
+/** Where a failed write's error goes: under fields, else the one named by its code, else the form. */
+export interface TripErrorPlacement {
+  fields: { field: TripFormField; code: string; params?: Record<string, unknown> }[];
+  /** An API code for the form-level alert, when nothing could be placed. */
+  formCode: string | null;
+}
+
+export function placeTripError(
+  error: Pick<ApiError, "code" | "fields">,
+  fieldOf: (apiField: string, code: string) => TripFormField | null,
+): TripErrorPlacement {
+  const fields: TripErrorPlacement["fields"] = [];
+  for (const f of error.fields) {
+    const field = fieldOf(f.field, f.code);
+    if (field) fields.push({ field, code: f.code, params: f.params });
+  }
+  if (fields.length > 0) return { fields, formCode: null };
+  const target = TRIP_CODE_FIELD[error.code];
+  if (target) return { fields: [{ field: target, code: error.code }], formCode: null };
+  return { fields: [], formCode: error.code };
+}
+
+/** Translators and key builders the field text needs (the auth feature's, injected so this stays pure). */
+export interface TripFieldText {
+  /** `trips.list.dialog.*`. */
+  dialog: Translate;
+  /** The root catalog. */
+  root: Translate;
+  errorKey: (code: string) => string;
+  fieldKey: (code: string) => string;
+}
+
+/** The text under a form field for a form (zod) or API code; `params` are the API field error's. */
+export function tripFieldText(
+  field: TripFormField,
+  code: string | undefined,
+  tr: TripFieldText,
+  params?: Record<string, unknown>,
+): string | undefined {
+  if (!code) return undefined;
+  if (code === "REQUIRED") {
+    if (field === "routeId") return tr.dialog("routeRequired");
+    if (field === "busId") return tr.dialog("busRequired");
+  }
+  if (code === "SAME_TIME") return tr.dialog("sameTime");
+  if (code === "INVALID_PRICE" || (field === "price" && code === "INVALID_VALUE")) {
+    return tr.dialog("invalidPrice");
+  }
+  if (code === "BEFORE_HOLD_DEADLINE") {
+    const deadline = params?.deadline;
+    return tr.root(tr.fieldKey(code), {
+      time: typeof deadline === "string" ? holdDeadlineTime(deadline) : "",
+    });
+  }
+  if (code in TRIP_CODE_FIELD) return tr.root(tr.errorKey(code));
+  return tr.root(tr.fieldKey(code));
+}
+
+/** The edit's client-side refusal: a moved day on a trip whose `locks.dateMove` is set (the API says the same). */
+export function editClientError(
+  v: Pick<TripOpsView, "locks">,
+  initialDate: string,
+  values: Pick<TripFormInput, "date">,
+): { field: TripFormField; code: string } | null {
+  return v.locks.dateMove && values.date !== initialDate
+    ? { field: "date", code: "DATE_MOVE_LOCKED" }
+    : null;
+}
+
+/** The trip's bus id: the trip names its bus only by plate, so look it up in the (unfiltered) bus list; null when absent. */
+export function resolveBusId(
+  buses: readonly { id: string; plate: string }[],
+  plate: string,
+): string | null {
+  return buses.find((b) => b.plate === plate)?.id ?? null;
 }

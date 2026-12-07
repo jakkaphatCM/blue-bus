@@ -5,7 +5,9 @@ import type {
   AdminRoute,
   AdminTrip,
   BusUsage,
+  CancelPreview,
   CreateTripInput,
+  EditTripInput,
   Schedule,
   ScheduleInput,
   ScheduleSync,
@@ -13,7 +15,9 @@ import type {
   SyncReport,
   TripFilters,
   TripPage,
+  TripOpsView,
   TripProbe,
+  TripStep,
 } from "../types";
 
 const BASE = "/api/v1/admin";
@@ -56,7 +60,11 @@ export function busesParams(probe?: SlotProbe | TripProbe): Record<string, strin
       ...(probe.excludeScheduleId ? { excludeScheduleId: probe.excludeScheduleId } : {}),
     };
   }
-  return { departureAt: probe.departureAt, arrivalAt: probe.arrivalAt };
+  return {
+    departureAt: probe.departureAt,
+    arrivalAt: probe.arrivalAt,
+    ...(probe.excludeTripId ? { excludeTripId: probe.excludeTripId } : {}),
+  };
 }
 
 export async function listSchedules(routeId?: string): Promise<Schedule[]> {
@@ -111,4 +119,47 @@ export async function listTrips(filters: TripFilters & { page: number }): Promis
 export async function createTrip(input: CreateTripInput): Promise<AdminTrip> {
   const res = await api.post<ItemEnvelope<AdminTrip>>(`${BASE}/trips`, input);
   return res.data.data.item;
+}
+
+function tripPath(id: string): string {
+  return `${BASE}/trips/${encodeURIComponent(id)}`;
+}
+
+export async function getTrip(id: string): Promise<TripOpsView> {
+  const res = await api.get<ItemEnvelope<TripOpsView>>(tripPath(id));
+  return res.data.data.item;
+}
+
+export async function editTrip(id: string, input: EditTripInput): Promise<TripOpsView> {
+  const res = await api.patch<ItemEnvelope<TripOpsView>>(tripPath(id), input);
+  return res.data.data.item;
+}
+
+export async function setBookingOpen(id: string, open: boolean): Promise<TripOpsView> {
+  const res = await api.post<ItemEnvelope<TripOpsView>>(`${tripPath(id)}/booking`, { open });
+  return res.data.data.item;
+}
+
+/** Admin and covering Staff share this route (not under `/admin`). */
+export async function setTripStatus(id: string, to: TripStep): Promise<TripOpsView> {
+  const res = await api.post<ItemEnvelope<TripOpsView>>(
+    `/api/v1/trips/${encodeURIComponent(id)}/status`,
+    { to },
+  );
+  return res.data.data.item;
+}
+
+export async function getCancelPreview(id: string): Promise<CancelPreview> {
+  const res = await api.get<ItemEnvelope<CancelPreview>>(`${tripPath(id)}/cancel-preview`);
+  return res.data.data.item;
+}
+
+export async function cancelTrip(id: string): Promise<TripOpsView> {
+  const res = await api.post<ItemEnvelope<TripOpsView>>(`${tripPath(id)}/cancel`);
+  return res.data.data.item;
+}
+
+/** Answers 204. */
+export async function deleteTrip(id: string): Promise<void> {
+  await api.delete(tripPath(id));
 }

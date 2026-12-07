@@ -84,4 +84,22 @@ describe("message catalogs", () => {
     expect(placeholders(flatTh["fieldErrors.TOO_SHORT"] ?? "")).toEqual(["min"]);
     expect(placeholders(flatTh["fieldErrors.TOO_LONG"] ?? "")).toEqual(["max"]);
   });
+
+  it("edit-dialog counts say seats, not bookings (the count is seats)", () => {
+    for (const [flat, seat, booking] of [
+      [flatTh, "ที่นั่ง", "รายการ"],
+      [flatEn, "seats", "bookings"],
+    ] as const) {
+      for (const key of ["liveNote", "timeChange"]) {
+        const text = flat[`trips.page.edit.${key}`] ?? "";
+        expect(text, key).toContain(seat);
+        expect(text, key).not.toContain(booking);
+      }
+    }
+  });
+
+  it("the undo copy matches between the trip page and the staff home", () => {
+    expect(flatEn["trips.page.status.undo.scheduled"]).toBe(flatEn["staffTrips.undo.scheduled"]);
+    expect(flatTh["trips.page.status.undo.scheduled"]).toBe(flatTh["staffTrips.undo.scheduled"]);
+  });
 });

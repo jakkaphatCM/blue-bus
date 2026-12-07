@@ -1,7 +1,7 @@
 import type { MongoAbility } from "@casl/ability";
 
 export type Role = "admin" | "staff";
-export type Actions = "read" | "manage";
+export type Actions = "read" | "update" | "manage";
 export type Subjects =
   | "AdminArea"
   | "StaffArea"
@@ -10,6 +10,7 @@ export type Subjects =
   | "Schedule"
   | "Station"
   | "Trip"
+  | "TripStatus"
   | "Booking"
   | "CancellationRequest"
   | "Staff"

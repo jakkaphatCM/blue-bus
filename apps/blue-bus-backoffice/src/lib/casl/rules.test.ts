@@ -45,3 +45,15 @@ describe("schedule rules", () => {
     expect(createAbilityFor({ role: "staff" }).can("read", "Trip")).toBe(true);
   });
 });
+
+describe("trip status rules", () => {
+  it("staff and admin may move a trip's status, the empty ability may not", () => {
+    expect(createAbilityFor({ role: "staff" }).can("update", "TripStatus")).toBe(true);
+    expect(createAbilityFor({ role: "admin" }).can("update", "TripStatus")).toBe(true);
+    expect(createEmptyAbility().can("update", "TripStatus")).toBe(false);
+  });
+
+  it("staff still cannot edit a trip itself", () => {
+    expect(createAbilityFor({ role: "staff" }).can("update", "Trip")).toBe(false);
+  });
+});

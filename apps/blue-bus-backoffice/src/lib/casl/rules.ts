@@ -18,6 +18,7 @@ export function defineRulesFor(user: { role: Role }): Rules {
             "Station",
             "Schedule",
             "Trip",
+            "TripStatus",
             "Booking",
             "CancellationRequest",
             "Staff",
@@ -29,6 +30,7 @@ export function defineRulesFor(user: { role: Role }): Rules {
       return [
         { action: "read", subject: "StaffArea" },
         { action: "read", subject: ["Trip", "Manifest"] },
+        { action: "update", subject: "TripStatus" },
         { action: "manage", subject: "CheckIn" },
       ];
     default:
