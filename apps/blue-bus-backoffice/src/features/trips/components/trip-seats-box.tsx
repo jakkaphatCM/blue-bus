@@ -17,11 +17,8 @@ export function TripSeatsBox({ tripId, seats }: { tripId: string; seats: SeatCou
       {/* The counts below carry the same facts in text. */}
       <div aria-hidden="true" className="my-2 flex h-2.5 overflow-hidden rounded-full bg-line">
         <span className="bg-brand" style={{ width: pct(seats.sold, seats.capacity) }} />
-        <span
-          className="bg-[#f59e0b]"
-          style={{ width: pct(seats.pendingPayment, seats.capacity) }}
-        />
-        <span className="bg-[#a78bfa]" style={{ width: pct(seats.held, seats.capacity) }} />
+        <span className="bg-pending" style={{ width: pct(seats.pendingPayment, seats.capacity) }} />
+        <span className="bg-held" style={{ width: pct(seats.held, seats.capacity) }} />
       </div>
       <p className="text-caption text-faint tabular-nums">
         {t("breakdown", {

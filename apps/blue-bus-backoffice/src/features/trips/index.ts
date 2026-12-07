@@ -8,4 +8,5 @@ export { SchedulesPage } from "./components/schedules-page";
 export { type SchedulesView } from "./components/view-switch";
 export { TripsPage } from "./components/trips-page";
 export { TripPage } from "./components/trip-page";
+export { TripSeatsPage } from "./components/trip-seats-page";
 export { msUntilBangkokMidnight, parseListQuery, todayInBangkok } from "./utils/trip-list";

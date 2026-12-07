@@ -37,6 +37,14 @@
   --color-warn-border: #fdba74;
   --color-warn-foreground: #9a3412;
 
+  /* Seat states of the trip seat map (mockup trip-seat-blocking): awaiting payment, customer hold. */
+  --color-pending: #f59e0b;
+  --color-pending-subtle: #fef3c7;
+  --color-pending-foreground: #92400e;
+  --color-held: #a78bfa;
+  --color-held-subtle: #ede9fe;
+  --color-held-foreground: #5b21b6;
+
   /* Brand panel on the desktop auth split layout (mockup BoLogin). */
   --color-navy: #13285c;
   --color-navy-foreground: #ffffff;
@@ -73,6 +81,15 @@
       opacity: 0;
     }
   }
+}
+
+/* A blocked seat: grey diagonal stripes. */
+@utility seat-stripes {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--color-line) 0 4px,
+    var(--color-surface-sunken) 4px 8px
+  );
 }
 
 @layer base {

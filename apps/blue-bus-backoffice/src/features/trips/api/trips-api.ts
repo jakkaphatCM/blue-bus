@@ -12,6 +12,7 @@ import type {
   Schedule,
   ScheduleInput,
   ScheduleSync,
+  SeatNosInput,
   SlotProbe,
   SyncReport,
   TripFilters,
@@ -172,15 +173,13 @@ export async function getTripSeats(id: string): Promise<AdminSeatMap> {
 
 /** All or nothing: a seat a customer holds or booked answers 409 `SEATS_UNAVAILABLE`. */
 export async function blockSeats(id: string, seatNos: string[]): Promise<AdminSeatMap> {
-  const res = await api.post<ItemEnvelope<AdminSeatMap>>(`${tripPath(id)}/seats/block`, {
-    seatNos,
-  });
+  const body: SeatNosInput = { seatNos };
+  const res = await api.post<ItemEnvelope<AdminSeatMap>>(`${tripPath(id)}/seats/block`, body);
   return res.data.data.item;
 }
 
 export async function unblockSeats(id: string, seatNos: string[]): Promise<AdminSeatMap> {
-  const res = await api.post<ItemEnvelope<AdminSeatMap>>(`${tripPath(id)}/seats/unblock`, {
-    seatNos,
-  });
+  const body: SeatNosInput = { seatNos };
+  const res = await api.post<ItemEnvelope<AdminSeatMap>>(`${tripPath(id)}/seats/unblock`, body);
   return res.data.data.item;
 }
