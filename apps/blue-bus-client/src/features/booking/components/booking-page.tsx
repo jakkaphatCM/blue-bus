@@ -7,7 +7,7 @@ import { buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
-import { formatClock } from "@/lib/bangkok-time";
+import { bangkokDateKey, formatClock } from "@/lib/bangkok-time";
 import { isAwaitingResult } from "@/lib/booking-payment";
 import { formatPhone } from "@/lib/format-phone";
 import { cn } from "@/lib/utils";
@@ -16,13 +16,19 @@ import { useBooking } from "../api/use-bookings";
 import { useRequestDeadline } from "../hooks/use-request-deadline";
 import {
   BOOKING_BADGE,
+  OPERATOR_BADGE,
   bookingNotice,
   bookingSeatNos,
   passengerSeats,
   seatsHref,
   shownBookingStatus,
 } from "../utils/booking-display";
-import { cancellationCard, showsPayWarning } from "../utils/cancellation";
+import {
+  cancelledNotice,
+  cancellationCard,
+  reselectTarget,
+  showsPayWarning,
+} from "../utils/cancellation";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { CancellationBanner } from "./cancellation-banner";
 import { CancellationCard, UnpaidCancel } from "./cancellation-card";
@@ -49,6 +55,7 @@ function ReferenceCard({
   badgeStatus: BookingStatus;
 }) {
   const t = useTranslations("booking");
+  const operator = status === "cancelled" && cancelledNotice(booking) === "operator";
   const showHint = status === "pending_payment" || status === "confirmed";
   return (
     <section
@@ -61,10 +68,10 @@ function ReferenceCard({
         data-status={badgeStatus}
         className={cn(
           "col-start-2 row-start-1 justify-self-end rounded-full border px-2.5 py-1 text-caption font-semibold lg:row-span-3",
-          BOOKING_BADGE[badgeStatus],
+          operator ? OPERATOR_BADGE : BOOKING_BADGE[badgeStatus],
         )}
       >
-        {t(`status.${badgeStatus}`)}
+        {operator ? t("status.cancelledOperator") : t(`status.${badgeStatus}`)}
       </span>
       <span
         data-testid="booking-reference"
@@ -132,6 +139,8 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
       : t("idMasked", { type: docName(passenger.idType), last4: passenger.idLast4 }),
   }));
   const firstTrip = booking.legs[0]?.trip;
+  const operatorCancelled = cancelled && cancelledNotice(booking) === "operator";
+  const reselect = cancelled ? reselectTarget(booking, bangkokDateKey(new Date(serverNow))) : null;
   const priceLines = booking.legs.map((leg) => ({
     key: leg.trip.id,
     count: leg.seats.length,
@@ -270,20 +279,21 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
         ) : null}
         {cancelled ? (
           <>
-            {booking.paymentStatus === "refunded" ? (
+            {/* The operator banner already states the refund. */}
+            {booking.paymentStatus === "refunded" && !operatorCancelled ? (
               <section className={CARD}>
                 <PaidSummary booking={booking} />
               </section>
             ) : null}
             {booking.tickets.length > 0 ? <TicketsCard booking={booking} /> : null}
-            {/* Never paid (C8): the seats were released, so offer new ones. */}
-            {booking.confirmedAt === null && firstTrip ? (
+            {/* Never paid (C8): the seats were released, so offer new ones; an operator cancel searches again. */}
+            {reselect ? (
               <Link
-                href={seatsHref(firstTrip.id)}
+                href={reselect.href}
                 data-testid="booking-reselect"
                 className={buttonVariants({ intent: "primary", size: "lg", block: true })}
               >
-                {t("pickNewSeats")}
+                {t(reselect.labelKey)}
               </Link>
             ) : null}
           </>

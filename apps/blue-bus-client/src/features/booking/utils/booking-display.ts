@@ -86,6 +86,9 @@ export const TICKET_BADGE: Record<TicketStatus, string> = {
   expired: "border-line bg-neutral-subtle text-neutral-foreground",
 };
 
+/** An operator cancel reads red (danger), unlike the grey customer cancel. */
+export const OPERATOR_BADGE = "border-danger-border bg-danger-subtle text-danger-foreground";
+
 /** The booking status badge, shared by the booking page and the my-bookings list. */
 export const BOOKING_BADGE: Record<BookingStatus, string> = {
   pending_payment: "border-warn-border bg-warn-subtle text-warn-foreground",

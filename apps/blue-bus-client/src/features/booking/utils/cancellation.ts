@@ -8,14 +8,17 @@ import {
   formatTripDay,
   type TimeLocale,
 } from "@/lib/bangkok-time";
+import { homeHref } from "@/features/seat-hold";
 import { clockOffsetMs } from "@/lib/countdown";
 import { errorMessageKey } from "@/lib/error-messages";
+import { formatCurrency } from "@/lib/format-currency";
 import type {
   Booking,
   CancellationReason,
   CancellationRequest,
   CancellationRequestReason,
 } from "@/types/booking";
+import { seatsHref } from "./booking-display";
 
 /** The API's now: the booking's `serverTime` plus the time since it arrived (device clock). */
 export function serverNowMs(booking: Booking, receivedAt: number, nowMs = Date.now()): number {
@@ -114,18 +117,79 @@ export function cancellationCard(booking: Booking, serverNow: number): Cancellat
   return HIDDEN;
 }
 
-export type CancelledNotice = "approved" | "customer" | "replaced" | "admin";
+export type CancelledNotice = "approved" | "customer" | "replaced" | "admin" | "operator";
 
 const NOTICE: Record<CancellationReason, CancelledNotice> = {
   request_approved: "approved",
   customer: "customer",
   replaced: "replaced",
   admin: "admin",
+  trip_cancelled: "operator",
 };
 
 /** Which banner a cancelled booking shows. */
-export function cancelledNotice(booking: Booking): CancelledNotice | null {
+export function cancelledNotice(
+  booking: Pick<Booking, "cancellationReason">,
+): CancelledNotice | null {
   return booking.cancellationReason === null ? null : NOTICE[booking.cancellationReason];
+}
+
+/**
+ * What an operator-cancelled booking got back: the refunded payment's amount
+ * as money, or null when it was never charged (no refunded payment).
+ */
+export function operatorRefund(booking: Booking): string | null {
+  const refunded = booking.payments.find((p) => p.status === "refunded");
+  return refunded ? formatCurrency(Number(refunded.amount)) : null;
+}
+
+export type OperatorNoticeKey = "operatorRefundBody" | "operatorPendingBody" | "operatorUnpaidBody";
+
+/**
+ * Which body line an operator-cancelled booking shows (one choice for the
+ * list card and the detail banner): the refund once money came back; a hedge
+ * while a payment attempt has not settled (the email promises a refund "if you
+ * were charged"); otherwise that nothing was charged.
+ */
+export function operatorNoticeKey(
+  refund: string | null,
+  attemptUndecided: boolean,
+): OperatorNoticeKey {
+  if (refund !== null) return "operatorRefundBody";
+  return attemptUndecided ? "operatorPendingBody" : "operatorUnpaidBody";
+}
+
+/**
+ * A payment attempt that has not settled. The API reads a pending attempt on a
+ * dead (cancelled) booking as `expired` (it never writes that status), so on a
+ * cancelled booking `expired` means the callback has not landed yet.
+ */
+export function operatorAttemptUndecided(
+  payments: Pick<Booking["payments"][number], "status">[],
+): boolean {
+  return payments.some((p) => p.status === "pending" || p.status === "expired");
+}
+
+export interface ReselectTarget {
+  labelKey: "pickNewSeats" | "searchOther";
+  href: string;
+}
+
+/**
+ * The call to action of a cancelled booking. An operator cancel never links to
+ * the cancelled trip (its seat page is gone): it goes to the search with the
+ * route and day prefilled (a past day is left out). Otherwise an unpaid
+ * booking offers its trip's seats again; a paid one offers nothing.
+ */
+export function reselectTarget(booking: Booking, today: string): ReselectTarget | null {
+  const trip = booking.legs[0]?.trip;
+  if (!trip) return null;
+  if (cancelledNotice(booking) === "operator") {
+    return { labelKey: "searchOther", href: homeHref(trip, today) };
+  }
+  return booking.confirmedAt === null
+    ? { labelKey: "pickNewSeats", href: seatsHref(trip.id) }
+    : null;
 }
 
 /** C11: an unpaid booking whose request cut-off has passed cannot be cancelled once paid. */

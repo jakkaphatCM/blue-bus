@@ -137,6 +137,10 @@ describe("summaryCardModel", () => {
       showCountdown: true,
       requestPending: false,
       refunded: false,
+      operator: false,
+      operatorRefund: null,
+      operatorKey: null,
+      refundTag: false,
     });
   });
   it("offers the payment status while an attempt is awaited", () => {
@@ -152,6 +156,10 @@ describe("summaryCardModel", () => {
       showCountdown: false,
       requestPending: false,
       refunded: false,
+      operator: false,
+      operatorRefund: null,
+      operatorKey: null,
+      refundTag: false,
     });
   });
   it("offers tickets on an upcoming confirmed booking", () => {
@@ -163,6 +171,10 @@ describe("summaryCardModel", () => {
       showCountdown: false,
       requestPending: false,
       refunded: false,
+      operator: false,
+      operatorRefund: null,
+      operatorKey: null,
+      refundTag: false,
     });
   });
   it("shows a travelled booking in history as completed with no action", () => {
@@ -179,6 +191,10 @@ describe("summaryCardModel", () => {
       showCountdown: false,
       requestPending: false,
       refunded: false,
+      operator: false,
+      operatorRefund: null,
+      operatorKey: null,
+      refundTag: false,
     });
   });
   it("mutes expired and never-paid cancelled bookings", () => {
@@ -203,6 +219,10 @@ describe("summaryCardModel", () => {
       showCountdown: false,
       requestPending: false,
       refunded: false,
+      operator: false,
+      operatorRefund: null,
+      operatorKey: null,
+      refundTag: false,
     });
   });
   it("shows the total of an expired or cancelled booking owed a refund, with no action", () => {
@@ -216,6 +236,10 @@ describe("summaryCardModel", () => {
         showCountdown: false,
         requestPending: false,
         refunded: false,
+        operator: false,
+        operatorRefund: null,
+        operatorKey: null,
+        refundTag: false,
       });
     }
   });
@@ -259,5 +283,61 @@ describe("summaryCardModel cancellation flags", () => {
     const s = summaryFixture({ status: "cancelled", paymentStatus: "refunded" });
     const m = summaryCardModel(s, "history", false);
     expect(m).toMatchObject({ refunded: true, muted: false, showTotal: true });
+  });
+});
+
+describe("summaryCardModel operator cancel", () => {
+  const cancelled = (over: Parameters<typeof summaryFixture>[0]) =>
+    summaryCardModel(
+      summaryFixture({ status: "cancelled", cancellationReason: "trip_cancelled", ...over }),
+      "history",
+      false,
+    );
+  it("flags it and carries the full refund (a trip cancel refunds the whole total)", () => {
+    const m = cancelled({ paymentStatus: "refunded", total: "2000.00" });
+    expect(m.operator).toBe(true);
+    expect(m.operatorRefund).toBe("฿2,000.00");
+  });
+  it("has no refund when it was never charged", () => {
+    const m = cancelled({ paymentStatus: "expired" });
+    expect(m.operator).toBe(true);
+    expect(m.operatorRefund).toBeNull();
+  });
+  it("is not set for other reasons", () => {
+    const m = summaryCardModel(
+      summaryFixture({ status: "cancelled", cancellationReason: "customer" }),
+      "history",
+      false,
+    );
+    expect(m.operator).toBe(false);
+    expect(m.operatorRefund).toBeNull();
+  });
+});
+
+describe("summaryCardModel operator notice variants", () => {
+  const cancelled = (over: Parameters<typeof summaryFixture>[0]) =>
+    summaryCardModel(
+      summaryFixture({ status: "cancelled", cancellationReason: "trip_cancelled", ...over }),
+      "history",
+      false,
+    );
+  it("states the refund", () => {
+    expect(cancelled({ paymentStatus: "refunded" }).operatorKey).toBe("operatorRefundBody");
+  });
+  it("hedges when the newest attempt has not settled (read as expired on a dead booking)", () => {
+    expect(
+      cancelled({ paymentStatus: "expired", latestPaymentStatus: "expired" }).operatorKey,
+    ).toBe("operatorPendingBody");
+    expect(
+      cancelled({ paymentStatus: "expired", latestPaymentStatus: "pending" }).operatorKey,
+    ).toBe("operatorPendingBody");
+  });
+  it("says not charged with no attempt", () => {
+    expect(cancelled({ paymentStatus: "expired", latestPaymentStatus: null }).operatorKey).toBe(
+      "operatorUnpaidBody",
+    );
+  });
+  it("hides the generic refund tag on an operator card", () => {
+    expect(cancelled({ paymentStatus: "refunded" }).refundTag).toBe(false);
   });
 });

@@ -144,3 +144,23 @@ func TestBookingList_CancellationRequestPending(t *testing.T) {
 		t.Fatalf("with request: %v", b.Data.Items)
 	}
 }
+
+func TestBookingList_CancellationReason(t *testing.T) {
+	h := newHoldHarness(t)
+	tok := h.token("c@example.com", enums.RoleCustomer)
+	h.pendingBooking(tok)
+
+	_, b := h.list(tok, "?tab=upcoming")
+	if len(b.Data.Items) != 1 || b.Data.Items[0]["cancellationReason"] != nil {
+		t.Fatalf("before cancel: %v", b.Data.Items)
+	}
+	err := h.db.Exec(`UPDATE bookings SET status = 'cancelled', cancelled_at = now(),
+		cancellation_reason = 'trip_cancelled'`).Error
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, b = h.list(tok, "?tab=history")
+	if len(b.Data.Items) != 1 || b.Data.Items[0]["cancellationReason"] != "trip_cancelled" {
+		t.Fatalf("after cancel: %v", b.Data.Items)
+	}
+}

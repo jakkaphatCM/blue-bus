@@ -154,6 +154,7 @@ export function summaryFixture(overrides: Partial<BookingSummary> = {}): Booking
     paymentStatus: "pending",
     latestPaymentStatus: null,
     cancellationRequestPending: false,
+    cancellationReason: null,
     legs: [
       {
         legIndex: 0,
