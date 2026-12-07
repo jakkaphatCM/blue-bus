@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 | --- | --- | --- |
 | API | part 1 done, merged (PR #19); part 2 done, merged (PR #21) | Part 1: slots, generation, reconcile, admin lists, one-off trip create, seed from slots. Part 2: trip detail, edit, status, open/close booking, cancel with refunds and emails, delete, staff trips, email outbox. Part 3 is open. |
 | Client | n/a | |
-| Backoffice | part 1 done, merged (PR #20); part 2 done on branch feat/backoffice-trip-page, PR pending | Part 1: timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2: trip page `/admin/trips/[tripId]` (status step and undo, booking switch, seats, info, staff, danger box), edit/cancel/delete dialogs, list chips and links, Staff home `/staff` with status steps. |
+| Backoffice | part 1 done, merged (PR #20); part 2 done, merged (PR #22) | Part 1: timetable route view and bus view, admin trip list, one-off trip dialog, per-module nav icons. Part 2: trip page `/admin/trips/[tripId]` (status step and undo, booking switch, seats, info, staff, danger box), edit/cancel/delete dialogs, list chips and links, Staff home `/staff` with status steps. |
 
 ## Decisions
 
