@@ -942,3 +942,67 @@ func TestList_GapsAndOutdated(t *testing.T) {
 	_, err = e.uc.List(ctx, id.New())
 	wantAppErr(t, err, apperror.ErrRouteNotFound)
 }
+
+func (e *ttEnv) markOverride(t *testing.T, trip models.Trip) {
+	t.Helper()
+	e.exec(t, "UPDATE trips SET schedule_override = true WHERE id = ?", trip.ID)
+}
+
+func TestReconcile_SkipsOverrideOnSave(t *testing.T) {
+	e := newTTEnv(t)
+	v, _ := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true))
+	s := e.slot(t, v.PublicID)
+	before := e.slotTrips(t, s.ID)
+	e.markOverride(t, before[0])
+
+	v, rep := e.update(t, v.PublicID, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "900", true))
+	if rep.Repriced != 13 || len(rep.Kept) != 0 {
+		t.Fatalf("report = %+v", rep)
+	}
+	after := e.slotTrips(t, s.ID)
+	if after[0].Price.StringFixed(2) != "850.00" {
+		t.Errorf("overridden trip price = %s", after[0].Price)
+	}
+	if after[1].Price.StringFixed(2) != "900.00" {
+		t.Errorf("sibling price = %s", after[1].Price)
+	}
+	if len(v.OutdatedTrips) != 0 {
+		t.Errorf("outdated = %+v", v.OutdatedTrips)
+	}
+}
+
+func TestReconcile_DisableStillRemovesOverride(t *testing.T) {
+	e := newTTEnv(t)
+	in := e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true)
+	v, _ := e.create(t, in)
+	s := e.slot(t, v.PublicID)
+	trips := e.slotTrips(t, s.ID)
+	e.markOverride(t, trips[0])
+	e.markOverride(t, trips[1])
+	e.book(t, trips[1], enums.BookingStatusConfirmed, ttNow.Add(-time.Hour))
+
+	off := false
+	in.Active = &off
+	_, rep := e.update(t, v.PublicID, in)
+	if rep.Removed != 13 || len(rep.Kept) != 1 || rep.Kept[0].TripID != trips[1].PublicID {
+		t.Fatalf("report = %+v", rep)
+	}
+	if left := e.slotTrips(t, s.ID); len(left) != 1 || left[0].PublicID != trips[1].PublicID {
+		t.Fatalf("trips left = %v", publicIDs(left))
+	}
+}
+
+func TestScheduleView_OverrideNotOutdated(t *testing.T) {
+	e := newTTEnv(t)
+	v, _ := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true))
+	trips := e.slotTrips(t, e.slot(t, v.PublicID).ID)
+	e.exec(t, "UPDATE trips SET price = 999, schedule_override = true WHERE id = ?", trips[0].ID)
+	e.exec(t, "UPDATE trips SET price = 777 WHERE id = ?", trips[1].ID)
+	list, err := e.uc.List(t.Context(), "")
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list = %+v, %v", list, err)
+	}
+	if o := list[0].OutdatedTrips; len(o) != 1 || o[0].TripID != trips[1].PublicID {
+		t.Fatalf("outdated = %+v", o)
+	}
+}

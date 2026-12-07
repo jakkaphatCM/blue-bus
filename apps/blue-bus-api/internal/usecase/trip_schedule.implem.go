@@ -388,6 +388,11 @@ func (u *tripScheduleUsecase) reconcile(ctx context.Context, s models.TripSchedu
 	var cands []candidate
 	var ids []uint
 	for _, t := range trips {
+		// A hand edit survives a save; turning the slot off or deleting it
+		// (not Active) still applies the normal rules.
+		if s.Active && t.ScheduleOverride {
+			continue
+		}
 		if r := mismatch(t, s, spec); len(r) > 0 {
 			cands = append(cands, candidate{t, r})
 			ids = append(ids, t.ID)
@@ -694,6 +699,9 @@ func scheduleView(r repository.ScheduleRow, route repository.RouteRow, days map[
 	for _, date := range slices.Sorted(maps.Keys(days)) {
 		t := days[date]
 		if t.Status != enums.TripStatusScheduled || !t.DepartureAt.After(now) {
+			continue
+		}
+		if s.Active && t.ScheduleOverride {
 			continue
 		}
 		if reasons := mismatch(t, s, spec); len(reasons) > 0 {
