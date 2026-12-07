@@ -58,6 +58,16 @@ func (b *Broker) Publish(tripPublicID string, e usecase.SeatEvent) {
 	}
 }
 
+// Resync tells the trip's subscribers to reload their snapshot, e.g. after
+// the database announced that the trip's seat rows were replaced.
+func (b *Broker) Resync(tripPublicID string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for s := range b.subs[tripPublicID] {
+		s.send(resync)
+	}
+}
+
 // ResyncAll tells every subscriber to reload its snapshot, e.g. after the
 // listener reconnected and may have missed notifications.
 func (b *Broker) ResyncAll() {

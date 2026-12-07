@@ -100,4 +100,36 @@ type BookingRepository interface {
 	CountByUser(ctx context.Context, userID uint, tab enums.BookingTab, now time.Time) (int64, error)
 	// ListLegs returns one row per (booking, leg_index), ordered by booking_id, leg_index.
 	ListLegs(ctx context.Context, bookingIDs []uint) ([]BookingListLegRow, error)
+	// CountLiveByTrip counts the bookings with a leg on the trip that are live
+	// at now: paid (confirmed) and pending (pending_payment, expires_at > now,
+	// the StatusAt rule). No lock.
+	CountLiveByTrip(ctx context.Context, tripID uint, now time.Time) (paid, pending int, err error)
+	// HasAnyByTrip reports whether any booking item, whatever the booking's
+	// status, references the trip. No lock.
+	HasAnyByTrip(ctx context.Context, tripID uint) (bool, error)
+	// LiveByTrip lists the bookings with a leg on the trip that are live at
+	// now (confirmed, or pending_payment with expires_at > now: the StatusAt
+	// rule), ordered by id, each with the trips of its other legs ordered by
+	// departure. No lock.
+	LiveByTrip(ctx context.Context, tripID uint, now time.Time) ([]LiveTripBooking, error)
+	// LiveIDsByTrip lists the ids of the bookings LiveByTrip returns, ordered
+	// by id. No lock: the trip cancel re-judges each booking under its locks.
+	LiveIDsByTrip(ctx context.Context, tripID uint, now time.Time) ([]uint, error)
+	// CancelPreviewCounts counts what cancelling the trip would touch at now:
+	// its live bookings (as LiveByTrip), the round trips among them, and their
+	// cancellation requests still pending at now (the ShownStatus rule: stored
+	// pending and the booking's first departure after now). No lock.
+	CancelPreviewCounts(ctx context.Context, tripID uint, now time.Time) (TripCancelCounts, error)
+}
+
+// TripCancelCounts is what a trip cancel would touch, by CancelPreviewCounts.
+type TripCancelCounts struct {
+	Paid, Pending, RoundTrips, PendingRequests int
+}
+
+// LiveTripBooking is a live booking on a trip and the trips of its other
+// legs (empty for a one-way booking).
+type LiveTripBooking struct {
+	Booking   models.Booking
+	OtherLegs []models.Trip
 }

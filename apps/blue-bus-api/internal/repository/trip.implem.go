@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -28,9 +29,23 @@ func (r *tripRepository) Create(ctx context.Context, t *models.Trip) error {
 		if err := r.trips.Create(ctx, t); err != nil {
 			return err
 		}
-		return r.db.Conn(ctx).Exec(`INSERT INTO trip_seats (trip_id, bus_seat_id, seat_no, row_no, col_no)
-			SELECT ?, id, seat_no, row_no, col_no FROM bus_seats WHERE bus_id = ?`, t.ID, t.BusID).Error
+		return materializeSeats(r.db.Conn(ctx), t.ID, t.BusID, 0)
 	}))
+}
+
+// materializeSeats copies the bus's seat layout into the trip's trip_seats
+// rows, each starting at version. Trip creation (version 0) and a bus change
+// on edit (versions carried forward) both use it.
+func materializeSeats(conn *gorm.DB, tripID, busID uint, version int64) error {
+	return conn.Exec(`INSERT INTO trip_seats (trip_id, bus_seat_id, seat_no, row_no, col_no, version)
+		SELECT ?, id, seat_no, row_no, col_no, ? FROM bus_seats WHERE bus_id = ?`, tripID, version, busID).Error
+}
+
+func (r *tripRepository) Update(ctx context.Context, t *models.Trip) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", t.ID).Updates(map[string]any{
+		"route_id": t.RouteID, "bus_id": t.BusID, "departure_at": t.DepartureAt, "arrival_at": t.ArrivalAt,
+		"price": t.Price, "schedule_override": t.ScheduleOverride,
+	}).Error)
 }
 
 func (r *tripRepository) ExistsForBusAt(ctx context.Context, busID uint, departureAt time.Time) (bool, error) {
@@ -91,10 +106,17 @@ func (r *tripRepository) IsBookable(ctx context.Context, tripID uint, now time.T
 	return n > 0, mapErr(err)
 }
 
-func (r *tripRepository) IsOpenForBooking(ctx context.Context, tripID uint) (bool, error) {
-	n, err := r.trips.Count(ctx, OpenForBooking(), func(q *gorm.DB) *gorm.DB {
+func (r *tripRepository) IsStillScheduled(ctx context.Context, tripID uint) (bool, error) {
+	n, err := r.trips.Count(ctx, StillScheduled(), func(q *gorm.DB) *gorm.DB {
 		return q.Where("trips.id = ?", tripID)
 	})
+	return n > 0, mapErr(err)
+}
+
+func (r *tripRepository) IsCancelled(ctx context.Context, tripID uint) (bool, error) {
+	var n int64
+	err := r.db.Conn(ctx).Model(&models.Trip{}).
+		Where("id = ? AND status = ?", tripID, enums.TripStatusCancelled).Count(&n).Error
 	return n > 0, mapErr(err)
 }
 
@@ -239,8 +261,27 @@ AND NOT EXISTS (SELECT 1 FROM trips t WHERE t.schedule_id = ? AND t.service_date
 	return res.RowsAffected > 0, nil
 }
 
-func (r *tripRepository) CloseBooking(ctx context.Context, id uint) error {
-	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("booking_open", false).Error)
+func (r *tripRepository) SetBookingOpen(ctx context.Context, id uint, open bool) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).
+		Updates(map[string]any{"booking_open": open, "schedule_override": true}).Error)
+}
+
+func (r *tripRepository) FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error) {
+	var t models.Trip
+	err := r.db.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&t).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return &t, nil
+}
+
+func (r *tripRepository) SetStatus(ctx context.Context, id uint, s enums.TripStatus) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("status", s).Error)
+}
+
+func (r *tripRepository) MarkCancelled(ctx context.Context, id uint) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).
+		Updates(map[string]any{"status": enums.TripStatusCancelled, "schedule_override": true}).Error)
 }
 
 func (r *tripRepository) UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error {
@@ -332,6 +373,30 @@ func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]Admin
 	if len(trips) == 0 {
 		return nil, nil
 	}
+	return r.adminRows(ctx, trips)
+}
+
+// ListForStaff orders by departure_at, id, which already puts the carried-over
+// departed trips (they left before from) first.
+func (r *tripRepository) ListForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error) {
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Model(&models.Trip{}).Scopes(StaffTripScope(user)).
+		Where(`((trips.departure_at >= @from AND trips.departure_at < @to)
+			OR (trips.status = 'departed' AND trips.departure_at < @from))`, sql.Named("from", from), sql.Named("to", to)).
+		Order("trips.departure_at, trips.id").
+		Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	if len(trips) == 0 {
+		return nil, nil
+	}
+	return r.adminRows(ctx, trips)
+}
+
+// adminRows decorates trips with their stations, bus, seat counts and slot
+// public ID, keeping their order.
+func (r *tripRepository) adminRows(ctx context.Context, trips []models.Trip) ([]AdminTripRow, error) {
 	details, err := hydrateTrips(r.db.Conn(ctx), trips)
 	if err != nil {
 		return nil, mapErr(err)
@@ -371,7 +436,7 @@ func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]Admin
 	}
 	out := make([]AdminTripRow, len(details))
 	for i, d := range details {
-		row := AdminTripRow{TripDetailRow: d, RouteID: d.Trip.RouteID}
+		row := AdminTripRow{TripDetailRow: d, RouteID: d.Trip.RouteID, ScheduleOverride: d.Trip.ScheduleOverride}
 		c := countByTrip[d.Trip.ID]
 		row.SeatsSold, row.Capacity = c.sold, c.capacity
 		if d.Trip.ScheduleID != nil {
@@ -382,4 +447,50 @@ func (r *tripRepository) ListDay(ctx context.Context, q AdminTripQuery) ([]Admin
 		out[i] = row
 	}
 	return out, nil
+}
+
+func (r *tripRepository) FindAdminRow(ctx context.Context, publicID string) (*AdminTripRow, error) {
+	var t models.Trip
+	if err := r.db.Conn(ctx).Where("public_id = ?", publicID).First(&t).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	rows, err := r.adminRows(ctx, []models.Trip{t})
+	if err != nil {
+		return nil, err
+	}
+	return &rows[0], nil
+}
+
+func (r *tripRepository) SeatCounts(ctx context.Context, tripID uint, now time.Time) (SeatCounts, error) {
+	conn := r.db.Conn(ctx)
+	inner := conn.Table("trip_seats").
+		Select("? AS state, holds.status AS hold_status", SeatStateSQL(now)).
+		Joins("LEFT JOIN holds ON holds.id = trip_seats.hold_id").
+		Where("trip_seats.trip_id = ?", tripID)
+	var rows []struct {
+		State      string
+		HoldStatus *string
+		N          int
+	}
+	if err := conn.Table("(?) s", inner).Select("state, hold_status, count(*) AS n").
+		Group("state, hold_status").Scan(&rows).Error; err != nil {
+		return SeatCounts{}, mapErr(err)
+	}
+	var c SeatCounts
+	for _, row := range rows {
+		c.Capacity += row.N
+		switch enums.SeatState(row.State) {
+		case enums.SeatStateBooked:
+			c.Sold += row.N
+		case enums.SeatStateAvailable:
+			c.Free += row.N
+		case enums.SeatStateHeld:
+			if row.HoldStatus != nil && *row.HoldStatus == string(enums.HoldStatusConverted) {
+				c.PendingPayment += row.N
+			} else {
+				c.Held += row.N
+			}
+		}
+	}
+	return c, nil
 }

@@ -52,6 +52,9 @@ type StaffAccessRepository interface {
 	RemoveHomeStation(ctx context.Context, userID, stationID uint) error
 	AssignTrip(ctx context.Context, userID, tripID, by uint, at time.Time) error
 	UnassignTrip(ctx context.Context, userID, tripID uint) error
+	// DeleteTripAssignments removes every staff assignment of the trip (the
+	// FK is RESTRICT); used when the trip itself is deleted.
+	DeleteTripAssignments(ctx context.Context, tripID uint) error
 	FindTripAssignment(ctx context.Context, userID, tripID uint) (*TripAssignmentRow, error)
 	// ListTripAssignments lists a user's extra trips: upcoming (departure >=
 	// from) ascending, past descending. Cancelled trips are included.
@@ -61,6 +64,19 @@ type StaffAccessRepository interface {
 	HomeStationIDs(ctx context.Context, userID uint) (map[uint]bool, error)
 	// CanAccessTrip reports whether StaffTripScope(user) selects the trip.
 	CanAccessTrip(ctx context.Context, user models.User, tripID uint) (bool, error)
+	// TripCoverage lists the active Checkers who cover the trip without an
+	// Admin acting: those whose home station is the trip's origin ("home_station")
+	// and those assigned to it ("assigned"), one row per user (home station
+	// wins), ordered by name, id. Supervisors cover every trip and are not listed.
+	TripCoverage(ctx context.Context, tripID uint) ([]CoverageRow, error)
+}
+
+// CoverageRow is one Checker who covers a trip. Via is "home_station" or "assigned".
+type CoverageRow struct {
+	UserPublicID string
+	Name         string
+	Preset       enums.StaffPreset
+	Via          string
 }
 
 // StaffTripScope is the only definition of which trips a user may work: a

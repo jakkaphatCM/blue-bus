@@ -20,6 +20,9 @@ type Trip struct {
 	// BookingOpen has no default tag so GORM writes false instead of
 	// skipping the zero value.
 	BookingOpen bool `gorm:"not null"`
+	// ScheduleOverride marks a hand-edited trip that timetable reconcile skips.
+	// No default tag, same reason as BookingOpen.
+	ScheduleOverride bool `gorm:"column:schedule_override;not null"`
 	// ScheduleID and ServiceDate are set together for a trip generated from a
 	// timetable slot; one-off trips leave both nil.
 	ScheduleID  *uint      `gorm:"column:schedule_id"`

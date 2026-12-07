@@ -165,7 +165,7 @@ func TestBookingRepo_ListDueBoundary(t *testing.T) {
 	}
 }
 
-func TestTripRepo_IsOpenForBooking(t *testing.T) {
+func TestTripRepo_IsStillScheduled(t *testing.T) {
 	db, ctx := setup(t)
 	cat := testsupport.NewCatalogue(t, db)
 	r := repository.NewTripRepository(db)
@@ -179,8 +179,8 @@ func TestTripRepo_IsOpenForBooking(t *testing.T) {
 		name string
 		trip *models.Trip
 		want bool
-	}{{"open, departs in 5m", open, true}, {"booking closed", closed, false}, {"cancelled", cancelled, false}} {
-		got, err := r.IsOpenForBooking(ctx, c.trip.ID)
+	}{{"open, departs in 5m", open, true}, {"booking closed", closed, true}, {"cancelled", cancelled, false}} {
+		got, err := r.IsStillScheduled(ctx, c.trip.ID)
 		if err != nil || got != c.want {
 			t.Errorf("%s: got %v, %v; want %v", c.name, got, err, c.want)
 		}

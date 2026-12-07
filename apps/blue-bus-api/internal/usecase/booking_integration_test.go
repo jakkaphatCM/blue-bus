@@ -330,12 +330,27 @@ func TestCreateBooking_InsideCutoffStillWorks(t *testing.T) {
 	}
 }
 
-func TestCreateBooking_BookingClosed(t *testing.T) {
+func TestCreateBooking_ClosedAfterHoldStillConfirms(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
 	u := e.customer(t, "a@example.com")
 	hold := e.mustHold(t, u, leg(trip, "1A"))
-	mustExecUC(t, e.db, "UPDATE trips SET booking_open = false WHERE id = ?", trip.ID)
+	// ATR-05: closing booking leaves existing holds unaffected.
+	if err := repository.NewTripRepository(e.db).SetBookingOpen(t.Context(), trip.ID, false); err != nil {
+		t.Fatalf("SetBookingOpen: %v", err)
+	}
+	v := e.mustBook(t, u, hold)
+	if v.Status != enums.BookingStatusPendingPayment {
+		t.Errorf("status = %s, want pending_payment", v.Status)
+	}
+}
+
+func TestCreateBooking_TripCancelled(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
+	u := e.customer(t, "a@example.com")
+	hold := e.mustHold(t, u, leg(trip, "1A"))
+	mustExecUC(t, e.db, "UPDATE trips SET status = 'cancelled' WHERE id = ?", trip.ID)
 
 	_, _, err := e.bk.CreateBooking(t.Context(), bookingInput(u, hold))
 	if !errors.Is(err, apperror.ErrTripNotBookable) || asAppError(t, err).Status != 409 {

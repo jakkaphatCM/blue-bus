@@ -275,7 +275,7 @@ func (u *holdUsecase) resolveTrips(ctx context.Context, legs []HoldLegInput, now
 func isReturnOf(ret, out *repository.TripSummaryRow) bool {
 	return ret.RouteOriginID == out.RouteDestinationID &&
 		ret.RouteDestinationID == out.RouteOriginID &&
-		!ret.DepartureAt.Before(out.ArrivalAt)
+		LegsInOrder(out.DepartureAt, out.ArrivalAt, ret.DepartureAt)
 }
 
 // seatFreeFor reports whether the requester may take the locked seat at now:

@@ -576,6 +576,8 @@ func (m *fakeMailer) SendPasswordReset(ctx context.Context, to, name, link strin
 	return nil
 }
 
+func (m *fakeMailer) Send(context.Context, mailer.Message) error { return nil }
+
 func (m *fakeMailer) mails() []sentMail {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -50,12 +50,13 @@ const (
 	CancellationReasonReplaced        CancellationReason = "replaced"
 	CancellationReasonRequestApproved CancellationReason = "request_approved"
 	CancellationReasonAdmin           CancellationReason = "admin"
+	CancellationReasonTripCancelled   CancellationReason = "trip_cancelled"
 )
 
 func (r CancellationReason) Valid() bool {
 	switch r {
 	case CancellationReasonCustomer, CancellationReasonReplaced,
-		CancellationReasonRequestApproved, CancellationReasonAdmin:
+		CancellationReasonRequestApproved, CancellationReasonAdmin, CancellationReasonTripCancelled:
 		return true
 	}
 	return false

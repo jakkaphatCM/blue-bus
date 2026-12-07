@@ -111,3 +111,20 @@ func (r *tripSeatRepository) LockByTrips(ctx context.Context, tripIDs []uint) er
 	return mapErr(r.db.Conn(ctx).Model(&models.TripSeat{}).Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("trip_id IN ?", tripIDs).Order("trip_id, bus_seat_id").Pluck("id", &ids).Error)
 }
+
+func (r *tripSeatRepository) Rebuild(ctx context.Context, tripID, busID uint) error {
+	return mapErr(r.db.InTx(ctx, func(ctx context.Context) error {
+		conn := r.db.Conn(ctx)
+		var next int64
+		if err := conn.Raw(`SELECT COALESCE(max(version), 0) + 1 FROM trip_seats WHERE trip_id = ?`, tripID).
+			Scan(&next).Error; err != nil {
+			return err
+		}
+		// The DELETE fires trip_seats_layout_notify_trg: open streams resync
+		// once this transaction commits.
+		if err := conn.Exec(`DELETE FROM trip_seats WHERE trip_id = ?`, tripID).Error; err != nil {
+			return err
+		}
+		return materializeSeats(conn, tripID, busID, next)
+	}))
+}

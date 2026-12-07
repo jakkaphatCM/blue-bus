@@ -83,7 +83,7 @@ type BookingResponse struct {
 	Tickets       []TicketResponse         `json:"tickets"`
 
 	CancelledAt        *string              `json:"cancelledAt" example:"2026-12-02T18:35:00Z"`
-	CancellationReason *string              `json:"cancellationReason" example:"customer" enums:"customer,replaced,request_approved,admin"`
+	CancellationReason *string              `json:"cancellationReason" example:"customer" enums:"customer,replaced,request_approved,admin,trip_cancelled"`
 	Cancellation       CancellationResponse `json:"cancellation"`
 }
 

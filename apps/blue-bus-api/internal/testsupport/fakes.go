@@ -53,6 +53,8 @@ func (m *FakeMailer) SendPasswordReset(_ context.Context, to, name, link string)
 	return nil
 }
 
+func (m *FakeMailer) Send(context.Context, mailer.Message) error { return nil }
+
 // Next waits up to 5s for the next mail and fails the test if none arrives.
 func (m *FakeMailer) Next(t *testing.T) ResetMail {
 	t.Helper()

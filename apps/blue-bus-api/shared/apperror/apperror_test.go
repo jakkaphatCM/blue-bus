@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 )
@@ -110,5 +111,44 @@ func TestScheduleErrors(t *testing.T) {
 	f := apperror.ScheduleBusConflict(map[string]any{"scheduleId": "X"})
 	if f.Field != "busId" || f.Code != "SCHEDULE_BUS_CONFLICT" || f.Params["scheduleId"] != "X" {
 		t.Fatalf("%+v", f)
+	}
+}
+
+func TestTripOpsErrors(t *testing.T) {
+	for _, c := range []struct {
+		e      *apperror.AppError
+		status int
+		code   string
+	}{
+		{apperror.ErrTripNotEditable, 409, "TRIP_NOT_EDITABLE"},
+		{apperror.ErrTripStatusInvalid, 409, "TRIP_STATUS_INVALID"},
+		{apperror.ErrTripNotCancellable, 409, "TRIP_NOT_CANCELLABLE"},
+		{apperror.ErrTripNotDeletable, 409, "TRIP_NOT_DELETABLE"},
+	} {
+		if c.e.Status != c.status || c.e.Code != c.code {
+			t.Errorf("%s = %d %s", c.code, c.e.Status, c.e.Code)
+		}
+	}
+	for _, f := range []struct {
+		got         apperror.FieldError
+		field, code string
+	}{
+		{apperror.FieldLocked("busId"), "busId", "FIELD_LOCKED"},
+		{apperror.DateMoveLocked("departureAt"), "departureAt", "DATE_MOVE_LOCKED"},
+		{apperror.ReturnOrder("arrivalAt"), "arrivalAt", "RETURN_ORDER"},
+	} {
+		if f.got.Field != f.field || f.got.Code != f.code {
+			t.Errorf("%+v", f.got)
+		}
+	}
+	d := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC)
+	if f := apperror.BeforeHoldDeadline("departureAt", d); f.Code != "BEFORE_HOLD_DEADLINE" || f.Params["deadline"] != "2026-12-10T01:00:00Z" {
+		t.Errorf("%+v", f)
+	}
+	if f := apperror.TripStatusStep([]string{"departed"}); f.Field != "status" || f.Code != "TRIP_STATUS_STEP" || f.Params["allowed"].([]string)[0] != "departed" {
+		t.Errorf("%+v", f)
+	}
+	if f := apperror.TripNotDeletable("held"); f.Code != "TRIP_NOT_DELETABLE" || f.Params["reason"] != "held" {
+		t.Errorf("%+v", f)
 	}
 }

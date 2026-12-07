@@ -116,34 +116,52 @@ func (l *Listener) receive(ctx context.Context, conn *pgx.Conn) error {
 		if err != nil {
 			return fmt.Errorf("wait for notification: %w", err)
 		}
-		tripID, e, err := decodePayload(n.Payload)
+		tripID, sig, err := decodePayload(n.Payload)
 		if err != nil {
 			l.log.Warn("skip malformed seat notification", zap.Error(err), zap.String("payload", n.Payload))
 			continue
 		}
-		l.broker.Publish(tripID, e)
+		if sig.Resync {
+			l.broker.Resync(tripID)
+			continue
+		}
+		l.broker.Publish(tripID, sig.Event)
 	}
 }
 
-// seatPayload is the JSON the trip_seats trigger sends.
+// seatPayload is the JSON the trip_seats triggers send: one seat's change
+// (trip_seats_notify_trg), or kind "resync" when the trip's seat rows were
+// replaced (trip_seats_layout_notify_trg).
 type seatPayload struct {
 	TripID  string          `json:"tripId"`
+	Kind    string          `json:"kind"`
 	SeatNo  string          `json:"seatNo"`
 	Status  enums.SeatState `json:"status"`
 	Version int64           `json:"version"`
 }
 
+// payloadKindResync is the kind of a layout-change notification.
+const payloadKindResync = "resync"
+
 var errIncomplete = errors.New("missing tripId, seatNo or a valid status")
 
-func decodePayload(raw string) (string, usecase.SeatEvent, error) {
+// decodePayload turns a notification into the trip and the signal its
+// subscribers get: a seat event, or a resync.
+func decodePayload(raw string) (string, usecase.SeatSignal, error) {
 	var p seatPayload
 	if err := json.Unmarshal([]byte(raw), &p); err != nil {
-		return "", usecase.SeatEvent{}, err
+		return "", usecase.SeatSignal{}, err
 	}
-	if p.TripID == "" || p.SeatNo == "" || !p.Status.Valid() {
-		return "", usecase.SeatEvent{}, errIncomplete
+	if p.TripID == "" {
+		return "", usecase.SeatSignal{}, errIncomplete
 	}
-	return p.TripID, usecase.SeatEvent{SeatNo: p.SeatNo, Status: p.Status, Version: p.Version}, nil
+	if p.Kind == payloadKindResync {
+		return p.TripID, usecase.SeatSignal{Resync: true}, nil
+	}
+	if p.SeatNo == "" || !p.Status.Valid() {
+		return "", usecase.SeatSignal{}, errIncomplete
+	}
+	return p.TripID, usecase.SeatSignal{Event: usecase.SeatEvent{SeatNo: p.SeatNo, Status: p.Status, Version: p.Version}}, nil
 }
 
 func closeConn(conn *pgx.Conn) {

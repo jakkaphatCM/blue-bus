@@ -133,3 +133,31 @@ func TestBroker_CloseSubscriptionStopsDelivery(t *testing.T) {
 		t.Fatalf("remaining sub got %+v, want resync", got)
 	}
 }
+
+func TestBroker_ResyncOneTrip(t *testing.T) {
+	b := NewBroker()
+	t.Cleanup(b.Close)
+	s1a, s1b, s2 := b.Subscribe("T1"), b.Subscribe("T1"), b.Subscribe("T2")
+
+	b.Resync("T1")
+	for i, s := range []usecase.SeatSubscription{s1a, s1b} {
+		if got := next(t, s); !got.Resync {
+			t.Fatalf("T1 sub %d got %+v, want resync", i, got)
+		}
+	}
+	assertEmpty(t, s2)
+}
+
+func TestDecodePayload_LayoutResync(t *testing.T) {
+	trip, sig, err := decodePayload(`{"tripId":"T1","kind":"resync"}`)
+	if err != nil || trip != "T1" || !sig.Resync {
+		t.Fatalf("resync payload = %q %+v %v", trip, sig, err)
+	}
+	if _, _, err := decodePayload(`{"kind":"resync"}`); err == nil {
+		t.Error("resync without tripId accepted")
+	}
+	trip, sig, err = decodePayload(`{"tripId":"T1","seatNo":"1A","status":"held","version":3}`)
+	if err != nil || trip != "T1" || sig.Resync || sig.Event != held("1A", 3) {
+		t.Fatalf("seat payload = %q %+v %v", trip, sig, err)
+	}
+}

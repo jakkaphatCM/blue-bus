@@ -68,6 +68,7 @@ func (u *cancellationReviewUsecase) List(ctx context.Context, in CancellationQue
 				PassengerCount: r.PassengerCount, RoundTrip: legCount[r.BookingID] > 1,
 				FirstLeg: firstLeg[r.BookingID], Total: r.BookingTotal,
 				PreviousRequests: r.PreviousRequests, DecidedByName: r.DecidedByName,
+				CancellationReason: r.BookingCancellationReason,
 			})
 		}
 		return nil
@@ -133,7 +134,7 @@ func (u *cancellationReviewUsecase) Approve(ctx context.Context, adminID uint, r
 		case f.AnyTripDeparted:
 			return cancellationNotAllowed(enums.CancellationBlockDeparted)
 		}
-		if err := u.b.cancelConfirmedLocked(ctx, b, now); err != nil {
+		if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonRequestApproved); err != nil {
 			return err
 		}
 		if err := u.b.cancellationRequests.Decide(ctx, r.ID, enums.CancellationRequestStatusApproved, &adminID, nil, now); err != nil {

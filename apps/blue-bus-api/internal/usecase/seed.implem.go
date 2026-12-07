@@ -301,7 +301,7 @@ func (u *seedUsecase) closeServiceTrips(ctx context.Context, scheduleID uint, in
 		if !t.BookingOpen || t.Status != enums.TripStatusScheduled || clock.DayNumber(*t.ServiceDate)%7 != 0 {
 			continue
 		}
-		if err := u.trips.CloseBooking(ctx, t.ID); err != nil {
+		if err := u.trips.SetBookingOpen(ctx, t.ID, false); err != nil {
 			return fmt.Errorf("seed close trip %s: %w", t.PublicID, err)
 		}
 	}

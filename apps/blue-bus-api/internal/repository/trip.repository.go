@@ -31,8 +31,10 @@ type TripRepository interface {
 	FindSummaryByID(ctx context.Context, tripID uint, now time.Time) (*TripSummaryRow, error)
 	// IsBookable reports whether the trip passes BookableTrips(now).
 	IsBookable(ctx context.Context, tripID uint, now time.Time) (bool, error)
-	// IsOpenForBooking reports whether the trip passes OpenForBooking.
-	IsOpenForBooking(ctx context.Context, tripID uint) (bool, error)
+	// IsStillScheduled reports whether the trip passes StillScheduled (status scheduled; booking_open is not checked).
+	IsStillScheduled(ctx context.Context, tripID uint) (bool, error)
+	// IsCancelled reports whether the trip's status is cancelled. No lock.
+	IsCancelled(ctx context.Context, tripID uint) (bool, error)
 	// SearchBookable returns the bookable trips of the active route from
 	// q.OriginID to q.DestinationID departing in [q.From, q.To), ordered by
 	// departure.
@@ -64,15 +66,31 @@ type TripRepository interface {
 	// It does nothing, returning false, when there is no such trip or the
 	// slot already has a trip that day. serviceDate is the Bangkok date.
 	AdoptForSchedule(ctx context.Context, scheduleID uint, serviceDate time.Time, routeID, busID uint, departureAt time.Time) (bool, error)
-	// CloseBooking sets booking_open = false on the trip. It is seed-only and
-	// lock-free: it takes no trip_seats lock. A real close-booking path
-	// (feature 20 part 2, ATR-05) must first lock the trip's trip_seats in
-	// the seat lock order, because CreateHold's re-check of IsBookable after
-	// LockForHold depends on it. Closing also makes confirm and payment refuse
-	// holds granted earlier (OpenForBooking requires booking_open).
-	CloseBooking(ctx context.Context, id uint) error
+	// SetBookingOpen writes booking_open and marks the trip hand-edited
+	// (schedule_override = true) so timetable reconcile skips it. It takes no
+	// lock itself: a caller that closes a live trip must first lock the trip's
+	// trip_seats (LockByTrips), then the trip row (LockByIDs), because
+	// CreateHold re-checks IsBookable after LockForHold. Closing stops new
+	// holds only (ATR-05): confirm and payment ignore booking_open.
+	SetBookingOpen(ctx context.Context, id uint, open bool) error
+	// FindByIDForUpdate returns the trip row locked FOR UPDATE, or ErrNotFound.
+	// Status writes use it; trips are outside the seat lock order.
+	FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error)
+	// SetStatus changes the trip's status. The caller holds the row lock and
+	// has checked the step.
+	SetStatus(ctx context.Context, id uint, s enums.TripStatus) error
+	// MarkCancelled sets status cancelled and schedule_override, keeping
+	// schedule_id and service_date, so the slot's day stays taken and
+	// timetable reconcile leaves the trip alone. The caller holds the trip's
+	// seat locks, then the trip row lock.
+	MarkCancelled(ctx context.Context, id uint) error
 	// UpdatePrice changes the trip's price.
 	UpdatePrice(ctx context.Context, id uint, price decimal.Decimal) error
+	// Update writes the trip's route, bus, departure and arrival times, price
+	// and schedule_override (t.ID names the row). The caller holds the trip's
+	// seat locks, then the trip row lock. A bus double-booked over the new
+	// time range returns ErrTripBusOverlap.
+	Update(ctx context.Context, t *models.Trip) error
 	// ScheduleDays returns the slots' trips with from <= service_date <= to,
 	// any status, keyed by schedule id and then "YYYY-MM-DD".
 	ScheduleDays(ctx context.Context, scheduleIDs []uint, from, to time.Time) (map[uint]map[string]models.Trip, error)
@@ -87,6 +105,24 @@ type TripRepository interface {
 	ListDay(ctx context.Context, q AdminTripQuery) ([]AdminTripRow, error)
 	// CountDay counts the trips matching q's filters, ignoring Limit and Offset.
 	CountDay(ctx context.Context, q AdminTripQuery) (int64, error)
+	// ListForStaff returns the trips StaffTripScope(user) selects that depart in
+	// [from, to), preceded by the trips in scope still departed that left
+	// before from (carried over from an earlier day). Carried-over trips come
+	// first, then departure_at, id. Any other status is listed as is.
+	ListForStaff(ctx context.Context, user models.User, from, to time.Time) ([]AdminTripRow, error)
+	// FindAdminRow returns the trip as an admin list row whatever its status,
+	// or ErrNotFound. No lock.
+	FindAdminRow(ctx context.Context, publicID string) (*AdminTripRow, error)
+	// SeatCounts counts the trip's seats by state at now (SeatStateSQL). No
+	// lock: run it with the other reads inside InReadSnapshot.
+	SeatCounts(ctx context.Context, tripID uint, now time.Time) (SeatCounts, error)
+}
+
+// SeatCounts is a trip's seats by state at one moment. A held seat counts as
+// PendingPayment when its hold is converted (a booking awaits payment) and as
+// Held when the hold is still active. Blocked seats are in Capacity only.
+type SeatCounts struct {
+	Sold, PendingPayment, Held, Free, Capacity int
 }
 
 // TripDetailRow is a trip with its origin and destination stations and bus plate.
@@ -164,13 +200,15 @@ func BookableTrips(now time.Time) repo.Scope {
 	}
 }
 
-// OpenForBooking is the predicate for finishing a booking that a hold already
-// started: scheduled and open for booking, with no departure cutoff. Confirm
-// and payment use it; holds and search use BookableTrips. Columns are
-// qualified with "trips.", under the same rules as BookableTrips.
-func OpenForBooking() repo.Scope {
+// StillScheduled is the predicate for finishing a booking that a hold already
+// started: the trip is still scheduled, with no departure cutoff and no
+// booking_open check (ATR-05: closing booking leaves existing holds and
+// bookings unaffected). Confirm and payment use it; holds and search use
+// BookableTrips. Columns are qualified with "trips.", under the same rules as
+// BookableTrips.
+func StillScheduled() repo.Scope {
 	return func(q *gorm.DB) *gorm.DB {
-		return q.Where("trips.status = ? AND trips.booking_open", enums.TripStatusScheduled)
+		return q.Where("trips.status = ?", enums.TripStatusScheduled)
 	}
 }
 
@@ -203,4 +241,8 @@ type AdminTripRow struct {
 	SeatsSold        int
 	Capacity         int
 	SchedulePublicID *string
+	// ScheduleOverride mirrors Trip.ScheduleOverride for the list chips.
+	ScheduleOverride bool
+	// Overdue is set by the usecase (rule Overdue); the repository leaves it false.
+	Overdue bool
 }

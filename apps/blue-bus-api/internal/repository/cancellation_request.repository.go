@@ -27,6 +27,9 @@ type CancellationQueueRow struct {
 	// DecidedByName is the deciding Admin's name; nil when no Admin decided
 	// (pending, withdrawn, lapsed) or the Admin was deleted.
 	DecidedByName *string `gorm:"column:decided_by_name"`
+	// BookingCancellationReason is the booking's cancellation_reason, nil
+	// while the booking is not cancelled.
+	BookingCancellationReason *enums.CancellationReason `gorm:"column:booking_cancellation_reason"`
 }
 
 // CancellationCustomerHistory is what an Admin sees about the customer behind

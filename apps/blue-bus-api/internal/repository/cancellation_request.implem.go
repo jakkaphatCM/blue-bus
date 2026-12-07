@@ -132,6 +132,7 @@ func (r *cancellationRequestRepository) ListQueue(ctx context.Context, tab enums
 		Joins("LEFT JOIN users du ON du.id = cr.decided_by").
 		Select(`cr.*, agg.first_departure_at, agg.passenger_count,
 			bookings.public_id AS booking_public_id, bookings.reference AS booking_reference, bookings.total AS booking_total,
+			bookings.cancellation_reason AS booking_cancellation_reason,
 			cu.name AS customer_name, cu.email AS customer_email,
 			du.name AS decided_by_name, ` + previousRequestsOf + ` AS previous_requests`)
 	if tab == enums.CancellationQueueTabPending {

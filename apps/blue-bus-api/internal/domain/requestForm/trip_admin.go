@@ -41,6 +41,7 @@ type AdminBusesQuery struct {
 	ExcludeScheduleID string `query:"excludeScheduleId" description:"Slot mode: the slot being edited, which never conflicts with itself"`
 	DepartureAt       string `query:"departureAt" description:"Trip mode: RFC 3339" example:"2026-12-12T01:00:00Z"`
 	ArrivalAt         string `query:"arrivalAt" description:"Trip mode: RFC 3339" example:"2026-12-12T03:00:00Z"`
+	ExcludeTripID     string `query:"excludeTripId" description:"Trip mode: the trip being edited, which never conflicts with itself"`
 }
 
 // AdminTripListQuery is the query of GET /api/v1/admin/trips.

@@ -135,6 +135,9 @@ func (u *tripAdminUsecase) Buses(ctx context.Context, q BusQuery) ([]AdminBusVie
 		}
 		byBus := map[uint][]TripConflict{}
 		for _, r := range busy {
+			if r.Trip.PublicID == q.Trip.ExcludeTripID {
+				continue
+			}
 			byBus[r.Trip.BusID] = append(byBus[r.Trip.BusID], TripConflict{
 				TripID: r.Trip.PublicID, Route: routeRefOf(routes[r.Trip.RouteID]),
 				DepartureAt: r.Trip.DepartureAt, ArrivalAt: r.Trip.ArrivalAt,
@@ -318,6 +321,7 @@ func (u *tripAdminUsecase) TripsForDay(ctx context.Context, q TripDayQuery) (*Tr
 		}
 		out = make([]AdminTripListItem, len(rows))
 		for i, r := range rows {
+			r.Overdue = Overdue(r.Trip.Status, r.Trip.DepartureAt, now)
 			out[i] = listItem(r, picks[i], routes[r.RouteID].Route.PublicID)
 		}
 		return nil
@@ -332,54 +336,19 @@ func listItem(r repository.AdminTripRow, p PickerTripView, routePublicID string)
 	return AdminTripListItem{
 		PickerTripView: p, RouteID: routePublicID, Price: r.Trip.Price, BookingOpen: r.Trip.BookingOpen,
 		SeatsSold: r.SeatsSold, Capacity: r.Capacity, ScheduleID: r.SchedulePublicID,
+		ScheduleOverride: r.ScheduleOverride, Overdue: r.Overdue,
 	}
 }
 
 func (u *tripAdminUsecase) CreateTrip(ctx context.Context, in CreateTripInput) (*AdminTripListItem, error) {
 	now := u.d.Clock()
-	var fields []apperror.FieldError
-	if in.RouteID == "" {
-		fields = append(fields, apperror.Required("routeId"))
-	}
-	if in.BusID == "" {
-		fields = append(fields, apperror.Required("busId"))
-	}
-	var dep, arr time.Time
-	var okDep, okArr bool
-	for _, f := range []struct {
-		name string
-		raw  string
-		to   *time.Time
-		ok   *bool
-	}{{"departureAt", in.DepartureAt, &dep, &okDep}, {"arrivalAt", in.ArrivalAt, &arr, &okArr}} {
-		switch t, err := time.Parse(time.RFC3339, f.raw); {
-		case f.raw == "":
-			fields = append(fields, apperror.Required(f.name))
-		case err != nil:
-			fields = append(fields, apperror.InvalidValue(f.name))
-		default:
-			*f.to, *f.ok = t, true
-		}
-	}
-	if okDep && !dep.After(now) {
-		fields = append(fields, apperror.DateInPast("departureAt"))
-	}
-	if okDep && okArr && !arr.After(dep) {
-		fields = append(fields, apperror.InvalidValue("arrivalAt"))
-	}
-	p, okPrice := parsePrice(in.Price)
-	switch {
-	case in.Price == "":
-		fields = append(fields, apperror.Required("price"))
-	case !okPrice:
-		fields = append(fields, apperror.InvalidValue("price"))
-	}
-	if len(fields) > 0 {
-		return nil, apperror.Validation(fields...)
+	f, err := parseTripFields(in.RouteID, in.BusID, in.DepartureAt, in.ArrivalAt, in.Price, now)
+	if err != nil {
+		return nil, err
 	}
 
 	var out *AdminTripListItem
-	err := u.d.Tx.InTx(ctx, func(ctx context.Context) error {
+	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
 		rr, err := u.d.Routes.FindByPublicID(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
@@ -399,7 +368,7 @@ func (u *tripAdminUsecase) CreateTrip(ctx context.Context, in CreateTripInput) (
 			return apperror.ErrBusInactive
 		}
 		trip := &models.Trip{
-			PublicID: id.New(), RouteID: rr.Route.ID, BusID: bus.ID, DepartureAt: dep, ArrivalAt: arr, Price: p,
+			PublicID: id.New(), RouteID: rr.Route.ID, BusID: bus.ID, DepartureAt: f.DepartureAt, ArrivalAt: f.ArrivalAt, Price: f.Price,
 			Status: enums.TripStatusScheduled, BookingOpen: true,
 		}
 		if err := u.d.Trips.Create(ctx, trip); err != nil {

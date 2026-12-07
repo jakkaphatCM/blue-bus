@@ -271,12 +271,17 @@ type AdminTripListResponse struct {
 	SeatsSold   int     `json:"seatsSold"`
 	Capacity    int     `json:"capacity"`
 	ScheduleID  *string `json:"scheduleId"`
+	// ScheduleOverride is true for a hand-edited trip the timetable leaves alone.
+	ScheduleOverride bool `json:"scheduleOverride"`
+	// Overdue is true for a trip still scheduled at or after its departure.
+	Overdue bool `json:"overdue"`
 }
 
 func NewAdminTripListResponse(v usecase.AdminTripListItem) AdminTripListResponse {
 	return AdminTripListResponse{
 		PickerTripResponse: NewPickerTripResponse(v.PickerTripView), RouteID: v.RouteID, Price: v.Price.StringFixed(2),
 		BookingOpen: v.BookingOpen, SeatsSold: v.SeatsSold, Capacity: v.Capacity, ScheduleID: v.ScheduleID,
+		ScheduleOverride: v.ScheduleOverride, Overdue: v.Overdue,
 	}
 }
 
