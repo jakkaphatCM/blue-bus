@@ -64,13 +64,13 @@ type TripRepository interface {
 	// It does nothing, returning false, when there is no such trip or the
 	// slot already has a trip that day. serviceDate is the Bangkok date.
 	AdoptForSchedule(ctx context.Context, scheduleID uint, serviceDate time.Time, routeID, busID uint, departureAt time.Time) (bool, error)
-	// CloseBooking sets booking_open = false on the trip. It is seed-only and
-	// lock-free: it takes no trip_seats lock. A real close-booking path
-	// (feature 20 part 2, ATR-05) must first lock the trip's trip_seats in
-	// the seat lock order, because CreateHold's re-check of IsBookable after
-	// LockForHold depends on it. Closing stops new holds only (ATR-05): confirm
-	// and payment use StillScheduled and ignore booking_open.
-	CloseBooking(ctx context.Context, id uint) error
+	// SetBookingOpen writes booking_open and marks the trip hand-edited
+	// (schedule_override = true) so timetable reconcile skips it. It takes no
+	// lock itself: a caller that closes a live trip must first lock the trip's
+	// trip_seats (LockByTrips), then the trip row (LockByIDs), because
+	// CreateHold re-checks IsBookable after LockForHold. Closing stops new
+	// holds only (ATR-05): confirm and payment ignore booking_open.
+	SetBookingOpen(ctx context.Context, id uint, open bool) error
 	// FindByIDForUpdate returns the trip row locked FOR UPDATE, or ErrNotFound.
 	// Status writes use it; trips are outside the seat lock order.
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error)

@@ -617,8 +617,8 @@ func TestPayment_ClosedAfterBookingStillSucceeds(t *testing.T) {
 	e := newPayEnv(t)
 	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
 	// ATR-05: closing booking leaves existing bookings unaffected.
-	if err := repository.NewTripRepository(e.db).CloseBooking(t.Context(), e.trip.ID); err != nil {
-		t.Fatalf("CloseBooking: %v", err)
+	if err := repository.NewTripRepository(e.db).SetBookingOpen(t.Context(), e.trip.ID, false); err != nil {
+		t.Fatalf("SetBookingOpen: %v", err)
 	}
 	e.callback(t, e.pay, successCallback(p), "succeeded")
 	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusConfirmed {

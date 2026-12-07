@@ -3,6 +3,8 @@
 package usecase
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -16,7 +18,7 @@ import (
 func (e *holdEnv) tripOps() TripOpsUsecase {
 	return NewTripOpsUsecase(TripOpsDeps{
 		Tx: e.db, Trips: repository.NewTripRepository(e.db), Routes: repository.NewRouteRepository(e.db),
-		Holds: repository.NewHoldRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Holds: repository.NewHoldRepository(e.db), Seats: repository.NewTripSeatRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
 		Access: repository.NewStaffAccessRepository(e.db), Clock: e.clk.Now,
 	})
 }
@@ -327,4 +329,112 @@ func TestSetStatus_UnknownTripAndTarget(t *testing.T) {
 	admin := e.admin(t, "Admin Somsri", "admin@example.com")
 	_, err := e.tripOps().SetStatus(t.Context(), *admin, id.New(), enums.TripStatusDeparted)
 	wantAppErr(t, err, apperror.ErrTripNotFound)
+}
+
+func (e *holdEnv) tripFlags(t *testing.T, tripID uint) (open, override bool) {
+	t.Helper()
+	var r struct {
+		BookingOpen      bool
+		ScheduleOverride bool
+	}
+	if err := e.db.Raw(`SELECT booking_open, schedule_override FROM trips WHERE id = ?`, tripID).Scan(&r).Error; err != nil {
+		t.Fatal(err)
+	}
+	return r.BookingOpen, r.ScheduleOverride
+}
+
+func TestSetBookingOpen_CloseThenHoldRefused(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	u := e.customer(t, "a@example.com")
+	v, err := e.tripOps().SetBookingOpen(t.Context(), trip.PublicID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.BookingOpen {
+		t.Error("view still open")
+	}
+	if _, err := e.hold(t.Context(), u, leg(trip, "1A")); !errors.Is(err, apperror.ErrTripNotBookable) {
+		t.Fatalf("hold err = %v, want TRIP_NOT_BOOKABLE", err)
+	}
+	if _, err := e.tripOps().SetBookingOpen(t.Context(), trip.PublicID, true); err != nil {
+		t.Fatal(err)
+	}
+	e.mustHold(t, u, leg(trip, "1A"))
+}
+
+func TestSetBookingOpen_ConcurrentHold(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	u := e.customer(t, "a@example.com")
+	hold := e.mustHold(t, u, leg(trip, "1A"))
+	seats := repository.NewTripSeatRepository(e.db)
+
+	locked, release := make(chan struct{}), make(chan struct{})
+	txDone := make(chan error, 1)
+	go func() { // a seat-changing transaction that is still open
+		txDone <- e.db.InTx(t.Context(), func(ctx context.Context) error {
+			if err := seats.LockByTrips(ctx, []uint{trip.ID}); err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+	closeDone := make(chan error, 1)
+	go func() {
+		_, err := e.tripOps().SetBookingOpen(t.Context(), trip.PublicID, false)
+		closeDone <- err
+	}()
+	select {
+	case err := <-closeDone:
+		t.Fatalf("close finished while the seat lock was held: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	if err := <-txDone; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatalf("close after commit: %v", err)
+	}
+	// ATR-05: the hold made before the close still books.
+	if v := e.mustBook(t, u, hold); v.Status != enums.BookingStatusPendingPayment {
+		t.Errorf("status = %s", v.Status)
+	}
+}
+
+func TestSetBookingOpen_SetsOverride(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	if open, ov := e.tripFlags(t, trip.ID); !open || ov {
+		t.Fatalf("start flags = %v %v", open, ov)
+	}
+	v, err := e.tripOps().SetBookingOpen(t.Context(), trip.PublicID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if open, ov := e.tripFlags(t, trip.ID); open || !ov {
+		t.Errorf("flags = open %v override %v", open, ov)
+	}
+	if v.Source != TripSourceOverride || !v.ScheduleOverride {
+		t.Errorf("source = %q override = %v", v.Source, v.ScheduleOverride)
+	}
+}
+
+func TestSetBookingOpen_NotScheduled409(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	for _, st := range []string{"departed", "cancelled"} {
+		mustExecUC(t, e.db, "UPDATE trips SET status = ? WHERE id = ?", st, trip.ID)
+		_, err := e.tripOps().SetBookingOpen(t.Context(), trip.PublicID, false)
+		if !errors.Is(err, apperror.ErrTripNotEditable) {
+			t.Fatalf("%s: err = %v", st, err)
+		}
+	}
+	if _, err := e.tripOps().SetBookingOpen(t.Context(), "01ZZZZZZZZZZZZZZZZZZZZZZZZ", false); !errors.Is(err, apperror.ErrTripNotFound) {
+		t.Errorf("unknown err = %v", err)
+	}
 }

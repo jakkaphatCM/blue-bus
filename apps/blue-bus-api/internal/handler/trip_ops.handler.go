@@ -54,3 +54,21 @@ func (h *TripOpsHandler) SetStatus(c *engine.Context) {
 	}
 	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
 }
+
+// SetBookingOpen answers POST /api/v1/admin/trips/:tripId/booking.
+func (h *TripOpsHandler) SetBookingOpen(c *engine.Context) {
+	var req requestForm.TripBookingRequest
+	if !bind(c, &req) {
+		return
+	}
+	if req.Open == nil {
+		response.WriteError(c, apperror.Validation(apperror.InvalidValue("open")))
+		return
+	}
+	v, err := h.uc.SetBookingOpen(c.Request.Context(), c.Param("tripId"), *req.Open)
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminTrip, Item: responseForm.NewTripOpsResponse(v)})
+}

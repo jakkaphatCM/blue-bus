@@ -53,6 +53,12 @@ type TripOpsUsecase interface {
 	// cover the trip (CanAccessTrip), else TRIP_NOT_FOUND. It takes no seat
 	// lock. Returns the trip as Detail shows it.
 	SetStatus(ctx context.Context, actor models.User, tripID string, to enums.TripStatus) (*TripOpsView, error)
+	// SetBookingOpen opens or closes online booking on a scheduled trip (else
+	// TRIP_NOT_EDITABLE) and marks it hand-edited. It locks the trip's seats,
+	// then the trip row, so a hold that already holds the seat lock finishes
+	// first; closing stops new holds only, existing holds and pending bookings
+	// still confirm and pay (ATR-05). Admin only.
+	SetBookingOpen(ctx context.Context, tripID string, open bool) (*TripOpsView, error)
 }
 
 // TripOpsDeps are the trip operations usecase's collaborators. Later tasks add
@@ -63,6 +69,7 @@ type TripOpsDeps struct {
 	Trips    repository.TripRepository
 	Routes   repository.RouteRepository
 	Holds    repository.HoldRepository
+	Seats    repository.TripSeatRepository
 	Bookings repository.BookingRepository
 	Access   repository.StaffAccessRepository
 	Clock    clock.Clock

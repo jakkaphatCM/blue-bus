@@ -135,6 +135,9 @@ WHERE b.plate_number = ? AND s.departure_time = ?::time`, NormalizePlate(closed.
 	if c := e.count(t, "trips WHERE NOT booking_open"); c != shut {
 		t.Errorf("closed trips = %d, want %d", c, shut)
 	}
+	if c := e.count(t, "trips WHERE NOT booking_open AND schedule_override"); c != shut {
+		t.Errorf("closed trips with schedule_override = %d, want %d", c, shut)
+	}
 }
 
 func TestSeed_SecondRun_IsNoop(t *testing.T) {

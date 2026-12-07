@@ -19,6 +19,17 @@ type TripStatusRequest struct {
 	To string `json:"to" description:"The status to move to" enums:"departed,completed,scheduled" example:"departed"`
 }
 
+// TripBookingRequest is the body of POST /api/v1/admin/trips/{tripId}/booking.
+type TripBookingRequest struct {
+	Open *bool `json:"open" description:"true opens online booking, false closes it" example:"false"`
+}
+
+// TripBookingPath documents the path and body of POST /api/v1/admin/trips/{tripId}/booking.
+type TripBookingPath struct {
+	TripPath
+	TripBookingRequest
+}
+
 // TripStatusPath documents the path and body of POST /api/v1/trips/{tripId}/status.
 type TripStatusPath struct {
 	TripPath

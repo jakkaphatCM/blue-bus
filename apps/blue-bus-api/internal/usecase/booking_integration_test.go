@@ -336,8 +336,8 @@ func TestCreateBooking_ClosedAfterHoldStillConfirms(t *testing.T) {
 	u := e.customer(t, "a@example.com")
 	hold := e.mustHold(t, u, leg(trip, "1A"))
 	// ATR-05: closing booking leaves existing holds unaffected.
-	if err := repository.NewTripRepository(e.db).CloseBooking(t.Context(), trip.ID); err != nil {
-		t.Fatalf("CloseBooking: %v", err)
+	if err := repository.NewTripRepository(e.db).SetBookingOpen(t.Context(), trip.ID, false); err != nil {
+		t.Fatalf("SetBookingOpen: %v", err)
 	}
 	v := e.mustBook(t, u, hold)
 	if v.Status != enums.BookingStatusPendingPayment {

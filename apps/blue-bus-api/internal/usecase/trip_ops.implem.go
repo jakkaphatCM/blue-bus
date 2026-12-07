@@ -140,3 +140,37 @@ func (u *tripOpsUsecase) SetStatus(ctx context.Context, actor models.User, tripI
 	}
 	return u.Detail(ctx, tripID)
 }
+
+func (u *tripOpsUsecase) SetBookingOpen(ctx context.Context, tripID string, open bool) (*TripOpsView, error) {
+	t, err := u.d.Trips.FindByPublicID(ctx, tripID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return nil, apperror.ErrTripNotFound
+	case err != nil:
+		return nil, err
+	}
+	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
+		// Seat lock order: trip_seats first, then the trip row.
+		if err := u.d.Seats.LockByTrips(ctx, []uint{t.ID}); err != nil {
+			return err
+		}
+		if err := u.d.Trips.LockByIDs(ctx, []uint{t.ID}); err != nil {
+			return err
+		}
+		locked, err := u.d.Trips.FindByIDForUpdate(ctx, t.ID) // already locked above; reads the current status
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrTripNotFound
+		case err != nil:
+			return err
+		}
+		if locked.Status != enums.TripStatusScheduled {
+			return apperror.ErrTripNotEditable
+		}
+		return u.d.Trips.SetBookingOpen(ctx, locked.ID, open)
+	})
+	if err != nil {
+		return nil, keepAppError(err)
+	}
+	return u.Detail(ctx, tripID)
+}

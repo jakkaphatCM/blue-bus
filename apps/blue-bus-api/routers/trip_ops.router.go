@@ -34,6 +34,21 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 		errorOut(http.StatusForbidden),
 		errorOut(http.StatusNotFound),
 	)
+
+	g.POST("/trips/:tripId/booking", h.SetBookingOpen).Doc(
+		engine.Summary("Open or close online booking on a trip"),
+		engine.Description("Body {open: bool}. Closing stops new seat holds only: holds and pending bookings already made still confirm and pay. "+
+			"The trip must be scheduled, otherwise TRIP_NOT_EDITABLE (409). The trip is marked hand-edited so timetable sync leaves it alone. "+
+			"Answers with the trip as GET /admin/trips/{tripId} does."),
+		tags,
+		engine.In[requestForm.TripBookingPath](),
+		engine.Out[responseForm.TripOpsEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
 }
 
 // RegisterTripStatusRoutes mounts POST /api/v1/trips/:tripId/status for Admin

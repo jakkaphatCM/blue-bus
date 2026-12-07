@@ -239,8 +239,9 @@ AND NOT EXISTS (SELECT 1 FROM trips t WHERE t.schedule_id = ? AND t.service_date
 	return res.RowsAffected > 0, nil
 }
 
-func (r *tripRepository) CloseBooking(ctx context.Context, id uint) error {
-	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).Update("booking_open", false).Error)
+func (r *tripRepository) SetBookingOpen(ctx context.Context, id uint, open bool) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Trip{}).Where("id = ?", id).
+		Updates(map[string]any{"booking_open": open, "schedule_override": true}).Error)
 }
 
 func (r *tripRepository) FindByIDForUpdate(ctx context.Context, id uint) (*models.Trip, error) {
