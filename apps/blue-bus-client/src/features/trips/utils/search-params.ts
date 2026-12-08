@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDateKey } from "@/lib/bangkok-time";
+import { addDays, isDateKey } from "@/lib/bangkok-time";
 
 export interface TripQuery {
   from: string;
@@ -60,6 +60,30 @@ export function searchFormSchema(today: string) {
         ctx.addIssue({ code: "custom", path: ["returnDate"], message: "RETURN_BEFORE_DEPART" });
       }
     });
+}
+
+/**
+ * The return date to prefill when the return field is empty: the day after
+ * the departure date (or after today when the departure date is not valid).
+ */
+export function defaultReturnDate(date: string, today: string): string {
+  return addDays(isDateKey(date) ? date : today, 1);
+}
+
+/**
+ * The return date after the departure date changes from `prevDate` to
+ * `nextDate`, or null to leave it alone. An empty return, or one still at the
+ * prefilled day after the old departure, follows the new departure; a return
+ * the user picked is kept (the form reports a conflict on submit).
+ */
+export function followReturnDate(
+  prevDate: string,
+  nextDate: string,
+  returnDate: string,
+  today: string,
+): string | null {
+  if (returnDate !== "" && returnDate !== defaultReturnDate(prevDate, today)) return null;
+  return defaultReturnDate(nextDate, today);
 }
 
 /**

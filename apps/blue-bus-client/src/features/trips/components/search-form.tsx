@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
 import {
+  defaultReturnDate,
+  followReturnDate,
   returnErrorResolved,
   searchFormSchema,
   toSearchUrl,
@@ -133,6 +135,10 @@ export function SearchForm({ initial, outId }: SearchFormProps) {
           onChange={(next) => {
             clearErrors("returnDate");
             typeField.onChange(next);
+            // Round trip with no return date yet: prefill the day after departure.
+            if (next === "round" && getValues("returnDate") === "") {
+              setValue("returnDate", defaultReturnDate(getValues("date"), today));
+            }
           }}
         />
       </div>
@@ -229,7 +235,14 @@ export function SearchForm({ initial, outId }: SearchFormProps) {
           locale={locale}
           error={fieldError("date", errors.date)}
           onSelect={(next) => {
+            const prev = getValues("date");
             choose("date", dateField.onChange)(next);
+            // A prefilled (or empty) return follows the departure; a return
+            // the user picked stays.
+            if (getValues("tripType") === "round") {
+              const followed = followReturnDate(prev, next, getValues("returnDate"), today);
+              if (followed !== null) setValue("returnDate", followed);
+            }
             // Moving the departure back to or before the return date ends a
             // "return before departure" error on the return field.
             if (returnErrorResolved(next, getValues("returnDate"), errors.returnDate?.message)) {

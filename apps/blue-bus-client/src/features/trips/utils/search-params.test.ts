@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultReturnDate,
+  followReturnDate,
   parseSearchParams,
   returnErrorResolved,
   searchFormSchema,
@@ -175,5 +177,35 @@ describe("returnErrorResolved", () => {
     expect(returnErrorResolved("2026-12-10", "2026-12-12", "REQUIRED")).toBe(false);
     expect(returnErrorResolved("2026-12-10", "", "RETURN_BEFORE_DEPART")).toBe(false);
     expect(returnErrorResolved("2026-12-10", "2026-12-12", undefined)).toBe(false);
+  });
+});
+
+describe("defaultReturnDate", () => {
+  it("is the day after the departure date", () => {
+    expect(defaultReturnDate("2026-12-08", TODAY)).toBe("2026-12-09");
+  });
+
+  it("crosses a month and a year", () => {
+    expect(defaultReturnDate("2026-12-31", TODAY)).toBe("2027-01-01");
+  });
+
+  it("falls back to the day after today when the departure date is empty or invalid", () => {
+    expect(defaultReturnDate("", TODAY)).toBe("2026-12-04");
+    expect(defaultReturnDate("2026-13-45", TODAY)).toBe("2026-12-04");
+  });
+});
+
+describe("followReturnDate", () => {
+  it("fills an empty return with the day after the new departure", () => {
+    expect(followReturnDate("2026-12-08", "2026-12-10", "", TODAY)).toBe("2026-12-11");
+  });
+
+  it("moves a return still at the prefilled day after the old departure", () => {
+    expect(followReturnDate("2026-12-08", "2026-12-10", "2026-12-09", TODAY)).toBe("2026-12-11");
+  });
+
+  it("keeps a return the user picked", () => {
+    expect(followReturnDate("2026-12-08", "2026-12-10", "2026-12-15", TODAY)).toBeNull();
+    expect(followReturnDate("2026-12-08", "2026-12-20", "2026-12-15", TODAY)).toBeNull();
   });
 });
