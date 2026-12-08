@@ -5,7 +5,7 @@ import messages from "../../../../messages/th.json";
 import type { ReplaceBookingAsk } from "../utils/replace-ask";
 import { ReplaceBookingSheet } from "./replace-booking-sheet";
 
-function render(ask: ReplaceBookingAsk, bookingSeats: string[] | null = ["9A"]): string {
+function render(ask: ReplaceBookingAsk, bookingSeats: string[][] | null = [["9A"]]): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="th" messages={messages}>
       <ReplaceBookingSheet
@@ -40,5 +40,22 @@ describe("ReplaceBookingSheet", () => {
       null,
     );
     expect(html).toContain("ต้องการจองที่นั่ง ขาไป 2C, 2D · ขากลับ 2A, 2B แทนไหม");
+  });
+
+  it("names a round-trip booking's seats per leg", () => {
+    const html = render(
+      {
+        ...base,
+        picks: [
+          { tripId: "A", seatNos: ["2C"] },
+          { tripId: "B", seatNos: ["2A"] },
+        ],
+      },
+      [
+        ["9A", "9B"],
+        ["8C", "8D"],
+      ],
+    );
+    expect(html).toContain("(ที่นั่ง ขาไป 9A, 9B · ขากลับ 8C, 8D)");
   });
 });

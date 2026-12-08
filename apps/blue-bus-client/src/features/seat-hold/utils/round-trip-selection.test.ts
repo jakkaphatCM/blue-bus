@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitReturnToOutbound, initialTab, legsTotal } from "./round-trip-selection";
+import { fitReturnToOutbound, initialTab, legsTotal, legTabStates } from "./round-trip-selection";
 
 describe("fitReturnToOutbound", () => {
   it("clears the return when it has more seats than the outbound", () => {
@@ -64,5 +64,35 @@ describe("initialTab", () => {
 
   it("opens on the outbound when the return is complete", () => {
     expect(initialTab({ seats: ["2C"], returnSeats: ["2A"] })).toBe(0);
+  });
+});
+
+describe("legTabStates", () => {
+  const leg = (seatNos: string[], lost: string[] = []) => ({ seatNos, lost });
+
+  it("counts the return against the outbound and ticks only finished hidden legs", () => {
+    const [out, ret] = legTabStates(1, [leg(["2C", "2D"]), leg(["2A"])]);
+    expect(out).toEqual({ count: 2, done: true, flagged: false, seats: ["2C", "2D"] });
+    expect(ret).toEqual({ count: 1, of: 2, done: false, flagged: false, seats: [] });
+  });
+
+  it("asks for more on the return when the outbound grows", () => {
+    const before = legTabStates(0, [leg(["2C"]), leg(["2A"])]);
+    expect(before[1]).toMatchObject({ count: 1, of: 1, done: true, seats: ["2A"] });
+    const after = legTabStates(0, [leg(["2C", "2D"]), leg(["2A"])]);
+    expect(after[1]).toMatchObject({ count: 1, of: 2, done: false, seats: [] });
+  });
+
+  it("never ticks the open tab, nor a return before the outbound has seats", () => {
+    const [out, ret] = legTabStates(0, [leg(["2C"]), leg([])]);
+    expect(out.done).toBe(false);
+    expect(legTabStates(0, [leg([]), leg([])])[1]).toMatchObject({ of: 0, done: false });
+    expect(ret.done).toBe(false);
+  });
+
+  it("flags a hidden leg that lost a seat, not the open one", () => {
+    const states = legTabStates(1, [leg(["2C"], ["2D"]), leg(["2A"], ["2B"])]);
+    expect(states[0].flagged).toBe(true);
+    expect(states[1].flagged).toBe(false);
   });
 });

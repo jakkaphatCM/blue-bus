@@ -275,7 +275,28 @@
     "retry": "Try again",
     "empty": "This trip has no seat map yet.",
     "notFoundHint": "The trip may have been cancelled, or the link is wrong. Search for another trip.",
-    "backToSearch": "Search trips"
+    "backToSearch": "Search trips",
+    "round": {
+      "outbound": "Outbound",
+      "return": "Return",
+      "tabsLabel": "Trip legs",
+      "tabOutbound": "Outbound · {n, plural, one {# seat} other {# seats}}",
+      "tabReturn": "Return · {k}/{n}",
+      "flagged": "A picked seat was taken",
+      "maxHint": "Up to {max} seats · the return takes as many as the outbound",
+      "bar": "Outbound {n, plural, one {# seat} other {# seats}}{outSeats} · Return {k}/{n}{retSeats}",
+      "next": "Next: return seats",
+      "more": "Pick {k} more",
+      "pickOutbound": "Pick outbound seats first",
+      "holdNote": "Continuing holds the seats on both legs for 10 minutes.",
+      "seatsLabel": "Seats",
+      "lineItem": "{leg} {count} × {price}",
+      "need": "Pick {k, plural, one {# more return seat} other {# more return seats}} to match the outbound ({n}).",
+      "returnFull": "You can pick {n, plural, one {# seat} other {# seats}}, as many as the outbound.",
+      "returnCleared": "The outbound seat count changed. Pick your return seats again.",
+      "returnShort": "Only {x, plural, one {# return seat is} other {# return seats are}} left. Pick fewer outbound seats, or <link>change the return trip</link>.",
+      "taken": "{leg} seat <b>{seats}</b> was already taken. The seats you picked on both legs are not held yet."
+    }
   },
   "hold": {
     "title": "Confirm seats",

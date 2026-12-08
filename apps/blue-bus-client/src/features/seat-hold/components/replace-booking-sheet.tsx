@@ -11,8 +11,8 @@ import type { ReplaceBookingAsk } from "../utils/replace-ask";
 export interface ReplaceBookingSheetProps {
   /** The pick waiting for consent; null keeps the dialog closed. */
   ask: ReplaceBookingAsk | null;
-  /** The pending booking's seats, when the client knows them. */
-  bookingSeats: string[] | null;
+  /** The pending booking's seats per leg, when the client knows them. */
+  bookingSeats: string[][] | null;
   /** The replacing hold call is running. */
   busy: boolean;
   onConfirm: () => void;
@@ -99,14 +99,14 @@ export function ReplaceBookingSheet({
 
   const b = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
   // Round trip: "ขาไป 2C, 2D · ขากลับ 2A, 2B"; one way: "2C, 2D" as before.
-  const [outPick, retPick] = ask?.picks ?? [];
-  const newSeats =
-    outPick && retPick
-      ? t("pendingNewSeatsRound", {
-          outbound: outPick.seatNos.join(", "),
-          ret: retPick.seatNos.join(", "),
-        })
-      : (outPick?.seatNos.join(", ") ?? "");
+  const seatsText = (legs: string[][]) => {
+    const [outbound, ret] = legs;
+    return outbound && ret
+      ? t("pendingNewSeatsRound", { outbound: outbound.join(", "), ret: ret.join(", ") })
+      : legs.flat().join(", ");
+  };
+  const newSeats = seatsText(ask?.picks.map((p) => p.seatNos) ?? []);
+  const bookingSeatCount = bookingSeats?.flat().length ?? 0;
 
   return (
     <dialog
@@ -134,10 +134,10 @@ export function ReplaceBookingSheet({
           <p id={bodyId} className="text-sm leading-relaxed">
             {ask.waitingPayment
               ? tPay("body", { reference: ask.reference })
-              : bookingSeats && bookingSeats.length > 0
+              : bookingSeats && bookingSeatCount > 0
                 ? t.rich("pendingBody", {
                     reference: ask.reference,
-                    seats: bookingSeats.join(", "),
+                    seats: seatsText(bookingSeats),
                     newSeats,
                     b,
                   })

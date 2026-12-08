@@ -29,7 +29,7 @@ function seatSet(key: string): ReadonlySet<string> {
 }
 
 /** One leg of the seat page: its trip and its live map (once loaded). */
-export interface SeatPageLeg {
+export interface FlowLeg {
   tripId: string;
   map: SeatMap | undefined;
 }
@@ -66,7 +66,7 @@ export type { ReplaceBookingAsk };
  * selectable and preselected. `onTaken` lets the page drop (round trip) or
  * clear (one-way) seats a hold call found taken.
  */
-export function useSeatHoldFlow(legs: SeatPageLeg[]) {
+export function useSeatHoldFlow(legs: FlowLeg[]) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { known, signedIn } = useSignedIn();
@@ -95,7 +95,7 @@ export function useSeatHoldFlow(legs: SeatPageLeg[]) {
   // map still shows held (not yet swept). Keyed by content so each leg's Set
   // keeps its identity across renders (the selection hook re-syncs on a new
   // one). A page has one or two legs, so two fixed slots.
-  const ownKey = (leg: SeatPageLeg | undefined) =>
+  const ownKey = (leg: FlowLeg | undefined) =>
     checkedAt === null || !leg
       ? ""
       : ownSeatsFor(reservation, leg.tripId, leg.map, checkedAt).join(",");
@@ -225,11 +225,11 @@ export function useSeatHoldFlow(legs: SeatPageLeg[]) {
     setAsk(null);
   }, []);
 
-  // The booking's seats for the sheet's copy, when the cache knows them.
+  // The booking's seats per leg for the sheet's copy, when the cache knows them.
   const cachedBooking = bookingQuery.data?.booking;
   const askBookingSeats =
     ask && cachedBooking?.id === ask.bookingId
-      ? cachedBooking.legs.flatMap((l) => l.seats.map((s) => s.seatNo))
+      ? cachedBooking.legs.map((l) => l.seats.map((s) => s.seatNo))
       : null;
 
   return {
