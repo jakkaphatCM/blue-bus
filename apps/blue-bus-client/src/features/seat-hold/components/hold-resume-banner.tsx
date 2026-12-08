@@ -7,10 +7,9 @@ import { bookingDeadline, useCurrentBooking } from "@/hooks/use-current-booking"
 import { holdDeadline, useCurrentHold } from "@/hooks/use-current-hold";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
-import { formatClock } from "@/lib/bangkok-time";
-import { stationLabel } from "@/lib/station-name";
 import { useSignedIn } from "../hooks/use-signed-in";
 import { bookingHref } from "../utils/booking-href";
+import { resumeMessage } from "../utils/resume-message";
 import { ClockIcon } from "./clock-icon";
 
 const BAR = "border-b border-brand-subtle-border bg-brand-subtle";
@@ -40,21 +39,18 @@ export function HoldResumeBanner() {
 
   if (hold && first && holdCountdown && holdCountdown.tone !== "expired") {
     const count = hold.legs.reduce((n, leg) => n + leg.seatNos.length, 0);
-    const names = {
-      from: stationLabel(first.trip.origin, locale),
-      to: stationLabel(first.trip.destination, locale),
-    };
-    const round = hold.legs.length > 1;
-    const route = round ? t("routeRound", names) : t("route", names);
+    const message = resumeMessage(hold, locale);
+    if (!message) return null;
+    const route = t(message.routeKey, { from: message.from, to: message.to });
     return (
       <div className={BAR}>
         <Link href="/hold" data-testid="hold-resume-banner" className={LINK}>
           <ClockIcon stopwatch className="flex-none" />
           <span className="flex-1 leading-snug">
-            {t.rich(round ? "resumeRound" : "resume", {
+            {t.rich(message.key, {
               count,
               route,
-              departure: formatClock(first.trip.departureAt, locale),
+              departure: message.departure ?? "",
               time: holdCountdown.text,
               trip: (chunks: ReactNode) => <span className="hidden lg:inline">{chunks}</span>,
               b: (chunks: ReactNode) => <strong className="tabular-nums">{chunks}</strong>,
