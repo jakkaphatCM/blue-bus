@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { buttonVariants } from "@/components/button";
+import { LegChip } from "@/components/leg-chip";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import {
@@ -56,6 +57,43 @@ function TimerIcon() {
   );
 }
 
+/** A 16px line icon drawn from its path strings. */
+function LineIcon({ paths, className }: { paths: string[]; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={cn("size-4 flex-none", className)}
+    >
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+const CLOCK = ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2"];
+const PIN = [
+  "M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z",
+  "M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+];
+const USERS = [
+  "M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+  "M2.5 20a6.5 6.5 0 0 1 13 0",
+  "M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6",
+];
+const SWAP = ["M4 8h14M14 4l4 4-4 4", "M20 16H6M10 12l-4 4 4 4"];
+const ONE_WAY = ["M4 12h15M14 7l5 5-5 5"];
+const TICKET = [
+  "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z",
+  "M14 5v2M14 11v2M14 17v2",
+];
+
 // Buttons sit above the reference's stretched link (no <a> inside <a>).
 const ACTION = "relative z-1 ml-auto text-lead lg:ml-0 lg:self-stretch";
 
@@ -96,6 +134,7 @@ function SummaryActionLink({ action, bookingId }: { action: SummaryAction; booki
         data-testid="booking-summary-tickets"
         className={cn(buttonVariants({ intent: "outline" }), ACTION)}
       >
+        <LineIcon paths={TICKET} className="size-4.5" />
         {t("viewTickets")}
       </Link>
     );
@@ -117,6 +156,7 @@ export function BookingSummaryCard({
   const t = useTranslations("myBookings");
   const tBooking = useTranslations("booking");
   const tCxl = useTranslations("cancellation");
+  const tTicket = useTranslations("ticket");
   const locale = useTimeLocale();
 
   const storedPending = summary.status === "pending_payment";
@@ -146,6 +186,7 @@ export function BookingSummaryCard({
 
   const id = encodeURIComponent(summary.id);
   const legs = [...summary.legs].sort((a, b) => a.legIndex - b.legIndex);
+  const round = legs.length > 1;
   const tile = formatDateTile(legs[0]?.trip.departureAt ?? summary.firstDepartureAt, locale);
   const passengers = t("passengers", { count: summary.passengerCount });
   const createdAt = `${formatDate(bangkokDateKey(new Date(summary.createdAt)), locale)} ${formatClock(summary.createdAt, locale)}`;
@@ -192,6 +233,13 @@ export function BookingSummaryCard({
               ? tBooking("status.cancelledOperator")
               : tBooking(`status.${model.status}`)}
           </span>
+          <span
+            data-testid="booking-summary-trip-type"
+            className="inline-flex items-center gap-1 rounded-full bg-neutral-subtle px-2.5 py-1 text-caption font-semibold whitespace-nowrap text-neutral-foreground max-lg:hidden"
+          >
+            <LineIcon paths={round ? SWAP : ONE_WAY} className="size-3.5" />
+            {tTicket(round ? "tripType.roundTrip" : "tripType.oneWay")}
+          </span>
         </div>
         <div className="flex items-start gap-3.5">
           <div
@@ -205,43 +253,55 @@ export function BookingSummaryCard({
             <span className="text-[1.625rem] font-bold tabular-nums">{tile.day}</span>
             <span className="text-xs font-semibold whitespace-nowrap">{tile.monthYear}</span>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {legs.map((leg) => {
+          <div className="flex min-w-0 flex-1 flex-col">
+            {legs.map((leg, i) => {
               const { departureAt, arrivalAt } = leg.trip;
               const days = dayOffset(departureAt, arrivalAt);
               // The tile shows the first departure; a round trip dates each leg,
               // with the year only when it differs from the tile's.
-              const legDate =
-                legs.length > 1
-                  ? formatDateTile(departureAt, locale).year === tile.year
-                    ? formatTripDay(departureAt, locale)
-                    : formatTripDate(departureAt, locale)
-                  : null;
+              const legDate = round
+                ? formatDateTile(departureAt, locale).year === tile.year
+                  ? formatTripDay(departureAt, locale)
+                  : formatTripDate(departureAt, locale)
+                : null;
               return (
-                <div key={leg.trip.id} className="flex flex-col gap-0.5">
-                  {legs.length > 1 ? (
-                    <span className="text-xs font-semibold text-muted">
-                      {leg.legIndex === 0 ? tBooking("outbound") : tBooking("return")}
+                <div
+                  key={leg.trip.id}
+                  data-testid="booking-summary-leg"
+                  className={cn(
+                    "flex flex-col gap-1",
+                    round && i > 0 && "mt-2 border-t border-dashed border-divider pt-2",
+                  )}
+                >
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted tabular-nums">
+                    {round ? (
+                      <LegChip tone={leg.legIndex === 0 ? "outbound" : "return"}>
+                        {tTicket(leg.legIndex === 0 ? "leg.outbound" : "leg.return")}
+                      </LegChip>
+                    ) : null}
+                    {legDate !== null ? <span>{legDate}</span> : null}
+                    <span className="inline-flex items-center gap-1.5">
+                      <LineIcon paths={CLOCK} />
+                      <b
+                        className={cn("text-base font-bold text-ink", model.muted && "text-faint")}
+                      >
+                        {formatClock(departureAt, locale)}
+                      </b>
+                      → {formatClock(arrivalAt, locale)}
+                      {days > 0 ? ` (+${String(days)})` : null}
                     </span>
-                  ) : null}
+                  </span>
                   <span
                     className={cn(
-                      "text-lead leading-[1.45] font-semibold wrap-break-word",
+                      "flex items-start gap-1.5 text-sm leading-[1.45] text-ink wrap-break-word",
                       model.muted && "text-faint",
                     )}
                   >
-                    {stationLabel(leg.trip.origin, locale)} →{" "}
-                    {stationLabel(leg.trip.destination, locale)}
-                  </span>
-                  <span
-                    className={cn("text-sm text-muted tabular-nums", model.muted && "text-faint")}
-                  >
-                    <span className={cn("font-semibold text-ink", model.muted && "text-faint")}>
-                      {legDate !== null ? `${legDate} · ` : null}
-                      {formatClock(departureAt, locale)}
-                    </span>{" "}
-                    → {formatClock(arrivalAt, locale)}
-                    {days > 0 ? ` (+${String(days)})` : null}
+                    <LineIcon paths={PIN} className="mt-0.5 text-muted" />
+                    <span>
+                      {stationLabel(leg.trip.origin, locale)} →{" "}
+                      {stationLabel(leg.trip.destination, locale)}
+                    </span>
                   </span>
                 </div>
               );
@@ -297,7 +357,8 @@ export function BookingSummaryCard({
         {hasFoot ? (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:contents">
             {model.showTotal ? (
-              <span className="text-sm text-muted tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
+                <LineIcon paths={USERS} />
                 {passengers} ·{" "}
                 <b className="text-base font-bold whitespace-nowrap text-ink">
                   {money(summary.total)}
