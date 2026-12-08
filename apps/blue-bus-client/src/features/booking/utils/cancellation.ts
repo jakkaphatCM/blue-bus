@@ -18,7 +18,7 @@ import type {
   CancellationRequest,
   CancellationRequestReason,
 } from "@/types/booking";
-import { seatsHref } from "./booking-display";
+import { seatsHrefForLegs } from "@/lib/trip-urls";
 
 /** The API's now: the booking's `serverTime` plus the time since it arrived (device clock). */
 export function serverNowMs(booking: Booking, receivedAt: number, nowMs = Date.now()): number {
@@ -185,10 +185,10 @@ export function reselectTarget(booking: Booking, today: string): ReselectTarget 
   const trip = booking.legs[0]?.trip;
   if (!trip) return null;
   if (cancelledNotice(booking) === "operator") {
-    return { labelKey: "searchOther", href: homeHref(trip, today) };
+    return { labelKey: "searchOther", href: homeHref(trip, today, booking.legs[1]?.trip) };
   }
   return booking.confirmedAt === null
-    ? { labelKey: "pickNewSeats", href: seatsHref(trip.id) }
+    ? { labelKey: "pickNewSeats", href: seatsHrefForLegs(booking.legs.map((l) => l.trip.id)) }
     : null;
 }
 

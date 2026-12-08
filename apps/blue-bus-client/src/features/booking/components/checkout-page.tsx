@@ -26,7 +26,13 @@ import {
   formFieldPath,
   initialCheckoutValues,
 } from "../utils/checkout-state";
-import { clearDraft, loadDraft, reholdVariables, saveDraft } from "../utils/draft-storage";
+import {
+  clearDraft,
+  draftTripKey,
+  loadDraft,
+  reholdVariables,
+  saveDraft,
+} from "../utils/draft-storage";
 import {
   checkoutSchema,
   type CheckoutParsed,
@@ -134,7 +140,7 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const passengersHeadingId = useId();
   const [initial] = useState(() => {
-    const draft = loadDraft({ userId, tripId: hold.legs[0]?.trip.id });
+    const draft = loadDraft({ userId, tripKey: draftTripKey(hold) });
     return initialCheckoutValues(draft?.values ?? null, seatCount(hold), email);
   });
   const form = useForm<CheckoutValues, unknown, CheckoutParsed>({
@@ -355,11 +361,11 @@ function reholdFailure(error: ApiError): ReholdFailure {
   return { kind: "code", code: error.code };
 }
 
-/** B9 from the draft; "จองที่นั่งเดิมต่อ" holds the same trip and seats again. */
-function ExpiredSection({ userId, tripId }: { userId: string; tripId: string | undefined }) {
+/** B9 from the draft; "จองที่นั่งเดิมต่อ" holds the same trip(s) and seats again. */
+function ExpiredSection({ userId, tripKey }: { userId: string; tripKey: string | undefined }) {
   const t = useTranslations("booking");
   const queryClient = useQueryClient();
-  const [draft] = useState(() => loadDraft({ userId, tripId }));
+  const [draft] = useState(() => loadDraft({ userId, tripKey }));
   const createHold = useCreateHold();
   const failure = createHold.error ? reholdFailure(parseApiError(createHold.error)) : null;
   return (
@@ -422,7 +428,7 @@ export function CheckoutPage() {
       <CheckoutForm key={hold.id} hold={hold} countdown={countdown} userId={userId} email={email} />
     );
   } else if (view.kind === "expired") {
-    body = <ExpiredSection userId={userId} tripId={hold?.legs[0]?.trip.id} />;
+    body = <ExpiredSection userId={userId} tripKey={hold ? draftTripKey(hold) : undefined} />;
   } else if (view.kind === "error") {
     body = (
       <>

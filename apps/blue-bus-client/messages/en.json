@@ -321,8 +321,10 @@
     "useSeats": "Use these seats",
     "failed": "Hold failed: seats <b>{seats}</b> were taken first. The map is up to date; pick new seats.",
     "resume": "You have {count, plural, one {# seat} other {# seats}} on hold<trip> ({route} {departure})</trip> · <b>{time}</b> left",
+    "resumeRound": "You have {count, plural, one {# seat} other {# seats}} on hold<trip> ({route})</trip> · <b>{time}</b> left",
     "resumeCta": "Continue →",
-    "route": "{from} → {to}"
+    "route": "{from} → {to}",
+    "routeRound": "Round trip {from} ⇄ {to}"
   },
   "booking": {
     "title": "Passenger details",

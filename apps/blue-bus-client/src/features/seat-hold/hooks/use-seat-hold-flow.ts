@@ -106,7 +106,9 @@ export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
     (seatNos: string[], clearSelection: () => void, replaceBookingId?: string) => {
       dismiss();
       create.mutate(
-        replaceBookingId ? { tripId, seatNos, replaceBookingId } : { tripId, seatNos },
+        replaceBookingId
+          ? { legs: [{ tripId, seatNos }], replaceBookingId }
+          : { legs: [{ tripId, seatNos }] },
         {
           onSuccess: () => {
             setAsk(null);

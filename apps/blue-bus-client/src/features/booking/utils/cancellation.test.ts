@@ -22,6 +22,7 @@ import {
   serverNowMs,
   showsPayWarning,
 } from "./cancellation";
+import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { bookingFixture, roundTripTicketsFixture } from "./test-fixtures";
 
 const DEADLINE = "2026-12-02T01:00:00Z";
@@ -456,6 +457,18 @@ describe("reselectTarget", () => {
       labelKey: "pickNewSeats",
       href: `/trips/${trip.id}/seats`,
     });
+  });
+  it("offers both seat pages for an unpaid cancelled round trip", () => {
+    const rt = roundTripTicketsFixture();
+    const b = {
+      ...rt,
+      status: "cancelled" as const,
+      cancellationReason: "customer" as const,
+      confirmedAt: null,
+    };
+    const ids = b.legs.map((l) => l.trip.id);
+    expect(reselectTarget(b, today)?.href).toBe(seatsHrefForLegs(ids));
+    expect(ids).toHaveLength(2);
   });
   it("offers nothing for a paid non-operator cancel", () => {
     const b = {

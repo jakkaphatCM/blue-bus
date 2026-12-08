@@ -3,6 +3,7 @@ import {
   parseApiError,
   paymentInProgressFrom,
   pendingBookingFrom,
+  unavailableSeatsByLeg,
   unavailableSeatsFrom,
   type ApiError,
 } from "@/lib/api-error";
@@ -109,6 +110,32 @@ describe("unavailableSeatsFrom", () => {
       fields: [{ field: "legs[0].seatNos", code: "SEAT_NOT_FOUND", params: { seatNos: ["99Z"] } }],
     };
     expect(unavailableSeatsFrom(error)).toEqual([]);
+  });
+});
+
+describe("unavailableSeatsByLeg", () => {
+  it("reads each leg's seats, sorted by leg", () => {
+    const error: ApiError = {
+      status: 409,
+      code: "SEATS_UNAVAILABLE",
+      fields: [
+        { field: "legs[1].seatNos", code: "SEAT_UNAVAILABLE", params: { seatNos: ["2B"] } },
+        { field: "legs[0].seatNos", code: "SEAT_UNAVAILABLE", params: { seatNos: ["2C"] } },
+      ],
+    };
+    expect(unavailableSeatsByLeg(error)).toEqual([
+      { legIndex: 0, seatNos: ["2C"] },
+      { legIndex: 1, seatNos: ["2B"] },
+    ]);
+  });
+
+  it("returns nothing for other error codes", () => {
+    const error: ApiError = {
+      status: 422,
+      code: "VALIDATION_FAILED",
+      fields: [{ field: "legs[0].seatNos", code: "SEAT_NOT_FOUND", params: { seatNos: ["99Z"] } }],
+    };
+    expect(unavailableSeatsByLeg(error)).toEqual([]);
   });
 });
 

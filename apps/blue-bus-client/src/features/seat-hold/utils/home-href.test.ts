@@ -24,4 +24,16 @@ describe("homeHref", () => {
   it("is plain home without a trip", () => {
     expect(homeHref(undefined, "2026-12-03")).toBe("/");
   });
+
+  it("adds the return day of a round trip", () => {
+    const back = { departureAt: "2026-12-07T01:00:00Z" };
+    expect(homeHref(trip, "2026-12-03", back)).toBe(
+      "/?from=S1&to=S2&date=2026-12-05&return=2026-12-07",
+    );
+  });
+
+  it("leaves a past return day out", () => {
+    const back = { departureAt: "2026-12-07T01:00:00Z" };
+    expect(homeHref(trip, "2026-12-08", back)).toBe("/?from=S1&to=S2");
+  });
 });

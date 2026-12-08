@@ -40,16 +40,18 @@ export function HoldResumeBanner() {
 
   if (hold && first && holdCountdown && holdCountdown.tone !== "expired") {
     const count = hold.legs.reduce((n, leg) => n + leg.seatNos.length, 0);
-    const route = t("route", {
+    const names = {
       from: stationLabel(first.trip.origin, locale),
       to: stationLabel(first.trip.destination, locale),
-    });
+    };
+    const round = hold.legs.length > 1;
+    const route = round ? t("routeRound", names) : t("route", names);
     return (
       <div className={BAR}>
         <Link href="/hold" data-testid="hold-resume-banner" className={LINK}>
           <ClockIcon stopwatch className="flex-none" />
           <span className="flex-1 leading-snug">
-            {t.rich("resume", {
+            {t.rich(round ? "resumeRound" : "resume", {
               count,
               route,
               departure: formatClock(first.trip.departureAt, locale),

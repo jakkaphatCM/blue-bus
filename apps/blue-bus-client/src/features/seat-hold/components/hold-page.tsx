@@ -16,13 +16,13 @@ import { parseApiError } from "@/lib/api-error";
 import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
 import { stationLabel } from "@/lib/station-name";
+import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { Hold, HoldLeg } from "@/types/hold";
 import { useReleaseHold } from "../api/use-holds";
 import { useSignedIn } from "../hooks/use-signed-in";
 import { bookingHref } from "../utils/booking-href";
 import { homeHref } from "../utils/home-href";
-import { seatsHref } from "../utils/seat-params";
 import { HoldTimer } from "./hold-timer";
 
 function money(amount: string): string {
@@ -192,7 +192,7 @@ interface HoldActionsProps {
 function HoldActions({ hold, expired, releasing, releaseError, onCancel }: HoldActionsProps) {
   const t = useTranslations("hold");
   const first = hold.legs[0];
-  const seatsLink = first ? seatsHref(first.trip.id) : "/";
+  const seatsLink = first ? seatsHrefForLegs(hold.legs.map((l) => l.trip.id)) : "/";
 
   if (expired) {
     return (
@@ -363,7 +363,9 @@ export function HoldPage() {
             onCancel={() => {
               release.mutate(hold.id, {
                 onSuccess: () => {
-                  router.push(homeHref(hold.legs[0]?.trip, bangkokDateKey(new Date())));
+                  router.push(
+                    homeHref(hold.legs[0]?.trip, bangkokDateKey(new Date()), hold.legs[1]?.trip),
+                  );
                 },
               });
             }}

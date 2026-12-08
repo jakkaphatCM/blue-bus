@@ -7,10 +7,11 @@ import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { useErrorText } from "@/hooks/use-error-text";
 import { formatPhone } from "@/lib/format-phone";
+import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { CheckoutDraft } from "../utils/draft-storage";
 import { reviewPassengers } from "../utils/checkout-state";
-import { joinFilled, seatsHref } from "../utils/booking-display";
+import { joinFilled } from "../utils/booking-display";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { PassengerList } from "./passenger-list";
 import { PriceLines } from "./price-lines";
@@ -196,7 +197,7 @@ export function CheckoutExpired({ draft, reholding, failure, onRehold }: Checkou
           </Button>
         ) : null}
         <Link
-          href={firstTrip ? seatsHref(firstTrip.id) : "/"}
+          href={firstTrip ? seatsHrefForLegs(hold.legs.map((l) => l.trip.id)) : "/"}
           data-testid="checkout-reselect"
           className={cn(
             buttonVariants({ intent: canRehold ? "outline" : "primary", size: "lg", block: true }),

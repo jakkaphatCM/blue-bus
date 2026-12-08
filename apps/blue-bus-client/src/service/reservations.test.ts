@@ -39,7 +39,7 @@ beforeEach(() => {
 describe("reservations api", () => {
   it("creates a one-leg hold", async () => {
     post.mockResolvedValue(envelope("hold", HOLD));
-    await expect(createHold("T1", ["6A", "6B"])).resolves.toEqual(HOLD);
+    await expect(createHold([{ tripId: "T1", seatNos: ["6A", "6B"] }])).resolves.toEqual(HOLD);
     expect(post).toHaveBeenCalledWith("/api/v1/holds", {
       legs: [{ tripId: "T1", seatNos: ["6A", "6B"] }],
     });
@@ -47,7 +47,7 @@ describe("reservations api", () => {
 
   it("names the pending booking to replace when asked", async () => {
     post.mockResolvedValue(envelope("hold", HOLD));
-    await createHold("T1", ["6A"], "B1");
+    await createHold([{ tripId: "T1", seatNos: ["6A"] }], "B1");
     expect(post).toHaveBeenCalledWith("/api/v1/holds", {
       legs: [{ tripId: "T1", seatNos: ["6A"] }],
       replaceBookingId: "B1",
@@ -67,6 +67,6 @@ describe("reservations api", () => {
 
   it("propagates an API error", async () => {
     post.mockRejectedValue(new Error("409"));
-    await expect(createHold("T1", ["6A"])).rejects.toThrow("409");
+    await expect(createHold([{ tripId: "T1", seatNos: ["6A"] }])).rejects.toThrow("409");
   });
 });

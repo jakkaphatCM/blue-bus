@@ -321,8 +321,10 @@
     "useSeats": "ใช้ที่นั่งนี้",
     "failed": "จองไม่สำเร็จ ที่นั่ง <b>{seats}</b> ถูกคนอื่นจองไปก่อน แผนผังอัปเดตแล้ว เลือกที่นั่งใหม่ได้เลย",
     "resume": "คุณมีที่นั่งที่จองไว้ {count} ที่<trip> ({route} {departure})</trip> · เหลือ <b>{time}</b>",
+    "resumeRound": "คุณมีที่นั่งที่จองไว้ {count} ที่<trip> ({route})</trip> · เหลือ <b>{time}</b>",
     "resumeCta": "ไปต่อ →",
-    "route": "{from} → {to}"
+    "route": "{from} → {to}",
+    "routeRound": "ไป-กลับ {from} ⇄ {to}"
   },
   "booking": {
     "title": "ข้อมูลผู้โดยสาร",

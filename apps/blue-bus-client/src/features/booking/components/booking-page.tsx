@@ -10,6 +10,7 @@ import { useTimeLocale } from "@/hooks/use-time-locale";
 import { bangkokDateKey, formatClock } from "@/lib/bangkok-time";
 import { isAwaitingResult } from "@/lib/booking-payment";
 import { formatPhone } from "@/lib/format-phone";
+import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types/booking";
 import { useBooking } from "../api/use-bookings";
@@ -20,7 +21,6 @@ import {
   bookingNotice,
   bookingSeatNos,
   passengerSeats,
-  seatsHref,
   shownBookingStatus,
 } from "../utils/booking-display";
 import {
@@ -302,7 +302,7 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
           <>
             <PaymentAttempts payments={booking.payments} />
             <Link
-              href={firstTrip ? seatsHref(firstTrip.id) : "/"}
+              href={firstTrip ? seatsHrefForLegs(booking.legs.map((l) => l.trip.id)) : "/"}
               data-testid="booking-reselect"
               className={buttonVariants({ intent: "primary", size: "lg", block: true })}
             >
