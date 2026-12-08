@@ -48,14 +48,25 @@ describe("fitReturnToOutbound", () => {
 });
 
 describe("returnMax", () => {
+  const out = (over: Partial<Parameters<typeof returnMax>[0]>) =>
+    returnMax({ synced: true, count: 0, initialCount: 0, ownCount: 0, ...over });
+
   it("is the outbound count once the outbound has synced, 0 included", () => {
-    expect(returnMax({ synced: true, count: 2, initialCount: 4 })).toBe(2);
-    expect(returnMax({ synced: true, count: 0, initialCount: 3 })).toBe(0);
+    expect(out({ count: 2, initialCount: 4 })).toBe(2);
+    expect(out({ count: 0, initialCount: 3 })).toBe(0);
   });
 
   it("falls back to the url's seat count, then the cap, before the outbound syncs", () => {
-    expect(returnMax({ synced: false, count: 0, initialCount: 3 })).toBe(3);
-    expect(returnMax({ synced: false, count: 0, initialCount: 0 })).toBe(6);
+    expect(out({ synced: false, initialCount: 3 })).toBe(3);
+    expect(out({ synced: false })).toBe(6);
+  });
+
+  it("lets a late hold preselect the return: an empty outbound caps it by its own seats", () => {
+    // Both maps synced, then the hold arrives: the outbound preselects its
+    // own seats in this render while its count still reads 0.
+    expect(out({ count: 0, ownCount: 2 })).toBe(2);
+    // Once the outbound has picks, its count rules again.
+    expect(out({ count: 1, ownCount: 2 })).toBe(1);
   });
 });
 

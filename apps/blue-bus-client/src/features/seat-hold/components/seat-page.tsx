@@ -233,11 +233,13 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
   const sel0 = useSeatSelection({ map: map0, initialSeats: outbound.initialSeats, own: own0 });
   const n = sel0.selection.seatNos.length;
   // Capped at the outbound count (0 asks for the outbound first); from
-  // `?seats=` until the outbound selection has synced with its map.
+  // `?seats=` until the outbound selection has synced with its map, and by
+  // the outbound's own seats while a late hold is still being preselected.
   const retMax = returnMax({
     synced: sel0.synced,
     count: n,
     initialCount: outbound.initialSeats.length,
+    ownCount: own0.size,
   });
   const sel1 = useSeatSelection({
     map: map1,
@@ -415,7 +417,9 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
               ? t("fullHint", { max: MAX_SEATS_PER_BOOKING })
               : retMax === 0
                 ? t("round.pickOutbound")
-                : t("round.returnFull", { n: retMax }),
+                : k > n
+                  ? "" // The needOutbound alert says it already.
+                  : t("round.returnFull", { n: retMax }),
           notice: (
             <>
               {takenAlert}

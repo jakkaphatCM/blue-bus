@@ -30,15 +30,20 @@ export function fitReturnToOutbound(
 /**
  * The most seats the return may take: the outbound count once the outbound
  * selection has synced with its map (0 included: pick the outbound first);
- * until then the url's `?seats=` count, or the per-booking cap.
+ * until then the url's `?seats=` count, or the per-booking cap. An empty
+ * outbound with own seats (a hold or pending booking that arrived after the
+ * maps) is about to preselect them in this very render, so their count caps
+ * the return; otherwise the return's own preselection would be cut to 0.
  */
 export function returnMax(outbound: {
   synced: boolean;
   count: number;
   initialCount: number;
+  ownCount: number;
 }): number {
-  if (outbound.synced) return outbound.count;
-  return outbound.initialCount || MAX_SEATS_PER_BOOKING;
+  if (!outbound.synced) return outbound.initialCount || MAX_SEATS_PER_BOOKING;
+  if (outbound.count === 0 && outbound.ownCount > 0) return outbound.ownCount;
+  return outbound.count;
 }
 
 /**
