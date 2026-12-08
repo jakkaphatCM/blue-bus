@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import type { TripType } from "../utils/search-params";
 
 /**
  * The mockup's 32px pill. The ::before extends the hit area to 44px tall
@@ -7,47 +8,43 @@ import { cn } from "@/lib/utils";
  * 360px screens.
  */
 const PILL =
-  "relative flex h-8 items-center gap-1 rounded-full px-2.5 text-sm whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] min-[390px]:gap-1.5 min-[390px]:px-3 lg:px-3.5";
+  "relative flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-sm whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] min-[390px]:gap-1.5 min-[390px]:px-3 lg:px-3.5";
+const ACTIVE = "bg-brand-subtle font-semibold text-brand-subtle-foreground";
 
-/**
- * Round trip / one way, in the mockup's order. Round trip is drawn but
- * disabled (H21): there is no return-date field until return booking exists.
- */
-export function TripTypeToggle() {
+export interface TripTypeToggleProps {
+  value: TripType;
+  onChange: (next: TripType) => void;
+}
+
+/** Round trip / one way, in the mockup's order. */
+export function TripTypeToggle({ value, onChange }: TripTypeToggleProps) {
   const t = useTranslations("search");
+  const options: { type: TripType; label: string; testId: string }[] = [
+    { type: "round", label: t("round"), testId: "trip-type-round" },
+    { type: "one-way", label: t("oneWay"), testId: "trip-type-one-way" },
+  ];
   return (
-    <div className="flex shrink-0 flex-col gap-1">
-      <div
-        role="radiogroup"
-        aria-label={t("tripType")}
-        className="flex items-center gap-0.5 rounded-full border border-divider p-0.5 min-[390px]:p-0.75"
-      >
-        <label className={cn(PILL, "cursor-not-allowed text-muted")} title={t("roundSoon")}>
+    <div
+      role="radiogroup"
+      aria-label={t("tripType")}
+      className="flex shrink-0 items-center gap-0.5 rounded-full border border-divider p-0.5 min-[390px]:p-0.75"
+    >
+      {options.map((o) => (
+        <label key={o.type} className={cn(PILL, value === o.type ? ACTIVE : "text-muted")}>
           <input
             type="radio"
             name="tripType"
-            value="round"
-            disabled
-            aria-describedby="trip-type-round-hint"
+            value={o.type}
+            checked={value === o.type}
+            onChange={() => {
+              onChange(o.type);
+            }}
+            data-testid={o.testId}
             className="m-0 accent-brand"
           />
-          {t("round")}
+          {o.label}
         </label>
-        <label className={cn(PILL, "bg-brand-subtle font-semibold text-brand-subtle-foreground")}>
-          <input
-            type="radio"
-            name="tripType"
-            value="one-way"
-            checked
-            readOnly
-            className="m-0 accent-brand"
-          />
-          {t("oneWay")}
-        </label>
-      </div>
-      <p id="trip-type-round-hint" className="sr-only">
-        {t("roundSoon")}
-      </p>
+      ))}
     </div>
   );
 }

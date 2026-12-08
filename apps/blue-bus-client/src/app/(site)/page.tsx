@@ -11,7 +11,7 @@ interface HomePageProps {
 export async function HomePage({ searchParams }: HomePageProps) {
   const query = await searchParams;
   const params = new URLSearchParams();
-  for (const key of ["from", "to", "date"]) {
+  for (const key of ["from", "to", "date", "return", "out"]) {
     const value = firstParam(query[key]);
     if (value !== undefined) params.set(key, value);
   }

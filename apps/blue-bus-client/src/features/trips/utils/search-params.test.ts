@@ -88,3 +88,70 @@ describe("toSearchUrl", () => {
     );
   });
 });
+
+describe("round trip search", () => {
+  const round = { from: "S1", to: "S2", date: "2026-12-11", tripType: "round" as const };
+  const issuesOf = (value: object) =>
+    searchFormSchema("2026-12-08")
+      .safeParse(value)
+      .error?.issues.map((i) => [i.path[0], i.message]);
+
+  it("requires a return date for a round trip", () => {
+    expect(issuesOf({ ...round, returnDate: "" })).toEqual([["returnDate", "REQUIRED"]]);
+  });
+
+  it("rejects a return date that is not a real day", () => {
+    expect(issuesOf({ ...round, returnDate: "2026-13-45" })).toEqual([
+      ["returnDate", "INVALID_VALUE"],
+    ]);
+  });
+
+  it("rejects a return before the departure and accepts the same day", () => {
+    expect(issuesOf({ ...round, returnDate: "2026-12-09" })).toEqual([
+      ["returnDate", "RETURN_BEFORE_DEPART"],
+    ]);
+    expect(issuesOf({ ...round, returnDate: "2026-12-11" })).toBeUndefined();
+  });
+
+  it("ignores the return date for a one-way trip", () => {
+    for (const returnDate of ["", "2026-12-01", "junk"]) {
+      expect(issuesOf({ ...round, tripType: "one-way", returnDate })).toBeUndefined();
+    }
+  });
+
+  it("reads return and out from the url", () => {
+    const p = new URLSearchParams("from=a&to=b&date=2026-12-11&return=2026-12-13&out=T1");
+    const r = parseSearchParams(p, "2026-12-08");
+    expect(r.complete).toEqual({
+      from: "a",
+      to: "b",
+      date: "2026-12-11",
+      returnDate: "2026-12-13",
+    });
+    expect(r.outId).toBe("T1");
+  });
+
+  it("is incomplete when return is before date, and keeps it for the form", () => {
+    const p = new URLSearchParams("from=a&to=b&date=2026-12-11&return=2026-12-09");
+    const r = parseSearchParams(p, "2026-12-08");
+    expect(r.complete).toBeNull();
+    expect(r.criteria.returnDate).toBe("2026-12-09");
+  });
+
+  it("ignores out without return", () => {
+    const p = new URLSearchParams("from=a&to=b&date=2026-12-11&out=T1");
+    expect(parseSearchParams(p, "2026-12-08").outId).toBeNull();
+  });
+
+  it("writes return and out into the url, and nothing for one-way", () => {
+    const url = toSearchUrl(
+      { from: "a", to: "b", date: "2026-12-11", returnDate: "2026-12-13" },
+      "T1",
+    );
+    expect(url).toContain("return=2026-12-13");
+    expect(url).toContain("out=T1");
+    expect(toSearchUrl({ from: "S1", to: "S2", date: "2026-12-03" })).toBe(
+      "/trips?from=S1&to=S2&date=2026-12-03",
+    );
+  });
+});

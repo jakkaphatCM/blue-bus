@@ -19,6 +19,8 @@ function SkeletonCard() {
 
 export interface TripResultsProps {
   criteria: SearchCriteria;
+  /** The chosen outbound trip of a round trip. Not used yet. */
+  outId?: string | null;
 }
 
 /** The search results: loading skeleton, empty, error with retry, or the list. */

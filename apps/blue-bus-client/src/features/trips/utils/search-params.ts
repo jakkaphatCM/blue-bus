@@ -11,7 +11,19 @@ export interface TripQuery {
  * What the search form submits. The passenger count is not part of it: it is
  * the number of seats picked on the seat map.
  */
-export type SearchCriteria = TripQuery;
+export type TripType = "one-way" | "round";
+
+/** A round trip also carries the return date (`YYYY-MM-DD`). */
+export type SearchCriteria = TripQuery & { returnDate?: string };
+
+/** The search form's fields. `returnDate` is "" and ignored for one-way. */
+export interface SearchFormValues {
+  from: string;
+  to: string;
+  date: string;
+  tripType: TripType;
+  returnDate: string;
+}
 
 /**
  * Validation for the search form. Every message is a field error code,
@@ -23,6 +35,8 @@ export function searchFormSchema(today: string) {
       from: z.string(),
       to: z.string(),
       date: z.string(),
+      tripType: z.enum(["one-way", "round"]).optional(),
+      returnDate: z.string().optional(),
     })
     .superRefine((value, ctx) => {
       if (value.from === "") ctx.addIssue({ code: "custom", path: ["from"], message: "REQUIRED" });
@@ -36,33 +50,59 @@ export function searchFormSchema(today: string) {
       } else if (value.date < today) {
         ctx.addIssue({ code: "custom", path: ["date"], message: "DATE_IN_PAST" });
       }
+      if (value.tripType !== "round") return;
+      const back = value.returnDate ?? "";
+      if (back === "") {
+        ctx.addIssue({ code: "custom", path: ["returnDate"], message: "REQUIRED" });
+      } else if (!isDateKey(back)) {
+        ctx.addIssue({ code: "custom", path: ["returnDate"], message: "INVALID_VALUE" });
+      } else if (isDateKey(value.date) && back < value.date) {
+        ctx.addIssue({ code: "custom", path: ["returnDate"], message: "RETURN_BEFORE_DEPART" });
+      }
     });
 }
 
 /**
  * Reads the results url. `criteria` is whatever the url carries (to prefill
  * the form); `complete` is set only when it would pass the form's own rules.
- * A legacy `pax` param is ignored, so old links still work.
+ * A legacy `pax` param is ignored, so old links still work. `return` makes it
+ * a round trip; `out` (the chosen outbound trip) counts only with a `return`.
  */
 export function parseSearchParams(
   params: URLSearchParams,
   today: string,
-): { criteria: Partial<SearchCriteria>; complete: SearchCriteria | null } {
+): { criteria: Partial<SearchCriteria>; complete: SearchCriteria | null; outId: string | null } {
   const criteria: Partial<SearchCriteria> = {};
   for (const key of ["from", "to", "date"] as const) {
     const value = params.get(key);
     if (value) criteria[key] = value;
   }
-  const candidate = {
+  const returnDate = params.get("return");
+  if (returnDate) criteria.returnDate = returnDate;
+  const candidate: TripQuery = {
     from: criteria.from ?? "",
     to: criteria.to ?? "",
     date: criteria.date ?? "",
   };
-  const complete = searchFormSchema(today).safeParse(candidate).success ? candidate : null;
-  return { criteria, complete };
+  const parsed = searchFormSchema(today).safeParse({
+    ...candidate,
+    tripType: returnDate ? "round" : "one-way",
+    returnDate: returnDate ?? "",
+  });
+  const complete: SearchCriteria | null = parsed.success
+    ? returnDate
+      ? { ...candidate, returnDate }
+      : candidate
+    : null;
+  const out = params.get("out");
+  return { criteria, complete, outId: returnDate && out ? out : null };
 }
 
-export function toSearchUrl(c: SearchCriteria): string {
+export function toSearchUrl(c: SearchCriteria, outId?: string | null): string {
   const params = new URLSearchParams({ from: c.from, to: c.to, date: c.date });
+  if (c.returnDate) {
+    params.set("return", c.returnDate);
+    if (outId) params.set("out", outId);
+  }
   return `/trips?${params.toString()}`;
 }
