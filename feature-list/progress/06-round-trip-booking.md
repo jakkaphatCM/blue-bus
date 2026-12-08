@@ -8,7 +8,7 @@ Last updated: 2026-12-08
 | App | State | Notes |
 | --- | --- | --- |
 | API | done (no change in 06) | Two-leg holds, bookings, payment, tickets, PDF and cancellation were built in features 08–15. 06 added nothing to the API. |
-| Client | done, PR pending | RT-01..05: search with a return date, two-step results, a two-tab seat page, one hold for both legs. E2E in `e2e/round-trip.spec.ts`. |
+| Client | done, PR #29 | RT-01..05: search with a return date, two-step results, a two-tab seat page, one hold for both legs. E2E in `e2e/round-trip.spec.ts`. |
 | Backoffice | n/a | |
 
 ## Decisions
