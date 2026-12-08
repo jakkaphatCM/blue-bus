@@ -61,6 +61,19 @@ export function legShortfall(
   return null;
 }
 
+/**
+ * The "pick k more" notice on the return tab: the shortfall, except while
+ * the taken-seats error shows (R11): that error already says how many to
+ * pick again, so the page shows only it.
+ */
+export function needNotice(
+  n: number,
+  k: number,
+  takenShowing: boolean,
+): ReturnType<typeof legShortfall> {
+  return takenShowing ? null : legShortfall(n, k);
+}
+
 /** The bar's total over every leg: each leg's per-seat price times its seats. */
 export function legsTotal(legs: { price: string; count: number }[]): string {
   return fromSatang(legs.reduce((sum, leg) => sum + toSatang(leg.price) * leg.count, 0));

@@ -1,5 +1,16 @@
+import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
+import { labelLegSeats } from "../utils/leg-seats";
 import { SeatChip } from "./seat-chip";
+
+/** A passenger's seats, each naming its leg on a round trip ("ไป 10C", "กลับ 10C"). */
+export function useLegSeatTexts(): (seatNos: string[]) => string[] {
+  const t = useTranslations("booking");
+  return (seatNos) =>
+    labelLegSeats(seatNos, (leg, seatNo) =>
+      t(leg === "outbound" ? "seatOutbound" : "seatReturn", { seatNo }),
+    );
+}
 
 export interface PassengerListItem {
   key: string;
@@ -17,12 +28,14 @@ export function PassengerList({
   items: PassengerListItem[];
   muted?: boolean;
 }) {
+  const seatTexts = useLegSeatTexts();
   return (
     <ul className="flex flex-col gap-2.5">
       {items.map((item) => (
         <li key={item.key} className="flex items-center gap-2.5 text-lead">
-          {item.seatNos.map((n) => (
-            <SeatChip key={n} seatNo={n} muted={muted} />
+          {seatTexts(item.seatNos).map((text, i) => (
+            // By leg: both legs can have the same seat number.
+            <SeatChip key={i} seatNo={text} muted={muted} />
           ))}
           {item.detail ? (
             <span className="flex min-w-0 flex-col">

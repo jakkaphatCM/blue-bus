@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/button";
+import { LegChip, type LegTone } from "@/components/leg-chip";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
@@ -91,25 +91,6 @@ function BusTypeBadge({ map }: { map: SeatMapData }) {
       )}
     >
       {tType(map.trip.busType)}
-    </span>
-  );
-}
-
-/** Which leg of a round trip: the outbound (blue) or the return (amber). */
-export type LegTone = "outbound" | "return";
-
-/** The "ขาไป" / "ขากลับ" chip of a round trip's leg. */
-export function LegChip({ tone, children }: { tone: LegTone; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "rounded-full px-2.5 py-0.5 text-caption font-semibold",
-        tone === "return"
-          ? "bg-return-subtle text-return-foreground"
-          : "bg-brand-subtle text-brand-subtle-foreground",
-      )}
-    >
-      {children}
     </span>
   );
 }

@@ -436,6 +436,8 @@
     "stepsLabel": "Booking steps",
     "stepDone": "(done)",
     "seat": "Seat",
+    "seatOutbound": "Out {seatNo}",
+    "seatReturn": "Back {seatNo}",
     "reholdFailed": "Could not hold again: seats <b>{seats}</b> were taken by someone else. Pick {count, plural, one {# new seat} other {# new seats}}. Your passenger details are kept.",
     "noHoldTitle": "No seats on hold",
     "noHoldHint": "Your seat hold ran out, or you have not picked seats yet. Pick a trip and seats again.",

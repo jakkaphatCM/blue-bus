@@ -3,6 +3,7 @@ import {
   fitReturnToOutbound,
   initialTab,
   legShortfall,
+  needNotice,
   legsTotal,
   legTabStates,
   returnMax,
@@ -162,5 +163,19 @@ describe("legTabStates", () => {
     const hidden = legTabStates(0, [leg(["2C"]), leg(["2A", "2B"])])[1];
     expect(ret).toMatchObject({ count: 2, of: 1, over: true, done: false });
     expect(hidden).toMatchObject({ over: true, done: false, seats: [] });
+  });
+});
+
+describe("needNotice", () => {
+  it("asks for the missing return seats", () => {
+    expect(needNotice(2, 1, false)).toEqual({ leg: "return", more: 1 });
+    expect(needNotice(1, 2, false)).toEqual({ leg: "outbound", more: 1 });
+  });
+  it("stays quiet while the taken-seats error shows (R11)", () => {
+    expect(needNotice(2, 1, true)).toBeNull();
+    expect(needNotice(1, 2, true)).toBeNull();
+  });
+  it("is null when the legs match", () => {
+    expect(needNotice(2, 2, false)).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { LegChip, type LegTone } from "@/components/leg-chip";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatTripDate } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
@@ -46,10 +47,10 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
   const selected = outbound ? selectedReturn(outbound, rets, selectedId) : null;
   const selectable = outbound ? hasSelectableReturn(outbound, rets) : false;
 
-  function heading(label: string, text: string) {
+  function heading(tone: LegTone, label: string, text: string) {
     return (
-      <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-bold">
-        <span>{label}</span>
+      <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold">
+        <LegChip tone={tone}>{label}</LegChip>
         <span className="text-sm font-semibold text-brand-subtle-foreground">{text}</span>
       </h2>
     );
@@ -65,7 +66,7 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
         <EmptyResults />
       ) : (
         <>
-          {heading(t("outboundHeading"), route(origin, destination))}
+          {heading("outbound", t("outboundHeading"), route(origin, destination))}
           <ul aria-label={t("listLabel")} className="flex flex-col gap-2.5">
             {outSearch.data.map((trip) => (
               <TripCard
@@ -81,7 +82,7 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     body = (
       <>
         <OutboundSummary trip={outbound} changeHref={toSearchUrl(criteria)} />
-        {heading(t("returnHeading"), route(destination, origin))}
+        {heading("return", t("returnHeading"), route(destination, origin))}
         {retSearch.isPending ? (
           <SkeletonList />
         ) : retSearch.isError ? (

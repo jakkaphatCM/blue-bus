@@ -16,8 +16,8 @@ import type { Seat, SeatMap as SeatMapData } from "../types";
 import {
   fitReturnToOutbound,
   initialTab,
-  legShortfall,
   legTabStates,
+  needNotice,
   returnMax,
 } from "../utils/round-trip-selection";
 import { isSelectable, MAX_SEATS_PER_BOOKING } from "../utils/selection";
@@ -371,7 +371,7 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
   const returnNotice = (map: SeatMapData) => {
     const left = map.seats.filter((s) => isSelectable(s, own1)).length;
     const short = map.bookable && n > 0 && left < n;
-    const shortfall = map.bookable && !short ? legShortfall(n, k) : null;
+    const shortfall = map.bookable && !short ? needNotice(n, k, taken.length > 0) : null;
     return (
       <>
         {returnCleared ? (

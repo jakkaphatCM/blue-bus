@@ -8,7 +8,8 @@ import { multiplyMoney } from "@/lib/money";
 import { stationLabel } from "@/lib/station-name";
 import type { TripSummary } from "@/types/trip";
 import { legsTotal } from "../utils/round-trip-selection";
-import { LegChip, money, type LegTone } from "./seat-page-parts";
+import { LegChip, type LegTone } from "@/components/leg-chip";
+import { money } from "./seat-page-parts";
 
 /** One leg as the round-trip summary needs it; `trip` is absent until its map loads. */
 export interface RoundTripLegSummary {

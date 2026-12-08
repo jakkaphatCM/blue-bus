@@ -11,6 +11,7 @@ import { passengerPath } from "../utils/checkout-state";
 import { filterIdNumber } from "../utils/input-filters";
 import type { CheckoutParsed, CheckoutValues } from "../utils/passenger-schema";
 import { IdDocToggle } from "./id-doc-toggle";
+import { useLegSeatTexts } from "./passenger-list";
 import { SeatChip } from "./seat-chip";
 
 export interface PassengerFieldsProps {
@@ -45,7 +46,7 @@ export function PassengerFields({ index, seatNos }: PassengerFieldsProps) {
   const nameError = errors.passengers?.[index]?.fullName;
   const numberError = errors.passengers?.[index]?.idNumber;
   const n = index + 1;
-  const seats = seatNos.join(", ");
+  const seats = useLegSeatTexts()(seatNos).join(" · ");
   const passport = idType === "passport";
 
   const nameText =

@@ -11,7 +11,8 @@ import { MAX_SEATS_PER_BOOKING, type Selection } from "../utils/selection";
 import { HoldNotices, type HoldNoticesProps } from "./hold-notices";
 import { SeatLegend } from "./seat-legend";
 import { SeatMap } from "./seat-map";
-import { money, TripDetails, TripInfoCard, type LegTone } from "./seat-page-parts";
+import type { LegTone } from "@/components/leg-chip";
+import { money, TripDetails, TripInfoCard } from "./seat-page-parts";
 
 /** Desktop summary card: picked seats as chips, the line item and the total. */
 export function SelectionSummary({
