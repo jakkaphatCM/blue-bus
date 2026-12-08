@@ -1,3 +1,5 @@
+import { seatsHref } from "@/lib/trip-urls";
+
 const SEAT_NO = /^\d{1,2}[A-Z]$/;
 
 /** `?seats=6A,6B`: well-formed seat numbers, upper-cased, without repeats. */
@@ -10,10 +12,7 @@ export function parseSeatList(value: string | undefined): string[] {
   return out;
 }
 
-/** The seat map of a trip. */
-export function seatsHref(tripId: string): string {
-  return `/trips/${encodeURIComponent(tripId)}/seats`;
-}
+export { seatsHref };
 
 /**
  * Sign-in for a visitor who pressed Continue while signed out (H20): back to

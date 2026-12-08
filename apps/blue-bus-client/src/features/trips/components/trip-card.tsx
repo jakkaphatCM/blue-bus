@@ -5,14 +5,24 @@ import { useTranslations } from "next-intl";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { dayOffset, durationMinutes, formatClock } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
+import { seatsHref } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { TripSummary } from "@/types/trip";
 
 /** Seats-left count at or below which the number turns orange. */
 const FEW_SEATS = 5;
 
+/** What the card does: link to the seat map (default), or pick it as a leg. */
+export type TripCardAction =
+  | { kind: "link"; href: string }
+  | { kind: "select"; selected: boolean; onSelect: () => void; blocked?: "beforeArrival" };
+
 export interface TripCardProps {
   trip: TripSummary;
+  action?: TripCardAction;
+  /** Set on a return card: its `ReturnCardState`. */
+  state?: string;
+  testId?: string;
 }
 
 /**
@@ -20,11 +30,17 @@ export interface TripCardProps {
  * stretched pseudo-element); a grid row from lg with a "select seats" button.
  * A full trip (no free seats): a dashed, non-interactive card with the reason.
  */
-export function TripCard({ trip }: TripCardProps) {
+export function TripCard({ trip, action, state, testId = "trip-card" }: TripCardProps) {
   const t = useTranslations("trips");
   const tType = useTranslations("common.busType");
   const locale = useTimeLocale();
-  const open = trip.seatsLeft > 0;
+  const select = action?.kind === "select" ? action : null;
+  const blocked = select?.blocked;
+  const open = trip.seatsLeft > 0 && !blocked;
+  const selected = select?.selected ?? false;
+  const href = action?.kind === "link" ? action.href : seatsHref(trip.id);
+  // A link that is not the seat map picks a leg of a round trip.
+  const picksLeg = action?.kind === "link";
   const dep = formatClock(trip.departureAt, locale);
   const arr = formatClock(trip.arrivalAt, locale);
   const days = dayOffset(trip.departureAt, trip.arrivalAt);
@@ -41,13 +57,16 @@ export function TripCard({ trip }: TripCardProps) {
 
   return (
     <li
-      data-testid="trip-card"
+      data-testid={testId}
       data-trip-id={trip.id}
+      data-state={state}
       aria-disabled={open ? undefined : true}
       className={cn(
         "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5 lg:grid lg:grid-cols-[minmax(0,23.75rem)_1fr_7.5rem_8.75rem_9.375rem] lg:items-center lg:gap-7 lg:px-6 lg:py-4",
         open
-          ? "border-line bg-surface text-ink"
+          ? selected
+            ? "border-2 border-brand bg-brand-selected text-ink"
+            : "border-line bg-surface text-ink"
           : "border-dashed border-line-strong bg-page text-muted lg:bg-subtle",
       )}
     >
@@ -120,16 +139,39 @@ export function TripCard({ trip }: TripCardProps) {
         </span>
         {open ? null : (
           <span className="font-semibold text-warn-foreground lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-line lg:text-sm lg:text-muted">
-            {t("full")}
+            {blocked ? t("beforeArrival") : t("full")}
           </span>
         )}
-        {open ? (
+        {open && select ? (
+          <button
+            type="button"
+            aria-pressed={selected}
+            aria-label={t("chooseTripFor", { time: dep })}
+            onClick={select.onSelect}
+            className="cursor-pointer after:absolute after:inset-0 after:content-[''] max-lg:absolute max-lg:inset-0 max-lg:rounded-card lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:text-lead lg:font-semibold lg:no-underline"
+          >
+            <span
+              className={cn(
+                "max-lg:sr-only lg:flex lg:h-11 lg:w-full lg:items-center lg:justify-center lg:rounded-field",
+                selected
+                  ? "lg:bg-brand-subtle lg:text-brand-subtle-foreground"
+                  : "lg:bg-brand lg:text-brand-foreground",
+              )}
+            >
+              {selected ? `✓ ${t("chosenReturn")}` : t("chooseReturn")}
+            </span>
+          </button>
+        ) : open ? (
           <Link
-            href={`/trips/${encodeURIComponent(trip.id)}/seats`}
-            aria-label={t("selectSeatsFor", { time: dep })}
+            href={href}
+            aria-label={
+              picksLeg ? t("chooseTripFor", { time: dep }) : t("selectSeatsFor", { time: dep })
+            }
             className="after:absolute after:inset-0 after:content-[''] max-lg:absolute max-lg:inset-0 max-lg:rounded-card lg:flex lg:h-11 lg:items-center lg:justify-center lg:rounded-field lg:bg-brand lg:text-lead lg:font-semibold lg:text-brand-foreground lg:no-underline lg:hover:bg-brand-hover lg:hover:text-brand-foreground lg:hover:no-underline"
           >
-            <span className="max-lg:sr-only">{t("selectSeats")}</span>
+            <span className="max-lg:sr-only">
+              {picksLeg ? t("chooseReturn") : t("selectSeats")}
+            </span>
           </Link>
         ) : null}
       </div>

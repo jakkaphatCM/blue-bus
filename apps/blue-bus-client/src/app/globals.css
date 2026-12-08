@@ -15,6 +15,7 @@
   /* Blue notices with an edge (mockup seat-hold): hold timer, "mine" and
      resume banners. */
   --color-brand-subtle-border: #c7d5f8;
+  --color-brand-selected: #f7f9fe;
 
   --color-page: #f4f6fa;
   --color-surface: #ffffff;
