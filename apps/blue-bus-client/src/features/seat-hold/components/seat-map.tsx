@@ -14,6 +14,8 @@ export interface SeatMapProps {
   /** Picked seat numbers. */
   selected: readonly string[];
   own: ReadonlySet<string>;
+  /** The seat cap shown as limit-blocked seats (a round trip's return: the outbound count). */
+  max?: number;
   onToggle: (seat: Seat) => void;
 }
 
@@ -21,7 +23,7 @@ export interface SeatMapProps {
  * The bus drawn front to back: the windscreen arc, then each row split at
  * the aisle. Every seat is a toggle button (52×44 on mobile, 60×52 from lg).
  */
-export function SeatMap({ map, selected, own, onToggle }: SeatMapProps) {
+export function SeatMap({ map, selected, own, max, onToggle }: SeatMapProps) {
   const t = useTranslations("seats");
   const tType = useTranslations("common.busType");
 
@@ -29,7 +31,7 @@ export function SeatMap({ map, selected, own, onToggle }: SeatMapProps) {
     if (!seat) return <span key={key} aria-hidden="true" className={SEAT_SIZE} />;
     const isSelected = selected.includes(seat.seatNo);
     const look = seatLook(seat, isSelected, own, map.bookable);
-    const limited = isLimitBlocked({ seatNos: [...selected] }, seat, own) && map.bookable;
+    const limited = isLimitBlocked({ seatNos: [...selected] }, seat, own, max) && map.bookable;
     const dataStatus = isSelected ? "selected" : own.has(seat.seatNo) ? "available" : seat.status;
     return (
       <button

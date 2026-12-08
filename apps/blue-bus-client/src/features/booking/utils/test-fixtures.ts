@@ -30,6 +30,13 @@ export function holdFixture(tripId = "T1", seatNos = ["1A", "1B"]): Hold {
   };
 }
 
+/** A two-leg hold: `outId` with 1A,1B and `backId` with 2A,2B. */
+export function roundHoldFixture(outId = "A", backId = "B"): Hold {
+  const out = holdFixture(outId, ["1A", "1B"]);
+  const back = holdFixture(backId, ["2A", "2B"]);
+  return { ...out, legs: [...out.legs, ...back.legs] };
+}
+
 export function valuesFixture(): CheckoutValues {
   return {
     passengers: [

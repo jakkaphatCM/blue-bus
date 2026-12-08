@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Deadline } from "@/lib/countdown";
 import { createHold, fetchCurrentHold } from "@/service/reservations";
-import type { HoldSnapshot } from "@/types/hold";
+import type { HoldLegInput, HoldSnapshot } from "@/types/hold";
 import { bookingKeys, writeCurrentBooking } from "./use-current-booking";
 
 export const holdKeys = {
@@ -76,18 +76,17 @@ export function useCurrentHold({ enabled }: UseCurrentHoldOptions) {
 }
 
 export interface CreateHoldVariables {
-  tripId: string;
-  seatNos: string[];
+  legs: HoldLegInput[];
   /** The caller's pending booking to cancel for this hold (B6), after consent. */
   replaceBookingId?: string;
 }
 
-/** Holds seats on one trip; the new hold becomes the current one. */
+/** Holds seats on one trip or both legs of a round trip; the new hold becomes the current one. */
 export function useCreateHold() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ tripId, seatNos, replaceBookingId }: CreateHoldVariables) => {
-      const hold = await createHold(tripId, seatNos, replaceBookingId);
+    mutationFn: async ({ legs, replaceBookingId }: CreateHoldVariables) => {
+      const hold = await createHold(legs, replaceBookingId);
       const snapshot: HoldSnapshot = {
         hold,
         receivedAt: Date.now(),

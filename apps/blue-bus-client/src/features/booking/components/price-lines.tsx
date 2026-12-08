@@ -25,7 +25,11 @@ export interface PriceLinesProps {
   totalClassName?: string;
 }
 
-/** "2 ที่ × ฿550.00 … ฿1,100.00" per leg, then the total. Amounts come from the API. */
+/**
+ * "2 ที่ × ฿550.00 … ฿1,100.00" per leg, then the total. Amounts come from
+ * the API. With two legs each line starts with its leg ("เที่ยวไป",
+ * "เที่ยวกลับ"), in leg order; one leg reads as it always has.
+ */
 export function PriceLines({
   lines,
   total,
@@ -36,12 +40,21 @@ export function PriceLines({
   const t = useTranslations("booking");
   return (
     <>
-      {lines.map((line) => (
+      {lines.map((line, i) => (
         <div
           key={line.key}
+          data-testid="price-line"
           className="flex items-baseline justify-between gap-3 text-sm text-muted"
         >
-          <span>{t("seatsTimesPrice", { count: line.count, price: money(line.price) })}</span>
+          <span>
+            {lines.length > 1
+              ? t("legSeatsTimesPrice", {
+                  leg: t(i === 0 ? "outbound" : "return"),
+                  count: line.count,
+                  price: money(line.price),
+                })
+              : t("seatsTimesPrice", { count: line.count, price: money(line.price) })}
+          </span>
           <span className="tabular-nums">{money(line.subtotal)}</span>
         </div>
       ))}

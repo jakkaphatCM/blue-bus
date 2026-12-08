@@ -67,6 +67,29 @@ export function unavailableSeatsFrom(error: ApiError): string[] {
   return out;
 }
 
+/**
+ * The unavailable seats per leg of a `SEATS_UNAVAILABLE` answer: fields named
+ * `legs[<i>].seatNos`, sorted by leg. Empty for any other error.
+ */
+export function unavailableSeatsByLeg(error: ApiError): { legIndex: number; seatNos: string[] }[] {
+  if (error.code !== "SEATS_UNAVAILABLE") return [];
+  const byLeg = new Map<number, string[]>();
+  for (const field of error.fields) {
+    const match = /^legs\[(\d+)\]\.seatNos$/.exec(field.field);
+    const seatNos = field.params?.seatNos;
+    if (!match || !Array.isArray(seatNos)) continue;
+    const legIndex = Number(match[1]);
+    const list = byLeg.get(legIndex) ?? [];
+    for (const n of seatNos) {
+      if (typeof n === "string" && !list.includes(n)) list.push(n);
+    }
+    byLeg.set(legIndex, list);
+  }
+  return [...byLeg]
+    .map(([legIndex, seatNos]) => ({ legIndex, seatNos }))
+    .sort((a, b) => a.legIndex - b.legIndex);
+}
+
 /** The live pending booking that blocks a new hold (B6). */
 export interface PendingBookingRef {
   bookingId: string;

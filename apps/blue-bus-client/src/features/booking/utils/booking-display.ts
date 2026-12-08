@@ -36,9 +36,7 @@ export function bookingSeatNos(booking: Booking): string[] {
   return booking.legs.flatMap((leg) => leg.seats.map((s) => s.seatNo));
 }
 
-export function seatsHref(tripId: string): string {
-  return `/trips/${encodeURIComponent(tripId)}/seats`;
-}
+export { seatsHref } from "@/lib/trip-urls";
 
 /** The filled-in parts joined with " · "; empty when none is filled in. */
 export function joinFilled(parts: string[]): string {

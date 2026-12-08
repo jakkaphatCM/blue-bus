@@ -6,9 +6,9 @@ import { useId, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { formatPhone } from "@/lib/format-phone";
+import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { Hold } from "@/types/hold";
-import { seatsHref } from "../utils/booking-display";
 import { reviewPassengers } from "../utils/checkout-state";
 import type { CheckoutValues } from "../utils/passenger-schema";
 import { DeadlineStrip, type DeadlineFace } from "./deadline-strip";
@@ -86,7 +86,7 @@ export function CheckoutReview({
       <Alert tone="error" data-testid="checkout-confirm-error">
         {errorText("TRIP_NOT_BOOKABLE")}{" "}
         <Link
-          href={firstTrip ? seatsHref(firstTrip.id) : "/"}
+          href={firstTrip ? seatsHrefForLegs(hold.legs.map((l) => l.trip.id)) : "/"}
           className="text-danger-foreground underline hover:text-danger-foreground"
         >
           {t("pickNewSeats")}

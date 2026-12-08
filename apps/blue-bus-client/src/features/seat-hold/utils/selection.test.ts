@@ -64,6 +64,30 @@ describe("toggleSeat", () => {
   });
 });
 
+describe("per-leg cap (max)", () => {
+  it("toggleSeat with max 2 rejects a 3rd seat as full", () => {
+    const sel = { seatNos: ["1A", "1B"] };
+    const r = toggleSeat(sel, seat("1C"), NONE, 2);
+    expect(r.rejected).toBe("full");
+    expect(r.selection).toBe(sel);
+    expect(toggleSeat({ seatNos: ["1A"] }, seat("1C"), NONE, 2)).toEqual({
+      selection: { seatNos: ["1A", "1C"] },
+    });
+  });
+
+  it("isLimitBlocked honours max", () => {
+    const two = { seatNos: ["1A", "1B"] };
+    expect(isLimitBlocked(two, seat("1C"), NONE, 2)).toBe(true);
+    expect(isLimitBlocked(two, seat("1C"), NONE, 3)).toBe(false);
+    expect(isLimitBlocked(two, seat("1C"), NONE)).toBe(false);
+  });
+
+  it("preselect keeps at most max seats", () => {
+    const map = seatMap();
+    expect(preselect(["1A", "1B", "1C", "1D"], map, NONE, 2)).toEqual({ seatNos: ["1A", "1B"] });
+  });
+});
+
 describe("reconcile", () => {
   it("reconcile drops a selected seat that became held and reports it", () => {
     const map = seatMap([seat("1A"), seat("1B", "held", 1), seat("1C", "held", 1)]);

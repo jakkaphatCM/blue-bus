@@ -1,5 +1,11 @@
 import type { TripSummary } from "@/types/trip";
 
+/** One leg of a hold request (`POST /holds` `legs[]`). */
+export interface HoldLegInput {
+  tripId: string;
+  seatNos: string[];
+}
+
 /** Seats held on one trip. Money is a decimal string; `price` is per seat. */
 export interface HoldLeg {
   trip: TripSummary;

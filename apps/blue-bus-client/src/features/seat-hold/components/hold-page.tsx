@@ -16,13 +16,13 @@ import { parseApiError } from "@/lib/api-error";
 import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
 import { stationLabel } from "@/lib/station-name";
+import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { Hold, HoldLeg } from "@/types/hold";
 import { useReleaseHold } from "../api/use-holds";
 import { useSignedIn } from "../hooks/use-signed-in";
 import { bookingHref } from "../utils/booking-href";
 import { homeHref } from "../utils/home-href";
-import { seatsHref } from "../utils/seat-params";
 import { HoldTimer } from "./hold-timer";
 
 function money(amount: string): string {
@@ -58,13 +58,28 @@ function SeatChips({ seatNos, large = false }: { seatNos: string[]; large?: bool
   );
 }
 
-function PriceLines({ hold, totalClass }: { hold: Hold; totalClass: string }) {
+/** Each leg's "2 ที่ × ฿550.00" (led by its leg when there are two), then the total. */
+export function HoldPriceLines({ hold, totalClass }: { hold: Hold; totalClass: string }) {
   const t = useTranslations("hold");
+  const legName = useLegName();
+  const two = hold.legs.length > 1;
   return (
     <>
-      {hold.legs.map((leg) => (
-        <div key={leg.trip.id} className="flex justify-between text-sm text-muted">
-          <span>{t("lineItem", { count: leg.seatNos.length, price: money(leg.price) })}</span>
+      {hold.legs.map((leg, i) => (
+        <div
+          key={leg.trip.id}
+          data-testid="price-line"
+          className="flex justify-between text-sm text-muted"
+        >
+          <span>
+            {two
+              ? t("legLineItem", {
+                  leg: legName(i),
+                  count: leg.seatNos.length,
+                  price: money(leg.price),
+                })
+              : t("lineItem", { count: leg.seatNos.length, price: money(leg.price) })}
+          </span>
           <span className="tabular-nums">{money(leg.subtotal)}</span>
         </div>
       ))}
@@ -119,7 +134,7 @@ function MobileSummary({ hold }: { hold: Hold }) {
         );
       })}
       <div className="h-px bg-line" />
-      <PriceLines hold={hold} totalClass="text-xl" />
+      <HoldPriceLines hold={hold} totalClass="text-xl" />
     </section>
   );
 }
@@ -192,7 +207,7 @@ interface HoldActionsProps {
 function HoldActions({ hold, expired, releasing, releaseError, onCancel }: HoldActionsProps) {
   const t = useTranslations("hold");
   const first = hold.legs[0];
-  const seatsLink = first ? seatsHref(first.trip.id) : "/";
+  const seatsLink = first ? seatsHrefForLegs(hold.legs.map((l) => l.trip.id)) : "/";
 
   if (expired) {
     return (
@@ -353,7 +368,7 @@ export function HoldPage() {
             className="hidden flex-col gap-3 rounded-card border border-line bg-surface p-5 lg:flex"
           >
             <h2 className="text-base font-semibold">{t("priceLabel")}</h2>
-            <PriceLines hold={hold} totalClass="text-2xl" />
+            <HoldPriceLines hold={hold} totalClass="text-2xl" />
           </section>
           <HoldActions
             hold={hold}
@@ -363,7 +378,9 @@ export function HoldPage() {
             onCancel={() => {
               release.mutate(hold.id, {
                 onSuccess: () => {
-                  router.push(homeHref(hold.legs[0]?.trip, bangkokDateKey(new Date())));
+                  router.push(
+                    homeHref(hold.legs[0]?.trip, bangkokDateKey(new Date()), hold.legs[1]?.trip),
+                  );
                 },
               });
             }}

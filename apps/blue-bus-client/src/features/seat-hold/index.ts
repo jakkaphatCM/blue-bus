@@ -1,4 +1,4 @@
-export { SeatPage, type SeatPageProps } from "./components/seat-page";
+export { SeatPage, type SeatPageLeg, type SeatPageProps } from "./components/seat-page";
 export { HoldPage } from "./components/hold-page";
 export { HoldResumeBanner } from "./components/hold-resume-banner";
 export { fetchSeatMap } from "./api/seat-map-api";

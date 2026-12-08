@@ -1,21 +1,16 @@
 import { api } from "@/service/api";
 import type { ItemEnvelope } from "@/types/api";
 import type { Booking } from "@/types/booking";
-import type { Hold } from "@/types/hold";
+import type { Hold, HoldLegInput } from "@/types/hold";
 
 /**
- * Holds `seatNos` on one trip, replacing the caller's previous hold. A live
+ * Holds seats on one trip, or on both legs of a round trip, replacing the caller's previous hold. A live
  * pending booking blocks it (409 `PENDING_BOOKING_EXISTS`) unless named in
  * `replaceBookingId`, which cancels that booking in the same transaction (B6).
  * That replacement is refused with 409 `PAYMENT_IN_PROGRESS` while the
  * booking's payment attempt still awaits its result (P4).
  */
-export async function createHold(
-  tripId: string,
-  seatNos: string[],
-  replaceBookingId?: string,
-): Promise<Hold> {
-  const legs = [{ tripId, seatNos }];
+export async function createHold(legs: HoldLegInput[], replaceBookingId?: string): Promise<Hold> {
   const res = await api.post<ItemEnvelope<Hold>>(
     "/api/v1/holds",
     replaceBookingId ? { legs, replaceBookingId } : { legs },

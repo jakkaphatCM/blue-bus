@@ -24,31 +24,34 @@ export function isSelectable(seat: Seat, own: ReadonlySet<string>): boolean {
 }
 
 /**
- * True when the seat is free to pick but the selection is at the per-booking
- * cap, so the seat is shown as not selectable (a tap answers "full").
+ * True when the seat is free to pick but the selection is at its cap, so the
+ * seat is shown as not selectable (a tap answers "full"). `max` is the
+ * per-booking cap, or a round trip's return leg capped at the outbound count.
  */
-export function isLimitBlocked(sel: Selection, seat: Seat, own: ReadonlySet<string>): boolean {
-  return (
-    sel.seatNos.length >= MAX_SEATS_PER_BOOKING &&
-    !sel.seatNos.includes(seat.seatNo) &&
-    isSelectable(seat, own)
-  );
+export function isLimitBlocked(
+  sel: Selection,
+  seat: Seat,
+  own: ReadonlySet<string>,
+  max = MAX_SEATS_PER_BOOKING,
+): boolean {
+  return sel.seatNos.length >= max && !sel.seatNos.includes(seat.seatNo) && isSelectable(seat, own);
 }
 
 /**
  * Picks or drops a seat. Dropping always works; picking needs a free seat and
- * room under the per-booking cap.
+ * room under the cap (`max`, the per-booking cap by default).
  */
 export function toggleSeat(
   sel: Selection,
   seat: Seat,
   own: ReadonlySet<string>,
+  max = MAX_SEATS_PER_BOOKING,
 ): { selection: Selection; rejected?: ToggleRejection } {
   if (sel.seatNos.includes(seat.seatNo)) {
     return { selection: { seatNos: sel.seatNos.filter((n) => n !== seat.seatNo) } };
   }
   if (!isSelectable(seat, own)) return { selection: sel, rejected: "unavailable" };
-  if (sel.seatNos.length >= MAX_SEATS_PER_BOOKING) return { selection: sel, rejected: "full" };
+  if (sel.seatNos.length >= max) return { selection: sel, rejected: "full" };
   return { selection: { seatNos: [...sel.seatNos, seat.seatNo] } };
 }
 
@@ -73,13 +76,18 @@ export function reconcile(
 /**
  * The selection to start from when the page opens with `?seats=` (after
  * sign-in) or with the user's own held seats: seats still selectable, without
- * repeats, capped at the per-booking maximum.
+ * repeats, capped at `max` (the per-booking maximum by default).
  */
-export function preselect(seatNos: string[], map: SeatMap, own: ReadonlySet<string>): Selection {
+export function preselect(
+  seatNos: string[],
+  map: SeatMap,
+  own: ReadonlySet<string>,
+  max = MAX_SEATS_PER_BOOKING,
+): Selection {
   const bySeat = new Map(map.seats.map((s) => [s.seatNo, s]));
   const picked: string[] = [];
   for (const n of seatNos) {
-    if (picked.length >= MAX_SEATS_PER_BOOKING) break;
+    if (picked.length >= max) break;
     const s = bySeat.get(n);
     if (s && isSelectable(s, own) && !picked.includes(n)) picked.push(n);
   }

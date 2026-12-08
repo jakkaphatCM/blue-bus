@@ -4,30 +4,47 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
-import { useController, useForm } from "react-hook-form";
+import { useController, useForm, type Resolver } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
 import { bangkokDateKey } from "@/lib/bangkok-time";
+import { cn } from "@/lib/utils";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
-import { searchFormSchema, toSearchUrl, type SearchCriteria } from "../utils/search-params";
+import {
+  defaultReturnDate,
+  followReturnDate,
+  returnErrorResolved,
+  searchFormSchema,
+  toSearchUrl,
+  type SearchCriteria,
+  type SearchFormValues,
+} from "../utils/search-params";
 import { DateField } from "./date-field";
+import { SearchSubmit } from "./search-submit";
+import { useSearchNavigation } from "./search-pending";
 import { StationField } from "./station-field";
 import { TripTypeToggle } from "./trip-type-toggle";
 
 export interface SearchFormProps {
   /** Prefill, e.g. from the results url. Date defaults to today. */
   initial?: Partial<SearchCriteria>;
+  /**
+   * The outbound trip already chosen for this search. It is kept in the url
+   * while the search itself stays the same.
+   */
+  outId?: string | null;
 }
 
-const FORM_FIELDS = ["from", "to", "date"] as const;
+const FORM_FIELDS = ["from", "to", "date", "returnDate"] as const;
 
-export function SearchForm({ initial }: SearchFormProps) {
+export function SearchForm({ initial, outId }: SearchFormProps) {
   const t = useTranslations("search");
   const router = useRouter();
+  const navigation = useSearchNavigation();
   const locale = useTimeLocale();
   const { fieldError, formError } = useErrorText();
   // Fixed for this mount; Bangkok "today" is also the earliest selectable day.
@@ -43,17 +60,23 @@ export function SearchForm({ initial }: SearchFormProps) {
     setValue,
     getValues,
     formState: { errors, isSubmitting },
-  } = useForm<SearchCriteria>({
-    resolver: zodResolver(schema),
+  } = useForm<SearchFormValues>({
+    // The schema leaves the round-trip fields optional so one-way input stays valid.
+    resolver: zodResolver(schema) as Resolver<SearchFormValues>,
     defaultValues: {
       from: initial?.from ?? "",
       to: initial?.to ?? "",
       date: initial?.date ?? today,
+      tripType: initial?.returnDate ? "round" : "one-way",
+      returnDate: initial?.returnDate ?? "",
     },
   });
   const { field: fromField } = useController({ control, name: "from" });
   const { field: toField } = useController({ control, name: "to" });
   const { field: dateField } = useController({ control, name: "date" });
+  const { field: returnField } = useController({ control, name: "returnDate" });
+  const { field: typeField } = useController({ control, name: "tripType" });
+  const isRound = typeField.value === "round";
 
   // The results url's search shares its cache entry with TripResults. If the
   // API rejects it, show the field errors under the matching fields.
@@ -70,8 +93,19 @@ export function SearchForm({ initial }: SearchFormProps) {
     }
   }, [urlSearch.error, setError]);
 
-  const onValid = (values: SearchCriteria) => {
-    router.push(toSearchUrl(values));
+  const onValid = (values: SearchFormValues) => {
+    const criteria: SearchCriteria = { from: values.from, to: values.to, date: values.date };
+    if (values.tripType === "round") criteria.returnDate = values.returnDate;
+    // The chosen outbound trip stays only while the outbound search is unchanged.
+    const keepOut =
+      values.tripType === "round" &&
+      values.from === initial?.from &&
+      values.to === initial.to &&
+      values.date === initial.date;
+    const url = toSearchUrl(criteria, keepOut ? outId : null);
+    navigation.start(() => {
+      router.push(url);
+    });
   };
 
   const swap = () => {
@@ -102,7 +136,17 @@ export function SearchForm({ initial }: SearchFormProps) {
       className="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3 min-[390px]:p-3.5 lg:gap-3.5 lg:rounded-2xl lg:px-6 lg:pt-5 lg:pb-6"
     >
       <div className="flex items-center">
-        <TripTypeToggle />
+        <TripTypeToggle
+          value={typeField.value}
+          onChange={(next) => {
+            clearErrors("returnDate");
+            typeField.onChange(next);
+            // Round trip with no return date yet: prefill the day after departure.
+            if (next === "round" && getValues("returnDate") === "") {
+              setValue("returnDate", defaultReturnDate(getValues("date"), today));
+            }
+          }}
+        />
       </div>
 
       {stations.isError ? (
@@ -121,7 +165,15 @@ export function SearchForm({ initial }: SearchFormProps) {
         </Alert>
       ) : null}
 
-      <div className="grid gap-2.5 lg:grid-cols-[1fr_auto_1fr_11.875rem_9.375rem] lg:items-stretch">
+      <div
+        className={cn(
+          "grid gap-2.5 lg:items-stretch",
+          // Round trip adds a date column; the button wraps under it below xl.
+          isRound
+            ? "lg:grid-cols-[1fr_auto_1fr_11.875rem_11.875rem] xl:grid-cols-[1fr_auto_1fr_11.875rem_11.875rem_9.375rem]"
+            : "lg:grid-cols-[1fr_auto_1fr_11.875rem_9.375rem]",
+        )}
+      >
         <div className="relative flex flex-col gap-1.5 lg:contents">
           <StationField
             kind="from"
@@ -183,23 +235,46 @@ export function SearchForm({ initial }: SearchFormProps) {
           />
         </div>
         <DateField
+          kind="depart"
           value={dateField.value}
           min={today}
           locale={locale}
           error={fieldError("date", errors.date)}
-          onSelect={choose("date", dateField.onChange)}
+          onSelect={(next) => {
+            const prev = getValues("date");
+            choose("date", dateField.onChange)(next);
+            // A prefilled (or empty) return follows the departure; a return
+            // the user picked stays.
+            if (getValues("tripType") === "round") {
+              const followed = followReturnDate(prev, next, getValues("returnDate"), today);
+              if (followed !== null) setValue("returnDate", followed);
+            }
+            // Moving the departure back to or before the return date ends a
+            // "return before departure" error on the return field.
+            if (returnErrorResolved(next, getValues("returnDate"), errors.returnDate?.message)) {
+              clearErrors("returnDate");
+            }
+          }}
           onBlur={dateField.onBlur}
           ref={dateField.ref}
         />
-        <Button
-          type="submit"
-          size="lg"
-          data-testid="search-submit"
-          disabled={isSubmitting}
-          className="text-base lg:h-auto lg:text-xl"
-        >
-          {t("submit")}
-        </Button>
+        {isRound ? (
+          <DateField
+            kind="return"
+            value={returnField.value}
+            min={dateField.value || today}
+            locale={locale}
+            error={fieldError("returnDate", errors.returnDate)}
+            onSelect={choose("returnDate", returnField.onChange)}
+            onBlur={returnField.onBlur}
+            ref={returnField.ref}
+          />
+        ) : null}
+        <SearchSubmit
+          label={t("submit")}
+          busy={isSubmitting || navigation.pending || urlSearch.isLoading}
+          className={cn(isRound && "lg:col-span-5 xl:col-span-1")}
+        />
       </div>
 
       {errors.root?.message ? (

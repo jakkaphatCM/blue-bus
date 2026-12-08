@@ -17,6 +17,36 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
+/** An 18px line icon in the menu's style, drawn from its path strings. */
+function MenuIcon({ paths }: { paths: string[] }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-4.5 flex-none"
+    >
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+/** A ticket with a perforation: "my bookings". */
+const TICKET_PATHS = [
+  "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z",
+  "M14 5v2M14 11v2M14 17v2",
+];
+/** A person: "my account". */
+const USER_PATHS = ["M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M4 20a8 8 0 0 1 16 0"];
+/** An arrow into a door: sign out. */
+const LOGOUT_PATHS = ["M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3", "M10 17l5-5-5-5M15 12H4"];
+
 function SignedOutLinks() {
   const t = useTranslations("auth.userMenu");
   const pathname = usePathname();
@@ -128,14 +158,17 @@ export function UserMenu() {
           <Link
             href="/bookings"
             data-testid="user-menu-bookings"
-            className="flex min-h-touch items-center rounded-lg px-3 text-sm text-ink hover:bg-page hover:text-ink hover:no-underline"
+            className="flex min-h-touch items-center gap-2 rounded-lg px-3 text-sm text-ink hover:bg-page hover:text-ink hover:no-underline"
           >
+            <MenuIcon paths={TICKET_PATHS} />
             {t("userMenu.bookings")}
           </Link>
           <Link
             href="/account"
-            className="flex min-h-touch items-center rounded-lg px-3 text-sm text-ink hover:bg-page hover:text-ink hover:no-underline"
+            data-testid="user-menu-account"
+            className="flex min-h-touch items-center gap-2 rounded-lg px-3 text-sm text-ink hover:bg-page hover:text-ink hover:no-underline"
           >
+            <MenuIcon paths={USER_PATHS} />
             {t("userMenu.account")}
           </Link>
           <button
@@ -148,19 +181,7 @@ export function UserMenu() {
             }}
             className="flex min-h-touch items-center gap-2 rounded-lg px-3 text-left text-sm text-danger hover:bg-danger-subtle"
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className="size-4.5"
-            >
-              <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
-              <path d="M10 17l5-5-5-5M15 12H4" />
-            </svg>
+            <MenuIcon paths={LOGOUT_PATHS} />
             {t("logout")}
           </button>
         </div>

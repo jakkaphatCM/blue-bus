@@ -5,54 +5,68 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { bookingKeys, useCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
-import {
-  parseApiError,
-  paymentInProgressFrom,
-  pendingBookingFrom,
-  unavailableSeatsFrom,
-} from "@/lib/api-error";
+import { parseApiError } from "@/lib/api-error";
 import { remainingMs } from "@/lib/countdown";
-import type { HoldSnapshot } from "@/types/hold";
+import type { HoldLegInput, HoldSnapshot } from "@/types/hold";
 import { seatMapKeys } from "../api/use-seat-map";
-import { bookingHref } from "../utils/booking-href";
-import { paymentInProgressAsk, replaceAskFor, type ReplaceBookingAsk } from "../utils/replace-ask";
-import { signInForSeatsHref } from "../utils/seat-params";
 import type { SeatMap } from "../types";
+import { bookingHref } from "../utils/booking-href";
+import { classifyHoldError, decideContinue, type LegFieldError } from "../utils/hold-decision";
 import {
   currentReservation,
   EXPIRED_HOLD_GRACE_MS,
   ownSeatsFor,
   reservationExpiresAt,
-  reservationSeats,
 } from "../utils/own-seats";
+import type { ReplaceBookingAsk } from "../utils/replace-ask";
 import { useHoldCheckpoints } from "./use-hold-checkpoints";
 import { useSignedIn } from "./use-signed-in";
 
 const NO_SEATS: ReadonlySet<string> = new Set();
 
-function sameSeats(a: readonly string[], b: ReadonlySet<string>): boolean {
-  return a.length === b.size && a.every((n) => b.has(n));
+function seatSet(key: string): ReadonlySet<string> {
+  return key ? new Set(key.split(",")) : NO_SEATS;
 }
 
-/** The user's live hold on this trip, as the seat page shows it (H24). */
+/** One leg of the seat page: its trip and its live map (once loaded). */
+export interface FlowLeg {
+  tripId: string;
+  map: SeatMap | undefined;
+}
+
+/** The user's live hold on exactly the page's trips, as the seat page shows it (H24). */
 export interface MineHold {
-  seatNos: string[];
+  /** The held seats per page leg. */
+  seatNosByLeg: string[][];
   /** The whole hold, for the banner's own countdown. */
   snapshot: HoldSnapshot;
+}
+
+/** Seats taken at hold time, per leg. */
+export type TakenByLeg = { legIndex: number; seatNos: string[] }[];
+
+/** What the last hold call left to say on the board. */
+export interface HoldFailureNotice {
+  /** The seats taken at hold time, per leg (SEATS_UNAVAILABLE). */
+  byLeg: TakenByLeg;
+  /** Any other error's code, to translate. */
+  errorCode: string | null;
+  /** A validation error's field code on one leg, shown instead of the generic text. */
+  fieldError: LegFieldError | null;
 }
 
 export type { ReplaceBookingAsk };
 
 /**
- * Continue on the seat map (H20, H24): a signed-out visitor goes to sign-in
- * and comes back to the same seats; a signed-in user holds the seats and
- * moves on to `/hold`. Also derives the user's own seats on this trip from
- * their current hold, or else their pending booking; they stay selectable
- * and preselected. Picking exactly a live pending booking's seats goes back
- * to that booking; any other pick asks first, because the new hold cancels
- * the booking (B2, B6).
+ * Continue on the seat map (H20, H24) for one or two legs (one-way, or
+ * outbound then return). The decisions live in `decideContinue` and
+ * `classifyHoldError`; this hook runs their side effects (navigation, query
+ * invalidation, the hold call). It also derives the user's own seats per leg
+ * from their current hold, or else their pending booking; they stay
+ * selectable and preselected. `onTaken` lets the page drop (round trip) or
+ * clear (one-way) seats a hold call found taken.
  */
-export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
+export function useSeatHoldFlow(legs: FlowLeg[]) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { known, signedIn } = useSignedIn();
@@ -78,104 +92,130 @@ export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
       ? remainingMs(expiresAt, offset, checkedAt) > 0
       : false;
   // Own while the reservation is live; just after it runs out, only seats the
-  // map still shows held (not yet swept). Keyed by content so the Set keeps
-  // its identity across renders (the selection hook re-syncs on a new one).
-  const ownKey =
-    checkedAt === null ? "" : ownSeatsFor(reservation, tripId, map, checkedAt).join(",");
-  const own = useMemo(() => (ownKey ? new Set(ownKey.split(",")) : NO_SEATS), [ownKey]);
-  const holdSeats = reservation?.kind === "hold" ? reservationSeats(reservation, tripId) : [];
+  // map still shows held (not yet swept). Keyed by content so each leg's Set
+  // keeps its identity across renders (the selection hook re-syncs on a new
+  // one). A page has one or two legs, so two fixed slots.
+  const ownKey = (leg: FlowLeg | undefined) =>
+    checkedAt === null || !leg
+      ? ""
+      : ownSeatsFor(reservation, leg.tripId, leg.map, checkedAt).join(",");
+  const ownKey0 = ownKey(legs[0]);
+  const ownKey1 = ownKey(legs[1]);
+  const own0 = useMemo(() => seatSet(ownKey0), [ownKey0]);
+  const own1 = useMemo(() => seatSet(ownKey1), [ownKey1]);
+  const twoLegs = legs.length > 1;
+  const ownByLeg = useMemo(() => (twoLegs ? [own0, own1] : [own0]), [twoLegs, own0, own1]);
+
+  const liveHold = reservation?.kind === "hold" && live ? reservation.hold : null;
+  // Only a hold on exactly the page's trips, in order, is "already yours"
+  // here; a one-way hold on the outbound of a round trip is not.
+  const mineMatches =
+    liveHold !== null &&
+    liveHold.legs.length === legs.length &&
+    legs.every((leg, i) => liveHold.legs[i]?.trip.id === leg.tripId);
   const mine: MineHold | null =
-    live && holdSeats.length > 0 && holdQuery.data
-      ? { seatNos: holdSeats, snapshot: holdQuery.data }
+    liveHold && mineMatches && holdQuery.data
+      ? {
+          seatNosByLeg: liveHold.legs.map((l) => l.seatNos),
+          snapshot: holdQuery.data,
+        }
       : null;
   // A pending booking only stands in the way while it is live; past its
   // deadline the API replaces it without asking.
   const pendingBooking = reservation?.kind === "booking" && live ? reservation.booking : null;
 
   const create = useCreateHold();
-  const [failedSeats, setFailedSeats] = useState<string[]>([]);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [failure, setFailure] = useState<HoldFailureNotice | null>(null);
   const [ask, setAsk] = useState<ReplaceBookingAsk | null>(null);
 
   const dismiss = useCallback(() => {
-    setFailedSeats([]);
-    setErrorCode(null);
+    setFailure(null);
   }, []);
 
   const hold = useCallback(
-    (seatNos: string[], clearSelection: () => void, replaceBookingId?: string) => {
+    (picks: HoldLegInput[], onTaken: (byLeg: TakenByLeg) => void, replaceBookingId?: string) => {
       dismiss();
-      create.mutate(
-        replaceBookingId ? { tripId, seatNos, replaceBookingId } : { tripId, seatNos },
-        {
-          onSuccess: () => {
-            setAsk(null);
-            router.push("/hold");
-          },
-          onError: (error) => {
-            setAsk(null);
-            const apiError = parseApiError(error);
-            const pending = pendingBookingFrom(apiError);
-            const inProgress = paymentInProgressFrom(apiError);
-            if (inProgress) {
-              // P4: its payment awaits a result, so it cannot be replaced.
-              void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
-              setAsk(paymentInProgressAsk(inProgress, seatNos));
-            } else if (pending) {
-              // This page did not know about the booking (another tab, a
-              // stale cache): learn it, then ask.
-              void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
-              setAsk({ ...pending, seatNos, waitingPayment: false });
-            } else if (apiError.code === "SEATS_UNAVAILABLE") {
-              void queryClient.invalidateQueries({ queryKey: seatMapKeys.detail(tripId) });
-              clearSelection();
-              const taken = unavailableSeatsFrom(apiError);
-              setFailedSeats(taken.length > 0 ? taken : seatNos);
-            } else if (apiError.code === "TRIP_NOT_BOOKABLE") {
-              // The reloaded map is not bookable and shows the closed state.
-              void queryClient.invalidateQueries({ queryKey: seatMapKeys.detail(tripId) });
-            } else {
-              setErrorCode(apiError.code);
-            }
-          },
+      const invalidateMap = (legIndex: number) => {
+        const tripId = picks[legIndex]?.tripId;
+        if (tripId) void queryClient.invalidateQueries({ queryKey: seatMapKeys.detail(tripId) });
+      };
+      create.mutate(replaceBookingId ? { legs: picks, replaceBookingId } : { legs: picks }, {
+        onSuccess: () => {
+          setAsk(null);
+          router.push("/hold");
         },
-      );
+        onError: (error) => {
+          setAsk(null);
+          const result = classifyHoldError(parseApiError(error), picks);
+          switch (result.kind) {
+            case "paymentInProgress":
+            case "pendingBooking":
+              // P4: its payment awaits a result, so it cannot be replaced.
+              // B6: this page did not know about the booking (another tab, a
+              // stale cache). Either way learn it, then ask.
+              void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+              setAsk(result.ask);
+              break;
+            case "seatsTaken":
+              for (const leg of result.byLeg) invalidateMap(leg.legIndex);
+              onTaken(result.byLeg);
+              setFailure({ byLeg: result.byLeg, errorCode: null, fieldError: null });
+              break;
+            case "notBookable":
+              // The reloaded map is not bookable and shows the closed state.
+              invalidateMap(result.legIndex);
+              break;
+            case "other":
+              setFailure({ byLeg: [], errorCode: result.code, fieldError: result.field });
+              break;
+          }
+        },
+      });
     },
-    [create, dismiss, queryClient, router, tripId],
+    [create, dismiss, queryClient, router],
   );
 
   const submit = useCallback(
-    (seatNos: string[], clearSelection: () => void) => {
-      if (!known || create.isPending) return;
-      if (!signedIn) {
-        router.push(signInForSeatsHref(tripId, seatNos));
-        return;
-      }
-      // Same seats as the live hold: nothing to hold again.
-      if (mine && sameSeats(seatNos, own)) {
-        router.push("/hold");
-        return;
-      }
-      if (pendingBooking) {
-        // Exactly the booking's seats: go back to it, no new hold.
-        if (own.size > 0 && sameSeats(seatNos, own)) {
-          router.push(bookingHref(pendingBooking.id));
+    (picks: HoldLegInput[], onTaken: (byLeg: TakenByLeg) => void) => {
+      const decision = decideContinue({
+        known,
+        signedIn,
+        busy: create.isPending,
+        picks,
+        liveHold,
+        ownByLeg,
+        pendingBooking,
+      });
+      switch (decision.kind) {
+        case "wait":
           return;
-        }
-        dismiss();
-        setAsk(replaceAskFor(pendingBooking, seatNos));
-        return;
+        case "signIn":
+          router.push(decision.href);
+          return;
+        case "toHold":
+          // Same seats as the live hold: nothing to hold again.
+          router.push("/hold");
+          return;
+        case "toBooking":
+          // Exactly the booking's seats: go back to it, no new hold.
+          router.push(bookingHref(decision.bookingId));
+          return;
+        case "askReplace":
+          dismiss();
+          setAsk(decision.ask);
+          return;
+        case "hold":
+          hold(picks, onTaken);
       }
-      hold(seatNos, clearSelection);
     },
-    [known, signedIn, create.isPending, router, tripId, mine, own, pendingBooking, dismiss, hold],
+    [known, signedIn, create.isPending, liveHold, ownByLeg, pendingBooking, router, dismiss, hold],
   );
 
   /** Consent given in the sheet: cancel the booking and hold the picked seats. */
   const confirmReplace = useCallback(
-    (clearSelection: () => void) => {
+    (onTaken: (byLeg: TakenByLeg) => void) => {
       if (!ask || ask.waitingPayment || create.isPending) return;
-      hold(ask.seatNos, clearSelection, ask.bookingId);
+      hold(ask.picks, onTaken, ask.bookingId);
     },
     [ask, create.isPending, hold],
   );
@@ -184,18 +224,18 @@ export function useSeatHoldFlow(tripId: string, map: SeatMap | undefined) {
     setAsk(null);
   }, []);
 
-  // The booking's seats for the sheet's copy, when the cache knows them.
+  // The booking's seats per leg for the sheet's copy, when the cache knows them.
   const cachedBooking = bookingQuery.data?.booking;
   const askBookingSeats =
     ask && cachedBooking?.id === ask.bookingId
-      ? cachedBooking.legs.flatMap((l) => l.seats.map((s) => s.seatNo))
+      ? cachedBooking.legs.map((l) => l.seats.map((s) => s.seatNo))
       : null;
 
   return {
-    own,
+    /** The user's own seats per page leg (from the live hold or pending booking). */
+    ownByLeg,
     mine,
-    failedSeats,
-    errorCode,
+    failure,
     /** Continue is waiting for the session, the hold call or the navigation. */
     busy: !known || create.isPending || create.isSuccess,
     submit,

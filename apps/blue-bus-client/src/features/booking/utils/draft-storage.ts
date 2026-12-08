@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CHECKOUT_DRAFT_KEY, clearCheckoutDraft } from "@/lib/checkout-draft-key";
-import type { Hold } from "@/types/hold";
+import type { Hold, HoldLegInput } from "@/types/hold";
 import type { CheckoutValues } from "./passenger-schema";
 
 const MAX_AGE_MS = 60 * 60 * 1000;
@@ -20,13 +20,18 @@ export interface CheckoutDraft {
   savedAt: number;
 }
 
+/** The match key of a hold's draft: its leg trip IDs joined by "+" ("A" one-way, "A+B" round trip). */
+export function draftTripKey(hold: Hold): string {
+  return hold.legs.map((leg) => leg.trip.id).join("+");
+}
+
 export function saveDraft(
   hold: Hold,
   values: CheckoutValues,
   userId: string,
   now = Date.now(),
 ): void {
-  const tripId = hold.legs[0]?.trip.id;
+  const tripId = draftTripKey(hold);
   if (!tripId || !userId) return;
   const draft: CheckoutDraft = { userId, tripId, hold, values, savedAt: now };
   try {
@@ -95,8 +100,8 @@ const draftShape = z.object({
 export interface LoadDraftOptions {
   /** The signed-in user; a draft saved by anyone else is ignored. */
   userId: string;
-  /** Only a draft for this trip; any trip when left out. */
-  tripId?: string;
+  /** Only a draft for this trip key (`draftTripKey`); any when left out. */
+  tripKey?: string;
   now?: number;
 }
 
@@ -108,7 +113,7 @@ export interface LoadDraftOptions {
  */
 export function loadDraft({
   userId,
-  tripId,
+  tripKey,
   now = Date.now(),
 }: LoadDraftOptions): CheckoutDraft | null {
   let raw: string | null;
@@ -136,7 +141,7 @@ export function loadDraft({
     clearDraft();
     return null;
   }
-  if (tripId !== undefined && draft.tripId !== tripId) return null;
+  if (tripKey !== undefined && draft.tripId !== tripKey) return null;
   return draft;
 }
 
@@ -153,8 +158,7 @@ export function fitDraftToSeats(values: CheckoutValues, seatCount: number): Chec
   return { ...values, passengers };
 }
 
-/** The trip and seats to hold again, from the first leg of the draft's hold. */
-export function reholdVariables(draft: CheckoutDraft): { tripId: string; seatNos: string[] } {
-  const leg = draft.hold.legs[0];
-  return { tripId: leg?.trip.id ?? draft.tripId, seatNos: leg?.seatNos ?? [] };
+/** The legs (trip and seats each) to hold again, from the draft's hold. */
+export function reholdVariables(draft: CheckoutDraft): { legs: HoldLegInput[] } {
+  return { legs: draft.hold.legs.map((leg) => ({ tripId: leg.trip.id, seatNos: leg.seatNos })) };
 }
