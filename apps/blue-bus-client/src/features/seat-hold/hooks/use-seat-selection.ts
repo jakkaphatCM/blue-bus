@@ -69,15 +69,17 @@ export function useSeatSelection({
     }
   }
 
+  /** Picks or drops the seat; returns the selection it leaves. */
   const toggle = useCallback(
-    (seat: Seat) => {
-      if (!map?.bookable) return;
+    (seat: Seat): Selection => {
+      if (!map?.bookable) return selection;
       const r = toggleSeat(selection, seat, own, max);
       if (r.rejected === "full") setFullTaps((n) => n + 1);
       if (r.selection !== selection) {
         setSelection(r.selection);
         setLost([]);
       }
+      return r.selection;
     },
     [map, selection, own, max],
   );
@@ -99,5 +101,14 @@ export function useSeatSelection({
     });
   }, []);
 
-  return { selection, lost, fullTaps, toggle, clear, drop };
+  return {
+    selection,
+    lost,
+    fullTaps,
+    /** The first map has been applied (the preselection is in `selection`). */
+    synced: synced !== null,
+    toggle,
+    clear,
+    drop,
+  };
 }

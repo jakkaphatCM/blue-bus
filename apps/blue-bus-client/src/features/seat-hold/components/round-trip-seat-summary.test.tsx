@@ -65,4 +65,19 @@ describe("RoundTripSeatSummary", () => {
     expect(tag).not.toMatch(/\sdisabled=""/);
     expect(label).toBe("ดำเนินการต่อ");
   });
+
+  it("waits for more outbound seats when a loss left the return with more", () => {
+    const html = render(legs(["2C"], ["2A", "2B"]), 1);
+    const { tag, label } = cta(html);
+    expect(tag).toContain('data-testid="seat-continue"');
+    expect(tag).toMatch(/\sdisabled=""/);
+    expect(label).toBe("เลือกที่นั่งขาไปอีก 1 ที่");
+    expect(html).toContain("ขาไป 1/2 ที่ · ขากลับ 2 ที่");
+  });
+
+  it("asks for outbound seats even when the loss left none", () => {
+    const { tag, label } = cta(render(legs([], ["2A"]), 1));
+    expect(tag).toMatch(/\sdisabled=""/);
+    expect(label).toBe("เลือกที่นั่งขาไปอีก 1 ที่");
+  });
 });

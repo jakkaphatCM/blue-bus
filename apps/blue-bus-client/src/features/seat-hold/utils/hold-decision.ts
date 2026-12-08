@@ -55,6 +55,32 @@ function holdMatches(hold: Hold, picks: HoldLegInput[]): boolean {
 }
 
 /**
+ * True when the pending booking is on exactly the picked trips, in order (as
+ * `holdMatches`), and each pick is exactly the user's own seats on its leg.
+ * A round-trip booking is not the one-way pick on its outbound, nor a pick
+ * of its legs in the other order.
+ */
+function bookingMatches(
+  booking: Booking,
+  picks: HoldLegInput[],
+  ownByLeg: readonly ReadonlySet<string>[],
+): boolean {
+  return (
+    picks.length > 0 &&
+    booking.legs.length === picks.length &&
+    picks.every((p, i) => {
+      const own = ownByLeg[i];
+      return (
+        booking.legs[i]?.trip.id === p.tripId &&
+        own !== undefined &&
+        own.size > 0 &&
+        sameSeats(p.seatNos, own)
+      );
+    })
+  );
+}
+
+/**
  * Continue on the seat map. A signed-out visitor signs in and comes back to
  * the same seats; exactly the live hold goes on to `/hold`; exactly the live
  * pending booking's seats (on every leg) go back to that booking; any other
@@ -67,13 +93,9 @@ export function decideContinue(input: ContinueInput): ContinueDecision {
   if (!input.signedIn) return { kind: "signIn", href: signInForSeatsHref(picks) };
   if (liveHold && holdMatches(liveHold, picks)) return { kind: "toHold" };
   if (pendingBooking) {
-    const exactlyOwn =
-      picks.length > 0 &&
-      picks.every((p, i) => {
-        const own = ownByLeg[i];
-        return own !== undefined && own.size > 0 && sameSeats(p.seatNos, own);
-      });
-    if (exactlyOwn) return { kind: "toBooking", bookingId: pendingBooking.id };
+    if (bookingMatches(pendingBooking, picks, ownByLeg)) {
+      return { kind: "toBooking", bookingId: pendingBooking.id };
+    }
     return { kind: "askReplace", ask: replaceAskFor(pendingBooking, picks) };
   }
   return { kind: "hold" };
@@ -85,7 +107,29 @@ export type HoldFailure =
   | { kind: "pendingBooking"; ask: ReplaceBookingAsk }
   | { kind: "seatsTaken"; byLeg: { legIndex: number; seatNos: string[] }[] }
   | { kind: "notBookable"; legIndex: number }
-  | { kind: "other"; code: string };
+  | { kind: "other"; code: string; field: LegFieldError | null };
+
+/** A field error on one leg of a `VALIDATION_FAILED` hold answer, to translate as `fieldErrors.<code>`. */
+export interface LegFieldError {
+  code: string;
+  params: Record<string, string | number>;
+}
+
+/**
+ * The first field error under `legs[<i>]` of a `VALIDATION_FAILED` answer
+ * (e.g. `SEAT_COUNT_MISMATCH`, `INVALID_RETURN_TRIP`), with its plain
+ * params; null for any other error.
+ */
+function legFieldError(error: ApiError): LegFieldError | null {
+  if (error.code !== "VALIDATION_FAILED") return null;
+  const field = error.fields.find((f) => /^legs\[\d+\]/.test(f.field));
+  if (!field) return null;
+  const params: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(field.params ?? {})) {
+    if (typeof value === "string" || typeof value === "number") params[key] = value;
+  }
+  return { code: field.code, params };
+}
 
 /** The leg a field such as `legs[1].tripId` names, or 0. */
 function legIndexOf(error: ApiError): number {
@@ -100,7 +144,8 @@ function legIndexOf(error: ApiError): number {
  * Sorts a failed `POST /holds`. P4 (payment in progress) and an unknown
  * pending booking (B6) become the sheet's question; taken seats are named per
  * leg (`legs[<i>].seatNos`), or else every seat the answer names, or else
- * every picked seat, on the first leg; a closed trip names its leg.
+ * every picked seat, on the first leg; a closed trip names its leg; a
+ * validation error on a leg carries that leg's field code.
  */
 export function classifyHoldError(error: ApiError, picks: HoldLegInput[]): HoldFailure {
   const inProgress = paymentInProgressFrom(error);
@@ -119,5 +164,5 @@ export function classifyHoldError(error: ApiError, picks: HoldLegInput[]): HoldF
   }
   if (error.code === "TRIP_NOT_BOOKABLE")
     return { kind: "notBookable", legIndex: legIndexOf(error) };
-  return { kind: "other", code: error.code };
+  return { kind: "other", code: error.code, field: legFieldError(error) };
 }

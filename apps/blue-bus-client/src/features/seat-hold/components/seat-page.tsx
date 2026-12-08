@@ -12,8 +12,14 @@ import { resultsHref } from "@/lib/trip-urls";
 import { useLiveSeatMap } from "../hooks/use-live-seat-map";
 import { useSeatHoldFlow, type TakenByLeg } from "../hooks/use-seat-hold-flow";
 import { useSeatSelection } from "../hooks/use-seat-selection";
-import type { SeatMap as SeatMapData } from "../types";
-import { fitReturnToOutbound, initialTab, legTabStates } from "../utils/round-trip-selection";
+import type { Seat, SeatMap as SeatMapData } from "../types";
+import {
+  fitReturnToOutbound,
+  initialTab,
+  legShortfall,
+  legTabStates,
+  returnMax,
+} from "../utils/round-trip-selection";
 import { isSelectable, MAX_SEATS_PER_BOOKING } from "../utils/selection";
 import { legPanelId, legTabId, LegTabs, type LegTab } from "./leg-tabs";
 import { ReplaceBookingSheet } from "./replace-booking-sheet";
@@ -171,6 +177,7 @@ function OneWaySeatPage({ leg: { tripId, initialSeats } }: { leg: SeatPageLeg })
                 mine: flow.mine,
                 failedSeats: flow.failure?.byLeg.flatMap((l) => l.seatNos) ?? [],
                 errorCode: flow.failure?.errorCode ?? null,
+                fieldError: flow.failure?.fieldError ?? null,
               }}
               busy={flow.busy}
               onToggle={(seat) => {
@@ -225,8 +232,13 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
   const own1 = flow.ownByLeg[1] ?? NO_SEATS;
   const sel0 = useSeatSelection({ map: map0, initialSeats: outbound.initialSeats, own: own0 });
   const n = sel0.selection.seatNos.length;
-  // Capped at the outbound count, from `?seats=` until the outbound map loads.
-  const retMax = n || outbound.initialSeats.length || MAX_SEATS_PER_BOOKING;
+  // Capped at the outbound count (0 asks for the outbound first); from
+  // `?seats=` until the outbound selection has synced with its map.
+  const retMax = returnMax({
+    synced: sel0.synced,
+    count: n,
+    initialCount: outbound.initialSeats.length,
+  });
   const sel1 = useSeatSelection({
     map: map1,
     initialSeats: ret.initialSeats,
@@ -247,16 +259,17 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
     setTapBase(sels[i].fullTaps);
   };
 
-  // The outbound count changed: a return with more seats is cleared (RF1).
+  // The user dropped outbound seats below the return count: the return is
+  // cleared (RF1). A loss keeps it (Decision 3); see toggleOutbound.
   const [returnCleared, setReturnCleared] = useState(false);
-  const [seenCount, setSeenCount] = useState(n);
-  if (n !== seenCount) {
-    setSeenCount(n);
-    if (fitReturnToOutbound(sel1.selection, n).cleared) {
+  const toggleOutbound = (seat: Seat) => {
+    const from = n;
+    const to = sel0.toggle(seat).seatNos.length;
+    if (fitReturnToOutbound(sel1.selection, { cause: "toggle", from, to }).cleared) {
       sel1.drop(sel1.selection.seatNos);
       setReturnCleared(true);
     }
-  }
+  };
 
   // A leg that closes (TRIP_NOT_BOOKABLE on Continue) opens its tab.
   const bookable: [boolean | undefined, boolean | undefined] = [map0?.bookable, map1?.bookable];
@@ -306,8 +319,11 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
       flagged: outTab.flagged,
     },
     {
-      label:
-        retTab.of > 0 ? t("round.tabReturn", { k: retTab.count, n: retTab.of }) : t("round.return"),
+      label: retTab.over
+        ? t("round.tabReturnSeats", { k: retTab.count })
+        : retTab.of > 0
+          ? t("round.tabReturn", { k: retTab.count, n: retTab.of })
+          : t("round.return"),
       detail: detail(map1, retTab.seats),
       done: retTab.done,
       flagged: retTab.flagged,
@@ -333,6 +349,7 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
   const returnNotice = (map: SeatMapData) => {
     const left = map.seats.filter((s) => isSelectable(s, own1)).length;
     const short = map.bookable && n > 0 && left < n;
+    const shortfall = map.bookable && !short ? legShortfall(n, k) : null;
     return (
       <>
         {returnCleared ? (
@@ -352,9 +369,11 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
             })}
           </Alert>
         ) : null}
-        {!short && map.bookable && n > 0 && k < n ? (
+        {shortfall ? (
           <Alert tone="info" data-testid="return-need">
-            {t("round.need", { k: n - k, n })}
+            {shortfall.leg === "return"
+              ? t("round.need", { k: shortfall.more, n })
+              : t("round.needOutbound", { count: shortfall.more, k })}
           </Alert>
         ) : null}
       </>
@@ -371,12 +390,21 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
         selection={sel.selection}
         lost={sel.lost}
         fullTaps={Math.max(0, sel.fullTaps - tapBase)}
-        notices={{ mine: flow.mine, failedSeats: [], errorCode: flow.failure?.errorCode ?? null }}
+        notices={{
+          mine: flow.mine,
+          failedSeats: [],
+          errorCode: flow.failure?.errorCode ?? null,
+          fieldError: flow.failure?.fieldError ?? null,
+        }}
         busy={flow.busy}
         onToggle={(seat) => {
           dismiss();
-          if (i === 1) setReturnCleared(false);
-          sel.toggle(seat);
+          if (i === 0) {
+            toggleOutbound(seat);
+          } else {
+            setReturnCleared(false);
+            sel.toggle(seat);
+          }
         }}
         onContinue={continueBoth}
         round={{
@@ -385,7 +413,9 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
           fullText:
             i === 0
               ? t("fullHint", { max: MAX_SEATS_PER_BOOKING })
-              : t("round.returnFull", { n: retMax }),
+              : retMax === 0
+                ? t("round.pickOutbound")
+                : t("round.returnFull", { n: retMax }),
           notice: (
             <>
               {takenAlert}

@@ -11,7 +11,7 @@ import type { HoldLegInput, HoldSnapshot } from "@/types/hold";
 import { seatMapKeys } from "../api/use-seat-map";
 import type { SeatMap } from "../types";
 import { bookingHref } from "../utils/booking-href";
-import { classifyHoldError, decideContinue } from "../utils/hold-decision";
+import { classifyHoldError, decideContinue, type LegFieldError } from "../utils/hold-decision";
 import {
   currentReservation,
   EXPIRED_HOLD_GRACE_MS,
@@ -36,8 +36,6 @@ export interface FlowLeg {
 
 /** The user's live hold on exactly the page's trips, as the seat page shows it (H24). */
 export interface MineHold {
-  /** Every held seat, leg after leg. */
-  seatNos: string[];
   /** The held seats per page leg. */
   seatNosByLeg: string[][];
   /** The whole hold, for the banner's own countdown. */
@@ -53,6 +51,8 @@ export interface HoldFailureNotice {
   byLeg: TakenByLeg;
   /** Any other error's code, to translate. */
   errorCode: string | null;
+  /** A validation error's field code on one leg, shown instead of the generic text. */
+  fieldError: LegFieldError | null;
 }
 
 export type { ReplaceBookingAsk };
@@ -116,7 +116,6 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
   const mine: MineHold | null =
     liveHold && mineMatches && holdQuery.data
       ? {
-          seatNos: liveHold.legs.flatMap((l) => l.seatNos),
           seatNosByLeg: liveHold.legs.map((l) => l.seatNos),
           snapshot: holdQuery.data,
         }
@@ -160,14 +159,14 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
             case "seatsTaken":
               for (const leg of result.byLeg) invalidateMap(leg.legIndex);
               onTaken(result.byLeg);
-              setFailure({ byLeg: result.byLeg, errorCode: null });
+              setFailure({ byLeg: result.byLeg, errorCode: null, fieldError: null });
               break;
             case "notBookable":
               // The reloaded map is not bookable and shows the closed state.
               invalidateMap(result.legIndex);
               break;
             case "other":
-              setFailure({ byLeg: [], errorCode: result.code });
+              setFailure({ byLeg: [], errorCode: result.code, fieldError: result.field });
               break;
           }
         },

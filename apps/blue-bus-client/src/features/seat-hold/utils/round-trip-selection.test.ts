@@ -1,28 +1,77 @@
 import { describe, expect, it } from "vitest";
-import { fitReturnToOutbound, initialTab, legsTotal, legTabStates } from "./round-trip-selection";
+import {
+  fitReturnToOutbound,
+  initialTab,
+  legShortfall,
+  legsTotal,
+  legTabStates,
+  returnMax,
+} from "./round-trip-selection";
 
 describe("fitReturnToOutbound", () => {
-  it("clears the return when it has more seats than the outbound", () => {
-    expect(fitReturnToOutbound({ seatNos: ["2A", "2B"] }, 1)).toEqual({
+  const two = { seatNos: ["2A", "2B"] };
+
+  it("clears the return when the user drops outbound seats below it", () => {
+    expect(fitReturnToOutbound(two, { cause: "toggle", from: 2, to: 1 })).toEqual({
       selection: { seatNos: [] },
       cleared: true,
     });
   });
 
-  it("keeps a return with fewer seats than the outbound", () => {
-    const ret = { seatNos: ["2A"] };
-    const r = fitReturnToOutbound(ret, 2);
-    expect(r.selection).toBe(ret);
+  it("keeps the return when a loss leaves the outbound below it (Decision 3)", () => {
+    const r = fitReturnToOutbound(two, { cause: "loss", from: 2, to: 1 });
+    expect(r.selection).toBe(two);
     expect(r.cleared).toBe(false);
   });
 
-  it("keeps a return with as many seats as the outbound", () => {
-    const ret = { seatNos: ["2A", "2B"] };
-    expect(fitReturnToOutbound(ret, 2)).toEqual({ selection: ret, cleared: false });
+  it("keeps the return when the user adds outbound seats, even still below it", () => {
+    const three = { seatNos: ["2A", "2B", "3A"] };
+    expect(fitReturnToOutbound(three, { cause: "toggle", from: 1, to: 2 }).cleared).toBe(false);
+  });
+
+  it("keeps a return with as many or fewer seats than the outbound", () => {
+    expect(fitReturnToOutbound(two, { cause: "toggle", from: 3, to: 2 })).toEqual({
+      selection: two,
+      cleared: false,
+    });
+    expect(fitReturnToOutbound({ seatNos: ["2A"] }, { cause: "toggle", from: 3, to: 2 })).toEqual({
+      selection: { seatNos: ["2A"] },
+      cleared: false,
+    });
   });
 
   it("does not report clearing an empty return", () => {
-    expect(fitReturnToOutbound({ seatNos: [] }, 0).cleared).toBe(false);
+    expect(fitReturnToOutbound({ seatNos: [] }, { cause: "toggle", from: 1, to: 0 }).cleared).toBe(
+      false,
+    );
+  });
+});
+
+describe("returnMax", () => {
+  it("is the outbound count once the outbound has synced, 0 included", () => {
+    expect(returnMax({ synced: true, count: 2, initialCount: 4 })).toBe(2);
+    expect(returnMax({ synced: true, count: 0, initialCount: 3 })).toBe(0);
+  });
+
+  it("falls back to the url's seat count, then the cap, before the outbound syncs", () => {
+    expect(returnMax({ synced: false, count: 0, initialCount: 3 })).toBe(3);
+    expect(returnMax({ synced: false, count: 0, initialCount: 0 })).toBe(6);
+  });
+});
+
+describe("legShortfall", () => {
+  it("asks for return seats while the return has fewer", () => {
+    expect(legShortfall(2, 1)).toEqual({ leg: "return", more: 1 });
+  });
+
+  it("asks for outbound seats after a loss left the outbound with fewer", () => {
+    expect(legShortfall(1, 2)).toEqual({ leg: "outbound", more: 1 });
+    expect(legShortfall(0, 2)).toEqual({ leg: "outbound", more: 2 });
+  });
+
+  it("asks for nothing when the legs match or nothing is picked", () => {
+    expect(legShortfall(2, 2)).toBeNull();
+    expect(legShortfall(0, 0)).toBeNull();
   });
 });
 
@@ -73,7 +122,7 @@ describe("legTabStates", () => {
   it("counts the return against the outbound and ticks only finished hidden legs", () => {
     const [out, ret] = legTabStates(1, [leg(["2C", "2D"]), leg(["2A"])]);
     expect(out).toEqual({ count: 2, done: true, flagged: false, seats: ["2C", "2D"] });
-    expect(ret).toEqual({ count: 1, of: 2, done: false, flagged: false, seats: [] });
+    expect(ret).toEqual({ count: 1, of: 2, over: false, done: false, flagged: false, seats: [] });
   });
 
   it("asks for more on the return when the outbound grows", () => {
@@ -94,5 +143,13 @@ describe("legTabStates", () => {
     const states = legTabStates(1, [leg(["2C"], ["2D"]), leg(["2A"], ["2B"])]);
     expect(states[0].flagged).toBe(true);
     expect(states[1].flagged).toBe(false);
+  });
+
+  it("marks a return with more seats than the outbound, and ticks neither leg", () => {
+    const [out, ret] = legTabStates(1, [leg(["2C"], ["2D"]), leg(["2A", "2B"])]);
+    expect(out).toMatchObject({ count: 1, done: false, seats: [] });
+    const hidden = legTabStates(0, [leg(["2C"]), leg(["2A", "2B"])])[1];
+    expect(ret).toMatchObject({ count: 2, of: 1, over: true, done: false });
+    expect(hidden).toMatchObject({ over: true, done: false, seats: [] });
   });
 });

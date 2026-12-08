@@ -26,12 +26,15 @@ type Cta =
   | { kind: "closed" }
   | { kind: "pickOutbound" }
   | { kind: "more"; k: number }
+  | { kind: "moreOutbound"; count: number }
   | { kind: "continue"; enabled: boolean };
 
 /**
  * The CTA (R8, R9): the outbound tab moves on to the return and holds
  * nothing; the return tab waits until it has as many seats as the outbound,
- * then holds both legs. A closed leg on the way shows the closed label.
+ * then holds both legs. A closed leg on the way shows the closed label. A
+ * loss on the outbound can leave the return with more seats (Decision 3):
+ * the return tab then waits for more outbound seats, so counts never differ.
  */
 function ctaFor(legs: RoundTripLegs, activeTab: 0 | 1, busy: boolean): Cta {
   const [out, ret] = legs;
@@ -40,6 +43,7 @@ function ctaFor(legs: RoundTripLegs, activeTab: 0 | 1, busy: boolean): Cta {
   if (!legs[activeTab].bookable) return { kind: "closed" };
   if (activeTab === 0) return { kind: "next", enabled: n >= 1 };
   if (!out.bookable) return { kind: "closed" };
+  if (k > n) return { kind: "moreOutbound", count: k - n };
   if (n === 0) return { kind: "pickOutbound" };
   if (k < n) return { kind: "more", k: n - k };
   return { kind: "continue", enabled: !busy };
@@ -104,6 +108,9 @@ export function RoundTripSeatSummary({
     case "more":
       label = t("round.more", { k: cta.k });
       break;
+    case "moreOutbound":
+      label = t("round.moreOutbound", { count: cta.count });
+      break;
     case "continue":
       label = mine ? tHold("useSeats") : t("continue");
       enabled = cta.enabled;
@@ -115,7 +122,12 @@ export function RoundTripSeatSummary({
     <div data-testid="round-trip-seat-summary" className="contents">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 lg:hidden">
         <span className="truncate text-caption text-muted">
-          {t("round.bar", { n, k, outSeats: seatsOf(0), retSeats: seatsOf(1) })}
+          {t(k > n ? "round.barOver" : "round.bar", {
+            n,
+            k,
+            outSeats: seatsOf(0),
+            retSeats: seatsOf(1),
+          })}
         </span>
         <span className="text-lg font-bold tabular-nums">{totalOf(legs)}</span>
       </div>
@@ -182,8 +194,11 @@ export function RoundTripLegsCard({ legs }: { legs: RoundTripLegs }) {
                     ) : (
                       <span className="text-muted">{t("noneSelected")}</span>
                     )}
-                    {idx === 1 && n > 0 && k < n ? (
-                      <span className="text-muted"> · {t("round.more", { k: n - k })}</span>
+                    {(idx === 1 && n > 0 && k < n) || (idx === 0 && k > n) ? (
+                      <span className="text-muted">
+                        {" "}
+                        · {t("round.more", { k: Math.abs(n - k) })}
+                      </span>
                     ) : null}
                   </dd>
                 </dl>

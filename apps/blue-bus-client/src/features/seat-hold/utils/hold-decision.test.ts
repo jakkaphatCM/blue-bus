@@ -155,6 +155,29 @@ describe("decideContinue", () => {
     ).toMatchObject({ kind: "askReplace", ask: { picks: ONE } });
   });
 
+  it("asks instead of going back to a round-trip booking from a one-way pick on its outbound", () => {
+    expect(
+      decideContinue(
+        input({
+          pendingBooking: booking(["A", ["6A", "6B"]], ["B", ["2A", "2B"]]),
+          ownByLeg: [new Set(["6A", "6B"])],
+        }),
+      ),
+    ).toMatchObject({ kind: "askReplace", ask: { bookingId: "B1", picks: ONE } });
+  });
+
+  it("asks instead of going back to a round-trip booking with its legs reversed", () => {
+    expect(
+      decideContinue(
+        input({
+          picks: ROUND,
+          pendingBooking: booking(["B", ["2A", "2B"]], ["A", ["2C", "2D"]]),
+          ownByLeg: [new Set(["2C", "2D"]), new Set(["2A", "2B"])],
+        }),
+      ),
+    ).toMatchObject({ kind: "askReplace", ask: { picks: ROUND } });
+  });
+
   it("holds when nothing is in the way", () => {
     expect(decideContinue(input())).toEqual({ kind: "hold" });
   });
@@ -239,10 +262,38 @@ describe("classifyHoldError", () => {
     expect(classifyHoldError(apiError("TRIP_NOT_FOUND"), ONE)).toEqual({
       kind: "other",
       code: "TRIP_NOT_FOUND",
+      field: null,
     });
     expect(classifyHoldError(apiError("INTERNAL_SERVER_ERROR"), ONE)).toEqual({
       kind: "other",
       code: "INTERNAL_SERVER_ERROR",
+      field: null,
+    });
+  });
+
+  it("carries a leg's field code on a validation error", () => {
+    const mismatch = apiError("VALIDATION_FAILED", [
+      { field: "legs[1].seatNos", code: "SEAT_COUNT_MISMATCH", params: { expected: 2 } },
+    ]);
+    expect(classifyHoldError(mismatch, ROUND)).toEqual({
+      kind: "other",
+      code: "VALIDATION_FAILED",
+      field: { code: "SEAT_COUNT_MISMATCH", params: { expected: 2 } },
+    });
+    const order = apiError("VALIDATION_FAILED", [
+      { field: "legs[1].tripId", code: "INVALID_RETURN_TRIP" },
+    ]);
+    expect(classifyHoldError(order, ROUND)).toMatchObject({
+      field: { code: "INVALID_RETURN_TRIP", params: {} },
+    });
+  });
+
+  it("keeps the generic validation text when no leg field is named", () => {
+    const e = apiError("VALIDATION_FAILED", [{ field: "legs", code: "REQUIRED" }]);
+    expect(classifyHoldError(e, ONE)).toEqual({
+      kind: "other",
+      code: "VALIDATION_FAILED",
+      field: null,
     });
   });
 });
