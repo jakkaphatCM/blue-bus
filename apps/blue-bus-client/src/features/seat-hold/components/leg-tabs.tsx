@@ -4,10 +4,16 @@ import { useTranslations } from "next-intl";
 import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 
-/** One leg's tab: "ขาไป · 2 ที่" over its date and time (or its seats once done). */
+/**
+ * One leg's tab: "ขาไป · 2 ที่" over its date and time and its seats. A
+ * finished tab shows only its seats on mobile (R9); desktop keeps all (R10).
+ */
 export interface LegTab {
   label: string;
-  detail: string;
+  /** The leg's departure day and time; empty until its map loads. */
+  when: string;
+  /** The picked seats, comma-separated; empty when none. */
+  seats: string;
   /** The leg has all its seats: a tick, in green. */
   done: boolean;
   /** A seat on this (hidden) leg was taken meanwhile. */
@@ -99,8 +105,17 @@ export function LegTabs({ active, tabs, onSelect, className }: LegTabsProps) {
                 </>
               ) : null}
             </span>
-            <span className="max-w-full truncate text-caption font-normal text-muted">
-              {tab.detail}
+            <span
+              data-testid="leg-tab-detail"
+              className="max-w-full text-caption font-normal break-words text-muted"
+            >
+              {tab.when ? (
+                <span className={tab.done && tab.seats ? "max-lg:hidden" : undefined}>
+                  {tab.when}
+                  {tab.seats ? " · " : ""}
+                </span>
+              ) : null}
+              {tab.seats}
             </span>
           </button>
         );

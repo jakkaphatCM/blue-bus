@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import th from "../../messages/th.json";
 import { errorMessageKey, fieldErrorMessageKey, loginQueryNotice } from "./error-messages";
 
 describe("errorMessageKey", () => {
@@ -42,6 +43,18 @@ describe("fieldErrorMessageKey", () => {
 
   it("knows the booking field codes", () => {
     for (const code of ["INVALID_NAME", "INVALID_PHONE", "INVALID_ID_NUMBER", "SEATS_MISMATCH"]) {
+      expect(fieldErrorMessageKey(code)).toBe(`fieldErrors.${code}`);
+    }
+  });
+
+  it("knows the return-date code, so the search form shows its own message", () => {
+    const key = fieldErrorMessageKey("RETURN_BEFORE_DEPART");
+    expect(key).toBe("fieldErrors.RETURN_BEFORE_DEPART");
+    expect(th.fieldErrors.RETURN_BEFORE_DEPART).toBe("วันกลับต้องไม่ก่อนวันไป");
+  });
+
+  it("translates every field code that has a message", () => {
+    for (const code of Object.keys(th.fieldErrors)) {
       expect(fieldErrorMessageKey(code)).toBe(`fieldErrors.${code}`);
     }
   });

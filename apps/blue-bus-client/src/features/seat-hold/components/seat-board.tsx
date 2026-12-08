@@ -99,7 +99,22 @@ export interface RoundTripBoardSlots {
   summary: ReactNode;
   /** Replaces the bar's content (both legs' summary, the CTA, the note). */
   footer: ReactNode;
+  /** The leg's tabpanel ids: the map column is the panel of the active tab. */
+  panel: { id: string; labelledBy: string };
 }
+
+/**
+ * The round-trip page's grid, mounted in every state so the leg tabs keep
+ * their place and focus: the tabs (row 1) over the leg's map column, the
+ * aside spanning rows 1-2 beside them and the CTA under it. Row 1 is
+ * `min-content` so the taller aside grows row 2, never the tabs' row.
+ */
+export const ROUND_BOARD_GRID =
+  "flex flex-col gap-3 lg:grid lg:grid-cols-[auto_26.25rem] lg:grid-rows-[min-content_auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-3.5";
+
+/** Where a round trip's leg tabs and a leg's non-board state (loading, error, 404) sit in that grid. */
+export const ROUND_TABS_CELL = "lg:col-start-1 lg:row-start-1";
+export const ROUND_STATE_CELL = "flex flex-col lg:col-start-1 lg:row-start-2";
 
 export interface SeatBoardProps {
   map: SeatMapData;
@@ -121,6 +136,10 @@ export interface SeatBoardProps {
  * The loaded screen. Mobile is one column (trip card, notices, legend, map)
  * over a fixed bottom bar. From lg it is a grid: the map on the left, the
  * aside (notices, trip, summary, legend) and the CTA on the right.
+ *
+ * A round trip's leg has no box of its own (`contents`): its pieces sit in
+ * the page's `ROUND_BOARD_GRID`, under the leg tabs in the left column, so the
+ * aside starts level with the tabs (R10).
  */
 export function SeatBoard({
   map,
@@ -151,12 +170,21 @@ export function SeatBoard({
   const total = money(multiplyMoney(map.trip.price, count));
 
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_26.25rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-3.5">
+    <div
+      className={
+        round
+          ? "contents"
+          : "flex flex-col gap-3 lg:grid lg:grid-cols-[auto_26.25rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10 lg:gap-y-3.5"
+      }
+    >
       <TripInfoCard map={map} leg={round?.leg} />
 
       <aside
         aria-label={t("summaryLabel")}
-        className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:gap-3.5"
+        className={cn(
+          "flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:gap-3.5",
+          round && "lg:row-span-2",
+        )}
       >
         {lost.length > 0 ? (
           <Alert tone="warn" data-testid="seat-conflict-alert">
@@ -179,7 +207,15 @@ export function SeatBoard({
         <SeatLegend />
       </aside>
 
-      <div className="flex flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+      <div
+        role={round ? "tabpanel" : undefined}
+        id={round?.panel.id}
+        aria-labelledby={round?.panel.labelledBy}
+        className={cn(
+          "flex flex-col gap-3 lg:col-start-1 lg:row-span-2",
+          round ? "lg:row-start-2" : "lg:row-start-1",
+        )}
+      >
         {round?.notice}
         <SeatMap map={map} selected={selection.seatNos} own={own} max={max} onToggle={onToggle} />
         <p
@@ -196,7 +232,12 @@ export function SeatBoard({
         </p>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-bar lg:static lg:z-auto lg:col-start-2 lg:row-start-2 lg:flex-col lg:items-stretch lg:gap-3.5 lg:border-0 lg:bg-transparent lg:p-0 lg:pb-0 lg:shadow-none">
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 border-t border-line bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-bar lg:static lg:z-auto lg:col-start-2 lg:flex-col lg:items-stretch lg:gap-3.5 lg:border-0 lg:bg-transparent lg:p-0 lg:pb-0 lg:shadow-none",
+          round ? "lg:row-start-3" : "lg:row-start-2",
+        )}
+      >
         {round ? (
           round.footer
         ) : (

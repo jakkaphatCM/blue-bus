@@ -24,14 +24,32 @@ export interface TripCardProps {
   /** Set on a return card: whether it can be chosen. */
   state?: ReturnCardState;
   testId?: string;
+  /**
+   * The list shares its width with the round-trip summary aside: from lg the
+   * times take a row of their own over the rest, from xl one narrower row.
+   */
+  narrow?: boolean;
 }
+
+/** The full-width row (one-way results, round-trip step 1). */
+const ROW_FULL =
+  "lg:grid lg:grid-cols-[minmax(0,23.75rem)_1fr_7.5rem_8.75rem_9.375rem] lg:items-center lg:gap-7 lg:px-6 lg:py-4";
+/** The row beside the aside (round-trip step 2). */
+const ROW_NARROW =
+  "lg:grid lg:grid-cols-[5.5rem_minmax(0,1fr)_auto_7.5rem] lg:items-center lg:gap-x-5 lg:gap-y-3 lg:px-6 lg:py-4 xl:grid-cols-[minmax(14rem,1fr)_5.5rem_4.5rem_6.5rem_7.5rem]";
 
 /**
  * One result. A card on mobile (the whole card is the link, through a
  * stretched pseudo-element); a grid row from lg with a "select seats" button.
  * A full trip (no free seats): a dashed, non-interactive card with the reason.
  */
-export function TripCard({ trip, action, state, testId = "trip-card" }: TripCardProps) {
+export function TripCard({
+  trip,
+  action,
+  state,
+  testId = "trip-card",
+  narrow = false,
+}: TripCardProps) {
   const t = useTranslations("trips");
   const tType = useTranslations("common.busType");
   const locale = useTimeLocale();
@@ -63,7 +81,8 @@ export function TripCard({ trip, action, state, testId = "trip-card" }: TripCard
       data-state={state}
       aria-disabled={open ? undefined : true}
       className={cn(
-        "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5 lg:grid lg:grid-cols-[minmax(0,23.75rem)_1fr_7.5rem_8.75rem_9.375rem] lg:items-center lg:gap-7 lg:px-6 lg:py-4",
+        "relative flex flex-col gap-2.5 rounded-card border px-4 py-3.5",
+        narrow ? ROW_NARROW : ROW_FULL,
         open
           ? selected
             ? "border-2 border-brand bg-brand-selected text-ink"
@@ -71,7 +90,12 @@ export function TripCard({ trip, action, state, testId = "trip-card" }: TripCard
           : "border-dashed border-line-strong bg-page text-muted lg:bg-subtle",
       )}
     >
-      <div className="flex items-start gap-2.5 lg:gap-3.5">
+      <div
+        className={cn(
+          "flex items-start gap-2.5 lg:gap-3.5",
+          narrow && "lg:col-span-4 xl:col-span-1",
+        )}
+      >
         <div className="flex flex-col">
           <span className="text-xs">{t("depart")}</span>
           <span className="text-[1.375rem] leading-snug font-bold tabular-nums lg:text-2xl">

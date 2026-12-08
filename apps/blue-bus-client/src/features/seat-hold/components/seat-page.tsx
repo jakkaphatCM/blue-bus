@@ -28,7 +28,7 @@ import {
   RoundTripSeatSummary,
   type RoundTripLegs,
 } from "./round-trip-seat-summary";
-import { SeatBoard } from "./seat-board";
+import { ROUND_BOARD_GRID, ROUND_STATE_CELL, ROUND_TABS_CELL, SeatBoard } from "./seat-board";
 import { DesktopHeading, LoadingState, MobileTitleBar, NotFoundState } from "./seat-page-parts";
 import { StreamBanner } from "./stream-banner";
 
@@ -44,27 +44,47 @@ function LegBody({
   live,
   notFound,
   notFoundHref,
+  panel,
   children,
 }: {
   live: LiveSeatMap;
   notFound: boolean;
   notFoundHref?: string;
+  /** A round trip's leg: a state other than the board is the tabpanel, in the grid's map cell. */
+  panel?: { id: string; labelledBy: string };
   children: (map: SeatMapData) => ReactNode;
 }) {
+  const map = live.query.data;
+  const state = (node: ReactNode) =>
+    panel ? (
+      <div
+        role="tabpanel"
+        id={panel.id}
+        aria-labelledby={panel.labelledBy}
+        className={ROUND_STATE_CELL}
+      >
+        {node}
+      </div>
+    ) : (
+      node
+    );
+  if (notFound) return state(<NotFoundState href={notFoundHref} />);
+  if (map && map.seats.length > 0) return children(map);
+  return state(<LegState live={live} empty={map !== undefined} />);
+}
+
+/** A leg with no board: no seats, an error (retry) or loading (skeleton). */
+function LegState({ live, empty }: { live: LiveSeatMap; empty: boolean }) {
   const t = useTranslations("seats");
   const { query } = live;
-  const map = query.data;
-  if (notFound) return <NotFoundState href={notFoundHref} />;
-  if (map) {
-    return map.seats.length === 0 ? (
+  if (empty) {
+    return (
       <p
         data-testid="seat-map-empty"
         className="rounded-card border border-line bg-surface px-4 py-8 text-center text-sm text-muted"
       >
         {t("empty")}
       </p>
-    ) : (
-      children(map)
     );
   }
   if (query.isError) {
@@ -311,12 +331,11 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
     { seatNos: sel0.selection.seatNos, lost: sel0.lost },
     { seatNos: sel1.selection.seatNos, lost: sel1.lost },
   ]);
-  const detail = (map: SeatMapData | undefined, seats: string[]) =>
-    [map ? when(map.trip.departureAt) : "", seats.join(", ")].filter(Boolean).join(" · ");
   const tabs: LegTab[] = [
     {
       label: t("round.tabOutbound", { n: outTab.count }),
-      detail: detail(map0, outTab.seats),
+      when: map0 ? when(map0.trip.departureAt) : "",
+      seats: outTab.seats.join(", "),
       done: outTab.done,
       flagged: outTab.flagged,
     },
@@ -326,7 +345,8 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
         : retTab.of > 0
           ? t("round.tabReturn", { k: retTab.count, n: retTab.of })
           : t("round.return"),
-      detail: detail(map1, retTab.seats),
+      when: map1 ? when(map1.trip.departureAt) : "",
+      seats: retTab.seats.join(", "),
       done: retTab.done,
       flagged: retTab.flagged,
     },
@@ -382,6 +402,7 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
     );
   };
 
+  const panel = (i: LegIndex) => ({ id: legPanelId(i), labelledBy: legTabId(i) });
   const board = (i: LegIndex) => (map: SeatMapData) => {
     const sel = sels[i];
     return (
@@ -427,6 +448,7 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
             </>
           ),
           summary: <RoundTripLegsCard legs={summaryLegs} />,
+          panel: panel(i),
           footer: (
             <RoundTripSeatSummary
               legs={summaryLegs}
@@ -459,25 +481,27 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
         live={lives[active]}
         showStream={activeMap !== undefined && !notFound[active]}
       >
-        <LegTabs
-          active={active}
-          tabs={tabs}
-          onSelect={(i) => {
-            if (i === 0 || i === 1) selectTab(i);
-          }}
-          className="lg:w-[calc(100%-28.75rem)]"
-        />
-        <div role="tabpanel" id={legPanelId(active)} aria-labelledby={legTabId(active)}>
+        {/* One grid in every state, so the tabs never remount (focus stays). */}
+        <div data-testid="round-board" className={ROUND_BOARD_GRID}>
+          <LegTabs
+            active={active}
+            tabs={tabs}
+            onSelect={(i) => {
+              if (i === 0 || i === 1) selectTab(i);
+            }}
+            className={ROUND_TABS_CELL}
+          />
           <LegBody
             live={lives[active]}
             notFound={notFound[active]}
             // The return is gone: back to the outbound's results.
             notFoundHref={active === 1 && map0 ? resultsHref(map0.trip) : undefined}
+            panel={panel(active)}
           >
             {board(active)}
           </LegBody>
+          <div role="tabpanel" id={legPanelId(other)} aria-labelledby={legTabId(other)} hidden />
         </div>
-        <div role="tabpanel" id={legPanelId(other)} aria-labelledby={legTabId(other)} hidden />
       </SeatPageFrame>
       <ReplaceBookingSheet
         ask={flow.ask}

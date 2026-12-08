@@ -57,3 +57,25 @@ describe("TripCard action", () => {
     expect(html).not.toContain("เต็มแล้ว");
   });
 });
+
+describe("TripCard row layout", () => {
+  const liClass = (html: string) => /<li[^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
+  it("keeps the full-width row by default", () => {
+    const cls = liClass(render({}));
+    expect(cls).toContain("lg:grid-cols-[minmax(0,23.75rem)_1fr_7.5rem_8.75rem_9.375rem]");
+    expect(cls).toContain("lg:gap-7");
+    expect(cls).not.toContain("xl:grid-cols");
+  });
+  it("uses the narrower row beside the round-trip aside", () => {
+    const html = render({
+      narrow: true,
+      action: { kind: "select", selected: false, onSelect: () => undefined },
+    });
+    const cls = liClass(html);
+    expect(cls).not.toContain("23.75rem");
+    expect(cls).toContain("lg:grid-cols-[5.5rem_minmax(0,1fr)_auto_7.5rem]");
+    expect(cls).toContain("xl:grid-cols-[minmax(14rem,1fr)_5.5rem_4.5rem_6.5rem_7.5rem]");
+    // The times take the whole first row below xl.
+    expect(html).toContain("lg:col-span-4 xl:col-span-1");
+  });
+});

@@ -101,6 +101,7 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
                       trip={trip}
                       testId="return-card"
                       state={state}
+                      narrow
                       action={{
                         kind: "select",
                         selected: trip.id === selected?.id,

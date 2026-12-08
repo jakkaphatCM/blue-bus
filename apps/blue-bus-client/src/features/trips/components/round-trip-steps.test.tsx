@@ -50,6 +50,31 @@ describe("RoundTripSteps", () => {
     const step2 = html.indexOf('data-step="2"');
     expect(html.slice(step2)).toContain('aria-current="step"');
   });
+  it("puts the step name on one line and the detail on a second line, never truncated", () => {
+    const html = render(out, true);
+    expect(html).not.toContain("truncate");
+    // Each step's detail line, as text.
+    const details = [
+      ...html.matchAll(/data-testid="step-detail"[^>]*>([\s\S]*?)<\/span><\/li>/g),
+    ].map((m) => m[1]?.replace(/<[^>]*>/g, ""));
+    expect(details).toHaveLength(2);
+    expect(details[0]).toMatch(/ธ\.ค\. · 21:00$/);
+    expect(details[1]).toMatch(/ธ\.ค\. 2569 · เลือก 1 เที่ยว$/);
+    // The date and "· เลือก 1 เที่ยว" each wrap as one piece on a narrow phone.
+    expect(html).toMatch(/<span class="whitespace-nowrap">[^<]*ธ\.ค\. 2569<\/span>/);
+    expect(html).toContain('<span class="whitespace-nowrap">· เลือก 1 เที่ยว</span>');
+    const step1 = html.slice(html.indexOf('data-step="1"'), html.indexOf('data-step="2"'));
+    expect(step1).toMatch(/✓ .*1 .*เที่ยวไป/);
+    expect(step1.indexOf("เที่ยวไป")).toBeLessThan(step1.indexOf("step-detail"));
+    expect(step1).toContain("bg-success-subtle");
+  });
+  it("shows the outbound date on step 1 before a choice", () => {
+    const html = render(null);
+    const step1 = html.slice(html.indexOf('data-step="1"'), html.indexOf('data-step="2"'));
+    expect(step1).toContain("เที่ยวไป");
+    expect(step1).toContain("2569");
+    expect(step1).not.toContain("bg-success-subtle");
+  });
   it("adds choose-one to step 2 while no return is chosen", () => {
     expect(render(out, true)).toContain("เลือก 1 เที่ยว");
     expect(render(out, false)).not.toContain("เลือก 1 เที่ยว");
