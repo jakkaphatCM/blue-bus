@@ -32,9 +32,10 @@ export function RoundTripBar({ outbound, ret }: RoundTripBarProps) {
     <aside
       aria-label={t("barSummary")}
       data-testid="round-trip-bar"
-      className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 shadow-bar lg:static lg:flex-col lg:items-stretch lg:gap-3 lg:rounded-card lg:border lg:px-5 lg:py-4 lg:shadow-none"
+      className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 shadow-bar lg:sticky lg:top-4 lg:self-start lg:flex-col lg:items-stretch lg:gap-3 lg:rounded-card lg:border lg:px-5 lg:py-4 lg:shadow-none"
     >
-      <div className="flex min-w-0 flex-col gap-0.5 lg:gap-2">
+      <div className="flex min-w-0 flex-col gap-0.5 lg:gap-3">
+        <b className="hidden text-base lg:block">{t("barSummary")}</b>
         <ul className="hidden flex-col gap-1 text-sm lg:flex">
           {leg(outbound, t("outboundHeading"))}
           {leg(ret, t("returnHeading"))}
@@ -43,8 +44,12 @@ export function RoundTripBar({ outbound, ret }: RoundTripBarProps) {
           {t("barOut", { price: formatCurrency(Number(outbound.price)) })} +{" "}
           {t("barBack", { price: formatCurrency(Number(ret.price)) })}
         </span>
-        <span className="text-lg font-bold text-brand-subtle-foreground tabular-nums">
+        <span className="text-lg font-bold text-brand-subtle-foreground tabular-nums lg:hidden">
           {t("barTotal", { total: formatCurrency(Number(total)) })}
+        </span>
+        <span className="hidden items-baseline justify-between border-t border-line pt-3 lg:flex">
+          <span className="font-semibold">{t("barTotalLabel")}</span>
+          <span className="text-xl font-bold tabular-nums">{formatCurrency(Number(total))}</span>
         </span>
       </div>
       <Link

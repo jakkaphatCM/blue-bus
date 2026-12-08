@@ -11,10 +11,17 @@ export interface RoundTripStepsProps {
   returnDate: string;
   /** The chosen outbound trip; null while step 1 is open. */
   outbound: TripSummary | null;
+  /** Step 2 is open and no return is chosen yet: shows "choose 1 trip". */
+  returnPending?: boolean;
 }
 
 /** The two-step bar: 1 outbound, 2 return. The open step carries `aria-current="step"`. */
-export function RoundTripSteps({ date, returnDate, outbound }: RoundTripStepsProps) {
+export function RoundTripSteps({
+  date,
+  returnDate,
+  outbound,
+  returnPending = false,
+}: RoundTripStepsProps) {
   const t = useTranslations("trips");
   const locale = useTimeLocale();
   const done = outbound !== null;
@@ -47,6 +54,7 @@ export function RoundTripSteps({ date, returnDate, outbound }: RoundTripStepsPro
         </span>
         <span className="truncate font-semibold">
           {t("stepReturn", { date: formatTripDate(returnDate, locale) })}
+          {done && returnPending ? ` · ${t("stepChooseOne")}` : ""}
         </span>
       </li>
     </ol>

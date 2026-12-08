@@ -19,10 +19,15 @@ const out: TripSummary = {
   capacity: 24,
 };
 
-function render(outbound: TripSummary | null) {
+function render(outbound: TripSummary | null, returnPending = false) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="th" messages={messages}>
-      <RoundTripSteps date="2026-12-11" returnDate="2026-12-13" outbound={outbound} />
+      <RoundTripSteps
+        date="2026-12-11"
+        returnDate="2026-12-13"
+        outbound={outbound}
+        returnPending={returnPending}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -44,5 +49,10 @@ describe("RoundTripSteps", () => {
     expect(html).toContain("ธ.ค.");
     const step2 = html.indexOf('data-step="2"');
     expect(html.slice(step2)).toContain('aria-current="step"');
+  });
+  it("adds choose-one to step 2 while no return is chosen", () => {
+    expect(render(out, true)).toContain("เลือก 1 เที่ยว");
+    expect(render(out, false)).not.toContain("เลือก 1 เที่ยว");
+    expect(render(null, true)).not.toContain("เลือก 1 เที่ยว");
   });
 });

@@ -113,7 +113,6 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
                 })}
               </ul>
             ) : null}
-            {selected ? <RoundTripBar outbound={outbound} ret={selected} /> : null}
           </>
         )}
       </>
@@ -127,8 +126,22 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
       className={cn("flex flex-col gap-2.5 lg:gap-3", selected && "max-lg:pb-24")}
     >
       <h1 className="sr-only">{t("title")}</h1>
-      <RoundTripSteps date={criteria.date} returnDate={returnDate} outbound={outbound} />
-      {body}
+      <div
+        className={cn(
+          outbound && "lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-5",
+        )}
+      >
+        <div className="flex min-w-0 flex-col gap-2.5 lg:gap-3">
+          <RoundTripSteps
+            date={criteria.date}
+            returnDate={returnDate}
+            outbound={outbound}
+            returnPending={selected === null}
+          />
+          {body}
+        </div>
+        {outbound && selected ? <RoundTripBar outbound={outbound} ret={selected} /> : null}
+      </div>
       <span className="sr-only" aria-live="polite">
         {outbound && retSearch.data
           ? t("count", { count: rets.length, date: formatTripDate(returnDate, locale) })
