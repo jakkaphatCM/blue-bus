@@ -24,6 +24,8 @@ import { SeatLegend } from "./seat-legend";
 import { SeatMap } from "./seat-map";
 import { StreamBanner } from "./stream-banner";
 
+const NO_SEATS: ReadonlySet<string> = new Set();
+
 function money(amount: string): string {
   return formatCurrency(Number(amount));
 }
@@ -428,8 +430,9 @@ export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
   const t = useTranslations("seats");
   const { query, streamState, notFound } = useLiveSeatMap(tripId);
   const map = query.data;
-  const flow = useSeatHoldFlow(tripId, map);
-  const { own, dismiss, submit } = flow;
+  const flow = useSeatHoldFlow([{ tripId, map }]);
+  const { dismiss, submit } = flow;
+  const own = flow.ownByLeg[0] ?? NO_SEATS;
   const { selection, lost, fullTaps, toggle, clear } = useSeatSelection({ map, initialSeats, own });
   const href = backHref(map);
 
@@ -452,14 +455,19 @@ export function SeatPage({ tripId, initialSeats }: SeatPageProps) {
           selection={selection}
           lost={lost}
           fullTaps={fullTaps}
-          notices={{ mine: flow.mine, failedSeats: flow.failedSeats, errorCode: flow.errorCode }}
+          notices={{
+            mine: flow.mine,
+            failedSeats: flow.failure?.byLeg.flatMap((l) => l.seatNos) ?? [],
+            errorCode: flow.failure?.errorCode ?? null,
+          }}
           busy={flow.busy}
           onToggle={(seat) => {
             dismiss();
             toggle(seat);
           }}
           onContinue={(seatNos) => {
-            submit(seatNos, clear);
+            // One-way: seats taken at hold time clear the whole pick.
+            submit([{ tripId, seatNos }], clear);
           }}
         />
       );

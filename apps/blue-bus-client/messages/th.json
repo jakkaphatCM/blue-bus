@@ -389,6 +389,7 @@
     "pendingTitle": "มีการจองที่รอชำระเงินอยู่",
     "pendingBody": "การจอง <b>{reference}</b> (ที่นั่ง {seats}) ที่รอชำระจะถูกยกเลิก และที่นั่งจะถูกปล่อยให้คนอื่น ต้องการจองที่นั่ง {newSeats} แทนไหม",
     "pendingBodyNoSeats": "การจอง <b>{reference}</b> ที่รอชำระจะถูกยกเลิก และที่นั่งจะถูกปล่อยให้คนอื่น ต้องการจองที่นั่ง {newSeats} แทนไหม",
+    "pendingNewSeatsRound": "ขาไป {outbound} · ขากลับ {ret}",
     "cancelAndHold": "ยกเลิกการจองเดิมและจองที่นั่งใหม่",
     "gotoPending": "ไปที่การจองเดิม",
     "resume": "มีการจองรอชำระเงิน {reference} เหลือ <b>{time}</b>",

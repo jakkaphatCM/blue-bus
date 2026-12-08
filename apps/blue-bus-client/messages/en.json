@@ -389,6 +389,7 @@
     "pendingTitle": "You have a booking waiting for payment",
     "pendingBody": "Booking <b>{reference}</b> (seats {seats}) will be cancelled and its seats released. Hold seats {newSeats} instead?",
     "pendingBodyNoSeats": "Booking <b>{reference}</b> will be cancelled and its seats released. Hold seats {newSeats} instead?",
+    "pendingNewSeatsRound": "Outbound {outbound} · Return {ret}",
     "cancelAndHold": "Cancel the old booking and hold new seats",
     "gotoPending": "Go to the old booking",
     "resume": "Booking {reference} is waiting for payment · <b>{time}</b> left",

@@ -98,6 +98,15 @@ export function ReplaceBookingSheet({
   }, [open]);
 
   const b = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
+  // Round trip: "ขาไป 2C, 2D · ขากลับ 2A, 2B"; one way: "2C, 2D" as before.
+  const [outPick, retPick] = ask?.picks ?? [];
+  const newSeats =
+    outPick && retPick
+      ? t("pendingNewSeatsRound", {
+          outbound: outPick.seatNos.join(", "),
+          ret: retPick.seatNos.join(", "),
+        })
+      : (outPick?.seatNos.join(", ") ?? "");
 
   return (
     <dialog
@@ -129,12 +138,12 @@ export function ReplaceBookingSheet({
                 ? t.rich("pendingBody", {
                     reference: ask.reference,
                     seats: bookingSeats.join(", "),
-                    newSeats: ask.seatNos.join(", "),
+                    newSeats,
                     b,
                   })
                 : t.rich("pendingBodyNoSeats", {
                     reference: ask.reference,
-                    newSeats: ask.seatNos.join(", "),
+                    newSeats,
                     b,
                   })}
           </p>
