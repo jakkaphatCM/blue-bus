@@ -89,6 +89,12 @@ export const ACCOUNTS = {
     password: "requester-pass-123",
     role: "customer",
   },
+  roundTripCustomer: {
+    name: "Rotjana Roundtrip",
+    email: "roundtrip@e2e.bluebus.local",
+    password: "roundtrip-pass-123",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -103,6 +109,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.payingCustomer,
   ACCOUNTS.cancelCustomer,
   ACCOUNTS.requestCustomer,
+  ACCOUNTS.roundTripCustomer,
 ];
 
 /** A password no E2E account has. */
@@ -219,6 +226,15 @@ export async function pickStation(
 /** Opens the date picker, steps to the month of `dateKey` and clicks the day. */
 export async function pickDate(page: Page, dateKey: string) {
   await page.getByTestId("search-date").click();
+  if (dateKey.slice(0, 7) !== bangkokDateKey(0).slice(0, 7)) {
+    await page.getByTestId("calendar-next").click();
+  }
+  await page.getByTestId(`calendar-day-${dateKey}`).click();
+}
+
+/** Opens the return date picker, steps to the month of `dateKey` and clicks the day. */
+export async function pickReturnDate(page: Page, dateKey: string) {
+  await page.getByTestId("search-return-date").click();
   if (dateKey.slice(0, 7) !== bangkokDateKey(0).slice(0, 7)) {
     await page.getByTestId("calendar-next").click();
   }
