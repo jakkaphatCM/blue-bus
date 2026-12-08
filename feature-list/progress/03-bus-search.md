@@ -1,7 +1,7 @@
 # 03 — Bus search
 
 Spec: [features/03-bus-search.md](../features/03-bus-search.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-08
 
 ## Status
 
@@ -27,7 +27,7 @@ Last updated: 2026-12-03
 
 - [ ] Screenshot pass at 390px and 1280px (Task 9 step 1) and user feedback; mobile tap on the trip card is only covered by E2E.
 - [ ] Minor deferred: `useTripSearch` fires on raw invalid URL criteria; swap leaves stale field errors; no `h1` on `/` and `/trips` (`home.tagline` unused); round-trip hint is tooltip/sr-only; generic 400 in results; "today" is computed separately on server and client (midnight hydration mismatch); `multiplyMoney` does not guard non-integer n; self-authored Thai copy where the mockup has gaps (flag in PR).
-- [ ] Round-trip search comes with feature 06; it must check the reverse route exists (see 18).
+- [x] Round-trip search shipped with feature 06 (2026-12-08). A missing reverse route shows the RT-05 empty state; the user accepted that instead of an API check (see progress 06).
 
 ## Gotchas
 

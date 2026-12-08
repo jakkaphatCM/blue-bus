@@ -1,7 +1,7 @@
 # 18 — Route management
 
 Spec: [features/18-route-management.md](../features/18-route-management.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-08
 
 ## Status
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-06
 ## Open items / next steps
 
 - [ ] RTE-02: rules for editing or deleting a route that has trips.
-- [ ] RT-01: the round-trip search must check that the reverse route exists (nothing creates it automatically).
+- [x] RT-01 (2026-12-08, feature 06): no separate check. A route with no reverse returns no return trips, so the RT-05 "no return" state shows with "จองเที่ยวเดียว". The user accepted that instead of an API check.
 - [ ] Handlers, routes and OpenAPI for list/create/update.
 
 ## Gotchas

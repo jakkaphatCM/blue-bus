@@ -1,14 +1,14 @@
 # 08 — Seat reservation
 
 Spec: [features/08-seat-reservation.md](../features/08-seat-reservation.md)
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | done (HOLD-01, 02, 04 by deadline, 05, 06, 07, 08) | `POST /api/v1/holds`, `DELETE /api/v1/holds/{holdId}`, `GET /api/v1/holds/current` on branch `feat/seat-hold-api`. Expiry sweeper added on `feat/seat-realtime` (see 09). |
-| Client | done (HOLD-03/04/05/08) on `feat/seat-realtime` | `/hold` page (sign-in required, proxy + `auth()`), countdown, release, resume banner on `/` and `/trips`. HOLD-07 round-trip UI still waits for 06. Visual pass pending. |
+| Client | done (HOLD-03/04/05/08) on `feat/seat-realtime` | `/hold` page (sign-in required, proxy + `auth()`), countdown, release, resume banner on `/` and `/trips`. HOLD-07 round-trip UI shipped with 06 (one two-leg hold call). Visual pass pending. |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -28,7 +28,7 @@ Last updated: 2026-12-07
 
 - [ ] `/hold` active and expired screenshots, plus the resume banner on `/` and `/trips`.
 - [ ] Minor deferred: shared clock ticks forever after expiry; CTA label flickers before navigation; hook timer/invalidate wiring and error branching untested; duplicated `money()`/`stationName` helpers.
-- [ ] HOLD-07 round-trip UI comes with feature 06; the API already accepts two legs.
+- [x] HOLD-07 round-trip UI shipped with feature 06 (2026-12-08): the seat page holds both legs in one call (see progress 06).
 - [x] ATR-07 block endpoints: done in feature 20 part 3 (PR #25).
 - [ ] Trip cancel / close-booking (feature 20) must lock `trip_seats` in `ORDER BY trip_id, bus_seat_id`, or `CreateHold` must re-check `IsBookable` after `LockForHold`: it checks bookability before locking seats and trips are not in the lock order, so a hold can otherwise slip in.
 - [x] Booking (feature 10) follows the same lock order and marks the hold `converted` (done, see 10). Payment (feature 11) must do the same.
