@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TripSummary } from "@/types/trip";
-import { hasSelectableReturn, returnCardState } from "./return-choice";
+import { hasSelectableReturn, returnCardState, selectedReturn } from "./return-choice";
 
 const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข" };
 function trip(over: Partial<TripSummary>): TripSummary {
@@ -44,5 +44,20 @@ describe("hasSelectableReturn", () => {
   });
   it("is true when one card is selectable", () => {
     expect(hasSelectableReturn(out, [early, trip({})])).toBe(true);
+  });
+});
+
+describe("selectedReturn", () => {
+  const free = trip({ id: "R1" });
+  it("is the chosen card while it is selectable", () => {
+    expect(selectedReturn(out, [early, free], "R1")).toBe(free);
+  });
+  it("drops a chosen card that turned full or departs before arrival", () => {
+    expect(selectedReturn(out, [{ ...free, seatsLeft: 0 }], "R1")).toBeNull();
+    expect(selectedReturn(out, [{ ...early, id: "R1" }], "R1")).toBeNull();
+  });
+  it("is null with no choice or a card no longer listed", () => {
+    expect(selectedReturn(out, [free], null)).toBeNull();
+    expect(selectedReturn(out, [free], "R9")).toBeNull();
   });
 });

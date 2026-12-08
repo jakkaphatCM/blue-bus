@@ -9,7 +9,7 @@ import { seatsHref } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
-import { hasSelectableReturn, returnCardState } from "../utils/return-choice";
+import { hasSelectableReturn, returnCardState, selectedReturn } from "../utils/return-choice";
 import { toSearchUrl, type SearchCriteria } from "../utils/search-params";
 import { NoReturnNotice } from "./no-return-notice";
 import { OutboundSummary } from "./outbound-summary";
@@ -42,7 +42,8 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     a && b ? t("route", { from: stationLabel(a, locale), to: stationLabel(b, locale) }) : "";
 
   const rets = retSearch.data ?? [];
-  const selected = outbound ? (rets.find((trip) => trip.id === selectedId) ?? null) : null;
+  // A card that turned full after the click is no longer the selection.
+  const selected = outbound ? selectedReturn(outbound, rets, selectedId) : null;
   const selectable = outbound ? hasSelectableReturn(outbound, rets) : false;
 
   function heading(label: string, text: string) {

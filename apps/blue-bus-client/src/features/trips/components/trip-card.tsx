@@ -8,6 +8,7 @@ import { formatCurrency } from "@/lib/format-currency";
 import { seatsHref } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { TripSummary } from "@/types/trip";
+import type { ReturnCardState } from "../utils/return-choice";
 
 /** Seats-left count at or below which the number turns orange. */
 const FEW_SEATS = 5;
@@ -20,8 +21,8 @@ export type TripCardAction =
 export interface TripCardProps {
   trip: TripSummary;
   action?: TripCardAction;
-  /** Set on a return card: its `ReturnCardState`. */
-  state?: string;
+  /** Set on a return card: whether it can be chosen. */
+  state?: ReturnCardState;
   testId?: string;
 }
 

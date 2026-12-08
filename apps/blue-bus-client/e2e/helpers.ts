@@ -232,10 +232,14 @@ export async function pickDate(page: Page, dateKey: string) {
   await page.getByTestId(`calendar-day-${dateKey}`).click();
 }
 
-/** Opens the return date picker, steps to the month of `dateKey` and clicks the day. */
-export async function pickReturnDate(page: Page, dateKey: string) {
+/**
+ * Opens the return date picker, steps to the month of `dateKey` and clicks the
+ * day. With no return date yet the picker opens on the departure month
+ * (`departKey`), not today's.
+ */
+export async function pickReturnDate(page: Page, dateKey: string, departKey: string) {
   await page.getByTestId("search-return-date").click();
-  if (dateKey.slice(0, 7) !== bangkokDateKey(0).slice(0, 7)) {
+  if (dateKey.slice(0, 7) !== departKey.slice(0, 7)) {
     await page.getByTestId("calendar-next").click();
   }
   await page.getByTestId(`calendar-day-${dateKey}`).click();

@@ -12,3 +12,16 @@ export function returnCardState(out: TripSummary, ret: TripSummary): ReturnCardS
 export function hasSelectableReturn(out: TripSummary, rets: TripSummary[]): boolean {
   return rets.some((ret) => returnCardState(out, ret) === "selectable");
 }
+
+/**
+ * The chosen return card, only while it can still be chosen: one that turned
+ * full (or is no longer listed) after the click is not the selection.
+ */
+export function selectedReturn(
+  out: TripSummary,
+  rets: TripSummary[],
+  selectedId: string | null,
+): TripSummary | null {
+  const ret = rets.find((trip) => trip.id === selectedId);
+  return ret && returnCardState(out, ret) === "selectable" ? ret : null;
+}

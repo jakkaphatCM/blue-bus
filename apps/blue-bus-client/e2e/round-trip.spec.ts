@@ -36,7 +36,7 @@ test.describe("round trip", () => {
     await pickStation(page, "from", SEED_ROUTE.from);
     await pickStation(page, "to", SEED_ROUTE.to);
     await pickDate(page, bangkokDateKey(1));
-    await pickReturnDate(page, bangkokDateKey(2));
+    await pickReturnDate(page, bangkokDateKey(2), bangkokDateKey(1));
     await page.getByTestId("search-submit").click();
 
     await expect(page.getByTestId("round-trip-steps")).toBeVisible();

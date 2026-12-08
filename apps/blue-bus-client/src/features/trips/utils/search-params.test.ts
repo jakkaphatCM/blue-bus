@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseSearchParams, searchFormSchema, toSearchUrl } from "./search-params";
+import {
+  parseSearchParams,
+  returnErrorResolved,
+  searchFormSchema,
+  toSearchUrl,
+} from "./search-params";
 
 const TODAY = "2026-12-03";
 
@@ -153,5 +158,22 @@ describe("round trip search", () => {
     expect(toSearchUrl({ from: "S1", to: "S2", date: "2026-12-03" })).toBe(
       "/trips?from=S1&to=S2&date=2026-12-03",
     );
+  });
+});
+
+describe("returnErrorResolved", () => {
+  it("ends a stale before-departure error once departure is on or before the return", () => {
+    expect(returnErrorResolved("2026-12-10", "2026-12-12", "RETURN_BEFORE_DEPART")).toBe(true);
+    expect(returnErrorResolved("2026-12-12", "2026-12-12", "RETURN_BEFORE_DEPART")).toBe(true);
+  });
+
+  it("keeps it while departure is still after the return", () => {
+    expect(returnErrorResolved("2026-12-13", "2026-12-12", "RETURN_BEFORE_DEPART")).toBe(false);
+  });
+
+  it("never ends another error, or with no return date", () => {
+    expect(returnErrorResolved("2026-12-10", "2026-12-12", "REQUIRED")).toBe(false);
+    expect(returnErrorResolved("2026-12-10", "", "RETURN_BEFORE_DEPART")).toBe(false);
+    expect(returnErrorResolved("2026-12-10", "2026-12-12", undefined)).toBe(false);
   });
 });

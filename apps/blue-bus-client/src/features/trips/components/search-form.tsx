@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
 import {
+  returnErrorResolved,
   searchFormSchema,
   toSearchUrl,
   type SearchCriteria,
@@ -227,7 +228,14 @@ export function SearchForm({ initial, outId }: SearchFormProps) {
           min={today}
           locale={locale}
           error={fieldError("date", errors.date)}
-          onSelect={choose("date", dateField.onChange)}
+          onSelect={(next) => {
+            choose("date", dateField.onChange)(next);
+            // Moving the departure back to or before the return date ends a
+            // "return before departure" error on the return field.
+            if (returnErrorResolved(next, getValues("returnDate"), errors.returnDate?.message)) {
+              clearErrors("returnDate");
+            }
+          }}
           onBlur={dateField.onBlur}
           ref={dateField.ref}
         />

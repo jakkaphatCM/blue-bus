@@ -7,13 +7,13 @@ export interface TripQuery {
   date: string;
 }
 
-/**
- * What the search form submits. The passenger count is not part of it: it is
- * the number of seats picked on the seat map.
- */
 export type TripType = "one-way" | "round";
 
-/** A round trip also carries the return date (`YYYY-MM-DD`). */
+/**
+ * What the search form submits. The passenger count is not part of it: it is
+ * the number of seats picked on the seat map. A round trip also carries the
+ * return date (`YYYY-MM-DD`).
+ */
 export type SearchCriteria = TripQuery & { returnDate?: string };
 
 /** The search form's fields. `returnDate` is "" and ignored for one-way. */
@@ -60,6 +60,24 @@ export function searchFormSchema(today: string) {
         ctx.addIssue({ code: "custom", path: ["returnDate"], message: "RETURN_BEFORE_DEPART" });
       }
     });
+}
+
+/**
+ * True when a return-date error says "before departure" but the departure
+ * date just chosen no longer comes after the return date, so the error is
+ * stale and goes.
+ */
+export function returnErrorResolved(
+  date: string,
+  returnDate: string,
+  returnError: string | undefined,
+): boolean {
+  return (
+    returnError === "RETURN_BEFORE_DEPART" &&
+    isDateKey(date) &&
+    isDateKey(returnDate) &&
+    returnDate >= date
+  );
 }
 
 /**
