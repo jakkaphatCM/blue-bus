@@ -24,6 +24,8 @@ import {
   type SearchFormValues,
 } from "../utils/search-params";
 import { DateField } from "./date-field";
+import { SearchSubmit } from "./search-submit";
+import { useSearchNavigation } from "./search-pending";
 import { StationField } from "./station-field";
 import { TripTypeToggle } from "./trip-type-toggle";
 
@@ -42,6 +44,7 @@ const FORM_FIELDS = ["from", "to", "date", "returnDate"] as const;
 export function SearchForm({ initial, outId }: SearchFormProps) {
   const t = useTranslations("search");
   const router = useRouter();
+  const navigation = useSearchNavigation();
   const locale = useTimeLocale();
   const { fieldError, formError } = useErrorText();
   // Fixed for this mount; Bangkok "today" is also the earliest selectable day.
@@ -99,7 +102,10 @@ export function SearchForm({ initial, outId }: SearchFormProps) {
       values.from === initial?.from &&
       values.to === initial.to &&
       values.date === initial.date;
-    router.push(toSearchUrl(criteria, keepOut ? outId : null));
+    const url = toSearchUrl(criteria, keepOut ? outId : null);
+    navigation.start(() => {
+      router.push(url);
+    });
   };
 
   const swap = () => {
@@ -264,15 +270,11 @@ export function SearchForm({ initial, outId }: SearchFormProps) {
             ref={returnField.ref}
           />
         ) : null}
-        <Button
-          type="submit"
-          size="lg"
-          data-testid="search-submit"
-          disabled={isSubmitting}
-          className={cn("text-base lg:h-auto lg:text-xl", isRound && "lg:col-span-5 xl:col-span-1")}
-        >
-          {t("submit")}
-        </Button>
+        <SearchSubmit
+          label={t("submit")}
+          busy={isSubmitting || navigation.pending || urlSearch.isLoading}
+          className={cn(isRound && "lg:col-span-5 xl:col-span-1")}
+        />
       </div>
 
       {errors.root?.message ? (

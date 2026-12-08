@@ -1,4 +1,5 @@
 export { SearchForm } from "./components/search-form";
+export { SearchNavigationProvider } from "./components/search-pending";
 export { RETURN_DATE_FIELD_ID } from "./components/date-field";
 export { TripResults } from "./components/trip-results";
 export { parseSearchParams, toSearchUrl } from "./utils/search-params";

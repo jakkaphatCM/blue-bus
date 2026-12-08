@@ -6,12 +6,37 @@ import { Button } from "@/components/button";
 import { useErrorText } from "@/hooks/use-error-text";
 import { parseApiError } from "@/lib/api-error";
 
+/** A placeholder shaped like a trip card: times, then bus type, seats, price (and the button from lg). */
+function SkeletonCard() {
+  return (
+    <li className="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5 lg:flex-row lg:items-center lg:gap-7 lg:px-6 lg:py-4">
+      <div className="flex items-end gap-2.5 lg:w-95 lg:flex-none">
+        <span className="h-8 w-16 rounded-md bg-line" />
+        <span className="mb-3.5 h-0.5 flex-1 rounded-full bg-line" />
+        <span className="h-8 w-16 rounded-md bg-line" />
+      </div>
+      <div className="flex items-center justify-between gap-3 border-t border-line pt-2.5 lg:flex-1 lg:border-0 lg:pt-0">
+        <span className="h-5 w-16 rounded-full bg-line" />
+        <span className="h-4 w-20 rounded-md bg-line" />
+        <span className="h-5 w-20 rounded-md bg-line" />
+        <span className="hidden h-11 w-37.5 rounded-field bg-line lg:block" />
+      </div>
+    </li>
+  );
+}
+
 export function SkeletonList() {
   const t = useTranslations("trips");
   return (
-    <ul aria-label={t("loading")} aria-busy="true" className="flex flex-col gap-2.5">
-      <li className="h-31 animate-pulse rounded-card border border-line bg-surface lg:h-22.5" />
-      <li className="h-31 animate-pulse rounded-card border border-line bg-surface lg:h-22.5" />
+    <ul
+      aria-label={t("loading")}
+      aria-busy="true"
+      data-testid="trip-results-loading"
+      className="flex animate-pulse flex-col gap-2.5 motion-reduce:animate-none"
+    >
+      <SkeletonCard />
+      <SkeletonCard />
+      <SkeletonCard />
     </ul>
   );
 }

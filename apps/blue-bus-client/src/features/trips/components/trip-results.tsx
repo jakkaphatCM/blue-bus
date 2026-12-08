@@ -8,6 +8,7 @@ import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
 import { toSearchUrl, type SearchCriteria } from "../utils/search-params";
 import { EmptyResults, ResultsError, SkeletonList } from "./results-states";
+import { useSearchNavigation } from "./search-pending";
 import { RoundTripResults } from "./round-trip-results";
 import { TripCard } from "./trip-card";
 
@@ -19,6 +20,20 @@ export interface TripResultsProps {
 
 /** The search results: loading skeleton, empty, error with retry, or the list. */
 export function TripResults({ criteria, outId }: TripResultsProps) {
+  const t = useTranslations("trips");
+  // A new search was submitted: the list below is stale until the new route renders.
+  const { pending } = useSearchNavigation();
+  if (pending) {
+    return (
+      <section
+        aria-label={t("title")}
+        data-testid="trip-results"
+        className="flex flex-col gap-2.5 lg:gap-3"
+      >
+        <SkeletonList />
+      </section>
+    );
+  }
   // Keyed by the url so a new search or a changed outbound clears the return choice.
   if (criteria.returnDate) {
     return (
