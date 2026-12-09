@@ -66,11 +66,63 @@ type TicketResponse struct {
 	CheckedInAt *string `json:"checkedInAt" example:"2026-12-03T00:40:00Z"`
 }
 
+// BookingRefundResponse is one booking's own refund: its total, returned from
+// the order's payment.
+type BookingRefundResponse struct {
+	Amount     string `json:"amount" example:"1300.00"`
+	RefundedAt string `json:"refundedAt" example:"2026-12-04T02:00:00Z"`
+}
+
+func newBookingRefundResponse(r *usecase.BookingRefundView) *BookingRefundResponse {
+	if r == nil {
+		return nil
+	}
+	return &BookingRefundResponse{Amount: r.Amount.StringFixed(2), RefundedAt: formatTime(r.RefundedAt)}
+}
+
+// PendingOrderBookingResponse is another booking of the same order.
+type PendingOrderBookingResponse struct {
+	Reference string `json:"reference" example:"P4R9TB"`
+	Total     string `json:"total" example:"1300.00"`
+}
+
+// PendingOrderResponse is what one payment of the booking's order covers,
+// present only while the order awaits payment: the order's total and its
+// other bookings ([] for a one-way order).
+type PendingOrderResponse struct {
+	Total  string                        `json:"total" example:"2600.00"`
+	Others []PendingOrderBookingResponse `json:"others"`
+}
+
+func newPendingOrderResponse(p *usecase.PendingOrderView) *PendingOrderResponse {
+	if p == nil {
+		return nil
+	}
+	others := make([]PendingOrderBookingResponse, len(p.Others))
+	for i, o := range p.Others {
+		others[i] = PendingOrderBookingResponse{Reference: o.Reference, Total: o.Total.StringFixed(2)}
+	}
+	return &PendingOrderResponse{Total: p.Total.StringFixed(2), Others: others}
+}
+
+func paymentStatusPtr(s *enums.PaymentStatus) *string {
+	if s == nil {
+		return nil
+	}
+	v := string(*s)
+	return &v
+}
+
 // BookingResponse is a customer's booking. Times are RFC 3339 in UTC;
-// ServerTime is the now Status was judged against.
+// ServerTime is the now Status was judged against. The payment attempts live
+// on the order (OrderID): PaymentStatus is this booking's summary (refunded
+// once its own refund exists), LatestPaymentStatus the shown status of the
+// order's newest attempt (null when none) and Refund this booking's refund
+// (null when none). PendingOrder is null unless the order awaits payment.
 type BookingResponse struct {
 	ID         string                     `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
 	Reference  string                     `json:"reference" example:"K7M2QX"`
+	OrderID    string                     `json:"orderId" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PE"`
 	Status     string                     `json:"status" example:"pending_payment"`
 	ExpiresAt  string                     `json:"expiresAt" example:"2026-12-02T18:40:00Z"`
 	ServerTime string                     `json:"serverTime" example:"2026-12-02T18:30:00Z"`
@@ -78,11 +130,13 @@ type BookingResponse struct {
 	Passengers []BookingPassengerResponse `json:"passengers"`
 	Legs       []BookingLegResponse       `json:"legs"`
 	Total      string                     `json:"total" example:"1300.00"`
-	// Payments are newest first, [] when none. PaymentStatus summarizes them.
-	Payments      []PaymentAttemptResponse `json:"payments"`
-	PaymentStatus string                   `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
-	ConfirmedAt   *string                  `json:"confirmedAt" example:"2026-12-02T18:32:00Z"`
-	Tickets       []TicketResponse         `json:"tickets"`
+
+	PaymentStatus       string                 `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	LatestPaymentStatus *string                `json:"latestPaymentStatus" example:"failed" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	Refund              *BookingRefundResponse `json:"refund"`
+	PendingOrder        *PendingOrderResponse  `json:"pendingOrder"`
+	ConfirmedAt         *string                `json:"confirmedAt" example:"2026-12-02T18:32:00Z"`
+	Tickets             []TicketResponse       `json:"tickets"`
 
 	CancelledAt        *string              `json:"cancelledAt" example:"2026-12-02T18:35:00Z"`
 	CancellationReason *string              `json:"cancellationReason" example:"customer" enums:"customer,replaced,request_approved,admin,trip_cancelled"`
@@ -153,10 +207,6 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 		}
 		legs[i] = BookingLegResponse{Trip: NewTripResponse(l.Trip), Seats: seats, Subtotal: l.Subtotal.StringFixed(2)}
 	}
-	payments := make([]PaymentAttemptResponse, len(v.Payments))
-	for i, p := range v.Payments {
-		payments[i] = NewPaymentAttemptResponse(&p)
-	}
 	tickets := make([]TicketResponse, len(v.Tickets))
 	for i, t := range v.Tickets {
 		tickets[i] = TicketResponse{
@@ -167,6 +217,7 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 	return BookingResponse{
 		ID:         v.PublicID,
 		Reference:  v.Reference,
+		OrderID:    v.OrderID,
 		Status:     string(v.Status),
 		ExpiresAt:  formatTime(v.ExpiresAt),
 		ServerTime: formatTime(v.ServerTime),
@@ -175,10 +226,12 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 		Legs:       legs,
 		Total:      v.Total.StringFixed(2),
 
-		Payments:      payments,
-		PaymentStatus: string(v.PaymentStatus),
-		ConfirmedAt:   formatTimePtr(v.ConfirmedAt),
-		Tickets:       tickets,
+		PaymentStatus:       string(v.PaymentStatus),
+		LatestPaymentStatus: paymentStatusPtr(v.LatestPaymentStatus),
+		Refund:              newBookingRefundResponse(v.Refund),
+		PendingOrder:        newPendingOrderResponse(v.PendingOrder),
+		ConfirmedAt:         formatTimePtr(v.ConfirmedAt),
+		Tickets:             tickets,
 
 		CancelledAt:        formatTimePtr(v.CancelledAt),
 		CancellationReason: nilIfEmpty(derefReason(v.CancellationReason)),
@@ -237,10 +290,12 @@ type BookingSummaryLegResponse struct {
 
 // BookingSummaryResponse is one row of the caller's booking list. It carries
 // no passengers, contact, seats or tickets. LatestPaymentStatus is the shown
-// status of the newest attempt, null when there is none.
+// status of the order's newest attempt, null when there is none;
+// PendingOrder is null unless the order awaits payment.
 type BookingSummaryResponse struct {
 	ID                  string                      `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
 	Reference           string                      `json:"reference" example:"K7M2QX"`
+	OrderID             string                      `json:"orderId" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PE"`
 	Status              string                      `json:"status" example:"pending_payment"`
 	ExpiresAt           string                      `json:"expiresAt" example:"2026-12-02T18:40:00Z"`
 	CreatedAt           string                      `json:"createdAt" example:"2026-12-02T18:30:00Z"`
@@ -251,6 +306,7 @@ type BookingSummaryResponse struct {
 	Total               string                      `json:"total" example:"1300.00"`
 	PaymentStatus       string                      `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
 	LatestPaymentStatus *string                     `json:"latestPaymentStatus" example:"failed" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	PendingOrder        *PendingOrderResponse       `json:"pendingOrder"`
 	Legs                []BookingSummaryLegResponse `json:"legs"`
 	// CancellationRequestPending is true while a request is pending and the
 	// first departure is still ahead.
@@ -271,17 +327,13 @@ func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Ti
 	for i, l := range v.Legs {
 		legs[i] = newBookingSummaryLegResponse(l)
 	}
-	var latest *string
-	if v.LatestPaymentStatus != nil {
-		s := string(*v.LatestPaymentStatus)
-		latest = &s
-	}
 	return BookingSummaryResponse{
-		ID: v.PublicID, Reference: v.Reference, Status: string(v.Status),
+		ID: v.PublicID, Reference: v.Reference, OrderID: v.OrderID, Status: string(v.Status),
 		ExpiresAt: formatTime(v.ExpiresAt), CreatedAt: formatTime(v.CreatedAt),
 		FirstDepartureAt: formatTime(v.FirstDepartureAt), LastArrivalAt: formatTime(v.LastArrivalAt),
 		ServerTime: formatTime(serverTime), PassengerCount: v.PassengerCount, Total: v.Total.StringFixed(2),
-		PaymentStatus: string(v.PaymentStatus), LatestPaymentStatus: latest, Legs: legs,
+		PaymentStatus: string(v.PaymentStatus), LatestPaymentStatus: paymentStatusPtr(v.LatestPaymentStatus),
+		PendingOrder: newPendingOrderResponse(v.PendingOrder), Legs: legs,
 		CancellationRequestPending: v.CancellationRequestPending,
 		CancellationReason:         nilIfEmpty(derefReason(v.CancellationReason)),
 	}

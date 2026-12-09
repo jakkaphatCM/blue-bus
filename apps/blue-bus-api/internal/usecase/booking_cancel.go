@@ -99,7 +99,7 @@ func (u *bookingUsecase) lockUserAndBooking(ctx context.Context, b *models.Booki
 // lockedEligibility rebuilds the facts under the caller's locks and judges
 // them at now.
 func (u *bookingUsecase) lockedEligibility(ctx context.Context, b *models.Booking, now time.Time) (CancellationEligibility, error) {
-	payments, err := u.payments.ListByBooking(ctx, b.ID)
+	payments, err := u.payments.ListByOrder(ctx, b.OrderID)
 	if err != nil {
 		return CancellationEligibility{}, apperror.Internal(err)
 	}

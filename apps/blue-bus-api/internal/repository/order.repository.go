@@ -20,6 +20,9 @@ type OrderRepository interface {
 	// FindByID does not lock: use it only for columns that never change
 	// (user_id, hold_id) before taking the lock order.
 	FindByID(ctx context.Context, id uint) (*models.Order, error)
+	// ListByIDs reads the orders with the given ids, ordered by id, in one
+	// query (unknown ids are skipped). No lock.
+	ListByIDs(ctx context.Context, ids []uint) ([]models.Order, error)
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Order, error)
 	// FindByHoldID does not lock.
 	FindByHoldID(ctx context.Context, holdID uint) (*models.Order, error)

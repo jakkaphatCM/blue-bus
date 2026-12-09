@@ -400,13 +400,15 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		}
 		trips[it.TripID] = t
 	}
-	payments, err := u.payments.ListByBooking(ctx, b.ID)
+	o, payments, refund, err := bookingPayment(ctx, u.orders, u.payments, b)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
-	o, err := u.orders.FindByID(ctx, b.OrderID)
-	if err != nil {
-		return nil, apperror.Internal(err)
+	var siblings []models.Booking
+	if o.StatusAt(now) == enums.OrderStatusPendingPayment {
+		if siblings, err = u.bookings.ListByOrder(ctx, o.ID); err != nil {
+			return nil, apperror.Internal(err)
+		}
 	}
 	tickets, err := u.tickets.ListByBooking(ctx, b.ID)
 	if err != nil {
@@ -419,7 +421,8 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		}
 	}
 	v := bookingView(b, ps, items, trips, now)
-	addPaymentsAndTickets(v, b, o, payments, ps, items, tickets, checkedIn, u.qrSecret, now)
+	addPaymentAndTickets(v, b, o, payments, refund, ps, items, tickets, checkedIn, u.qrSecret, now)
+	v.PendingOrder = pendingOrderView(o, siblings, b.ID, now)
 	facts, latest, err := u.cancellationFacts(ctx, b, payments, now)
 	if err != nil {
 		return nil, err
@@ -430,8 +433,9 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 }
 
 // cancellationFacts reads what cancellationEligibility needs, plus the
-// booking's newest request (nil when none). It takes no locks; write paths
-// call it under their own, after the row locks.
+// booking's newest request (nil when none). payments are the attempts of the
+// booking's order. It takes no locks; write paths call it under their own,
+// after the row locks.
 func (u *bookingUsecase) cancellationFacts(ctx context.Context, b *models.Booking, payments []models.Payment,
 	now time.Time) (CancellationFacts, *models.CancellationRequest, error) {
 	f, err := u.bookings.CancellationFacts(ctx, b.ID)
@@ -484,18 +488,18 @@ func cancellationRequestView(r *models.CancellationRequest, firstDeparture, now 
 	}
 }
 
-// addPaymentsAndTickets fills the payment and ticket parts of the view.
-// payments is newest first; tickets follow items' order, not booking_item_id.
-// checkedIn is checked_in_at by ticket ID (may be nil). o is the booking's
-// order, which the attempts belong to.
-func addPaymentsAndTickets(v *BookingView, b *models.Booking, o *models.Order, payments []models.Payment,
+// addPaymentAndTickets fills the payment and ticket parts of the view from
+// bookingPayment's read: o is the booking's order, payments its attempts
+// (newest first) and refund the booking's own (may be nil). Tickets follow
+// items' order, not booking_item_id. checkedIn is checked_in_at by ticket ID
+// (may be nil).
+func addPaymentAndTickets(v *BookingView, b *models.Booking, o *models.Order, payments []models.Payment, refund *models.BookingRefund,
 	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, checkedIn map[uint]time.Time, qrSecret []byte, now time.Time) {
 	v.ConfirmedAt = b.ConfirmedAt
-	v.PaymentStatus = models.PaymentSummary(*b, payments, now)
-	v.Payments = make([]PaymentView, len(payments))
-	for i := range payments {
-		v.Payments[i] = *paymentViewOn(&payments[i], o, now)
-	}
+	v.OrderID = o.PublicID
+	v.PaymentStatus = models.ShownPaymentStatus(*o, payments, refund != nil, now)
+	v.LatestPaymentStatus = latestPaymentStatus(o, payments, now)
+	v.Refund = bookingRefundView(refund)
 	byItem := make(map[uint]models.Ticket, len(tickets))
 	for _, t := range tickets {
 		byItem[t.BookingItemID] = t
@@ -581,14 +585,14 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 			return nil
 		}
 		ids := make([]uint, len(rows))
+		var orderIDs []uint
 		for i, r := range rows {
 			ids[i] = r.ID
+			if !slices.Contains(orderIDs, r.OrderID) {
+				orderIDs = append(orderIDs, r.OrderID)
+			}
 		}
 		legRows, err := u.bookings.ListLegs(ctx, ids)
-		if err != nil {
-			return apperror.Internal(err)
-		}
-		payRows, err := u.payments.ListByBookings(ctx, ids)
 		if err != nil {
 			return apperror.Internal(err)
 		}
@@ -600,34 +604,36 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 		if err != nil {
 			return apperror.Internal(err)
 		}
-		pays := make(map[uint][]models.Payment, len(rows))
-		for _, p := range payRows {
-			pays[p.BookingID] = append(pays[p.BookingID], p)
+		pay, err := u.listPayments(ctx, ids, orderIDs, now)
+		if err != nil {
+			return err
 		}
 		for i := range rows {
 			b := &rows[i].Booking
-			ps := pays[b.ID]
+			o, ok := pay.orders[b.OrderID]
+			if !ok {
+				return apperror.Internal(fmt.Errorf("booking %d: order %d not found", b.ID, b.OrderID))
+			}
+			ps := pay.payments[o.ID]
+			var refund *models.BookingRefund
+			if r, ok := pay.refunds[b.ID]; ok {
+				refund = &r
+			}
 			item := BookingListItemView{
-				PublicID: b.PublicID, Reference: b.Reference, Status: b.StatusAt(now),
+				PublicID: b.PublicID, Reference: b.Reference, OrderID: o.PublicID, Status: b.StatusAt(now),
 				ExpiresAt: b.ExpiresAt, CreatedAt: b.CreatedAt,
 				FirstDepartureAt: rows[i].FirstDepartureAt, LastArrivalAt: rows[i].LastArrivalAt,
 				PassengerCount: rows[i].PassengerCount, Total: b.Total,
-				PaymentStatus: models.PaymentSummary(*b, ps, now),
-				Legs:          legs[b.ID],
+				PaymentStatus:       models.ShownPaymentStatus(*o, ps, refund != nil, now),
+				LatestPaymentStatus: latestPaymentStatus(o, ps, now),
+				PendingOrder:        pendingOrderView(o, pay.siblings[o.ID], b.ID, now),
+				Legs:                legs[b.ID],
 
 				CancellationRequestPending: pendingReq[b.ID],
 				CancellationReason:         b.CancellationReason,
 			}
 			if item.Legs == nil {
 				item.Legs = []BookingListLegView{}
-			}
-			if len(ps) > 0 {
-				o, err := u.orders.FindByID(ctx, b.OrderID)
-				if err != nil {
-					return apperror.Internal(err)
-				}
-				st := paymentViewOn(&ps[0], o, now).Status
-				item.LatestPaymentStatus = &st
 			}
 			res.Items = append(res.Items, item)
 		}
@@ -641,6 +647,57 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 		return nil, apperror.Internal(err)
 	}
 	return res, nil
+}
+
+// listPage is the payment side of one list page, keyed by id: the page's
+// orders, their attempts (newest first), the page's booking refunds, and the
+// bookings of every order still awaiting payment at now.
+type listPage struct {
+	orders   map[uint]*models.Order
+	payments map[uint][]models.Payment
+	refunds  map[uint]models.BookingRefund
+	siblings map[uint][]models.Booking
+}
+
+// listPayments reads the payment side of a page with one query per kind,
+// never one per booking.
+func (u *bookingUsecase) listPayments(ctx context.Context, bookingIDs, orderIDs []uint, now time.Time) (*listPage, error) {
+	os, err := u.orders.ListByIDs(ctx, orderIDs)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	payRows, err := u.payments.ListByOrders(ctx, orderIDs)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	refunds, err := u.payments.RefundsByBookings(ctx, bookingIDs)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	p := &listPage{
+		orders: make(map[uint]*models.Order, len(os)), payments: make(map[uint][]models.Payment, len(os)),
+		refunds: refunds, siblings: map[uint][]models.Booking{},
+	}
+	var pending []uint
+	for i := range os {
+		p.orders[os[i].ID] = &os[i]
+		if os[i].StatusAt(now) == enums.OrderStatusPendingPayment {
+			pending = append(pending, os[i].ID)
+		}
+	}
+	for _, pr := range payRows {
+		p.payments[pr.OrderID] = append(p.payments[pr.OrderID], pr)
+	}
+	if len(pending) > 0 {
+		bs, err := u.bookings.ListByOrders(ctx, pending)
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
+		for _, b := range bs {
+			p.siblings[b.OrderID] = append(p.siblings[b.OrderID], b)
+		}
+	}
+	return p, nil
 }
 
 func bookingListLegView(l repository.BookingListLegRow) BookingListLegView {

@@ -40,6 +40,17 @@ func (r *orderRepository) FindByID(ctx context.Context, id uint) (*models.Order,
 	return r.first(ctx, false, "id = ?", id)
 }
 
+func (r *orderRepository) ListByIDs(ctx context.Context, ids []uint) ([]models.Order, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var out []models.Order
+	if err := r.db.Conn(ctx).Where("id IN ?", ids).Order("id").Find(&out).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
 func (r *orderRepository) FindByIDForUpdate(ctx context.Context, id uint) (*models.Order, error) {
 	return r.first(ctx, true, "id = ?", id)
 }

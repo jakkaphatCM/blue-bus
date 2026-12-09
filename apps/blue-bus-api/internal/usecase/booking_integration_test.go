@@ -72,7 +72,7 @@ func TestGetBooking_OwnerOnly(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
 	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
-	created := e.mustBook(t, a, e.mustHold(t, a, leg(trip, "1A")))
+	created := e.mustOrder(t, a, e.mustHold(t, a, leg(trip, "1A"))).Bookings[0]
 
 	v, err := e.bk.GetBooking(t.Context(), a.ID, created.PublicID)
 	if err != nil || v.PublicID != created.PublicID || v.Reference != created.Reference || v.Status != enums.BookingStatusPendingPayment {
@@ -108,18 +108,20 @@ func TestGetBooking_SeatsInBusOrder(t *testing.T) {
 	in := orderInput(u, hold)
 	// Passenger 1 sits in 10A, passenger 2 in 2A.
 	in.Passengers[0].Seats[0].SeatNo, in.Passengers[1].Seats[0].SeatNo = "10A", "2A"
-	created, _, err := e.bk.CreateBooking(t.Context(), in)
+	o, _, err := e.ord.CreateOrder(t.Context(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
+	created := o.Bookings[0]
 	v, err := e.bk.GetBooking(t.Context(), u.ID, created.PublicID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, view := range map[string]*BookingView{"create": created, "get": v} {
-		if got := legSeats(view.Legs[0]); !slices.Equal(got, []string{"2A/2", "10A/1"}) {
-			t.Errorf("%s: seats = %v, want [2A/2 10A/1]", name, got)
-		}
+	if got := legSeats(BookingLegView{Seats: created.Seats}); !slices.Equal(got, []string{"2A/2", "10A/1"}) {
+		t.Errorf("create: seats = %v, want [2A/2 10A/1]", got)
+	}
+	if got := legSeats(v.Legs[0]); !slices.Equal(got, []string{"2A/2", "10A/1"}) {
+		t.Errorf("get: seats = %v, want [2A/2 10A/1]", got)
 	}
 }
 

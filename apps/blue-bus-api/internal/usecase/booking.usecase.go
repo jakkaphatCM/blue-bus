@@ -53,11 +53,31 @@ type TicketView struct {
 	CheckedInAt *time.Time
 }
 
+// PendingOrderBookingView is another booking of the same order: its reference
+// and its own total.
+type PendingOrderBookingView struct {
+	Reference string
+	Total     decimal.Decimal
+}
+
+// PendingOrderView is what one payment of the booking's order covers, set
+// only while the order awaits payment (models.Order.StatusAt is
+// pending_payment): the order's total and its other bookings (never the
+// booking itself) by id, which is departure order. Others is empty for a
+// one-way order.
+type PendingOrderView struct {
+	Total  decimal.Decimal
+	Others []PendingOrderBookingView
+}
+
 // BookingView is a booking as its owner sees it. Status is the shown status
 // at ServerTime (models.Booking.StatusAt). Legs are ordered by departure.
-// Payments are newest first with their shown status; PaymentStatus is the
-// booking-level summary (models.PaymentSummary). Tickets follow the items'
-// order (leg, then bus order) and are empty until the booking is confirmed.
+// The payment part comes from the booking's order (bookingPayment): OrderID
+// is its public ID; PaymentStatus is models.ShownPaymentStatus with this
+// booking's own refund; LatestPaymentStatus is the shown status of the
+// order's newest attempt, nil when none; Refund is this booking's refund, nil
+// when none. Tickets follow the items' order (leg, then bus order) and are
+// empty until the booking is confirmed.
 type BookingView struct {
 	PublicID   string
 	Reference  string
@@ -70,10 +90,13 @@ type BookingView struct {
 	Legs       []BookingLegView
 	Total      decimal.Decimal
 
-	Payments      []PaymentView
-	PaymentStatus enums.PaymentStatus
-	ConfirmedAt   *time.Time
-	Tickets       []TicketView
+	OrderID             string
+	PaymentStatus       enums.PaymentStatus
+	LatestPaymentStatus *enums.PaymentStatus
+	Refund              *BookingRefundView
+	PendingOrder        *PendingOrderView
+	ConfirmedAt         *time.Time
+	Tickets             []TicketView
 
 	CancelledAt        *time.Time
 	CancellationReason *enums.CancellationReason
@@ -112,15 +135,18 @@ type BookingListLegView struct {
 }
 
 // BookingListItemView is one row of "my bookings": a summary with no
-// passengers, contact, seats or tickets.
+// passengers, contact, seats or tickets. The payment fields come from the
+// booking's order, as on BookingView.
 type BookingListItemView struct {
 	PublicID, Reference                                   string
+	OrderID                                               string
 	Status                                                enums.BookingStatus // models.Booking.StatusAt(now)
 	ExpiresAt, CreatedAt, FirstDepartureAt, LastArrivalAt time.Time
 	PassengerCount                                        int
 	Total                                                 decimal.Decimal
-	PaymentStatus                                         enums.PaymentStatus  // models.PaymentSummary
-	LatestPaymentStatus                                   *enums.PaymentStatus // shown status of the newest attempt, nil when none
+	PaymentStatus                                         enums.PaymentStatus  // models.ShownPaymentStatus with this booking's refund
+	LatestPaymentStatus                                   *enums.PaymentStatus // shown status of the order's newest attempt, nil when none
+	PendingOrder                                          *PendingOrderView    // nil unless the order awaits payment
 	Legs                                                  []BookingListLegView
 	// CancellationRequestPending is true while a cancellation request is
 	// pending and the first departure is still ahead.

@@ -267,6 +267,49 @@ func TestBookingRepo_LockByOrderOrdersByID(t *testing.T) {
 	}
 }
 
+// ListByIDs reads a page's orders in one query; unknown ids are skipped.
+func TestOrderRepo_ListByIDs(t *testing.T) {
+	db, ctx := setup(t)
+	u := newUser(t, db, "a@example.com")
+	exp := time.Now().Add(time.Hour)
+	o1 := newOrder(t, db, u.ID, enums.OrderStatusPaid, exp)
+	o2 := newOrder(t, db, u.ID, enums.OrderStatusPendingPayment, exp)
+	newOrder(t, db, u.ID, enums.OrderStatusExpired, exp)
+	r := repository.NewOrderRepository(db)
+
+	got, err := r.ListByIDs(ctx, []uint{o2.ID, o1.ID, 999999})
+	if err != nil || len(got) != 2 || got[0].ID != o1.ID || got[1].ID != o2.ID ||
+		got[0].Status != enums.OrderStatusPaid || got[1].PublicID != o2.PublicID {
+		t.Fatalf("ListByIDs = %+v, %v; want o1, o2 by id", got, err)
+	}
+	if got, err := r.ListByIDs(ctx, nil); err != nil || len(got) != 0 {
+		t.Fatalf("ListByIDs(nil) = %+v, %v", got, err)
+	}
+}
+
+// ListByOrders reads the bookings of several orders, by order then id.
+func TestBookingRepo_ListByOrders(t *testing.T) {
+	db, ctx := setup(t)
+	u := newUser(t, db, "a@example.com")
+	other := newUser(t, db, "b@example.com")
+	exp := time.Now().Add(time.Hour)
+	o1 := newOrder(t, db, u.ID, enums.OrderStatusPendingPayment, exp)
+	o2 := newOrder(t, db, other.ID, enums.OrderStatusPendingPayment, exp)
+	b2 := insertBooking(t, db, bookingOn(o2, "TWO001", enums.BookingStatusPendingPayment))
+	b1 := insertBooking(t, db, bookingOn(o1, "OUT001", enums.BookingStatusPendingPayment))
+	b3 := insertBooking(t, db, bookingOn(o1, "RET001", enums.BookingStatusPendingPayment))
+	insertBooking(t, db, bookingOn(newOrder(t, db, u.ID, enums.OrderStatusPaid, exp), "OTH001", enums.BookingStatusConfirmed))
+	r := repository.NewBookingRepository(db)
+
+	got, err := r.ListByOrders(ctx, []uint{o2.ID, o1.ID})
+	if err != nil || len(got) != 3 || got[0].ID != b1.ID || got[1].ID != b3.ID || got[2].ID != b2.ID {
+		t.Fatalf("ListByOrders = %+v, %v; want OUT001, RET001, TWO001", got, err)
+	}
+	if got, err := r.ListByOrders(ctx, nil); err != nil || len(got) != 0 {
+		t.Fatalf("ListByOrders(nil) = %+v, %v", got, err)
+	}
+}
+
 func TestBookingRepo_ByOrderWritesEveryBooking(t *testing.T) {
 	db, ctx := setup(t)
 	u1, u2, u3 := newUser(t, db, "a@example.com"), newUser(t, db, "b@example.com"), newUser(t, db, "c@example.com")

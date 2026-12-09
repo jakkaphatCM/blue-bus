@@ -144,6 +144,17 @@ func (r *bookingRepository) ListByOrder(ctx context.Context, orderID uint) ([]mo
 	return r.listByOrder(ctx, orderID, false)
 }
 
+func (r *bookingRepository) ListByOrders(ctx context.Context, orderIDs []uint) ([]models.Booking, error) {
+	if len(orderIDs) == 0 {
+		return nil, nil
+	}
+	var out []models.Booking
+	if err := r.db.Conn(ctx).Where("order_id IN ?", orderIDs).Order("order_id, id").Find(&out).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
 func (r *bookingRepository) LockByOrder(ctx context.Context, orderID uint) ([]models.Booking, error) {
 	return r.listByOrder(ctx, orderID, true)
 }

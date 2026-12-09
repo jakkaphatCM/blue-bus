@@ -82,6 +82,9 @@ type BookingRepository interface {
 	SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error
 	// ListByOrder lists the order's bookings by id. No lock.
 	ListByOrder(ctx context.Context, orderID uint) ([]models.Booking, error)
+	// ListByOrders lists the bookings of several orders in one query, ordered
+	// by order_id, then id (each order's ListByOrder order). No lock.
+	ListByOrders(ctx context.Context, orderIDs []uint) ([]models.Booking, error)
 	// LockByOrder locks the order's bookings (FOR UPDATE ORDER BY id) and
 	// returns them. Call it with a ctx from InTx, after the order row and
 	// before cancellation_requests, payments and trip_seats.

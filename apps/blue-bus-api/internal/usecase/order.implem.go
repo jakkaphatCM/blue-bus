@@ -531,7 +531,7 @@ func (u *orderUsecase) bookingView(ctx context.Context, bk *models.Booking, refu
 		v.Seats[i] = BookingSeatView{SeatNo: it.SeatNo, PassengerPosition: position[it.PassengerID], Price: it.Price}
 	}
 	if r, ok := refunds[bk.ID]; ok {
-		v.Refund = &BookingRefundView{Amount: r.Amount, RefundedAt: r.CreatedAt}
+		v.Refund = bookingRefundView(&r)
 	}
 	return v, nil
 }
