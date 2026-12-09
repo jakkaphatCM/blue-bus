@@ -153,7 +153,6 @@
       "days": "in {n, plural, one {# day} other {# days}}"
     },
     "passengers": "{count, plural, one {# passenger} other {# passengers}}",
-    "roundTrip": "round trip",
     "reasons": {
       "change_of_plans": "Change of plans",
       "illness_emergency": "Illness or emergency",
@@ -203,8 +202,6 @@
       "previousLapsed": "Lapsed",
       "decision": "Decision",
       "decisionNote": "Reason given to the customer",
-      "outbound": "Outbound",
-      "return": "Return",
       "legLine": "{time} · seats {seats}",
       "previousPending": "Pending",
       "decidedAt": "Decided",
@@ -805,7 +802,6 @@
         "pending": "{count} booking(s) awaiting payment: cancelled, refunded in full if charged",
         "liveHolds": "{count} seat hold(s) in progress: seats released",
         "pendingRequests": "{count} pending cancellation request(s): approved automatically",
-        "roundTrips": "{count} of them round-trip: the whole booking is cancelled, other leg included, and refunded in full",
         "emails": "Email {count} customer(s)",
         "back": "Back",
         "confirm": "Cancel trip",

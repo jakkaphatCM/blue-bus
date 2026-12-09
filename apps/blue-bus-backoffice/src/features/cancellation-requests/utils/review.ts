@@ -3,7 +3,8 @@ import type {
   CancellationCustomer,
   CancellationRequest,
   CancellationRequestStatus,
-  Payment,
+  PaymentStatus,
+  ReviewBooking,
   Ticket,
 } from "../types";
 
@@ -49,9 +50,24 @@ export function ticketSummary(tickets: readonly Ticket[]): TicketSummary {
   return { count, state: "partly_valid", valid };
 }
 
-/** The attempt that paid for the booking (still found after an approval refunded it). */
-export function paidPayment(payments: readonly Payment[]): Payment | null {
-  return payments.find((p) => p.status === "succeeded" || p.status === "refunded") ?? null;
+export interface PaymentLine {
+  amount: string;
+  status: PaymentStatus;
+  /** When it was paid or refunded; null while unpaid. */
+  at: string | null;
+}
+
+/** The booking's own money line: its refund, else its paid share, else its payment summary. */
+export function paymentLine(
+  booking: Pick<ReviewBooking, "total" | "paymentStatus" | "refund" | "confirmedAt">,
+): PaymentLine {
+  if (booking.refund) {
+    return { amount: booking.refund.amount, status: "refunded", at: booking.refund.refundedAt };
+  }
+  if (booking.paymentStatus === "succeeded") {
+    return { amount: booking.total, status: "succeeded", at: booking.confirmedAt };
+  }
+  return { amount: booking.total, status: booking.paymentStatus, at: null };
 }
 
 /**

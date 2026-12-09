@@ -41,7 +41,6 @@ export function QueueCard({ item, tab }: { item: CancellationQueueItem; tab: Can
           </span>
           <span className="text-sm tabular-nums">
             <DepartureLine item={item} locale={locale} />
-            {item.roundTrip ? <span className="text-muted"> · {t("roundTrip")}</span> : null}
           </span>
         </div>
         <span className="text-sm">

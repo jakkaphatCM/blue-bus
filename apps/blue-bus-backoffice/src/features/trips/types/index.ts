@@ -281,7 +281,6 @@ export interface CancelPreview {
   pending: number;
   liveHolds: number;
   pendingRequests: number;
-  roundTrips: number;
   emails: number;
   overdue: boolean;
 }

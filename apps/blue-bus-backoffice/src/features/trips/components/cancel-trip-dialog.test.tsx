@@ -11,7 +11,6 @@ const PREVIEW: CancelPreview = {
   pending: 0,
   liveHolds: 0,
   pendingRequests: 0,
-  roundTrips: 0,
   emails: 20,
   overdue: false,
 };
@@ -42,7 +41,7 @@ describe("CancelTripView", () => {
     expect(html).toContain("การจองที่จ่ายแล้ว 20 รายการ");
     expect(html).toContain('data-testid="cancel-trip-line-emails"');
     expect(html).toContain("ส่งอีเมลแจ้งลูกค้า 20 คน");
-    for (const key of ["pending", "liveHolds", "pendingRequests", "roundTrips"]) {
+    for (const key of ["pending", "liveHolds", "pendingRequests"]) {
       expect(html).not.toContain(`cancel-trip-line-${key}`);
     }
   });

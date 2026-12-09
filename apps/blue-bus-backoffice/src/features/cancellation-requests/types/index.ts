@@ -41,7 +41,6 @@ export interface CancellationQueueItem {
   customerName: string;
   customerEmail: string;
   passengerCount: number;
-  roundTrip: boolean;
   firstLeg: QueueLeg;
   /** Decimal string. */
   total: string;
@@ -106,13 +105,10 @@ export interface BookingLeg {
   subtotal: string;
 }
 
-export interface Payment {
-  id: string;
-  status: PaymentStatus;
+/** This booking's own refund: its total, returned when it was cancelled or its trip was. */
+export interface BookingRefund {
   amount: string;
-  failureReason: string | null;
-  createdAt: string;
-  resolvedAt: string | null;
+  refundedAt: string;
 }
 
 export interface Ticket {
@@ -145,12 +141,16 @@ export interface ReviewBooking {
   passengers: BookingPassenger[];
   legs: BookingLeg[];
   total: string;
-  payments: Payment[];
+  orderId: string;
   paymentStatus: PaymentStatus;
+  /** The order's newest attempt; null when none. */
+  latestPaymentStatus: PaymentStatus | null;
+  refund: BookingRefund | null;
   confirmedAt: string | null;
   tickets: Ticket[];
   cancelledAt: string | null;
-  cancellationReason: "customer" | "replaced" | "request_approved" | "admin" | null;
+  cancellationReason:
+    "customer" | "replaced" | "request_approved" | "admin" | "trip_cancelled" | null;
   cancellation: Cancellation;
 }
 
