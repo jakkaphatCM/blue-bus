@@ -14,6 +14,7 @@ import {
   currentOrderSyncFromBooking,
   orderRefetchInterval,
   syncCurrentOrder,
+  syncOrderBookings,
 } from "./use-orders";
 
 vi.mock("@/service/api", () => ({ api: {} }));
@@ -185,6 +186,44 @@ describe("syncCurrentOrder", () => {
     });
     await syncCurrentOrder(queryClient, orderFixture(), 5);
     expect(queryClient.getQueryState(orderKeys.current())?.isInvalidated).toBe(false);
+  });
+});
+
+describe("syncOrderBookings", () => {
+  function withBookings(cached?: Order): QueryClient {
+    const queryClient = seeded();
+    if (cached) queryClient.setQueryData(orderKeys.detail(cached.id), cached);
+    queryClient.setQueryData(bookingKeys.detail("B1"), { id: "B1" });
+    queryClient.setQueryData(bookingKeys.list("upcoming"), { pages: [], pageParams: [] });
+    return queryClient;
+  }
+  const invalidated = (queryClient: QueryClient) => [
+    queryClient.getQueryState(bookingKeys.detail("B1"))?.isInvalidated,
+    queryClient.getQueryState(bookingKeys.list("upcoming"))?.isInvalidated,
+  ];
+
+  it.each(["paid", "expired", "cancelled"] as const)(
+    "refetches every booking once the cached pending order reads %s",
+    async (status) => {
+      const queryClient = withBookings(orderFixture());
+      await syncOrderBookings(queryClient, orderFixture({ status }));
+      expect(invalidated(queryClient)).toEqual([true, true]);
+    },
+  );
+
+  it("leaves the bookings while the order stays pending or was already settled", async () => {
+    const pending = withBookings(orderFixture());
+    await syncOrderBookings(pending, orderFixture());
+    expect(invalidated(pending)).toEqual([false, false]);
+    const paid = withBookings(orderFixture({ status: "paid" }));
+    await syncOrderBookings(paid, orderFixture({ status: "paid" }));
+    expect(invalidated(paid)).toEqual([false, false]);
+  });
+
+  it("leaves the bookings on the first fetch", async () => {
+    const queryClient = withBookings();
+    await syncOrderBookings(queryClient, orderFixture({ status: "paid" }));
+    expect(invalidated(queryClient)).toEqual([false, false]);
   });
 });
 

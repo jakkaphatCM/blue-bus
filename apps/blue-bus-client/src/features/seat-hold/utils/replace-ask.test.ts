@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Payment, PaymentStatus } from "@/types/booking";
 import type { Order } from "@/types/order";
-import { orderReferences, paymentInProgressAsk, replaceAskFor } from "./replace-ask";
+import { paymentInProgressAsk, replaceAskFor } from "./replace-ask";
 
 const PICKS = [{ tripId: "T1", seatNos: ["2A"] }];
 const ROUND = [
@@ -31,12 +31,6 @@ function order(...payments: Payment[]): Order {
     ],
   } as unknown as Order;
 }
-
-describe("orderReferences", () => {
-  it("lists the bookings' references in departure order", () => {
-    expect(orderReferences(order())).toEqual(["OUTBND", "RETURN"]);
-  });
-});
 
 describe("replaceAskFor", () => {
   it("asks for consent when the order has no attempt", () => {

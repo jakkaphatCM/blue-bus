@@ -267,3 +267,75 @@ export function roundOrderFixture(
   };
   return orderFixture({ total: "2200.00", bookings: [out, back] });
 }
+
+/**
+ * A pending 2-passenger round trip (o1): BX7K2M on T1 (6A, 6B, departs
+ * 2026-12-03T01:00Z) and P4R9TB on T2 (3C, 3D, departs 2026-12-05T01:00Z),
+ * 2 seats x 650.00 = 1300.00 each, 2600.00 in all.
+ */
+export function pendingRoundTrip(): Order {
+  const base = roundOrderFixture("T1", "T2", ["6A", "6B"], ["3C", "3D"]);
+  return {
+    ...base,
+    total: "2600.00",
+    bookings: base.bookings.map((b) => ({
+      ...b,
+      trip: { ...b.trip, price: "650.00" },
+      seats: b.seats.map((s) => ({ ...s, price: "650.00" })),
+      total: "1300.00",
+    })),
+  };
+}
+
+/** `pendingRoundTrip` paid by one attempt of 2600.00 at 2026-12-02T18:32Z. */
+export function paidRoundTrip(): Order {
+  const base = pendingRoundTrip();
+  return {
+    ...base,
+    status: "paid",
+    paidAt: "2026-12-02T18:32:00Z",
+    cancellation: { allowed: false, reason: "not_cancellable" },
+    bookings: base.bookings.map((b) => ({ ...b, status: "confirmed" as const })),
+    payments: [
+      { ...paymentFixture("succeeded"), amount: "2600.00", resolvedAt: "2026-12-02T18:32:00Z" },
+    ],
+    paymentStatus: "succeeded",
+  };
+}
+
+/** PAY-09: `pendingRoundTrip` expired, then its 2600.00 success landed late (refund owed). */
+export function lateRefund(): Order {
+  const base = pendingRoundTrip();
+  return {
+    ...base,
+    status: "expired",
+    serverTime: "2026-12-02T18:42:00Z",
+    cancellation: { allowed: false, reason: "not_cancellable" },
+    bookings: base.bookings.map((b) => ({ ...b, status: "expired" as const })),
+    payments: [
+      {
+        ...paymentFixture("refund_required"),
+        amount: "2600.00",
+        resolvedAt: "2026-12-02T18:41:00Z",
+      },
+    ],
+    paymentStatus: "refund_required",
+  };
+}
+
+/** `pendingRoundTrip` cancelled whole by a trip cancel; its later 2600.00 success was refunded. */
+export function tripCancelled(): Order {
+  const base = pendingRoundTrip();
+  return {
+    ...base,
+    status: "cancelled",
+    cancelledAt: "2026-12-02T18:33:00Z",
+    cancellationReason: "trip_cancelled",
+    cancellation: { allowed: false, reason: "not_cancellable" },
+    bookings: base.bookings.map((b) => ({ ...b, status: "cancelled" as const })),
+    payments: [
+      { ...paymentFixture("refunded"), amount: "2600.00", resolvedAt: "2026-12-02T18:34:00Z" },
+    ],
+    paymentStatus: "refunded",
+  };
+}

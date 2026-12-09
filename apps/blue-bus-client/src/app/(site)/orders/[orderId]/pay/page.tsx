@@ -3,9 +3,10 @@ import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { isSignedIn } from "@/features/auth";
 import { PayPage } from "@/features/booking";
+import { orderPayHref } from "@/lib/order-urls";
 
-interface PayRouteProps {
-  params: Promise<{ bookingId: string }>;
+interface OrderPayRouteProps {
+  params: Promise<{ orderId: string }>;
 }
 
 export async function generateMetadata() {
@@ -13,16 +14,16 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-export async function PayRoute({ params }: PayRouteProps) {
-  const { bookingId } = await params;
+export async function OrderPayRoute({ params }: OrderPayRouteProps) {
+  const { orderId } = await params;
   // Second guard layer: src/proxy.ts already redirects signed-out visitors.
   const session = await auth();
   if (!isSignedIn(session)) {
-    redirect(`/login?callbackUrl=${encodeURIComponent(`/bookings/${bookingId}/pay`)}`);
+    redirect(`/login?callbackUrl=${encodeURIComponent(orderPayHref(orderId))}`);
   }
-  // Keyed so another booking starts from a fresh query, form and key.
-  return <PayPage key={bookingId} bookingId={bookingId} />;
+  // Keyed so another order starts from a fresh query, form and key.
+  return <PayPage key={orderId} orderId={orderId} />;
 }
 
 // Next.js requires route files as default exports (eslint carve-out).
-export default PayRoute;
+export default OrderPayRoute;

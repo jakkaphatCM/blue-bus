@@ -1,7 +1,8 @@
 import type { PendingOrderRef } from "@/lib/api-error";
+import { orderReferences } from "@/lib/order-bookings";
 import { isAwaitingResult } from "@/lib/order-payment";
 import type { HoldLegInput } from "@/types/hold";
-import type { Order, OrderBooking } from "@/types/order";
+import type { Order } from "@/types/order";
 
 /** A pick that would cancel the user's pending order, waiting for consent (B6). */
 export interface ReplaceBookingAsk {
@@ -15,18 +16,6 @@ export interface ReplaceBookingAsk {
    * the sheet only points back to it.
    */
   waitingPayment: boolean;
-}
-
-/** The order's bookings in departure order (outbound, then return). */
-export function bookingsByDeparture(order: Order): OrderBooking[] {
-  return [...order.bookings].sort(
-    (a, b) => Date.parse(a.trip.departureAt) - Date.parse(b.trip.departureAt),
-  );
-}
-
-/** The order's bookings' references in departure order. */
-export function orderReferences(order: Order): string[] {
-  return bookingsByDeparture(order).map((b) => b.reference);
 }
 
 /** The question for a pick that would replace this (cached) order. */

@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
 import { orderKeys, useCurrentOrder } from "@/hooks/use-current-order";
 import { parseApiError } from "@/lib/api-error";
+import { bookingsByDeparture } from "@/lib/order-bookings";
 import { remainingMs } from "@/lib/countdown";
 import { orderPayHref } from "@/lib/order-urls";
 import type { HoldLegInput, HoldSnapshot } from "@/types/hold";
@@ -18,7 +19,7 @@ import {
   ownSeatsFor,
   reservationExpiresAt,
 } from "../utils/own-seats";
-import { bookingsByDeparture, type ReplaceBookingAsk } from "../utils/replace-ask";
+import { type ReplaceBookingAsk } from "../utils/replace-ask";
 import { useHoldCheckpoints } from "./use-hold-checkpoints";
 import { useSignedIn } from "./use-signed-in";
 

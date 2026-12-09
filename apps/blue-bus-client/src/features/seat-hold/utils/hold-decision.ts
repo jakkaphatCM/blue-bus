@@ -5,14 +5,10 @@ import {
   unavailableSeatsFrom,
   type ApiError,
 } from "@/lib/api-error";
+import { bookingsByDeparture } from "@/lib/order-bookings";
 import type { Hold, HoldLegInput } from "@/types/hold";
 import type { Order } from "@/types/order";
-import {
-  bookingsByDeparture,
-  paymentInProgressAsk,
-  replaceAskFor,
-  type ReplaceBookingAsk,
-} from "./replace-ask";
+import { paymentInProgressAsk, replaceAskFor, type ReplaceBookingAsk } from "./replace-ask";
 import { signInForSeatsHref } from "./seat-params";
 
 /** What Continue on the seat page does with the picks (H20, H24, B6). */

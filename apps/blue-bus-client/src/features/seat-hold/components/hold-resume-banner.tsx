@@ -7,9 +7,9 @@ import { holdDeadline, useCurrentHold } from "@/hooks/use-current-hold";
 import { orderDeadline, useCurrentOrder } from "@/hooks/use-current-order";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
+import { orderReferences } from "@/lib/order-bookings";
 import { orderPayHref } from "@/lib/order-urls";
 import { useSignedIn } from "../hooks/use-signed-in";
-import { orderReferences } from "../utils/replace-ask";
 import { resumeMessage } from "../utils/resume-message";
 import { ClockIcon } from "./clock-icon";
 

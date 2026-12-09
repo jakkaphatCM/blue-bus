@@ -19,11 +19,16 @@ import type {
   CancellationRequestReason,
   Payment,
 } from "@/types/booking";
+import type { Order } from "@/types/order";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
 
-/** The API's now: the booking's `serverTime` plus the time since it arrived (device clock). */
-export function serverNowMs(booking: Booking, receivedAt: number, nowMs = Date.now()): number {
-  return nowMs + clockOffsetMs(booking.serverTime, receivedAt);
+/** The API's now: a booking's or order's `serverTime` plus the time since it arrived (device clock). */
+export function serverNowMs(
+  read: Pick<Booking, "serverTime">,
+  receivedAt: number,
+  nowMs = Date.now(),
+): number {
+  return nowMs + clockOffsetMs(read.serverTime, receivedAt);
 }
 
 /** The longest delay `setTimeout` keeps (2^31 - 1 ms, about 24.8 days); longer ones fire at once. */
@@ -195,11 +200,17 @@ export function reselectTarget(booking: Booking, today: string): ReselectTarget 
     : null;
 }
 
-/** C11: an unpaid booking whose request cut-off has passed cannot be cancelled once paid. */
-export function showsPayWarning(booking: Booking, serverNow: number): boolean {
+/**
+ * C11: before paying, warn that a booking of the order cannot be cancelled
+ * once paid: its own request cut-off (24 hours before its departure) has passed.
+ */
+export function showsPayWarning(
+  order: Pick<Order, "status" | "bookings">,
+  serverNow: number,
+): boolean {
   return (
-    booking.status === "pending_payment" &&
-    serverNow >= Date.parse(booking.cancellation.requestDeadline)
+    order.status === "pending_payment" &&
+    order.bookings.some((b) => serverNow >= Date.parse(b.requestDeadline))
   );
 }
 

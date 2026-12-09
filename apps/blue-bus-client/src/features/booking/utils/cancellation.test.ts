@@ -23,7 +23,12 @@ import {
   showsPayWarning,
 } from "./cancellation";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
-import { bookingFixture, roundTripTicketsFixture } from "./test-fixtures";
+import {
+  bookingFixture,
+  paidRoundTrip,
+  pendingRoundTrip,
+  roundTripTicketsFixture,
+} from "./test-fixtures";
 
 const DEADLINE = "2026-12-02T01:00:00Z";
 const DEADLINE_MS = Date.parse(DEADLINE);
@@ -169,13 +174,29 @@ describe("cancelledNotice", () => {
 });
 
 describe("showsPayWarning", () => {
-  const b = bookingFixture(); // pending, requestDeadline DEADLINE
-  it("starts at the deadline", () => {
-    expect(showsPayWarning(b, DEADLINE_MS - 1)).toBe(false);
-    expect(showsPayWarning(b, DEADLINE_MS)).toBe(true);
+  // Outbound requestDeadline DEADLINE, the return's a day later.
+  const later = "2026-12-03T01:00:00Z";
+  const base = pendingRoundTrip();
+  const order = {
+    ...base,
+    bookings: base.bookings.map((b, i) => (i === 1 ? { ...b, requestDeadline: later } : b)),
+  };
+  it("starts at the earliest booking's deadline", () => {
+    expect(showsPayWarning(order, DEADLINE_MS - 1)).toBe(false);
+    expect(showsPayWarning(order, DEADLINE_MS)).toBe(true);
   });
-  it("is only for a pending booking", () => {
-    expect(showsPayWarning(paid({}), DEADLINE_MS + 1)).toBe(false);
+  it("starts at the return's deadline when only the return books inside it", () => {
+    const o = {
+      ...order,
+      bookings: order.bookings.map((b, i) =>
+        i === 0 ? { ...b, requestDeadline: "2026-12-04T01:00:00Z" } : b,
+      ),
+    };
+    expect(showsPayWarning(o, Date.parse(later) - 1)).toBe(false);
+    expect(showsPayWarning(o, Date.parse(later))).toBe(true);
+  });
+  it("is only for a pending order", () => {
+    expect(showsPayWarning(paidRoundTrip(), DEADLINE_MS + 1)).toBe(false);
   });
 });
 

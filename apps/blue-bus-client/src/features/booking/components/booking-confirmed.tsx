@@ -30,7 +30,6 @@ export function PaidSummary({ booking }: { booking: Booking }) {
   const tCxl = useTranslations("cancellation");
   const locale = useTimeLocale();
   if (booking.paymentStatus === "refunded") {
-    const refunded = booking.payments.find((p) => p.status === "refunded");
     const paidAt = booking.confirmedAt
       ? tCxl("approved.paidAt", { time: formatStamp(booking.confirmedAt, locale) })
       : null;
@@ -39,7 +38,7 @@ export function PaidSummary({ booking }: { booking: Booking }) {
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-lead font-semibold">{tCxl("refunded")}</span>
           <span data-testid="booking-refunded" className="text-heading font-bold tabular-nums">
-            {money(refunded?.amount ?? booking.total)}
+            {money(booking.refund?.amount ?? booking.total)}
           </span>
         </div>
         <span className="text-caption text-muted tabular-nums">
@@ -63,21 +62,5 @@ export function PaidSummary({ booking }: { booking: Booking }) {
         </span>
       ) : null}
     </>
-  );
-}
-
-/** PAY-09: the result arrived after the deadline, so the money goes back (M5, D5). */
-export function RefundAlert({ booking, seatNos }: { booking: Booking; seatNos: string[] }) {
-  const t = useTranslations("payment");
-  const locale = useTimeLocale();
-  const refund = booking.payments.find((p) => p.status === "refund_required");
-  return (
-    <Alert tone="warn" data-testid="booking-refund-alert">
-      {t("refundNotice", {
-        amount: money(refund?.amount ?? booking.total),
-        time: formatClock(booking.expiresAt, locale),
-      })}{" "}
-      <b>{t("refundNote")}</b> {t("seatsReleased", { seats: seatNos.join(", ") })}
-    </Alert>
   );
 }

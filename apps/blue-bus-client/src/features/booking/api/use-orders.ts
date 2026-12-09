@@ -121,9 +121,22 @@ export async function syncCurrentOrderFromBooking(
 }
 
 /**
+ * Every booking is refetched when a fetched order is no longer pending while
+ * the cached copy still was: its bookings were confirmed, expired or
+ * cancelled with it, so My Bookings and the booking pages are out of date.
+ * Call it after the fetch and before the new order is stored.
+ */
+export async function syncOrderBookings(queryClient: QueryClient, fetched: Order): Promise<void> {
+  const cached = queryClient.getQueryData<Order>(orderKeys.detail(fetched.id));
+  if (cached?.status !== "pending_payment" || fetched.status === "pending_payment") return;
+  await queryClient.invalidateQueries({ queryKey: bookingKeys.all });
+}
+
+/**
  * One order. `pollWhileAwaiting` / `pollWhileLateResult`: refetch per
- * `orderRefetchInterval`. Every fetch also brings the cached current order up
- * to date (`syncCurrentOrder`).
+ * `orderRefetchInterval`. Every fetch also brings the cached current order
+ * (`syncCurrentOrder`) and, once the order leaves `pending_payment`, every
+ * booking (`syncOrderBookings`) up to date.
  */
 export function useOrder(
   id: string,
@@ -139,6 +152,8 @@ export function useOrder(
     queryKey: orderKeys.detail(id),
     queryFn: async () => {
       const order = await fetchOrder(id);
+      // The cache still holds the previous copy until this returns.
+      void syncOrderBookings(queryClient, order);
       void syncCurrentOrder(queryClient, order);
       return order;
     },

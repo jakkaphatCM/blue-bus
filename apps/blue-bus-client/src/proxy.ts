@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { isSignedIn } from "@/features/auth/server";
 
-const PROTECTED_PREFIXES = ["/account", "/hold", "/booking", "/bookings"];
+const PROTECTED_PREFIXES = ["/account", "/hold", "/booking", "/bookings", "/orders"];
 const GUEST_ONLY_PATHS = ["/login", "/register"];
 
 function isProtected(pathname: string): boolean {
