@@ -61,19 +61,19 @@ export interface TicketRow {
   seatNo: string;
 }
 
-/** Tickets by leg (outbound first), each with its passenger's name by position. */
-export function ticketGroups(booking: Booking): { legIndex: number; tickets: TicketRow[] }[] {
+/**
+ * The booking's tickets (one trip, one per passenger) by passenger position,
+ * each with its passenger's name.
+ */
+export function ticketRows(booking: Booking): TicketRow[] {
   const names = new Map(booking.passengers.map((p) => [p.position, p.fullName]));
-  const groups = new Map<number, TicketRow[]>();
-  const sorted = [...booking.tickets].sort(
-    (a, b) => a.legIndex - b.legIndex || a.passengerPosition - b.passengerPosition,
-  );
-  for (const ticket of sorted) {
-    const rows = groups.get(ticket.legIndex) ?? [];
-    rows.push({ ticket, name: names.get(ticket.passengerPosition) ?? "", seatNo: ticket.seatNo });
-    groups.set(ticket.legIndex, rows);
-  }
-  return [...groups].map(([legIndex, tickets]) => ({ legIndex, tickets }));
+  return [...booking.tickets]
+    .sort((a, b) => a.passengerPosition - b.passengerPosition)
+    .map((ticket) => ({
+      ticket,
+      name: names.get(ticket.passengerPosition) ?? "",
+      seatNo: ticket.seatNo,
+    }));
 }
 
 /** The ticket status badge, shared by the booking page and the ticket page. */

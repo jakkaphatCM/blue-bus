@@ -128,7 +128,7 @@ export function CancellationBanner({ booking, card, className }: CancellationBan
   }
   if (notice === "operator") {
     const refund = operatorRefund(booking);
-    const key = operatorNoticeKey(refund, operatorAttemptUndecided(booking.payments));
+    const key = operatorNoticeKey(refund, operatorAttemptUndecided(booking.latestPaymentStatus));
     return (
       <Banner
         tone={refund === null ? "info" : "success"}

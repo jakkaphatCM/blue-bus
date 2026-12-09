@@ -11,7 +11,7 @@ import { useTimeLocale } from "@/hooks/use-time-locale";
 import { bangkokDateKey, dayOffset, formatClock, formatDateTile } from "@/lib/bangkok-time";
 import { formatPhone } from "@/lib/format-phone";
 import { bookingsByDeparture } from "@/lib/order-bookings";
-import { isAwaitingResult } from "@/lib/order-payment";
+import { isAwaitingResult, latestPayment } from "@/lib/order-payment";
 import { orderPayHref } from "@/lib/order-urls";
 import { stationLabel } from "@/lib/station-name";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
@@ -80,7 +80,9 @@ function CancelledAlert({ order }: { order: Order }) {
   if (order.cancellationReason === "trip_cancelled") {
     title = t("tripCancelTitle");
     body = `${t("tripCancelBody")} ${tCxl(
-      operatorAttemptUndecided(order.payments) ? "operatorPendingBody" : "operatorUnpaidBody",
+      operatorAttemptUndecided(latestPayment(order)?.status ?? null)
+        ? "operatorPendingBody"
+        : "operatorUnpaidBody",
     )}`;
   } else if (order.cancellationReason === "replaced") {
     title = t("cancelledTitle");

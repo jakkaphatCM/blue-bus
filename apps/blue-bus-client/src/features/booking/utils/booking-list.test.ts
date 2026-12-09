@@ -9,7 +9,7 @@ import {
   shouldReportExpiry,
   summaryCardModel,
 } from "./booking-list";
-import { roundTripTicketsFixture, summaryFixture } from "./test-fixtures";
+import { paidBookingFixture, summaryFixture } from "./test-fixtures";
 
 describe("parseBookingTab", () => {
   it("accepts only the exact history value", () => {
@@ -37,8 +37,8 @@ describe("displayBookingStatus", () => {
 });
 
 describe("lastArrivalOf", () => {
-  it("is the latest arrival over the legs", () => {
-    expect(lastArrivalOf(roundTripTicketsFixture())).toBe("2026-12-05T03:00:00Z");
+  it("is the arrival of the booking's trip", () => {
+    expect(lastArrivalOf(paidBookingFixture())).toBe("2026-12-03T03:00:00Z");
   });
 });
 
@@ -133,6 +133,7 @@ describe("summaryCardModel", () => {
       status: "pending_payment",
       muted: false,
       action: "pay",
+      payHref: "/orders/o1/pay",
       showTotal: true,
       showCountdown: true,
       requestPending: false,
@@ -147,11 +148,18 @@ describe("summaryCardModel", () => {
     const s = summaryFixture({ latestPaymentStatus: "pending" });
     expect(summaryCardModel(s, "upcoming", false).action).toBe("awaiting");
   });
+  it("sends payment to the pay page of the booking's order", () => {
+    const s = summaryFixture({ id: "B2", orderId: "o 7" });
+    expect(summaryCardModel(s, "upcoming", false).payHref).toBe("/orders/o%207/pay");
+    const awaiting = { ...s, latestPaymentStatus: "pending" as const };
+    expect(summaryCardModel(awaiting, "upcoming", false).payHref).toBe("/orders/o%207/pay");
+  });
   it("stops offering payment once the countdown is out", () => {
     expect(summaryCardModel(summaryFixture(), "upcoming", true)).toEqual({
       status: "expired",
       muted: true,
       action: null,
+      payHref: null,
       showTotal: false,
       showCountdown: false,
       requestPending: false,
@@ -167,6 +175,7 @@ describe("summaryCardModel", () => {
     expect(summaryCardModel(s, "upcoming", false)).toMatchObject({
       status: "confirmed",
       action: "tickets",
+      payHref: null,
       showTotal: true,
       showCountdown: false,
       requestPending: false,
@@ -187,6 +196,7 @@ describe("summaryCardModel", () => {
       status: "completed",
       muted: false,
       action: null,
+      payHref: null,
       showTotal: true,
       showCountdown: false,
       requestPending: false,
@@ -205,6 +215,7 @@ describe("summaryCardModel", () => {
       expect(summaryCardModel(s, "history", false)).toMatchObject({
         muted: true,
         action: null,
+        payHref: null,
         showTotal: false,
       });
     }
@@ -215,6 +226,7 @@ describe("summaryCardModel", () => {
       status: "expired",
       muted: true,
       action: null,
+      payHref: null,
       showTotal: false,
       showCountdown: false,
       requestPending: false,
@@ -232,6 +244,7 @@ describe("summaryCardModel", () => {
         status,
         muted: false,
         action: null,
+        payHref: null,
         showTotal: true,
         showCountdown: false,
         requestPending: false,
@@ -250,6 +263,7 @@ describe("summaryCardModel", () => {
         muted: true,
         showTotal: false,
         action: null,
+        payHref: null,
       });
     }
   });
@@ -259,6 +273,7 @@ describe("summaryCardModel", () => {
       muted: false,
       showTotal: true,
       action: null,
+      payHref: null,
     });
   });
   it("reads a travelled confirmed booking as completed even on the upcoming tab", () => {
@@ -270,6 +285,7 @@ describe("summaryCardModel", () => {
     expect(summaryCardModel(s, "upcoming", false)).toMatchObject({
       status: "completed",
       action: null,
+      payHref: null,
     });
   });
 });

@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   bookingNotice,
   bookingSeatNos,
-  ticketGroups,
   joinFilled,
   passengerSeats,
   seatsHref,
   shownBookingStatus,
+  ticketRows,
 } from "./booking-display";
-import type { Payment, Ticket } from "@/types/booking";
+import type { Ticket } from "@/types/booking";
 import { bookingFixture } from "./test-fixtures";
 
 describe("shownBookingStatus", () => {
@@ -63,15 +63,6 @@ describe("joinFilled", () => {
 });
 
 describe("bookingNotice", () => {
-  const attempt = (status: Payment["status"]): Payment => ({
-    id: "P1",
-    status,
-    amount: "1100.00",
-    failureReason: null,
-    createdAt: "2026-12-02T18:31:00Z",
-    resolvedAt: null,
-  });
-
   it("is confirmed for a confirmed booking", () => {
     expect(bookingNotice({ ...bookingFixture(), status: "confirmed" })).toBe("confirmed");
   });
@@ -83,7 +74,7 @@ describe("bookingNotice", () => {
       bookingNotice({
         ...b,
         paymentStatus: "refund_required",
-        payments: [attempt("refund_required")],
+        latestPaymentStatus: "refund_required",
       }),
     ).toBe("refund");
   });
@@ -91,12 +82,9 @@ describe("bookingNotice", () => {
   it("is expired for an expired booking whose paymentStatus is not refund_required", () => {
     const b = { ...bookingFixture(), status: "expired" as const };
     expect(bookingNotice({ ...b, paymentStatus: "expired" })).toBe("expired");
-    expect(bookingNotice({ ...b, paymentStatus: "expired", payments: [attempt("expired")] })).toBe(
-      "expired",
-    );
-    // The summary wins over the attempts list.
+    // The booking's own summary wins over the order's newest attempt.
     expect(
-      bookingNotice({ ...b, paymentStatus: "expired", payments: [attempt("refund_required")] }),
+      bookingNotice({ ...b, paymentStatus: "expired", latestPaymentStatus: "refund_required" }),
     ).toBe("expired");
   });
 
@@ -106,32 +94,26 @@ describe("bookingNotice", () => {
   });
 });
 
-describe("ticketGroups", () => {
-  const ticket = (id: string, legIndex: number, position: number, seatNo: string): Ticket => ({
+describe("ticketRows", () => {
+  const ticket = (id: string, position: number, seatNo: string): Ticket => ({
     id,
     status: "valid",
     qrToken: `BBT1.${id}.SIG`,
     passengerPosition: position,
-    legIndex,
+    legIndex: 0,
     seatNo,
     checkedInAt: null,
   });
 
-  it("groups by leg and names passengers by position", () => {
-    const b = {
-      ...bookingFixture(),
-      tickets: [ticket("K3", 1, 1, "7A"), ticket("K1", 0, 1, "6A"), ticket("K2", 0, 2, "6B")],
-    };
-    const groups = ticketGroups(b);
-    expect(groups.map((g) => g.legIndex)).toEqual([0, 1]);
-    expect(groups[0]?.tickets.map((x) => [x.seatNo, x.name])).toEqual([
-      ["6A", "สมชาย ใจดี"],
-      ["6B", "Jane Doe"],
+  it("lists tickets by passenger position, each named by position", () => {
+    const b = { ...bookingFixture(), tickets: [ticket("K2", 2, "6B"), ticket("K1", 1, "6A")] };
+    expect(ticketRows(b).map((x) => [x.ticket.id, x.seatNo, x.name])).toEqual([
+      ["K1", "6A", "สมชาย ใจดี"],
+      ["K2", "6B", "Jane Doe"],
     ]);
-    expect(groups[1]?.tickets.map((x) => [x.seatNo, x.name])).toEqual([["7A", "สมชาย ใจดี"]]);
   });
 
   it("is empty without tickets", () => {
-    expect(ticketGroups(bookingFixture())).toEqual([]);
+    expect(ticketRows(bookingFixture())).toEqual([]);
   });
 });

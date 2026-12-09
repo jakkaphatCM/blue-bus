@@ -18,44 +18,47 @@ function render(summary: ReturnType<typeof summaryFixture>) {
   );
 }
 
-const confirmed = { status: "confirmed" as const, paymentStatus: "succeeded" as const };
+const confirmed = {
+  status: "confirmed" as const,
+  paymentStatus: "succeeded" as const,
+  pendingOrder: null,
+};
+
+const LEG_WORDS = ["ขาไป", "ขากลับ", "เที่ยวไป", "เที่ยวกลับ", "ไป-กลับ", "เที่ยวเดียว"];
 
 describe("BookingSummaryCard", () => {
-  it("labels each leg of a round trip with its chip, divided, and tags the trip type", () => {
-    const base = summaryFixture(confirmed);
-    const first = base.legs[0];
-    if (!first) throw new Error("fixture has a leg");
-    const html = render({
-      ...base,
-      legs: [
-        first,
-        {
-          legIndex: 1,
-          trip: {
-            ...first.trip,
-            id: "T2",
-            departureAt: "2026-12-04T01:00:00Z",
-            arrivalAt: "2026-12-04T03:00:00Z",
-            origin: first.trip.destination,
-            destination: first.trip.origin,
-          },
-        },
-      ],
-    });
-    expect(html.match(/data-testid="booking-summary-leg"/g)).toHaveLength(2);
-    expect(html).toContain('data-leg="outbound"');
-    expect(html).toContain('data-leg="return"');
-    expect(html).toContain(messages.ticket.leg.outbound);
-    expect(html).toContain(messages.ticket.leg.return);
-    expect(html).toContain("border-dashed");
-    expect(html).toContain(messages.ticket.tripType.roundTrip);
+  it("links a pending booking's payment to its order's pay page", () => {
+    const html = render(summaryFixture({ orderId: "o1" }));
+    expect(html).toContain('data-testid="booking-summary-pay"');
+    expect(html).toContain('href="/orders/o1/pay"');
+    expect(html).toContain(messages.myBookings.payNow);
+    expect(html).not.toContain("/bookings/B1/pay");
   });
 
-  it("shows a one-way booking without leg chips and tags it one-way", () => {
+  it("names the other booking a pending order pays together with (O11)", () => {
+    const html = render(
+      summaryFixture({
+        total: "1300.00",
+        pendingOrder: { total: "2600.00", others: [{ reference: "P4R9TB", total: "1300.00" }] },
+      }),
+    );
+    expect(html).toContain('data-testid="booking-summary-pay-together"');
+    expect(html).toContain("ชำระรวมกับ P4R9TB ที่ซื้อพร้อมกัน");
+    expect(html).toContain("฿1,300.00");
+    expect(html).not.toContain("฿2,600.00");
+  });
+
+  it("names no other booking on a one-way pending order", () => {
+    const html = render(summaryFixture());
+    expect(html).not.toContain('data-testid="booking-summary-pay-together"');
+  });
+
+  it("shows a confirmed booking as one trip with no leg label and no trip-type tag", () => {
     const html = render(summaryFixture(confirmed));
     expect(html.match(/data-testid="booking-summary-leg"/g)).toHaveLength(1);
+    expect(html).not.toContain("booking-summary-trip-type");
     expect(html).not.toContain("data-leg=");
-    expect(html).toContain(messages.ticket.tripType.oneWay);
+    for (const word of LEG_WORDS) expect(html).not.toContain(word);
     expect(html).toContain('data-testid="booking-summary-tickets"');
   });
 });

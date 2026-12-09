@@ -1,6 +1,12 @@
 import { formatCurrency } from "@/lib/format-currency";
 import { isBookingAwaiting } from "@/lib/order-payment";
-import { cancelledNotice, operatorNoticeKey, type OperatorNoticeKey } from "./cancellation";
+import { orderPayHref } from "@/lib/order-urls";
+import {
+  cancelledNotice,
+  operatorAttemptUndecided,
+  operatorNoticeKey,
+  type OperatorNoticeKey,
+} from "./cancellation";
 import type {
   Booking,
   BookingStatus,
@@ -120,6 +126,8 @@ export interface SummaryCardModel {
   status: BookingStatus;
   muted: boolean;
   action: SummaryAction;
+  /** Where "pay" and "awaiting" lead: the order's pay page; null otherwise. */
+  payHref: string | null;
   showTotal: boolean;
   showCountdown: boolean;
   /** A confirmed booking with a cancellation request awaiting review. */
@@ -155,22 +163,24 @@ export function summaryCardModel(
   if (status === "pending_payment") action = isSummaryAwaiting(s) ? "awaiting" : "pay";
   else if (status === "confirmed" && tab === "upcoming") action = "tickets";
   const operator = status === "cancelled" && cancelledNotice(s) === "operator";
-  // A trip cancel always refunds in full, so the total is the refunded amount.
+  // A trip cancel always refunds the booking in full, so its total is the refunded amount.
   const operatorRefund =
     operator && s.paymentStatus === "refunded" ? formatCurrency(Number(s.total)) : null;
-  // The newest attempt reads `expired` on a dead booking while it is unsettled.
-  const undecided = s.latestPaymentStatus === "pending" || s.latestPaymentStatus === "expired";
   return {
     status,
     muted,
     action,
+    // One payment pays the whole order, so it happens on the order's pay page.
+    payHref: action === "pay" || action === "awaiting" ? orderPayHref(s.orderId) : null,
     showTotal: !muted,
     showCountdown: status === "pending_payment",
     requestPending: status === "confirmed" && s.cancellationRequestPending,
     refunded: s.paymentStatus === "refunded",
     operator,
     operatorRefund,
-    operatorKey: operator ? operatorNoticeKey(operatorRefund, undecided) : null,
+    operatorKey: operator
+      ? operatorNoticeKey(operatorRefund, operatorAttemptUndecided(s.latestPaymentStatus))
+      : null,
     // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
     refundTag: s.paymentStatus === "refunded" && action === null && !operator,
   };

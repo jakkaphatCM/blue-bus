@@ -17,7 +17,7 @@ import type {
   CancellationReason,
   CancellationRequest,
   CancellationRequestReason,
-  Payment,
+  PaymentStatus,
 } from "@/types/booking";
 import type { Order } from "@/types/order";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
@@ -170,12 +170,13 @@ export function operatorNoticeKey(
 }
 
 /**
- * A payment attempt that has not settled. The API reads a pending attempt on a
- * dead (cancelled) booking as `expired` (it never writes that status), so on a
- * cancelled booking `expired` means the callback has not landed yet.
+ * The order's newest payment attempt has not settled (`latestPaymentStatus`,
+ * null when there is none). The API reads a pending attempt on a dead
+ * (cancelled) order as `expired` (it never writes that status), so there
+ * `expired` means the callback has not landed yet.
  */
-export function operatorAttemptUndecided(payments: Pick<Payment, "status">[]): boolean {
-  return payments.some((p) => p.status === "pending" || p.status === "expired");
+export function operatorAttemptUndecided(latestPaymentStatus: PaymentStatus | null): boolean {
+  return latestPaymentStatus === "pending" || latestPaymentStatus === "expired";
 }
 
 export interface ReselectTarget {
@@ -187,16 +188,17 @@ export interface ReselectTarget {
  * The call to action of a cancelled booking. An operator cancel never links to
  * the cancelled trip (its seat page is gone): it goes to the search with the
  * route and day prefilled (a past day is left out). Otherwise an unpaid
- * booking offers its trip's seats again; a paid one offers nothing.
+ * booking offers its trip's seats again; a paid one offers nothing. A booking
+ * has one trip: the other booking of its order is never offered here.
  */
 export function reselectTarget(booking: Booking, today: string): ReselectTarget | null {
   const trip = booking.legs[0]?.trip;
   if (!trip) return null;
   if (cancelledNotice(booking) === "operator") {
-    return { labelKey: "searchOther", href: homeHref(trip, today, booking.legs[1]?.trip) };
+    return { labelKey: "searchOther", href: homeHref(trip, today) };
   }
   return booking.confirmedAt === null
-    ? { labelKey: "pickNewSeats", href: seatsHrefForLegs(booking.legs.map((l) => l.trip.id)) }
+    ? { labelKey: "pickNewSeats", href: seatsHrefForLegs([trip.id]) }
     : null;
 }
 

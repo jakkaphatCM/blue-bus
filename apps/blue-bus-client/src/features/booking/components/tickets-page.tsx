@@ -10,7 +10,7 @@ import { useBooking } from "../api/use-bookings";
 import { useDownloadTickets } from "../hooks/use-download-tickets";
 import { useWakeLock } from "../hooks/use-wake-lock";
 import { clampIndex } from "../utils/ticket-pager";
-import { initialTicketIndex, ticketCards } from "../utils/ticket-view";
+import { ticketCards } from "../utils/ticket-view";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { ETicketCard } from "./e-ticket-card";
 import { TicketPager } from "./ticket-pager";
@@ -21,13 +21,12 @@ function bookingHref(bookingId: string): string {
   return `/bookings/${encodeURIComponent(bookingId)}`;
 }
 
-/** "รหัสการจอง BX7K2M · ไป-กลับ · 4 ใบ" */
+/** "รหัสการจอง BX7K2M · 2 ใบ" */
 function SubLine({ booking }: { booking: Booking }) {
   const t = useTranslations("ticket");
   return (
     <p className="-mt-2 text-sm text-muted">
       {t("referenceLabel")} <b className="font-bold tabular-nums">{booking.reference}</b> ·{" "}
-      {booking.legs.length > 1 ? t("tripType.roundTrip") : t("tripType.oneWay")} ·{" "}
       {t("ticketCount", { count: booking.tickets.length })}
     </p>
   );
@@ -36,13 +35,13 @@ function SubLine({ booking }: { booking: Booking }) {
 /**
  * The tickets of a booking that has some. Mobile: one card, the pager and the
  * PDF button (M1–M5). From lg: the card column on the left and, on the
- * right, every ticket by leg plus the PDF card (D1).
+ * right, every ticket of the trip plus the PDF card (D1).
  */
 function TicketsView({ booking }: { booking: Booking }) {
   const t = useTranslations("ticket");
   const cards = useMemo(() => ticketCards(booking), [booking]);
-  // Opens on the earliest leg not yet departed (E3); later refetches keep the choice.
-  const [picked, setPicked] = useState(() => initialTicketIndex(cards, new Date()));
+  // Opens on the first ticket (one trip per booking); later refetches keep the choice.
+  const [picked, setPicked] = useState(0);
   const index = clampIndex(picked, cards.length);
   useWakeLock(cards.some((c) => c.ticket.status === "valid" || c.ticket.status === "used"));
   // One download state for both variants (one is hidden by CSS), so crossing

@@ -58,7 +58,11 @@ function Times({ trip, nextDayClassName }: { trip: TripSummary; nextDayClassName
 
 export interface TripCardProps {
   trip: TripSummary;
-  legIndex: number;
+  /**
+   * Which leg of a round trip, before payment ("เที่ยวไป"); left out after
+   * payment, when a booking is one trip and names no leg.
+   */
+  legLabel?: string;
   /** M2: the bus type under the route on mobile. */
   showBusOnMobile?: boolean;
   /** M4: date and times on one muted line on mobile. */
@@ -66,14 +70,14 @@ export interface TripCardProps {
 }
 
 /**
- * One leg's trip, inside a card the page draws. Mobile: date, times with the
+ * One trip, inside a card the page draws. Mobile: date, times with the
  * duration, route (M2, M3; one muted line when `dense`, M4). From lg: the
- * route large, then a 4-column grid of departure, arrival, duration and bus
- * (D2, D3, D4).
+ * caption (the leg, else "การเดินทาง"), the route large, then a 4-column grid
+ * of departure, arrival, duration and bus (D2, D3, D4).
  */
 export function TripCard({
   trip,
-  legIndex,
+  legLabel,
   showBusOnMobile = false,
   dense = false,
 }: TripCardProps) {
@@ -91,13 +95,14 @@ export function TripCard({
       <div className="flex flex-col gap-1 lg:hidden">
         {dense ? (
           <span className="text-caption text-muted tabular-nums">
-            {text.legName(legIndex)} · {text.date(trip.departureAt)} ·{" "}
-            <Times trip={trip} nextDayClassName="" />
+            {legLabel ? `${legLabel} · ` : null}
+            {text.date(trip.departureAt)} · <Times trip={trip} nextDayClassName="" />
           </span>
         ) : (
           <>
             <span className="text-caption text-muted">
-              {text.legName(legIndex)} · {text.date(trip.departureAt)}
+              {legLabel ? `${legLabel} · ` : null}
+              {text.date(trip.departureAt)}
             </span>
             <span className="text-[1.0625rem] font-bold tabular-nums">
               <Times trip={trip} nextDayClassName="text-xs font-medium text-muted" />
@@ -110,7 +115,7 @@ export function TripCard({
         ) : null}
       </div>
       <div className="hidden flex-col gap-3 lg:flex">
-        <span className="text-caption text-muted">{text.legName(legIndex)}</span>
+        <span className="text-caption text-muted">{legLabel ?? t("tripCaption")}</span>
         <span className="-mt-2 text-lg leading-[1.4] font-semibold">{text.route(trip)}</span>
         <dl className="grid grid-cols-4 gap-3 text-sm">
           <div className="flex flex-col gap-0.5">

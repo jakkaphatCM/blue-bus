@@ -93,25 +93,31 @@ export function bookingFixture(): Booking {
   };
 }
 
-/** A paid round trip: 2 passengers x 2 legs, outbound 2026-12-03T01:00Z, return 2026-12-05T01:00Z. */
-export function roundTripTicketsFixture(): Booking {
+/**
+ * A paid one-way booking of order o1: BX7K2M on T1 (departs
+ * 2026-12-03T01:00Z), 2 seats x 650.00 = 1300.00, confirmed at
+ * 2026-12-02T18:32Z, tickets K1 (6A, valid) and K2 (6B, used).
+ */
+export function paidBookingFixture(): Booking {
   const base = bookingFixture();
-  const outbound = base.legs[0];
-  if (!outbound) throw new Error("fixture has no leg");
-  const ret = {
-    ...outbound,
-    trip: {
-      ...outbound.trip,
-      id: "T2",
-      departureAt: "2026-12-05T01:00:00Z",
-      arrivalAt: "2026-12-05T03:00:00Z",
-    },
-  };
+  const leg = base.legs[0];
+  if (!leg) throw new Error("fixture has no leg");
   const token = (n: string) => `BBT1.01JEZ8T6Q4W1N9V3K5M7P2R8X${n}.7QK3M2XJ4P6RT9W8NZ5B4HVC2E`;
   return {
     ...base,
     status: "confirmed",
-    legs: [outbound, ret],
+    legs: [
+      {
+        trip: { ...leg.trip, price: "650.00" },
+        seats: leg.seats.map((s) => ({ ...s, price: "650.00" })),
+        subtotal: "1300.00",
+      },
+    ],
+    total: "1300.00",
+    paymentStatus: "succeeded",
+    latestPaymentStatus: "succeeded",
+    pendingOrder: null,
+    confirmedAt: "2026-12-02T18:32:00Z",
     tickets: [
       {
         id: "K1",
@@ -131,25 +137,15 @@ export function roundTripTicketsFixture(): Booking {
         qrToken: token("2"),
         checkedInAt: null,
       },
-      {
-        id: "K3",
-        status: "cancelled",
-        passengerPosition: 1,
-        legIndex: 1,
-        seatNo: "7A",
-        qrToken: null,
-        checkedInAt: null,
-      },
-      {
-        id: "K4",
-        status: "expired",
-        passengerPosition: 2,
-        legIndex: 1,
-        seatNo: "7B",
-        qrToken: null,
-        checkedInAt: null,
-      },
     ],
+    cancellation: {
+      kind: "request",
+      allowed: false,
+      reason: "past_cutoff",
+      deadline: null,
+      requestDeadline: "2026-12-02T01:00:00Z",
+      request: null,
+    },
   };
 }
 

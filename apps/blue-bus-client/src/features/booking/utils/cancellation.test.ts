@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import en from "../../../../messages/en.json";
 import th from "../../../../messages/th.json";
 import type { ApiError } from "@/lib/api-error";
-import type { Booking, Cancellation, CancellationRequest, PaymentStatus } from "@/types/booking";
+import type { Booking, Cancellation, CancellationRequest } from "@/types/booking";
 import {
   cancelledNotice,
   cancellationCard,
@@ -27,7 +27,7 @@ import {
   bookingFixture,
   paidRoundTrip,
   pendingRoundTrip,
-  roundTripTicketsFixture,
+  paidBookingFixture,
 } from "./test-fixtures";
 
 const DEADLINE = "2026-12-02T01:00:00Z";
@@ -345,10 +345,8 @@ describe("cancellation time formats", () => {
 });
 
 describe("firstDepartureOf", () => {
-  it("is the earliest departure over the legs, whatever their order", () => {
-    const b = roundTripTicketsFixture();
-    const reversed = { ...b, legs: [...b.legs].reverse() };
-    expect(firstDepartureOf(reversed)).toBe("2026-12-03T01:00:00Z");
+  it("is the departure of the booking's trip", () => {
+    expect(firstDepartureOf(paidBookingFixture())).toBe("2026-12-03T01:00:00Z");
   });
 });
 
@@ -427,22 +425,15 @@ describe("operatorNoticeKey", () => {
 });
 
 describe("operatorAttemptUndecided", () => {
-  const p = (status: PaymentStatus) => ({
-    id: "P1",
-    status,
-    amount: "2000.00",
-    failureReason: null,
-    createdAt: "2026-12-01T10:00:00Z",
-    resolvedAt: null,
+  it("is true while the newest attempt is unsettled (the API reads it expired on a dead booking)", () => {
+    expect(operatorAttemptUndecided("expired")).toBe(true);
+    expect(operatorAttemptUndecided("pending")).toBe(true);
   });
-  it("is true for an attempt still pending (the API reads it expired on a dead booking)", () => {
-    expect(operatorAttemptUndecided([p("expired")])).toBe(true);
-    expect(operatorAttemptUndecided([p("pending")])).toBe(true);
-  });
-  it("is false with no attempt or only settled ones", () => {
-    expect(operatorAttemptUndecided([])).toBe(false);
-    expect(operatorAttemptUndecided([p("failed")])).toBe(false);
-    expect(operatorAttemptUndecided([p("refunded")])).toBe(false);
+  it("is false with no attempt or a settled one", () => {
+    expect(operatorAttemptUndecided(null)).toBe(false);
+    for (const status of ["failed", "succeeded", "refund_required", "refunded"] as const) {
+      expect(operatorAttemptUndecided(status)).toBe(false);
+    }
   });
 });
 
@@ -477,17 +468,13 @@ describe("reselectTarget", () => {
       href: `/trips/${trip.id}/seats`,
     });
   });
-  it("offers both seat pages for an unpaid cancelled round trip", () => {
-    const rt = roundTripTicketsFixture();
-    const b = {
-      ...rt,
-      status: "cancelled" as const,
-      cancellationReason: "customer" as const,
-      confirmedAt: null,
-    };
-    const ids = b.legs.map((l) => l.trip.id);
-    expect(reselectTarget(b, today)?.href).toBe(seatsHrefForLegs(ids));
-    expect(ids).toHaveLength(2);
+  it("offers only its own trip's seats, even when the order had another booking", () => {
+    const b = { ...base, cancellationReason: "replaced" as const, confirmedAt: null };
+    expect(reselectTarget(b, today)?.href).toBe(seatsHrefForLegs([trip.id]));
+  });
+  it("searches one way after an operator cancel (the booking has one trip)", () => {
+    const b = { ...base, cancellationReason: "trip_cancelled" as const };
+    expect(reselectTarget(b, today)?.href).not.toContain("return=");
   });
   it("offers nothing for a paid non-operator cancel", () => {
     const b = {

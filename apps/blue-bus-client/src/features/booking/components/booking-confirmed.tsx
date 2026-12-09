@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Alert } from "@/components/alert";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock } from "@/lib/bangkok-time";
+import { orderHref } from "@/lib/order-urls";
+import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
-import { formatStamp } from "../utils/cancellation";
+import { formatDeadline } from "../utils/cancellation";
 import { money } from "./price-lines";
 
 /** BKG-06: "ชำระเงินสำเร็จ การจองได้รับการยืนยันเมื่อ 14:58 น." (M4, D4). */
@@ -22,17 +25,53 @@ export function ConfirmedAlert({ booking, className }: { booking: Booking; class
 }
 
 /**
- * "ชำระแล้ว ฿1,100.00" with the confirmation time; once an approved
- * cancellation refunded it, "คืนเงินแล้ว (จำลอง)" with the refunded amount (C4).
+ * "ดูการชำระเงิน ›": the booking's order page, where its payment (the order's
+ * total and attempts) is shown. The booking page itself shows only its own share.
+ */
+export function OrderPaymentLink({
+  booking,
+  testId = "booking-order-link",
+  className,
+}: {
+  booking: Pick<Booking, "orderId">;
+  testId?: string;
+  className?: string;
+}) {
+  const t = useTranslations("booking");
+  return (
+    <Link
+      href={orderHref(booking.orderId)}
+      data-testid={testId}
+      className={cn(
+        "-my-2.5 flex min-h-touch items-center gap-1 self-start text-sm font-semibold text-brand",
+        className,
+      )}
+    >
+      {t("viewPayment")}
+      <span aria-hidden="true">›</span>
+    </Link>
+  );
+}
+
+/** "ชำระเมื่อ อ. 8 ธ.ค. 2569 14:58 น.": when the booking's order was paid; null before. */
+export function usePaidAtText(booking: Pick<Booking, "confirmedAt">): string | null {
+  const t = useTranslations("order");
+  const locale = useTimeLocale();
+  return booking.confirmedAt
+    ? t("paidAt", { time: formatDeadline(booking.confirmedAt, locale) })
+    : null;
+}
+
+/**
+ * The booking's own share (O9A, O10): "ชำระแล้ว ฿1,300.00" with the payment
+ * time; once refunded, "คืนเงินแล้ว (จำลอง)" with its own refund, or its total
+ * when the whole attempt was refunded (C4). Never the order's amount.
  */
 export function PaidSummary({ booking }: { booking: Booking }) {
   const t = useTranslations("payment");
   const tCxl = useTranslations("cancellation");
-  const locale = useTimeLocale();
+  const paidAt = usePaidAtText(booking);
   if (booking.paymentStatus === "refunded") {
-    const paidAt = booking.confirmedAt
-      ? tCxl("approved.paidAt", { time: formatStamp(booking.confirmedAt, locale) })
-      : null;
     return (
       <>
         <div className="flex items-baseline justify-between gap-3">
@@ -56,11 +95,7 @@ export function PaidSummary({ booking }: { booking: Booking }) {
           {money(booking.total)}
         </span>
       </div>
-      {booking.confirmedAt ? (
-        <span className="text-caption text-muted">
-          {t("paidAt", { time: formatClock(booking.confirmedAt, locale) })}
-        </span>
-      ) : null}
+      {paidAt ? <span className="text-caption text-muted tabular-nums">{paidAt}</span> : null}
     </>
   );
 }

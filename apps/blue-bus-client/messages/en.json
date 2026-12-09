@@ -453,7 +453,14 @@
       "nameRequired": "Enter the full name.",
       "nationalIdInvalid": "The national ID number is not valid. Check it again.",
       "passportInvalid": "The passport number is not valid. Check it again."
-    }
+    },
+    "tripCaption": "Trip",
+    "viewPayment": "View payment",
+    "thisBookingLine": "This booking · {count} × {price}",
+    "boughtWithLine": "Bought together · {reference}",
+    "thisBookingAmount": "This booking {amount}",
+    "payTogetherNote": "Bought together with booking <b>{references}</b>, so both are paid in one payment.",
+    "refundAtOrder": "A payment arrived but could not confirm this booking. <b>The money will be refunded (simulated).</b> See the amount on the payment page."
   },
   "payment": {
     "title": "Payment",
@@ -499,7 +506,6 @@
     "confirmedBody": "The booking was confirmed at {time}.",
     "confirmedBodyTickets": "The booking was confirmed at {time}. Your tickets are ready.",
     "paid": "Paid",
-    "paidAt": "Paid at {time}",
     "ticketsTitle": "Tickets",
     "ticketsCount": "{count} tickets",
     "ticketStatus": {
@@ -567,10 +573,6 @@
     "title": "e-ticket",
     "back": "Your booking",
     "referenceLabel": "Booking reference",
-    "tripType": {
-      "oneWay": "One way",
-      "roundTrip": "Round trip"
-    },
     "ticketCount": "{count} tickets",
     "counter": "{index} / {count}",
     "ticketOf": "Ticket {index}/{count}",
@@ -630,7 +632,8 @@
     "searchTrips": "Search trips",
     "emptyHistoryTitle": "No booking history",
     "emptyHistoryBody": "Travelled trips and expired or cancelled bookings appear here.",
-    "backToList": "My bookings"
+    "backToList": "My bookings",
+    "payTogether": "Paid together with {references}, bought at the same time"
   },
   "cancellation": {
     "refunded": "Refunded (simulated)",
@@ -639,9 +642,8 @@
     "card": {
       "title": "Request cancellation",
       "deadlineLabel": "You can send a request until",
-      "deadlineNote": "(1 day before the outbound bus departs)",
+      "deadlineNote": "(1 day before the bus departs)",
       "review": "Staff review the request before cancelling and refunding. Your tickets stay valid in the meantime.",
-      "wholeBooking": "This cancels the whole booking, outbound and return",
       "open": "Request cancellation"
     },
     "form": {
@@ -671,7 +673,7 @@
       "cardTitle": "Your cancellation request",
       "reason": "Reason",
       "note": "Details",
-      "lapseNote": "If staff have not reviewed it by the time the outbound bus departs ({departure}), the request lapses and your booking stays as it is.",
+      "lapseNote": "If staff have not reviewed it by the time the bus departs ({departure}), the request lapses and your booking stays as it is.",
       "withdraw": "Withdraw request"
     },
     "withdraw": {
@@ -682,8 +684,7 @@
     },
     "approved": {
       "banner": "Booking cancelled",
-      "body": "Staff approved the request on {time}. All tickets are void and the seats have been released.",
-      "paidAt": "Paid {time}"
+      "body": "Staff approved the request on {time}. All tickets are void and the seats have been released."
     },
     "rejected": {
       "title": "Cancellation request not approved",
@@ -698,10 +699,10 @@
       "past_cutoffUntil": "Cancellation requests are accepted until 1 day before departure: {deadline}",
       "past_cutoff_at_booking": "A booking made within 1 day of departure cannot be cancelled by request",
       "cannotTitle": "Cannot cancel",
-      "departed": "The outbound bus has already departed",
+      "departed": "The bus has already departed",
       "checked_in": "A passenger has already checked in",
       "lapsedTitle": "Cancellation request lapsed",
-      "lapsed": "The outbound bus departed before staff reviewed the request, so the booking stays confirmed.",
+      "lapsed": "The bus departed before staff reviewed the request, so the booking stays confirmed.",
       "payment_in_progress": "You can cancel once the payment result is known",
       "request_rejected": "The cancellation request for this booking was not approved. You cannot send another.",
       "request_pending": "A cancellation request has already been sent and is awaiting review",
