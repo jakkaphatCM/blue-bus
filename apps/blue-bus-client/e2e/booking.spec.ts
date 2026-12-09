@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { ACCOUNTS, login, openSeatMap } from "./helpers";
 
-// Held seats become a pending booking once the passengers are filled in.
+// Held seats become a pending order once the passengers are filled in.
 test.describe("booking", () => {
-  test("a customer books two held seats and sees the pending booking", async ({ page }) => {
+  test("a customer books two held seats and lands on the order's pay page", async ({ page }) => {
     await login(page, ACCOUNTS.bookingCustomer);
     await openSeatMap(page, { cardIndex: 1 });
     await page.getByTestId("seat-5A").click();
@@ -26,21 +26,19 @@ test.describe("booking", () => {
     await expect(review).toContainText("•••• 4567");
     await page.getByTestId("checkout-confirm").click();
 
-    await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
-    await expect(page.getByTestId("booking-reference")).toHaveText(/^[A-HJ-KM-NP-Z2-9]{6}$/);
-    await expect(page.getByTestId("booking-status")).toHaveText("รอชำระเงิน");
-    await expect(page.getByTestId("booking-pay")).toHaveAttribute("href", /\/pay$/);
+    await expect(page).toHaveURL(/\/orders\/[^/]+\/pay$/);
+    await expect(page.getByTestId("pay-reference")).toHaveText(/^[A-HJ-KM-NP-Z2-9]{6}$/);
 
-    const bookingUrl = page.url();
+    const payUrl = page.url();
 
     // Confirm replaces /booking in the history, so Back lands on /hold, whose
-    // redirect must return to the pending booking.
+    // redirect must return to the pending order's pay page.
     await page.goBack();
-    await expect(page).toHaveURL(bookingUrl);
+    await expect(page).toHaveURL(payUrl);
 
     // /booking itself must also redirect, not show an empty form to resubmit.
     await page.goto("/booking");
-    await expect(page).toHaveURL(bookingUrl);
+    await expect(page).toHaveURL(payUrl);
     await expect(page.getByTestId("checkout-page")).toHaveCount(0);
   });
 });

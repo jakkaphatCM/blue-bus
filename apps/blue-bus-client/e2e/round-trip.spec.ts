@@ -22,9 +22,10 @@ async function pickSeats(page: Page, count: number) {
   await expect(page.locator('[data-testid^="seat-"][data-status="selected"]')).toHaveCount(count);
 }
 
-// A round trip: search both ways, pick a return, pick seats on both legs, hold.
+// A round trip: search both ways, pick a return, pick seats on both legs, hold,
+// then check out and pay once; the paid order ends as two bookings.
 test.describe("round trip", () => {
-  test("a customer books both legs up to checkout", async ({ page }) => {
+  test("a customer books and pays both legs and gets two bookings", async ({ page }) => {
     await login(page, ACCOUNTS.roundTripCustomer);
     await page.goto("/");
     // The label's tap-target overlay covers the radio itself, so click the label.
@@ -73,5 +74,41 @@ test.describe("round trip", () => {
     const summary = page.getByTestId("checkout-page");
     await expect(summary).toContainText(/หมอชิต 2.*→.*อาเขต/);
     await expect(summary).toContainText(/อาเขต.*→.*หมอชิต 2/);
+
+    await page.locator("#checkout-name-0").fill("สมชาย ใจดี");
+    await page.locator("#checkout-idnumber-0").fill("1-1037-01234-52-1");
+    await page.locator("#checkout-name-1").fill("Jane Doe");
+    await page.getByTestId("checkout-idtype-1-passport").click();
+    await page.locator("#checkout-idnumber-1").fill("aa1234567");
+    await page.locator("#checkout-phone").fill("081-234-5678");
+    await page.getByTestId("checkout-review").click();
+    await page.getByTestId("checkout-confirm").click();
+
+    // One order, one payment, one booking per trip.
+    await expect(page).toHaveURL(/\/orders\/[^/]+\/pay$/);
+    await expect(page.getByTestId("pay-reference")).toHaveCount(2);
+    const references = (await page.getByTestId("pay-reference").allInnerTexts()).map((r) =>
+      r.trim(),
+    );
+    expect(new Set(references).size).toBe(2);
+    await page.getByTestId("pay-outcome-success").click();
+    await page.getByTestId("pay-submit").click();
+
+    await expect(page).toHaveURL(/\/orders\/[^/]+$/, { timeout: 15_000 });
+    await expect(page.getByTestId("order-paid-alert")).toBeVisible({ timeout: 15_000 });
+    const orderBookings = page.getByTestId("order-booking");
+    await expect(orderBookings).toHaveCount(2);
+    for (const reference of references) {
+      await expect(orderBookings.filter({ hasText: reference })).toHaveCount(1);
+    }
+
+    // After payment each booking stands on its own: no leg labels in My Bookings.
+    await page.goto("/bookings");
+    for (const reference of references) {
+      const card = page.getByTestId("booking-summary").filter({ hasText: reference });
+      await expect(card).toHaveCount(1);
+      await expect(card).toHaveAttribute("data-status", "confirmed");
+      await expect(card).not.toContainText(/ขาไป|ขากลับ/);
+    }
   });
 });
