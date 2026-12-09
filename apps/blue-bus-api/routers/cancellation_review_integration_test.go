@@ -101,10 +101,13 @@ func TestCancellationReviewRoutes_Flow(t *testing.T) {
 	req, _ := it["request"].(map[string]any)
 	firstLeg, _ := it["firstLeg"].(map[string]any)
 	if req["id"] != requestID || req["status"] != "pending" || it["bookingId"] != bookingID || it["total"] != "1300.00" ||
-		it["customerEmail"] != "c@example.com" || it["passengerCount"] != float64(2) || it["roundTrip"] != false ||
+		it["customerEmail"] != "c@example.com" || it["passengerCount"] != float64(2) ||
 		it["previousRequests"] != float64(0) || it["decidedByName"] != nil || it["pendingCount"] != float64(1) ||
 		it["serverTime"] == nil || firstLeg["trip"] == nil {
 		t.Errorf("item = %v", it)
+	}
+	if _, ok := it["roundTrip"]; ok {
+		t.Errorf("item has roundTrip: %v", it)
 	}
 	if r, q := h.queue(admin, "?tab=decided"); r.Status != http.StatusOK || len(q.Data.Items) != 0 {
 		t.Errorf("decided queue = %d %s, want empty", r.Status, r.Raw)

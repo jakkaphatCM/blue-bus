@@ -97,7 +97,7 @@ func TestCancellationErrors(t *testing.T) {
 			t.Fatalf("%+v", c.e)
 		}
 	}
-	f := apperror.CancellationBlocked("past_cutoff")
+	f := apperror.CancellationBlockedOn("booking", "past_cutoff")
 	if f.Field != "booking" || f.Code != "CANCELLATION_BLOCKED" || f.Params["reason"] != "past_cutoff" {
 		t.Fatalf("%+v", f)
 	}

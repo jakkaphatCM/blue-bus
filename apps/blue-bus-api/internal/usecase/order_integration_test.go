@@ -631,9 +631,68 @@ func TestCancelOrder_CancelsEveryBooking(t *testing.T) {
 	}
 	requireHoldStatus(t, e, hold, enums.HoldStatusConverted)
 
+	e.clk.Advance(time.Minute)
 	again, err := e.ord.CancelOrder(t.Context(), u.ID, o.PublicID)
-	if err != nil || again.PublicID != o.PublicID || again.Status != enums.OrderStatusCancelled {
-		t.Fatalf("repeat: %+v, %v; want the cancelled view", again, err)
+	if err != nil || again.PublicID != o.PublicID || again.Status != enums.OrderStatusCancelled ||
+		again.CancelledAt == nil || !again.CancelledAt.Equal(*v.CancelledAt) {
+		t.Fatalf("repeat: %+v, %v; want the cancelled view with the first cancel's time", again, err)
+	}
+}
+
+func TestCancelOrder_ReplacedNotCancellable(t *testing.T) {
+	e := newHoldEnv(t)
+	out, ret := e.roundTripTrips(t)
+	u := e.customer(t, "a@example.com")
+	o := e.mustOrder(t, u, e.roundTripHold(t, u, out, ret))
+	if _, err := e.holdWith(t.Context(), u, o.PublicID, leg(out, "3A")); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := e.ord.CancelOrder(t.Context(), u.ID, o.PublicID)
+	f := requireField(t, asAppError(t, err), "order", "CANCELLATION_BLOCKED")
+	if !errors.Is(err, apperror.ErrCancellationNotAllowed) || f.Params["reason"] != string(enums.CancellationBlockNotCancellable) {
+		t.Fatalf("err = %v %+v, want CANCELLATION_NOT_ALLOWED not_cancellable", err, f)
+	}
+	if r := e.orderRow(t, o.PublicID); r.CancellationReason == nil || *r.CancellationReason != enums.CancellationReasonReplaced {
+		t.Errorf("order reason = %v, want replaced", r.CancellationReason)
+	}
+}
+
+// A success callback that lands after the customer cancelled the unpaid order
+// ends refund_required and changes nothing else. A cancel is refused while an
+// attempt is pending, so the attempt is inserted after the cancel, as one
+// that slipped past would be.
+func TestCancelOrder_LateSuccessCallback(t *testing.T) {
+	e := newPayEnv(t)
+	if _, err := e.ord.CancelOrder(t.Context(), e.user.ID, e.order.PublicID); err != nil {
+		t.Fatalf("CancelOrder: %v", err)
+	}
+	e.insertPayment(t, e.order, enums.PaymentStatusPending)
+	p := e.paymentRows(t)[0]
+	e.clk.Advance(time.Minute)
+
+	e.callback(t, e.pay, PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeSuccess}, "refund_required")
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired || pr.ResolvedAt == nil {
+		t.Errorf("payment status %s resolved_at %v, want refund_required", pr.Status, pr.ResolvedAt)
+	}
+	if r := e.orderRow(t, e.order.PublicID); r.Status != enums.OrderStatusCancelled || r.PaidAt != nil {
+		t.Errorf("order = %s paid_at %v, want cancelled and unpaid", r.Status, r.PaidAt)
+	}
+	for _, b := range e.orderBookings(t, e.order.PublicID) {
+		if b.Status != enums.BookingStatusCancelled || b.CancellationReason == nil ||
+			*b.CancellationReason != enums.CancellationReasonCustomer || b.ConfirmedAt != nil {
+			t.Errorf("booking %s = %s %v confirmed_at %v, want cancelled by customer", b.Reference, b.Status, b.CancellationReason, b.ConfirmedAt)
+		}
+		if n := len(e.ticketsOf(t, b.PublicID)); n != 0 {
+			t.Errorf("booking %s tickets = %d, want 0", b.Reference, n)
+		}
+	}
+	for trip, seats := range e.heldSeats() {
+		for seat, st := range e.seatStates(t, trip, e.clk.Now(), seats...) {
+			if st != enums.SeatStateAvailable {
+				t.Errorf("seat %s = %s, want available", seat, st)
+			}
+		}
 	}
 }
 

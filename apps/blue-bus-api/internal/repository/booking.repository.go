@@ -57,14 +57,8 @@ type BookingRepository interface {
 	// AddPassengers inserts the passengers and fills in their IDs.
 	AddPassengers(ctx context.Context, ps []*models.BookingPassenger) error
 	AddItems(ctx context.Context, items []models.BookingItem) error
-	FindByHoldID(ctx context.Context, holdID uint) (*models.Booking, error)
 	// FindOwnedByPublicID does not lock. Another user's booking is ErrNotFound.
 	FindOwnedByPublicID(ctx context.Context, publicID string, userID uint) (*models.Booking, error)
-	// FindPendingByUser finds the user's pending_payment booking whatever its
-	// deadline. No lock: callers hold the user row lock.
-	FindPendingByUser(ctx context.Context, userID uint) (*models.Booking, error)
-	// FindLivePendingByUser is FindPendingByUser limited to expires_at > now.
-	FindLivePendingByUser(ctx context.Context, userID uint, now time.Time) (*models.Booking, error)
 	// FindByPublicID does not lock and does not filter by owner: callers
 	// decide who may read it (admin).
 	FindByPublicID(ctx context.Context, publicID string) (*models.Booking, error)
@@ -73,13 +67,9 @@ type BookingRepository interface {
 	// lookup). reference must already be normalized (upper case, trimmed).
 	FindByReferenceOnTrip(ctx context.Context, reference string, tripID uint) (*models.Booking, error)
 	// FindByID does not lock: use it only for columns that never change
-	// (user_id, hold_id) before taking the seat lock order.
+	// (user_id, order_id) before taking the seat lock order.
 	FindByID(ctx context.Context, id uint) (*models.Booking, error)
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Booking, error)
-	// ListDue lists pending_payment bookings with expires_at <= now, ordered by
-	// expires_at then id, at most limit. No lock.
-	ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error)
-	SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error
 	// ListByOrder lists the order's bookings by id. No lock.
 	ListByOrder(ctx context.Context, orderID uint) ([]models.Booking, error)
 	// ListByOrders lists the bookings of several orders in one query, ordered
@@ -99,16 +89,13 @@ type BookingRepository interface {
 	// confirmed_at. Call it under LockByOrder.
 	ConfirmByOrder(ctx context.Context, orderID uint, at time.Time) error
 	// MarkCancelled sets status cancelled with its reason and time. Call it
-	// under the booking row lock. SetStatus cannot set cancelled: a database
-	// CHECK requires the reason.
+	// under the booking row lock. A database CHECK requires the reason with
+	// the cancelled status.
 	MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error
 	// CancellationFacts reads the booking's first departure and whether any
 	// leg departed or any ticket was used. No lock. A booking without items is
 	// ErrNotFound.
 	CancellationFacts(ctx context.Context, bookingID uint) (BookingCancellationFacts, error)
-	// Confirm sets status confirmed and confirmed_at. Call it under the
-	// booking row lock.
-	Confirm(ctx context.Context, id uint, at time.Time) error
 	// Details returns the booking's passengers by position and its items by
 	// leg, then bus order (row, then column, like a hold's seats), so 2A comes
 	// before 10A.

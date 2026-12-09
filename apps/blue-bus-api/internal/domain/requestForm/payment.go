@@ -1,17 +1,17 @@
 package requestForm
 
-// CreatePaymentRequest starts a simulated payment attempt on a booking.
-// BookingID and IdempotencyKey come from the path and header, never the body
+// CreatePaymentRequest starts a simulated payment attempt on an order.
+// OrderID and IdempotencyKey come from the path and header, never the body
 // (json:"-"); the usecase-level validator checks the rest.
 type CreatePaymentRequest struct {
-	BookingID      string `json:"-" path:"bookingId" description:"Booking public ID"`
+	OrderID        string `json:"-" path:"orderId" description:"Order public ID"`
 	IdempotencyKey string `json:"-" header:"Idempotency-Key" required:"true" description:"8 to 100 characters, unique per caller; a repeat returns the existing attempt"`
 
 	Outcome       string  `json:"outcome" example:"failure" enums:"success,failure"`
 	FailureReason *string `json:"failureReason,omitempty" example:"card_declined" enums:"card_declined,insufficient_funds,bank_unavailable" description:"Required when outcome is failure, refused otherwise"`
 	// DuplicateCallback makes the simulator deliver the callback twice.
 	DuplicateCallback bool `json:"duplicateCallback,omitempty"`
-	// LateCallback makes the simulator deliver the callback after the booking's deadline.
+	// LateCallback makes the simulator deliver the callback after the order's deadline.
 	LateCallback bool `json:"lateCallback,omitempty"`
 }
 

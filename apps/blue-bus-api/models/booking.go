@@ -12,14 +12,11 @@ import (
 // order's hold; Status and ExpiresAt are copied from the order and written in
 // the same transaction as the order's.
 type Booking struct {
-	ID        uint   `gorm:"primaryKey" json:"-"`
-	PublicID  string `gorm:"column:public_id"`
-	Reference string
-	UserID    uint `gorm:"column:user_id"`
-	OrderID   uint `gorm:"column:order_id"`
-	// Deprecated: bookings.hold_id is gone (the order owns the hold). Not
-	// mapped; kept only so old code compiles until Task 9 removes it.
-	HoldID       uint `gorm:"-"`
+	ID           uint   `gorm:"primaryKey" json:"-"`
+	PublicID     string `gorm:"column:public_id"`
+	Reference    string
+	UserID       uint `gorm:"column:user_id"`
+	OrderID      uint `gorm:"column:order_id"`
 	Status       enums.BookingStatus
 	ContactPhone string
 	ContactEmail string

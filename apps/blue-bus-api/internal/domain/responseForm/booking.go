@@ -246,32 +246,16 @@ func derefReason(r *enums.CancellationReason) enums.CancellationReason {
 	return *r
 }
 
-// CurrentBookingResponse wraps the caller's live booking; Booking is null when
-// there is none.
-type CurrentBookingResponse struct {
-	Booking *BookingResponse `json:"booking"`
-}
-
 type BookingData struct {
 	Kind string          `json:"kind" example:"booking"`
 	Item BookingResponse `json:"item"`
 }
 
-// BookingEnvelope documents POST /api/v1/bookings and GET /api/v1/bookings/{bookingId}.
+// BookingEnvelope documents GET /api/v1/bookings/{bookingId} and the
+// cancellation-request routes.
 type BookingEnvelope struct {
 	APIVersion string      `json:"apiVersion" example:"1.0.0"`
 	Data       BookingData `json:"data"`
-}
-
-type CurrentBookingData struct {
-	Kind string                 `json:"kind" example:"booking.current"`
-	Item CurrentBookingResponse `json:"item"`
-}
-
-// CurrentBookingEnvelope documents GET /api/v1/bookings/current.
-type CurrentBookingEnvelope struct {
-	APIVersion string             `json:"apiVersion" example:"1.0.0"`
-	Data       CurrentBookingData `json:"data"`
 }
 
 // BookingSummaryTripResponse is a listed leg's trip: times and stations only.

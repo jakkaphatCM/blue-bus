@@ -54,10 +54,12 @@ func ValidateCancellationRequest(in RequestCancellationInput) (RequestCancellati
 	return out, &out.Note, fields
 }
 
-// cancellationNotAllowed is CANCELLATION_NOT_ALLOWED naming the block.
-func cancellationNotAllowed(reason enums.CancellationBlock) *apperror.AppError {
+// cancellationNotAllowed is CANCELLATION_NOT_ALLOWED naming the block on
+// field: "booking" for a booking's cancellation request, "order" for the
+// unpaid order cancel.
+func cancellationNotAllowed(field string, reason enums.CancellationBlock) *apperror.AppError {
 	e := *apperror.ErrCancellationNotAllowed
-	e.Fields = []apperror.FieldError{apperror.CancellationBlocked(string(reason))}
+	e.Fields = []apperror.FieldError{apperror.CancellationBlockedOn(field, string(reason))}
 	return &e
 }
 
@@ -135,61 +137,6 @@ func (u *bookingUsecase) writeTx(ctx context.Context, fn func(ctx context.Contex
 	return nil
 }
 
-// CancelBooking cancels the caller's unpaid booking in the seat lock order:
-// the users row, the hold row, the booking row, then the hold's trip_seats
-// rows. The hold stays converted, as on expiry. A booking the customer
-// already cancelled answers its view again.
-// It predates orders (the unpaid cancel is now OrderUsecase.CancelOrder) and
-// stays only for its old route until Task 9 deletes both.
-func (u *bookingUsecase) CancelBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error) {
-	var view *BookingView
-	err := u.writeTx(ctx, func(ctx context.Context) error {
-		ref, err := u.ownedBooking(ctx, userID, publicID)
-		if err != nil {
-			return err
-		}
-		b, err := u.lockUserAndBooking(ctx, ref, true)
-		if err != nil {
-			return err
-		}
-		now := u.now()
-		if b.Status == enums.BookingStatusCancelled && b.CancellationReason != nil &&
-			*b.CancellationReason == enums.CancellationReasonCustomer {
-			view, err = u.view(ctx, b, now)
-			return err
-		}
-		if b.StatusAt(now) == enums.BookingStatusConfirmed {
-			return apperror.ErrCancellationRequiresRequest
-		}
-		e, err := u.lockedEligibility(ctx, b, now)
-		if err != nil {
-			return err
-		}
-		if e.Kind != enums.CancellationKindCancel || !e.Allowed {
-			return cancellationNotAllowed(e.Reason)
-		}
-
-		if _, err := u.seats.LockByHold(ctx, b.HoldID); err != nil {
-			return apperror.Internal(err)
-		}
-		if _, err := u.seats.ReleaseByHold(ctx, b.HoldID); err != nil {
-			return apperror.Internal(err)
-		}
-		if err := u.bookings.MarkCancelled(ctx, b.ID, enums.CancellationReasonCustomer, now); err != nil {
-			return apperror.Internal(err)
-		}
-		if b, err = u.bookings.FindByID(ctx, b.ID); err != nil {
-			return apperror.Internal(err)
-		}
-		view, err = u.view(ctx, b, now)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return view, nil
-}
-
 // RequestCancellation files a pending cancellation request for the caller's
 // confirmed booking, under the users row, the order row then the booking row
 // lock: every writer of a booking's requests takes the booking lock first, so
@@ -221,9 +168,9 @@ func (u *bookingUsecase) RequestCancellation(ctx context.Context, in RequestCanc
 		case e.Reason == enums.CancellationBlockRequestPending:
 			return apperror.ErrCancellationRequestExists
 		case e.Kind != enums.CancellationKindRequest:
-			return cancellationNotAllowed(enums.CancellationBlockNotCancellable)
+			return cancellationNotAllowed("booking", enums.CancellationBlockNotCancellable)
 		case !e.Allowed:
-			return cancellationNotAllowed(e.Reason)
+			return cancellationNotAllowed("booking", e.Reason)
 		}
 
 		r := &models.CancellationRequest{

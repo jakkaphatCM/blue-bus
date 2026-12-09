@@ -15,19 +15,12 @@ type BookingSeatRequest struct {
 }
 
 // BookingPassengerRequest is one passenger and the seats they occupy, one per
-// leg of the hold.
+// trip of the hold.
 type BookingPassengerRequest struct {
 	FullName string               `json:"fullName" example:"Somchai Jaidee"`
 	IDType   string               `json:"idType" example:"national_id" enums:"national_id,passport"`
 	IDNumber string               `json:"idNumber" example:"1103701234521"`
 	Seats    []BookingSeatRequest `json:"seats"`
-}
-
-// CreateBookingRequest turns the caller's live hold into a booking.
-type CreateBookingRequest struct {
-	HoldID     string                    `json:"holdId" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
-	Contact    BookingContactRequest     `json:"contact"`
-	Passengers []BookingPassengerRequest `json:"passengers"`
 }
 
 // BookingPath is the booking in a path.

@@ -11,17 +11,19 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 )
 
-// RegisterPaymentRoutes mounts the customer payment endpoint (session +
-// customer role) and the public, signature-authenticated callback.
+// RegisterPaymentRoutes mounts the customer payment endpoint on an order
+// (session + customer role) and the public, signature-authenticated callback.
 func RegisterPaymentRoutes(e *engine.Engine, h *handler.PaymentHandler, authn *middlewares.Authenticator) {
 	tags := engine.Tags("payments")
 	errorOut := func(status int) engine.RouteOption { return engine.Out[engine.ErrorResponse](status) }
 
-	e.POST("/api/v1/bookings/:bookingId/payments", authn.Require(), middlewares.RequireRoles(enums.RoleCustomer), h.Create).Doc(
-		engine.Summary("Start a simulated payment on the caller's booking"),
-		engine.Description("Requires the Idempotency-Key header (8 to 100 characters, unique per caller): a repeated key returns the existing attempt with 200 whatever the booking's state, a new one answers 201. "+
-			"The simulator later delivers a signed callback that settles the attempt. outcome is success or failure; failureReason is required for failure and refused otherwise. "+
-			"A booking that is not pending_payment is BOOKING_NOT_PAYABLE; a second attempt while one is pending is PAYMENT_IN_PROGRESS."),
+	e.POST("/api/v1/orders/:orderId/payments", authn.Require(), middlewares.RequireRoles(enums.RoleCustomer), h.Create).Doc(
+		engine.Summary("Start a simulated payment on the caller's order"),
+		engine.Description("One payment covers the whole order (amount is the order's total, every booking of it). "+
+			"Requires the Idempotency-Key header (8 to 100 characters, unique per caller): a repeated key returns the existing attempt with 200 whatever the order's state, a new one answers 201; a key already used on another order is VALIDATION_FAILED on Idempotency-Key. "+
+			"The simulator later delivers a signed callback that settles the attempt and confirms every booking of the order or none. outcome is success or failure; failureReason is required for failure and refused otherwise. "+
+			"An order that is not pending_payment is BOOKING_NOT_PAYABLE with fields[0] {field: orderId, params.status} (expired, cancelled or paid); a trip of the order that is no longer scheduled is TRIP_NOT_BOOKABLE; a second attempt while one is pending is PAYMENT_IN_PROGRESS. "+
+			"An unknown order, or another customer's, is ORDER_NOT_FOUND."),
 		tags,
 		engine.In[requestForm.CreatePaymentRequest](),
 		engine.Out[responseForm.PaymentEnvelope](http.StatusCreated),

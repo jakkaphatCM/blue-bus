@@ -66,20 +66,8 @@ func (r *bookingRepository) first(ctx context.Context, lock bool, query string, 
 	return &b, nil
 }
 
-func (r *bookingRepository) FindByHoldID(ctx context.Context, holdID uint) (*models.Booking, error) {
-	return r.first(ctx, false, "hold_id = ?", holdID)
-}
-
 func (r *bookingRepository) FindOwnedByPublicID(ctx context.Context, publicID string, userID uint) (*models.Booking, error) {
 	return r.first(ctx, false, "public_id = ? AND user_id = ?", publicID, userID)
-}
-
-func (r *bookingRepository) FindPendingByUser(ctx context.Context, userID uint) (*models.Booking, error) {
-	return r.first(ctx, false, "user_id = ? AND status = ?", userID, enums.BookingStatusPendingPayment)
-}
-
-func (r *bookingRepository) FindLivePendingByUser(ctx context.Context, userID uint, now time.Time) (*models.Booking, error) {
-	return r.first(ctx, false, "user_id = ? AND status = ? AND expires_at > ?", userID, enums.BookingStatusPendingPayment, now)
 }
 
 func (r *bookingRepository) FindByPublicID(ctx context.Context, publicID string) (*models.Booking, error) {
@@ -98,21 +86,6 @@ func (r *bookingRepository) FindByID(ctx context.Context, id uint) (*models.Book
 
 func (r *bookingRepository) FindByIDForUpdate(ctx context.Context, id uint) (*models.Booking, error) {
 	return r.first(ctx, true, "id = ?", id)
-}
-
-func (r *bookingRepository) ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error) {
-	var out []models.Booking
-	err := r.db.Conn(ctx).
-		Where("status = ? AND expires_at <= ?", enums.BookingStatusPendingPayment, now).
-		Order("expires_at, id").Limit(limit).Find(&out).Error
-	if err != nil {
-		return nil, mapErr(err)
-	}
-	return out, nil
-}
-
-func (r *bookingRepository) SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error {
-	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).Update("status", s).Error)
 }
 
 func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error {
@@ -193,11 +166,6 @@ WHERE bi.booking_id = ?`, enums.TripStatusDeparted, bookingID, enums.TicketStatu
 		return BookingCancellationFacts{}, ErrNotFound
 	}
 	return BookingCancellationFacts{FirstDeparture: *row.FirstDeparture, AnyTripDeparted: row.AnyTripDeparted, AnyTicketUsed: row.AnyTicketUsed}, nil
-}
-
-func (r *bookingRepository) Confirm(ctx context.Context, id uint, at time.Time) error {
-	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
-		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
 }
 
 func (r *bookingRepository) Details(ctx context.Context, bookingID uint) ([]models.BookingPassenger, []models.BookingItem, error) {

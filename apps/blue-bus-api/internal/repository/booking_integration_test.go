@@ -87,32 +87,6 @@ func TestBookingRepo_FindOwnedOtherUser(t *testing.T) {
 	}
 }
 
-func TestBookingRepo_ListDueBoundary(t *testing.T) {
-	db, ctx := setup(t)
-	r := repository.NewBookingRepository(db)
-	now := time.Now().Truncate(time.Second)
-
-	mk := func(email, ref string, exp time.Time, status enums.BookingStatus) *models.Booking {
-		u := newUser(t, db, email)
-		b := bookingFor(t, db, u.ID, "", status, exp)
-		if err := r.CreateWithReference(ctx, b, fixedRef(ref), 3); err != nil {
-			t.Fatalf("create %s: %v", ref, err)
-		}
-		return b
-	}
-	atNow := mk("a@example.com", "AAAAAA", now, enums.BookingStatusPendingPayment)
-	mk("b@example.com", "BBBBBB", now.Add(time.Second), enums.BookingStatusPendingPayment)
-	mk("c@example.com", "CCCCCC", now.Add(-time.Minute), enums.BookingStatusCancelled)
-
-	got, err := r.ListDue(ctx, now, 10)
-	if err != nil {
-		t.Fatalf("ListDue: %v", err)
-	}
-	if len(got) != 1 || got[0].ID != atNow.ID {
-		t.Fatalf("due = %+v, want only the booking due at now", got)
-	}
-}
-
 func TestTripRepo_IsStillScheduled(t *testing.T) {
 	db, ctx := setup(t)
 	cat := testsupport.NewCatalogue(t, db)

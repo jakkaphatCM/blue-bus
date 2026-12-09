@@ -143,7 +143,7 @@ func TestCancelByBooking(t *testing.T) {
 	}
 }
 
-func TestMarkRefunded(t *testing.T) {
+func TestFindSucceededByOrderForUpdate(t *testing.T) {
 	db, ctx := setup(t)
 	u := newUser(t, db, "u@example.com")
 	b := persistedBooking(t, db, ctx, u.ID, "AAAAAA")
@@ -153,28 +153,21 @@ func TestMarkRefunded(t *testing.T) {
 	if err := r.Create(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	resolved := due.Add(time.Minute)
-	if err := r.Resolve(ctx, p.ID, enums.PaymentStatusSucceeded, resolved); err != nil {
+	if _, err := r.FindSucceededByOrderForUpdate(ctx, b.OrderID); err != repository.ErrNotFound {
+		t.Fatalf("pending only = %v, want ErrNotFound", err)
+	}
+	if err := r.Resolve(ctx, p.ID, enums.PaymentStatusSucceeded, due.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	at := due.Add(time.Hour)
 	err := db.InTx(ctx, func(ctx context.Context) error {
 		got, err := r.FindSucceededByOrderForUpdate(ctx, b.OrderID)
 		if err != nil || got.ID != p.ID {
 			t.Fatalf("find = %+v, %v", got, err)
 		}
-		return r.MarkRefunded(ctx, p.ID, at)
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	got, err := r.FindByPublicID(ctx, p.PublicID)
-	if err != nil || got.Status != enums.PaymentStatusRefunded || got.ResolvedAt == nil ||
-		!got.ResolvedAt.Equal(resolved) || !got.UpdatedAt.Equal(at) {
-		t.Fatalf("after refund = %+v, %v", got, err)
-	}
-	if _, err := r.FindSucceededByOrderForUpdate(ctx, b.OrderID); err != repository.ErrNotFound {
-		t.Fatalf("no succeeded left = %v, want ErrNotFound", err)
 	}
 }
 

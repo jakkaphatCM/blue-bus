@@ -3,7 +3,7 @@ package responseForm
 import "github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 
 // NewPaymentAttemptResponse maps one payment attempt view, the same shape the
-// booking carries in payments[].
+// order carries in payments[].
 func NewPaymentAttemptResponse(p *usecase.PaymentView) PaymentAttemptResponse {
 	var reason *string
 	if p.FailureReason != nil {
@@ -21,7 +21,7 @@ type PaymentData struct {
 	Item PaymentAttemptResponse `json:"item"`
 }
 
-// PaymentEnvelope documents POST /api/v1/bookings/{bookingId}/payments.
+// PaymentEnvelope documents POST /api/v1/orders/{orderId}/payments.
 type PaymentEnvelope struct {
 	APIVersion string      `json:"apiVersion" example:"1.0.0"`
 	Data       PaymentData `json:"data"`

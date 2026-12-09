@@ -10,7 +10,9 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 )
 
-var errBadTicketLeg = errors.New("ticket leg index out of range")
+// errNotOneTrip means a booking without exactly one trip: every booking of an
+// order is one trip, so this is a data error.
+var errNotOneTrip = errors.New("booking does not have exactly one trip")
 
 type ticketUsecase struct {
 	bookings BookingUsecase
@@ -42,16 +44,16 @@ func (u *ticketUsecase) TicketsPDF(ctx context.Context, in TicketsPDFInput) (*Ti
 		return nil, apperror.ErrTicketsNotAvailable
 	}
 
+	if len(v.Legs) != 1 {
+		return nil, apperror.Internal(errNotOneTrip)
+	}
+	trip := v.Legs[0].Trip
 	names := make(map[int]string, len(v.Passengers))
 	for _, p := range v.Passengers {
 		names[p.Position] = p.FullName
 	}
 	doc := ticketpdf.Document{Lang: in.Lang, Reference: v.Reference, IssuedAt: u.now(), Tickets: make([]ticketpdf.Ticket, 0, len(v.Tickets))}
 	for _, t := range v.Tickets {
-		if t.LegIndex < 0 || t.LegIndex >= len(v.Legs) {
-			return nil, apperror.Internal(errBadTicketLeg)
-		}
-		trip := v.Legs[t.LegIndex].Trip
 		tk := ticketpdf.Ticket{
 			Seat: t.SeatNo, Passenger: names[t.PassengerPosition], Status: t.Status,
 			Origin: station(trip.Origin), Destination: station(trip.Destination),

@@ -420,7 +420,7 @@ func (u *tripScheduleUsecase) reconcile(ctx context.Context, s models.TripSchedu
 	for i, c := range cands {
 		ids[i], locked[c.trip.ID] = c.trip.ID, true
 	}
-	// Seats first, then trips: CreateBooking holds seat locks and then takes
+	// Seats first, then trips: CreateOrder holds seat locks and then takes
 	// FOR KEY SHARE on the trip, so the reverse order could deadlock.
 	if err := u.d.Seats.LockByTrips(ctx, ids); err != nil {
 		return err

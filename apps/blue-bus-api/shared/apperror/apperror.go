@@ -84,7 +84,7 @@ var (
 	ErrTicketsNotAvailable     = New(http.StatusConflict, "TICKETS_NOT_AVAILABLE")
 	ErrInvalidSignature        = New(http.StatusUnauthorized, "INVALID_SIGNATURE")
 
-	// ErrCancellationNotAllowed carries one CancellationBlocked field naming why.
+	// ErrCancellationNotAllowed carries one CancellationBlockedOn field naming why.
 	ErrCancellationNotAllowed        = New(http.StatusConflict, "CANCELLATION_NOT_ALLOWED")
 	ErrCancellationRequiresRequest   = New(http.StatusConflict, "CANCELLATION_REQUIRES_REQUEST")
 	ErrCancellationRequestExists     = New(http.StatusConflict, "CANCELLATION_REQUEST_EXISTS")
@@ -185,16 +185,6 @@ func InvalidIDNumber(field string) FieldError {
 // SeatsMismatch reports passenger seats that do not match the hold's seats.
 func SeatsMismatch(field string) FieldError { return FieldError{Field: field, Code: "SEATS_MISMATCH"} }
 
-// PendingBookingExists points at the caller's pending booking that blocks a
-// new one for the same trip; the client offers to replace it.
-//
-// Deprecated: a hold now meets a pending order (PendingOrderExists); kept
-// only until Task 9 removes it.
-func PendingBookingExists(bookingID, reference string) FieldError {
-	return FieldError{Field: "replaceBookingId", Code: "PENDING_BOOKING_EXISTS",
-		Params: map[string]any{"bookingId": bookingID, "reference": reference}}
-}
-
 // PendingOrderExists points at the caller's pending order that blocks a new
 // hold; references are its bookings' references in departure order. The
 // client offers to replace it (replaceOrderId).
@@ -211,12 +201,9 @@ func PaymentInProgress(orderID string, references []string) FieldError {
 		Params: map[string]any{"orderId": orderID, "references": references}}
 }
 
-// CancellationBlocked says why a booking cannot be cancelled or a
-// cancellation requested; reason is an enums.CancellationBlock value.
-func CancellationBlocked(reason string) FieldError { return CancellationBlockedOn("booking", reason) }
-
-// CancellationBlockedOn is CancellationBlocked on the named field ("booking",
-// or "order" when an unpaid order cannot be cancelled).
+// CancellationBlockedOn says why a booking ("booking") or an unpaid order
+// ("order") cannot be cancelled or a cancellation requested; reason is an
+// enums.CancellationBlock value.
 func CancellationBlockedOn(field, reason string) FieldError {
 	return FieldError{Field: field, Code: "CANCELLATION_BLOCKED", Params: map[string]any{"reason": reason}}
 }

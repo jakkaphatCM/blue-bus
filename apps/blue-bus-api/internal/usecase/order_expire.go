@@ -30,17 +30,3 @@ func expireLockedOrder(ctx context.Context, seats repository.TripSeatRepository,
 	}
 	return bookings.SetStatusByOrder(ctx, orderID, enums.BookingStatusExpired)
 }
-
-// expireLockedBooking is the booking-keyed predecessor of expireLockedOrder.
-//
-// Deprecated: kept only for the old BookingUsecase.ExpireDueBookings until
-// Task 9 deletes it; payment calls expireLockedOrder.
-func expireLockedBooking(ctx context.Context, seats repository.TripSeatRepository, bookings repository.BookingRepository, holdID, bookingID uint) error {
-	if _, err := seats.LockByHold(ctx, holdID); err != nil {
-		return err
-	}
-	if _, err := seats.ReleaseByHold(ctx, holdID); err != nil {
-		return err
-	}
-	return bookings.SetStatus(ctx, bookingID, enums.BookingStatusExpired)
-}

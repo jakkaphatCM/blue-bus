@@ -162,15 +162,6 @@ func orderInput(u *models.User, hold *HoldView, names ...string) CreateBookingIn
 	}
 }
 
-func (e *holdEnv) mustBook(t *testing.T, u *models.User, hold *HoldView) *BookingView {
-	t.Helper()
-	v, created, err := e.bk.CreateBooking(t.Context(), orderInput(u, hold))
-	if err != nil || !created {
-		t.Fatalf("CreateBooking: created=%v err=%v", created, err)
-	}
-	return v
-}
-
 // mustOrder converts hold into an order for u (orderInput's passengers).
 func (e *holdEnv) mustOrder(t *testing.T, u *models.User, hold *HoldView) *OrderView {
 	t.Helper()

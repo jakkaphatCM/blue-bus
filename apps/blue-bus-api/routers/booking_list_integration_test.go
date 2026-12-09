@@ -32,10 +32,7 @@ func (h *holdHarness) list(tok, query string) (holdReply, listBody) {
 
 func (h *holdHarness) pendingBooking(tok string) {
 	h.t.Helper()
-	holdID, tripID := h.hold(tok)
-	if r := h.do(http.MethodPost, "/api/v1/bookings", tok, bookingBody(holdID, tripID)); r.Status != http.StatusCreated {
-		h.t.Fatalf("create = %d %s", r.Status, r.Raw)
-	}
+	h.order(tok)
 }
 
 func TestBookingList_PendingThenConfirmed(t *testing.T) {

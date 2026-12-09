@@ -131,9 +131,9 @@ func (u *cancellationReviewUsecase) Approve(ctx context.Context, adminID uint, r
 			b.StatusAt(now) != enums.BookingStatusConfirmed:
 			return apperror.ErrCancellationRequestNotPending
 		case f.AnyTicketUsed:
-			return cancellationNotAllowed(enums.CancellationBlockCheckedIn)
+			return cancellationNotAllowed("booking", enums.CancellationBlockCheckedIn)
 		case f.AnyTripDeparted:
-			return cancellationNotAllowed(enums.CancellationBlockDeparted)
+			return cancellationNotAllowed("booking", enums.CancellationBlockDeparted)
 		}
 		if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonRequestApproved); err != nil {
 			return err

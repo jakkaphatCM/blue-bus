@@ -170,34 +170,20 @@ type BookingListResult struct {
 	ServerTime    time.Time
 }
 
-// BookingUsecase turns live holds into bookings awaiting payment.
+// BookingUsecase reads a customer's bookings and runs the paid-booking
+// cancellation request. Orders (OrderUsecase) create, pay for and cancel
+// unpaid bookings.
 type BookingUsecase interface {
-	// CreateBooking converts the caller's live hold into a pending_payment
-	// booking in one transaction, with a price snapshot per seat. Calling it
-	// again with a hold that is already converted returns that booking with
-	// created=false. Any failure leaves the hold active and usable.
-	CreateBooking(ctx context.Context, in CreateBookingInput) (view *BookingView, created bool, err error)
 	// GetBooking returns the owner's booking. An unknown booking, or another
 	// user's, is ErrBookingNotFound.
 	GetBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error)
 	// GetBookingAny is GetBooking without the owner filter, for callers that
 	// already checked the role. An unknown booking is ErrBookingNotFound.
 	GetBookingAny(ctx context.Context, publicID string) (*BookingView, error)
-	// CurrentBooking returns the user's pending booking inside its deadline,
-	// or nil, nil when there is none. It takes no locks.
-	CurrentBooking(ctx context.Context, userID uint) (*BookingView, error)
 	// ListBookings returns one page of the user's bookings in a tab (upcoming:
 	// pending first, then nearest first departure; history: newest created
 	// first), read in one snapshot at one now. It takes no locks.
 	ListBookings(ctx context.Context, in BookingListInput) (*BookingListResult, error)
-	// ExpireDueBookings marks pending bookings at or past their deadline as
-	// expired and frees their seats, returning how many it expired.
-	ExpireDueBookings(ctx context.Context) (int, error)
-	// CancelBooking cancels the owner's unpaid booking and frees its seats.
-	// Already cancelled by the customer answers the view again. A confirmed
-	// booking is ErrCancellationRequiresRequest; any other block is
-	// ErrCancellationNotAllowed naming the reason.
-	CancelBooking(ctx context.Context, userID uint, publicID string) (*BookingView, error)
 	// RequestCancellation files a pending cancellation request on the owner's
 	// confirmed booking. A pending one is ErrCancellationRequestExists; any
 	// other block is ErrCancellationNotAllowed naming the reason.

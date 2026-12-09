@@ -11,12 +11,9 @@ import (
 // Payment is one simulated payment attempt on an order. The callback_*
 // columns drive the worker that delivers the simulated gateway callback.
 type Payment struct {
-	ID       uint   `gorm:"primaryKey" json:"-"`
-	PublicID string `gorm:"column:public_id"`
-	OrderID  uint   `gorm:"column:order_id"`
-	// Deprecated: payments.booking_id is gone (an attempt belongs to the
-	// order). Not mapped; kept only so old code compiles until Task 9.
-	BookingID           uint   `gorm:"-"`
+	ID                  uint   `gorm:"primaryKey" json:"-"`
+	PublicID            string `gorm:"column:public_id"`
+	OrderID             uint   `gorm:"column:order_id"`
 	UserID              uint   `gorm:"column:user_id"`
 	IdempotencyKey      string `gorm:"column:idempotency_key"`
 	Amount              decimal.Decimal
@@ -79,34 +76,4 @@ func ShownPaymentStatus(o Order, ps []Payment, bookingRefunded bool, now time.Ti
 		return enums.PaymentStatusFailed
 	}
 	return enums.PaymentStatusPending
-}
-
-// ShownStatus is ShownStatusOn with the booking standing in for its order.
-//
-// Deprecated: a thin wrapper until Task 9 removes it; use ShownStatusOn.
-func (p Payment) ShownStatus(b Booking, now time.Time) enums.PaymentStatus {
-	return p.ShownStatusOn(orderOfBooking(b), now)
-}
-
-// PaymentSummary is ShownPaymentStatus with the booking standing in for its
-// order and no booking refund.
-//
-// Deprecated: a thin wrapper until Task 9 removes it; use ShownPaymentStatus.
-func PaymentSummary(b Booking, ps []Payment, now time.Time) enums.PaymentStatus {
-	return ShownPaymentStatus(orderOfBooking(b), ps, false, now)
-}
-
-// orderOfBooking maps a booking's stored status and deadline onto an order,
-// for the deprecated wrappers only.
-func orderOfBooking(b Booking) Order {
-	s := enums.OrderStatusCancelled
-	switch b.Status {
-	case enums.BookingStatusPendingPayment:
-		s = enums.OrderStatusPendingPayment
-	case enums.BookingStatusConfirmed, enums.BookingStatusCompleted:
-		s = enums.OrderStatusPaid
-	case enums.BookingStatusExpired:
-		s = enums.OrderStatusExpired
-	}
-	return Order{Status: s, ExpiresAt: b.ExpiresAt}
 }

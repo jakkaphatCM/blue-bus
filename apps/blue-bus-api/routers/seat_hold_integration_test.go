@@ -209,6 +209,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	e := httpserver.NewEngine(cfg, log)
 	authn := middlewares.NewAuthenticator(jwt, auth)
 	routers.RegisterHoldRoutes(e, handler.NewHoldHandler(holds), authn)
+	routers.RegisterOrderRoutes(e, handler.NewOrderHandler(usecase.NewOrderUsecase(bookingDeps)), authn)
 	routers.RegisterBookingRoutes(e, handler.NewBookingHandler(bookings), authn)
 	routers.RegisterPaymentRoutes(e, handler.NewPaymentHandler(payments, cfg, now), authn)
 	routers.RegisterTicketRoutes(e, handler.NewTicketHandler(usecase.NewTicketUsecase(usecase.TicketDeps{Bookings: bookings, Clock: now})), authn)

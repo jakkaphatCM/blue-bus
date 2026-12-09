@@ -221,14 +221,6 @@ func (u *orderUsecase) readTx(ctx context.Context, fn func(ctx context.Context) 
 	return nil
 }
 
-// orderCancellationNotAllowed is CANCELLATION_NOT_ALLOWED naming the block on
-// the order.
-func orderCancellationNotAllowed(reason enums.CancellationBlock) *apperror.AppError {
-	e := *apperror.ErrCancellationNotAllowed
-	e.Fields = []apperror.FieldError{apperror.CancellationBlockedOn("order", string(reason))}
-	return &e
-}
-
 // CancelOrder cancels the caller's unpaid order in the seat lock order: the
 // users row, the hold row, the order row, its bookings, then the hold's
 // trip_seats rows. The hold stays converted, as on expiry. An order the
@@ -277,7 +269,7 @@ func (u *orderUsecase) CancelOrder(ctx context.Context, userID uint, publicID st
 			return apperror.Internal(err)
 		}
 		if c := orderCancellation(o, ps, now); !c.Allowed {
-			return orderCancellationNotAllowed(c.Reason)
+			return cancellationNotAllowed("order", c.Reason)
 		}
 
 		if _, err := b.seats.LockByHold(ctx, o.HoldID); err != nil {
