@@ -274,7 +274,7 @@ export function BookingSummaryCard({
             {tCxl("requestPendingBadge")}
           </span>
         ) : null}
-        {model.operatorKey !== null ? (
+        {model.noticeTitleKey !== null && model.operatorKey !== null ? (
           <p
             data-testid="booking-summary-operator-notice"
             className={cn(
@@ -284,7 +284,7 @@ export function BookingSummaryCard({
                 : "bg-success-subtle text-success-foreground",
             )}
           >
-            <b className="font-semibold">{tCxl("cancelled.operatorTitle")}</b>{" "}
+            <b className="font-semibold">{tCxl(`cancelled.${model.noticeTitleKey}`)}</b>{" "}
             {tCxl.rich(`cancelled.${model.operatorKey}`, {
               amount: model.operatorRefund ?? "",
               b: (chunks) => <b className="font-bold">{chunks}</b>,

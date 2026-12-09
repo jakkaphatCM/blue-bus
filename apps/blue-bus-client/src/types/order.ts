@@ -31,6 +31,10 @@ export interface OrderBooking {
   requestDeadline: string;
   /** This booking's own refund; null until it is refunded. */
   refund: BookingRefund | null;
+  /** Why this booking was cancelled; null until then. */
+  cancellationReason: CancellationReason | null;
+  /** This booking's own trip is cancelled (see `Booking.tripCancelled`). */
+  tripCancelled: boolean;
 }
 
 /**
@@ -42,6 +46,8 @@ export interface OrderBooking {
 export interface Order {
   id: string;
   status: OrderStatus;
+  /** When the order was placed. */
+  createdAt: string;
   expiresAt: string;
   serverTime: string;
   contact: { phone: string; email: string };

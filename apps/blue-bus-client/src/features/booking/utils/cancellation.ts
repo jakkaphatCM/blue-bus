@@ -88,17 +88,18 @@ export type CancellationCard =
   | {
       view: "blocked";
       reason: "past_cutoff" | "past_cutoff_at_booking" | "departed" | "checked_in" | "lapsed";
-    }
-  | { view: "unpaid"; awaiting: boolean };
+    };
 
 const HIDDEN: CancellationCard = { view: "hidden" };
 
-/** What the booking page's cancellation card shows, judged against the server's clock. */
+/**
+ * What the booking page's cancellation card shows, judged against the server's
+ * clock. An unpaid booking has no card: it is cancelled with its whole order,
+ * on the order's pay page.
+ */
 export function cancellationCard(booking: Booking, serverNow: number): CancellationCard {
   const c = booking.cancellation;
-  if (booking.status !== "pending_payment" && booking.status !== "confirmed") return HIDDEN;
-  if (c.kind === null) return HIDDEN;
-  if (c.kind === "cancel") return { view: "unpaid", awaiting: c.reason === "payment_in_progress" };
+  if (booking.status !== "confirmed" || c.kind === null) return HIDDEN;
 
   // A withdrawn request is as good as none.
   const request = c.request?.status === "withdrawn" ? null : c.request;
@@ -123,25 +124,38 @@ export function cancellationCard(booking: Booking, serverNow: number): Cancellat
   return HIDDEN;
 }
 
-export type CancelledNotice = "approved" | "customer" | "replaced" | "admin" | "operator";
+export type CancelledNotice =
+  "approved" | "customer" | "replaced" | "admin" | "operator" | "withOrder";
 
-const NOTICE: Record<CancellationReason, CancelledNotice> = {
+const NOTICE: Record<Exclude<CancellationReason, "trip_cancelled">, CancelledNotice> = {
   request_approved: "approved",
   customer: "customer",
   replaced: "replaced",
   admin: "admin",
-  trip_cancelled: "operator",
 };
 
-/** Which banner a cancelled booking shows. */
+/**
+ * Which banner a cancelled booking shows (also the badge and the next step).
+ * A trip cancel is the operator's only on the booking whose own trip was
+ * cancelled; the other booking of its pending order was cancelled with the
+ * order (`withOrder`) and its trip still runs.
+ */
 export function cancelledNotice(
-  booking: Pick<Booking, "cancellationReason">,
+  booking: Pick<Booking, "cancellationReason" | "tripCancelled">,
 ): CancelledNotice | null {
-  return booking.cancellationReason === null ? null : NOTICE[booking.cancellationReason];
+  const reason = booking.cancellationReason;
+  if (reason === null) return null;
+  if (reason === "trip_cancelled") return booking.tripCancelled ? "operator" : "withOrder";
+  return NOTICE[reason];
+}
+
+/** A trip cancel ended the booking: its own trip's (`operator`) or its order's (`withOrder`). */
+export function byTripCancel(notice: CancelledNotice | null): boolean {
+  return notice === "operator" || notice === "withOrder";
 }
 
 /**
- * What an operator-cancelled booking got back, as money: its own refund, or
+ * What a booking ended by a trip cancel got back, as money: its own refund, or
  * its total when the whole attempt was refunded at callback (`refunded`
  * without a refund row); null when it was never charged.
  */
@@ -156,7 +170,7 @@ export function operatorRefund(
 export type OperatorNoticeKey = "operatorRefundBody" | "operatorPendingBody" | "operatorUnpaidBody";
 
 /**
- * Which body line an operator-cancelled booking shows (one choice for the
+ * Which money line a booking ended by a trip cancel shows (one choice for the
  * list card and the detail banner): the refund once money came back; a hedge
  * while a payment attempt has not settled (the email promises a refund "if you
  * were charged"); otherwise that nothing was charged.
@@ -188,8 +202,9 @@ export interface ReselectTarget {
  * The call to action of a cancelled booking. An operator cancel never links to
  * the cancelled trip (its seat page is gone): it goes to the search with the
  * route and day prefilled (a past day is left out). Otherwise an unpaid
- * booking offers its trip's seats again; a paid one offers nothing. A booking
- * has one trip: the other booking of its order is never offered here.
+ * booking offers its trip's seats again (a booking cancelled with its order
+ * included: its own trip still runs); a paid one offers nothing. A booking has
+ * one trip: the other booking of its order is never offered here.
  */
 export function reselectTarget(booking: Booking, today: string): ReselectTarget | null {
   const trip = booking.legs[0]?.trip;

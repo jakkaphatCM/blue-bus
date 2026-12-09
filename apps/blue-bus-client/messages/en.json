@@ -391,8 +391,8 @@
     "passengers": "Passengers",
     "idMasked": "{type} •••• {last4}",
     "notFilled": "Not filled in",
-    "seatsTimesPrice": "{count} seats × {price}",
-    "legSeatsTimesPrice": "{leg} {count} seats × {price}",
+    "seatsTimesPrice": "{count, plural, one {# seat} other {# seats}} × {price}",
+    "legSeatsTimesPrice": "{leg} {count, plural, one {# seat} other {# seats}} × {price}",
     "total": "Total",
     "confirmNote": "After confirming, pay before the time runs out.",
     "confirm": "Confirm booking",
@@ -456,6 +456,7 @@
     },
     "tripCaption": "Trip",
     "viewPayment": "View payment",
+    "viewOrder": "View order",
     "thisBookingLine": "This booking · {count} × {price}",
     "boughtWithLine": "Bought together · {reference}",
     "thisBookingAmount": "This booking {amount}",
@@ -534,6 +535,7 @@
   "order": {
     "title": "Order",
     "bookingCount": "{count, plural, one {# booking} other {# bookings}}",
+    "placedAt": "Ordered on {time}",
     "status": {
       "pending_payment": "Awaiting payment",
       "paid": "Paid",
@@ -544,6 +546,7 @@
     "viewBooking": "View booking",
     "paidBodyAll": "All {count} bookings were confirmed at {time}. Your tickets are ready: open each booking to see them.",
     "paidBodyOne": "The booking was confirmed at {time}. Your tickets are ready in the booking.",
+    "paidBodyLater": "Paid at {time} · {count, plural, one {# booking was} other {# bookings were}} cancelled later.",
     "refundExpiredAll": "We received your payment result of {amount} after the order expired ({time}), so none of the {count} bookings can be confirmed.",
     "refundExpiredOne": "We received your payment result of {amount} after the order expired ({time}), so the booking cannot be confirmed.",
     "refundOther": "We received your payment result of {amount}, but the booking cannot be confirmed.",
@@ -555,7 +558,7 @@
     "cancelledTitle": "This order was cancelled",
     "pendingBody": "This order is waiting for payment. Pay by {time}.",
     "summaryTitle": "Payment summary",
-    "summaryLine": "{reference} · {count} seats × {price}",
+    "summaryLine": "{reference} · {count, plural, one {# seat} other {# seats}} × {price}",
     "orderTotal": "Order total",
     "refundDue": "Refund due (simulated)",
     "refundDueLate": "The payment result arrived after the deadline",
@@ -726,7 +729,9 @@
       "operatorTitle": "The operator cancelled this trip",
       "operatorUnpaidBody": "You were not charged.",
       "operatorRefundBody": "Refunded (simulated) <b>{amount}</b>.",
-      "operatorPendingBody": "If you were charged, it will be refunded in full."
+      "operatorPendingBody": "If you were charged, it will be refunded in full.",
+      "withOrderTitle": "This booking was cancelled with its order",
+      "withOrderBody": "because the trip of another booking in the same order was cancelled."
     },
     "payWarning": {
       "title": "This booking cannot be cancelled after payment",

@@ -141,6 +141,7 @@ describe("summaryCardModel", () => {
       operator: false,
       operatorRefund: null,
       operatorKey: null,
+      noticeTitleKey: null,
       refundTag: false,
     });
   });
@@ -167,6 +168,7 @@ describe("summaryCardModel", () => {
       operator: false,
       operatorRefund: null,
       operatorKey: null,
+      noticeTitleKey: null,
       refundTag: false,
     });
   });
@@ -183,6 +185,7 @@ describe("summaryCardModel", () => {
       operator: false,
       operatorRefund: null,
       operatorKey: null,
+      noticeTitleKey: null,
       refundTag: false,
     });
   });
@@ -204,6 +207,7 @@ describe("summaryCardModel", () => {
       operator: false,
       operatorRefund: null,
       operatorKey: null,
+      noticeTitleKey: null,
       refundTag: false,
     });
   });
@@ -234,6 +238,7 @@ describe("summaryCardModel", () => {
       operator: false,
       operatorRefund: null,
       operatorKey: null,
+      noticeTitleKey: null,
       refundTag: false,
     });
   });
@@ -252,6 +257,7 @@ describe("summaryCardModel", () => {
         operator: false,
         operatorRefund: null,
         operatorKey: null,
+        noticeTitleKey: null,
         refundTag: false,
       });
     }
@@ -305,7 +311,12 @@ describe("summaryCardModel cancellation flags", () => {
 describe("summaryCardModel operator cancel", () => {
   const cancelled = (over: Parameters<typeof summaryFixture>[0]) =>
     summaryCardModel(
-      summaryFixture({ status: "cancelled", cancellationReason: "trip_cancelled", ...over }),
+      summaryFixture({
+        status: "cancelled",
+        cancellationReason: "trip_cancelled",
+        tripCancelled: true,
+        ...over,
+      }),
       "history",
       false,
     );
@@ -327,18 +338,41 @@ describe("summaryCardModel operator cancel", () => {
     );
     expect(m.operator).toBe(false);
     expect(m.operatorRefund).toBeNull();
+    expect(m.noticeTitleKey).toBeNull();
+  });
+  it("reads a booking cancelled with its order as cancelled, not the operator's", () => {
+    const m = summaryCardModel(
+      summaryFixture({
+        status: "cancelled",
+        cancellationReason: "trip_cancelled",
+        tripCancelled: false,
+        paymentStatus: "expired",
+      }),
+      "history",
+      false,
+    );
+    expect(m.operator).toBe(false);
+    expect(m.noticeTitleKey).toBe("withOrderTitle");
+    expect(m.operatorKey).toBe("operatorUnpaidBody");
+    expect(m.refundTag).toBe(false);
   });
 });
 
 describe("summaryCardModel operator notice variants", () => {
   const cancelled = (over: Parameters<typeof summaryFixture>[0]) =>
     summaryCardModel(
-      summaryFixture({ status: "cancelled", cancellationReason: "trip_cancelled", ...over }),
+      summaryFixture({
+        status: "cancelled",
+        cancellationReason: "trip_cancelled",
+        tripCancelled: true,
+        ...over,
+      }),
       "history",
       false,
     );
   it("states the refund", () => {
     expect(cancelled({ paymentStatus: "refunded" }).operatorKey).toBe("operatorRefundBody");
+    expect(cancelled({ paymentStatus: "refunded" }).noticeTitleKey).toBe("operatorTitle");
   });
   it("hedges when the newest attempt has not settled (read as expired on a dead booking)", () => {
     expect(

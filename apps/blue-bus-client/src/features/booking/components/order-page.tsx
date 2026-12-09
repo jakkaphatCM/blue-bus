@@ -19,9 +19,14 @@ import { cn } from "@/lib/utils";
 import type { Payment } from "@/types/booking";
 import type { Order, OrderBooking } from "@/types/order";
 import { useOrder } from "../api/use-orders";
-import { BOOKING_BADGE } from "../utils/booking-display";
+import { BOOKING_BADGE, OPERATOR_BADGE } from "../utils/booking-display";
 import { displayBookingStatus } from "../utils/booking-list";
-import { formatDeadline, formatStamp, operatorAttemptUndecided } from "../utils/cancellation";
+import {
+  cancelledNotice,
+  formatDeadline,
+  formatStamp,
+  operatorAttemptUndecided,
+} from "../utils/cancellation";
 import { ORDER_BADGE, orderNotice, orderSeatNos, type OrderNotice } from "../utils/order-display";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { CLOCK, LineIcon, PIN, USERS } from "./line-icon";
@@ -107,10 +112,15 @@ function NoticeAlert({ order, notice }: { order: Order; notice: OrderNotice }) {
   switch (notice) {
     case "paid": {
       const time = formatClock(order.paidAt ?? order.serverTime, locale);
+      // Bookings cancelled after payment have no tickets: stop saying they are ready.
+      const later = order.bookings.filter((b) => b.status === "cancelled" || b.refund).length;
+      let body: string;
+      if (later > 0) body = t("paidBodyLater", { time, count: later });
+      else if (count > 1) body = t("paidBodyAll", { count, time });
+      else body = t("paidBodyOne", { time });
       return (
         <Alert tone="success" data-testid="order-paid-alert">
-          <b className="font-semibold">{tPay("confirmedTitle")}</b>{" "}
-          {count > 1 ? t("paidBodyAll", { count, time }) : t("paidBodyOne", { time })}
+          <b className="font-semibold">{tPay("confirmedTitle")}</b> {body}
         </Alert>
       );
     }
@@ -151,7 +161,8 @@ function NoticeAlert({ order, notice }: { order: Order; notice: OrderNotice }) {
 /**
  * One booking of the order (O4-A): reference and status, the date tile,
  * times, route, seats, its own amount and a link to it. No leg label: after
- * payment each booking stands on its own.
+ * payment each booking stands on its own. Only a booking whose own trip was
+ * cancelled reads "cancelled by the operator" (O7).
  */
 function OrderBookingCard({ booking, serverTime }: { booking: OrderBooking; serverTime: string }) {
   const t = useTranslations("order");
@@ -161,6 +172,7 @@ function OrderBookingCard({ booking, serverTime }: { booking: OrderBooking; serv
   const { trip } = booking;
   const status = displayBookingStatus(booking.status, trip.arrivalAt, serverTime);
   const muted = status === "expired" || status === "cancelled";
+  const operator = status === "cancelled" && cancelledNotice(booking) === "operator";
   const tile = formatDateTile(trip.departureAt, locale);
   const days = dayOffset(trip.departureAt, trip.arrivalAt);
   const price = booking.seats[0]?.price ?? trip.price;
@@ -172,7 +184,9 @@ function OrderBookingCard({ booking, serverTime }: { booking: OrderBooking; serv
         >
           {booking.reference}
         </span>
-        <span className={cn(BADGE, BOOKING_BADGE[status])}>{tBooking(`status.${status}`)}</span>
+        <span className={cn(BADGE, operator ? OPERATOR_BADGE : BOOKING_BADGE[status])}>
+          {operator ? tBooking("status.cancelledOperator") : tBooking(`status.${status}`)}
+        </span>
       </div>
       <div className="flex items-start gap-3.5">
         <div
@@ -367,6 +381,7 @@ function NextStep({ order, notice }: { order: Order; notice: OrderNotice }) {
 export function OrderDetails({ order }: { order: Order }) {
   const t = useTranslations("order");
   const tBooking = useTranslations("booking");
+  const locale = useTimeLocale();
   const bookingsTitleId = useId();
   const notice = orderNotice(order);
   const bookings = bookingsByDeparture(order);
@@ -383,7 +398,8 @@ export function OrderDetails({ order }: { order: Order }) {
             {t(`status.${order.status}`)}
           </span>
         </div>
-        <span className="text-caption text-muted">
+        <span data-testid="order-placed" className="text-caption text-muted tabular-nums">
+          {t("placedAt", { time: formatDeadline(order.createdAt, locale) })} ·{" "}
           {t("bookingCount", { count: bookings.length })}
         </span>
       </div>

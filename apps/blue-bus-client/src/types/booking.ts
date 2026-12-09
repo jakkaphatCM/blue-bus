@@ -76,8 +76,11 @@ export type CancellationBlock =
   | "past_cutoff"
   | "not_cancellable";
 
-/** `cancel` = unpaid booking, outright; `request` = paid booking, needs admin approval. */
-export type CancellationKind = "cancel" | "request";
+/**
+ * `request` = paid booking, needs admin approval. An unpaid booking has no
+ * kind (null): it is cancelled with its whole order, on the order's pay page.
+ */
+export type CancellationKind = "request";
 
 export interface CancellationRequest {
   id: string;
@@ -161,6 +164,12 @@ export interface Booking {
   cancelledAt: string | null;
   cancellationReason: CancellationReason | null;
   cancellation: Cancellation;
+  /**
+   * This booking's own trip is cancelled. A booking cancelled with its
+   * pending order, because the other booking's trip was cancelled, reads
+   * `trip_cancelled` with `tripCancelled` false.
+   */
+  tripCancelled: boolean;
 }
 
 export type BookingTab = "upcoming" | "history";
@@ -199,4 +208,6 @@ export interface BookingSummary {
   cancellationRequestPending: boolean;
   /** Why it was cancelled; null until then. */
   cancellationReason: CancellationReason | null;
+  /** The booking's own trip is cancelled (see `Booking.tripCancelled`). */
+  tripCancelled: boolean;
 }

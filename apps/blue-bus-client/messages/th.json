@@ -456,6 +456,7 @@
     },
     "tripCaption": "การเดินทาง",
     "viewPayment": "ดูการชำระเงิน",
+    "viewOrder": "ดูคำสั่งซื้อ",
     "thisBookingLine": "การจองนี้ · {count} ที่ × {price}",
     "boughtWithLine": "ซื้อพร้อมกัน · {reference}",
     "thisBookingAmount": "การจองนี้ {amount}",
@@ -534,6 +535,7 @@
   "order": {
     "title": "คำสั่งซื้อ",
     "bookingCount": "การจอง {count} รายการ",
+    "placedAt": "สั่งซื้อเมื่อ {time}",
     "status": {
       "pending_payment": "รอชำระเงิน",
       "paid": "ชำระแล้ว",
@@ -544,6 +546,7 @@
     "viewBooking": "ดูการจอง",
     "paidBodyAll": "ยืนยันการจองทั้ง {count} รายการแล้วเมื่อ {time} น. ตั๋วโดยสารพร้อมแล้ว ดูตั๋วได้ในแต่ละการจอง",
     "paidBodyOne": "ยืนยันการจองแล้วเมื่อ {time} น. ตั๋วโดยสารพร้อมแล้ว ดูตั๋วได้ในการจอง",
+    "paidBodyLater": "ชำระเงินเมื่อ {time} น. · ภายหลังยกเลิก {count} รายการ",
     "refundExpiredAll": "ระบบได้รับผลการชำระ {amount} หลังคำสั่งซื้อหมดอายุ ({time} น.) จึงยืนยันการจองทั้ง {count} รายการไม่ได้",
     "refundExpiredOne": "ระบบได้รับผลการชำระ {amount} หลังคำสั่งซื้อหมดอายุ ({time} น.) จึงยืนยันการจองไม่ได้",
     "refundOther": "ระบบได้รับผลการชำระ {amount} แต่ยืนยันการจองไม่ได้",
@@ -726,7 +729,9 @@
       "operatorTitle": "ผู้ให้บริการยกเลิกเที่ยวนี้",
       "operatorUnpaidBody": "ไม่มีการตัดเงิน",
       "operatorRefundBody": "คืนเงินแล้ว (จำลอง) <b>{amount}</b>",
-      "operatorPendingBody": "ถ้ามีการตัดเงินจะคืนให้เต็มจำนวน"
+      "operatorPendingBody": "ถ้ามีการตัดเงินจะคืนให้เต็มจำนวน",
+      "withOrderTitle": "การจองนี้ถูกยกเลิกพร้อมคำสั่งซื้อ",
+      "withOrderBody": "เพราะเที่ยวรถของการจองอื่นในคำสั่งซื้อเดียวกันถูกยกเลิก"
     },
     "payWarning": {
       "title": "การจองนี้ยกเลิกไม่ได้หลังชำระเงิน",

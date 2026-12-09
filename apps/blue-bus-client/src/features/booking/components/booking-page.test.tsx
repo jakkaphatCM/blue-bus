@@ -111,4 +111,39 @@ describe("BookingDetails", () => {
     expect(hrefsOf(html, "booking-order-link")).toEqual(["/orders/o1"]);
     expect(html).not.toContain('data-testid="payment-attempts"');
   });
+
+  /** A pending booking cancelled by a trip cancel, never charged. */
+  function tripCancel(tripCancelled: boolean): Booking {
+    return {
+      ...bookingFixture(),
+      status: "cancelled",
+      paymentStatus: "expired",
+      pendingOrder: null,
+      cancelledAt: "2026-12-02T18:33:00Z",
+      cancellationReason: "trip_cancelled",
+      tripCancelled,
+    };
+  }
+
+  it("reads the operator's cancel and searches other trips when its own trip was cancelled", () => {
+    const html = render(tripCancel(true));
+    expect(html).toContain(messages.booking.status.cancelledOperator);
+    expect(html).toContain(messages.cancellation.cancelled.operatorTitle);
+    expect(html).toContain(messages.booking.searchOther);
+    expect(html).not.toContain(messages.cancellation.cancelled.withOrderTitle);
+  });
+
+  it("reads cancelled with its order and offers its own trip again when another trip was cancelled", () => {
+    const html = render(tripCancel(false));
+    expect(html).not.toContain(messages.booking.status.cancelledOperator);
+    expect(html).not.toContain(messages.cancellation.cancelled.operatorTitle);
+    expect(html).toContain(messages.booking.status.cancelled);
+    expect(html).toContain(messages.cancellation.cancelled.withOrderTitle);
+    expect(html).toContain(messages.cancellation.cancelled.withOrderBody);
+    expect(html).toContain(messages.cancellation.cancelled.operatorUnpaidBody);
+    expect(hrefsOf(html, "cancelled-order-link")).toEqual(["/orders/o1"]);
+    expect(hrefsOf(html, "booking-reselect")).toEqual(["/trips/T1/seats"]);
+    expect(html).toContain(messages.booking.pickNewSeats);
+    expect(html).not.toContain(messages.booking.searchOther);
+  });
 });

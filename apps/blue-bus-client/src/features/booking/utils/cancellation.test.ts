@@ -141,14 +141,8 @@ describe("cancellationCard", () => {
     expect(cancellationCard(b, 0)).toEqual({ view: "blocked", reason: "checked_in" });
   });
 
-  it("offers an unpaid booking's cancel, awaiting while a payment is in progress", () => {
-    const b = bookingFixture();
-    expect(cancellationCard(b, 0)).toEqual({ view: "unpaid", awaiting: false });
-    const waiting = {
-      ...b,
-      cancellation: { ...b.cancellation, allowed: false, reason: "payment_in_progress" as const },
-    };
-    expect(cancellationCard(waiting, 0)).toEqual({ view: "unpaid", awaiting: true });
+  it("hides on an unpaid booking: it is cancelled with its order, on the pay page", () => {
+    expect(cancellationCard(bookingFixture(), 0)).toEqual({ view: "hidden" });
   });
 
   it("hides when nothing applies", () => {
@@ -164,9 +158,14 @@ describe("cancelledNotice", () => {
     ["customer", "customer"],
     ["replaced", "replaced"],
     ["admin", "admin"],
-    ["trip_cancelled", "operator"],
   ] as const)("maps %s", (reason, notice) => {
     expect(cancelledNotice({ ...bookingFixture(), cancellationReason: reason })).toBe(notice);
+  });
+  it("reads a trip cancel as the operator's only when the booking's own trip was cancelled", () => {
+    const b = { ...bookingFixture(), cancellationReason: "trip_cancelled" as const };
+    expect(cancelledNotice({ ...b, tripCancelled: true })).toBe("operator");
+    // Cancelled with its pending order because the other booking's trip was cancelled.
+    expect(cancelledNotice({ ...b, tripCancelled: false })).toBe("withOrder");
   });
   it("is null without a reason", () => {
     expect(cancelledNotice(bookingFixture())).toBeNull();
@@ -442,24 +441,20 @@ describe("reselectTarget", () => {
   if (!trip) throw new Error("fixture has no leg");
   const base = { ...bookingFixture(), status: "cancelled" as const };
   const today = "2026-12-02";
+  const operator = { ...base, cancellationReason: "trip_cancelled" as const, tripCancelled: true };
   it("sends an operator-cancelled booking to a search with the route and day prefilled", () => {
-    const b = { ...base, cancellationReason: "trip_cancelled" as const, confirmedAt: null };
+    const b = { ...operator, confirmedAt: null };
     expect(reselectTarget(b, today)).toEqual({
       labelKey: "searchOther",
       href: "/?from=S1&to=S2&date=2026-12-03",
     });
   });
   it("never links to the cancelled trip, even for a paid one", () => {
-    const b = {
-      ...base,
-      cancellationReason: "trip_cancelled" as const,
-      confirmedAt: "2026-12-01T10:00:00Z",
-    };
+    const b = { ...operator, confirmedAt: "2026-12-01T10:00:00Z" };
     expect(reselectTarget(b, today)?.href).not.toContain("/trips/");
   });
   it("drops a past day so the form falls back to today", () => {
-    const b = { ...base, cancellationReason: "trip_cancelled" as const };
-    expect(reselectTarget(b, "2026-12-09")?.href).toBe("/?from=S1&to=S2");
+    expect(reselectTarget(operator, "2026-12-09")?.href).toBe("/?from=S1&to=S2");
   });
   it("keeps the seat picker for an unpaid customer cancel", () => {
     const b = { ...base, cancellationReason: "customer" as const, confirmedAt: null };
@@ -473,8 +468,14 @@ describe("reselectTarget", () => {
     expect(reselectTarget(b, today)?.href).toBe(seatsHrefForLegs([trip.id]));
   });
   it("searches one way after an operator cancel (the booking has one trip)", () => {
-    const b = { ...base, cancellationReason: "trip_cancelled" as const };
-    expect(reselectTarget(b, today)?.href).not.toContain("return=");
+    expect(reselectTarget(operator, today)?.href).not.toContain("return=");
+  });
+  it("offers its own still-running trip's seats when it was cancelled with its order", () => {
+    const b = { ...base, cancellationReason: "trip_cancelled" as const, confirmedAt: null };
+    expect(reselectTarget(b, today)).toEqual({
+      labelKey: "pickNewSeats",
+      href: seatsHrefForLegs([trip.id]),
+    });
   });
   it("offers nothing for a paid non-operator cancel", () => {
     const b = {

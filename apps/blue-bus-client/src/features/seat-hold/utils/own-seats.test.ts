@@ -28,6 +28,7 @@ function order(tripId = "T1", seatNos = ["1C", "1D"]): Order {
   return {
     id: "o1",
     status: "pending_payment",
+    createdAt: "2026-12-02T10:00:00Z",
     expiresAt: "2026-12-02T10:10:00Z",
     serverTime: "2026-12-02T10:02:00Z",
     contact: { phone: "0812345678", email: "a@b.co" },
@@ -52,6 +53,8 @@ function order(tripId = "T1", seatNos = ["1C", "1D"]): Order {
         total: "1100.00",
         requestDeadline: "2026-12-03T01:00:00Z",
         refund: null,
+        cancellationReason: null,
+        tripCancelled: false,
       },
     ],
     payments: [],

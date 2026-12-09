@@ -82,14 +82,16 @@ export function bookingFixture(): Booking {
     tickets: [],
     cancelledAt: null,
     cancellationReason: null,
+    // An unpaid booking has no action of its own: it is cancelled with its order.
     cancellation: {
-      kind: "cancel",
-      allowed: true,
-      reason: null,
+      kind: null,
+      allowed: false,
+      reason: "not_cancellable",
       deadline: null,
       requestDeadline: "2026-12-02T01:00:00Z",
       request: null,
     },
+    tripCancelled: false,
   };
 }
 
@@ -168,6 +170,7 @@ export function summaryFixture(overrides: Partial<BookingSummary> = {}): Booking
     pendingOrder: { total: "1300.00", others: [] },
     cancellationRequestPending: false,
     cancellationReason: null,
+    tripCancelled: false,
     legs: [
       {
         legIndex: 0,
@@ -210,6 +213,8 @@ function orderBookingFixture(over: Partial<OrderBooking> = {}): OrderBooking {
     total: b.total,
     requestDeadline: b.cancellation.requestDeadline,
     refund: null,
+    cancellationReason: null,
+    tripCancelled: false,
     ...over,
   };
 }
@@ -219,6 +224,7 @@ export function orderFixture(over: Partial<Order> = {}): Order {
   return {
     id: "o1",
     status: "pending_payment",
+    createdAt: "2026-12-02T18:30:00Z",
     expiresAt: "2026-12-02T18:40:00Z",
     serverTime: "2026-12-02T18:30:00Z",
     contact: { phone: "0812345678", email: "a@example.com" },
@@ -319,7 +325,11 @@ export function lateRefund(): Order {
   };
 }
 
-/** `pendingRoundTrip` cancelled whole by a trip cancel; its later 2600.00 success was refunded. */
+/**
+ * `pendingRoundTrip` cancelled whole by a trip cancel of the outbound (T1);
+ * its later 2600.00 success was refunded. Both bookings read
+ * `trip_cancelled`; only BX7K2M's own trip is cancelled.
+ */
 export function tripCancelled(): Order {
   const base = pendingRoundTrip();
   return {
@@ -328,7 +338,12 @@ export function tripCancelled(): Order {
     cancelledAt: "2026-12-02T18:33:00Z",
     cancellationReason: "trip_cancelled",
     cancellation: { allowed: false, reason: "not_cancellable" },
-    bookings: base.bookings.map((b) => ({ ...b, status: "cancelled" as const })),
+    bookings: base.bookings.map((b, i) => ({
+      ...b,
+      status: "cancelled" as const,
+      cancellationReason: "trip_cancelled" as const,
+      tripCancelled: i === 0,
+    })),
     payments: [
       { ...paymentFixture("refunded"), amount: "2600.00", resolvedAt: "2026-12-02T18:34:00Z" },
     ],

@@ -25,7 +25,12 @@ import {
   shownBookingStatus,
 } from "../utils/booking-display";
 import { displayBookingStatus, lastArrivalOf } from "../utils/booking-list";
-import { cancelledNotice, cancellationCard, reselectTarget } from "../utils/cancellation";
+import {
+  byTripCancel,
+  cancelledNotice,
+  cancellationCard,
+  reselectTarget,
+} from "../utils/cancellation";
 import { ConfirmedAlert, OrderPaymentLink, PaidSummary, usePaidAtText } from "./booking-confirmed";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { CancellationBanner } from "./cancellation-banner";
@@ -227,6 +232,8 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
   }));
   const leg = booking.legs[0];
   const trip = leg?.trip;
+  // A trip cancel's banner already states the money (its own trip's, or its order's).
+  const tripCancel = cancelled && byTripCancel(cancelledNotice(booking));
   const operatorCancelled = cancelled && cancelledNotice(booking) === "operator";
   const reselect = cancelled ? reselectTarget(booking, bangkokDateKey(new Date(serverNow))) : null;
   const ownLine: PriceLine = {
@@ -355,8 +362,8 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
         ) : null}
         {cancelled ? (
           <>
-            {/* The operator banner already states the refund: only the link here. */}
-            {booking.paymentStatus === "refunded" && !operatorCancelled ? (
+            {/* A trip cancel's banner already states the refund: only the link here. */}
+            {booking.paymentStatus === "refunded" && !tripCancel ? (
               <section className={CARD}>
                 <PaidSummary booking={booking} />
                 <div className="h-px bg-line" />
@@ -367,7 +374,8 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
               <OrderPaymentLink booking={booking} className="my-0 self-center text-lead" />
             ) : null}
             {booking.tickets.length > 0 ? <TicketsCard booking={booking} /> : null}
-            {/* Never paid (C8): the seats were released, so offer new ones; an operator cancel searches again. */}
+            {/* Never paid (C8): the seats were released, so offer new ones (its own trip
+                still runs when cancelled with its order); an operator cancel searches again. */}
             {reselect ? (
               <Link
                 href={reselect.href}
