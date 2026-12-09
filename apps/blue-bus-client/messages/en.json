@@ -546,7 +546,7 @@
     "viewBooking": "View booking",
     "paidBodyAll": "All {count} bookings were confirmed at {time}. Your tickets are ready: open each booking to see them.",
     "paidBodyOne": "The booking was confirmed at {time}. Your tickets are ready in the booking.",
-    "paidBodyLater": "Paid at {time} · {count, plural, one {# booking was} other {# bookings were}} cancelled later.",
+    "paidBodyLater": "at {time} · {count, plural, one {# booking was} other {# bookings were}} cancelled later.",
     "refundExpiredAll": "We received your payment result of {amount} after the order expired ({time}), so none of the {count} bookings can be confirmed.",
     "refundExpiredOne": "We received your payment result of {amount} after the order expired ({time}), so the booking cannot be confirmed.",
     "refundOther": "We received your payment result of {amount}, but the booking cannot be confirmed.",

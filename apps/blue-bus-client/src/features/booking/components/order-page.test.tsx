@@ -96,11 +96,12 @@ describe("OrderDetails", () => {
   it("stops promising ready tickets once a booking was cancelled after payment", () => {
     const html = render(paidOneTripCancelled());
     const alert = html.split('data-testid="order-paid-alert"')[1]?.split("</div>")[0] ?? "";
-    expect(alert).toContain("ชำระเงินเมื่อ 01:32 น. · ภายหลังยกเลิก 1 รายการ");
+    expect(alert).toContain("เมื่อ 01:32 น. · ภายหลังยกเลิก 1 รายการ");
+    expect(alert).not.toContain("ชำระเงินเมื่อ");
     expect(alert).not.toContain("ตั๋วโดยสารพร้อมแล้ว");
     expect(render(paidRoundTrip())).toContain("ตั๋วโดยสารพร้อมแล้ว");
     expect(render(paidOneTripCancelled(), "en")).toContain(
-      "Paid at 01:32 · 1 booking was cancelled later.",
+      "at 01:32 · 1 booking was cancelled later.",
     );
   });
 
