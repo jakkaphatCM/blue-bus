@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "@/lib/api-error";
-import type { Booking } from "@/types/booking";
 import type { Hold, HoldLegInput } from "@/types/hold";
+import type { Order } from "@/types/order";
 import { classifyHoldError, decideContinue, type ContinueInput } from "./hold-decision";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -16,18 +16,28 @@ function hold(...legs: [string, string[]][]): Hold {
   } as Hold;
 }
 
-function booking(...legs: [string, string[]][]): Booking {
+const REFERENCES = ["AAAAAA", "BBBBBB"];
+
+/**
+ * A pending order with one booking per [tripId, seats, departureAt]. The
+ * bookings are listed in the given order; departures say which comes first.
+ */
+function order(...bookings: [string, string[], string][]): Order {
   return {
-    id: "B1",
-    reference: "BX7K2M",
+    id: "o1",
     status: "pending_payment",
     payments: [],
-    legs: legs.map(([id, seatNos]) => ({
-      trip: { id },
+    bookings: bookings.map(([id, seatNos, departureAt], i) => ({
+      id: `B${String(i + 1)}`,
+      reference: REFERENCES[i],
+      trip: { id, departureAt },
       seats: seatNos.map((seatNo) => ({ seatNo })),
     })),
-  } as unknown as Booking;
+  } as unknown as Order;
 }
+
+const DAY1 = "2026-12-03T01:00:00Z";
+const DAY3 = "2026-12-05T01:00:00Z";
 
 const ONE: HoldLegInput[] = [{ tripId: "A", seatNos: ["6A", "6B"] }];
 const ROUND: HoldLegInput[] = [
@@ -43,7 +53,7 @@ function input(over: Partial<ContinueInput> = {}): ContinueInput {
     picks: ONE,
     liveHold: null,
     ownByLeg: [NONE],
-    pendingBooking: null,
+    pendingOrder: null,
     ...over,
   };
 }
@@ -118,60 +128,104 @@ describe("decideContinue", () => {
     ).toEqual({ kind: "hold" });
   });
 
-  it("goes back to a live pending booking with exactly these seats per leg", () => {
+  it("goes back to a live pending one-way order with exactly these seats", () => {
     expect(
       decideContinue(
-        input({ pendingBooking: booking(["A", ["6A", "6B"]]), ownByLeg: [new Set(["6A", "6B"])] }),
+        input({
+          pendingOrder: order(["A", ["6A", "6B"], DAY1]),
+          ownByLeg: [new Set(["6A", "6B"])],
+        }),
       ),
-    ).toEqual({ kind: "toBooking", bookingId: "B1" });
+    ).toEqual({ kind: "toOrder", orderId: "o1" });
+  });
+
+  it("goes back to a pending round-trip order whose bookings' trips and own seats equal the picks", () => {
     expect(
       decideContinue(
         input({
           picks: ROUND,
-          pendingBooking: booking(["A", ["2C", "2D"]], ["B", ["2A", "2B"]]),
+          pendingOrder: order(["A", ["2C", "2D"], DAY1], ["B", ["2A", "2B"], DAY3]),
           ownByLeg: [new Set(["2C", "2D"]), new Set(["2A", "2B"])],
         }),
       ),
-    ).toEqual({ kind: "toBooking", bookingId: "B1" });
+    ).toEqual({ kind: "toOrder", orderId: "o1" });
   });
 
-  it("asks before replacing a live pending booking with other seats", () => {
+  it("matches the order's bookings by departure, not by list position", () => {
     expect(
       decideContinue(
         input({
           picks: ROUND,
-          pendingBooking: booking(["A", ["2C", "2D"]]),
+          pendingOrder: order(["B", ["2A", "2B"], DAY3], ["A", ["2C", "2D"], DAY1]),
+          ownByLeg: [new Set(["2C", "2D"]), new Set(["2A", "2B"])],
+        }),
+      ),
+    ).toEqual({ kind: "toOrder", orderId: "o1" });
+  });
+
+  it("asks with both references before replacing a round-trip order with other seats", () => {
+    expect(
+      decideContinue(
+        input({
+          picks: [
+            { tripId: "A", seatNos: ["2C", "2D"] },
+            { tripId: "B", seatNos: ["3A", "3B"] },
+          ],
+          pendingOrder: order(["A", ["2C", "2D"], DAY1], ["B", ["2A", "2B"], DAY3]),
+          ownByLeg: [new Set(["2C", "2D"]), new Set(["2A", "2B"])],
+        }),
+      ),
+    ).toEqual({
+      kind: "askReplace",
+      ask: {
+        orderId: "o1",
+        references: ["AAAAAA", "BBBBBB"],
+        picks: [
+          { tripId: "A", seatNos: ["2C", "2D"] },
+          { tripId: "B", seatNos: ["3A", "3B"] },
+        ],
+        waitingPayment: false,
+      },
+    });
+  });
+
+  it("asks before replacing a live pending order with other seats", () => {
+    expect(
+      decideContinue(
+        input({
+          picks: ROUND,
+          pendingOrder: order(["A", ["2C", "2D"], DAY1]),
           ownByLeg: [new Set(["2C", "2D"]), NONE],
         }),
       ),
     ).toEqual({
       kind: "askReplace",
-      ask: { bookingId: "B1", reference: "BX7K2M", picks: ROUND, waitingPayment: false },
+      ask: { orderId: "o1", references: ["AAAAAA"], picks: ROUND, waitingPayment: false },
     });
     expect(
       decideContinue(
-        input({ pendingBooking: booking(["A", ["9A"]]), ownByLeg: [new Set(["9A"])] }),
+        input({ pendingOrder: order(["A", ["9A"], DAY1]), ownByLeg: [new Set(["9A"])] }),
       ),
     ).toMatchObject({ kind: "askReplace", ask: { picks: ONE } });
   });
 
-  it("asks instead of going back to a round-trip booking from a one-way pick on its outbound", () => {
+  it("asks instead of going back to a round-trip order from a one-way pick on its outbound", () => {
     expect(
       decideContinue(
         input({
-          pendingBooking: booking(["A", ["6A", "6B"]], ["B", ["2A", "2B"]]),
+          pendingOrder: order(["A", ["6A", "6B"], DAY1], ["B", ["2A", "2B"], DAY3]),
           ownByLeg: [new Set(["6A", "6B"])],
         }),
       ),
-    ).toMatchObject({ kind: "askReplace", ask: { bookingId: "B1", picks: ONE } });
+    ).toMatchObject({ kind: "askReplace", ask: { orderId: "o1", picks: ONE } });
   });
 
-  it("asks instead of going back to a round-trip booking with its legs reversed", () => {
+  it("asks instead of going back to a round-trip order with its legs reversed", () => {
     expect(
       decideContinue(
         input({
           picks: ROUND,
-          pendingBooking: booking(["B", ["2A", "2B"]], ["A", ["2C", "2D"]]),
+          pendingOrder: order(["B", ["2A", "2B"], DAY1], ["A", ["2C", "2D"], DAY3]),
           ownByLeg: [new Set(["2C", "2D"]), new Set(["2A", "2B"])],
         }),
       ),
@@ -230,31 +284,31 @@ describe("classifyHoldError", () => {
     });
   });
 
-  it("asks about a pending booking the page did not know", () => {
+  it("asks about a pending order the page did not know", () => {
     const e = apiError("PENDING_BOOKING_EXISTS", [
       {
-        field: "replaceBookingId",
+        field: "replaceOrderId",
         code: "PENDING_BOOKING_EXISTS",
-        params: { bookingId: "B9", reference: "ZZ1" },
+        params: { orderId: "o9", references: ["ZZ1", "ZZ2"] },
       },
     ]);
     expect(classifyHoldError(e, ROUND)).toEqual({
       kind: "pendingBooking",
-      ask: { bookingId: "B9", reference: "ZZ1", picks: ROUND, waitingPayment: false },
+      ask: { orderId: "o9", references: ["ZZ1", "ZZ2"], picks: ROUND, waitingPayment: false },
     });
   });
 
-  it("points back to a booking whose payment is in progress", () => {
+  it("points back to an order whose payment is in progress", () => {
     const e = apiError("PAYMENT_IN_PROGRESS", [
       {
-        field: "replaceBookingId",
+        field: "replaceOrderId",
         code: "PAYMENT_IN_PROGRESS",
-        params: { bookingId: "B9", reference: "ZZ1" },
+        params: { orderId: "o9", references: ["ZZ1"] },
       },
     ]);
     expect(classifyHoldError(e, ONE)).toEqual({
       kind: "paymentInProgress",
-      ask: { bookingId: "B9", reference: "ZZ1", picks: ONE, waitingPayment: true },
+      ask: { orderId: "o9", references: ["ZZ1"], picks: ONE, waitingPayment: true },
     });
   });
 

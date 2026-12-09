@@ -1,13 +1,18 @@
 import {
   paymentInProgressFrom,
-  pendingBookingFrom,
+  pendingOrderFrom,
   unavailableSeatsByLeg,
   unavailableSeatsFrom,
   type ApiError,
 } from "@/lib/api-error";
-import type { Booking } from "@/types/booking";
 import type { Hold, HoldLegInput } from "@/types/hold";
-import { paymentInProgressAsk, replaceAskFor, type ReplaceBookingAsk } from "./replace-ask";
+import type { Order } from "@/types/order";
+import {
+  bookingsByDeparture,
+  paymentInProgressAsk,
+  replaceAskFor,
+  type ReplaceBookingAsk,
+} from "./replace-ask";
 import { signInForSeatsHref } from "./seat-params";
 
 /** What Continue on the seat page does with the picks (H20, H24, B6). */
@@ -15,7 +20,7 @@ export type ContinueDecision =
   | { kind: "wait" }
   | { kind: "signIn"; href: string }
   | { kind: "toHold" }
-  | { kind: "toBooking"; bookingId: string }
+  | { kind: "toOrder"; orderId: string }
   | { kind: "askReplace"; ask: ReplaceBookingAsk }
   | { kind: "hold" };
 
@@ -29,10 +34,10 @@ export interface ContinueInput {
   picks: HoldLegInput[];
   /** The user's hold while it is live; null otherwise. */
   liveHold: Hold | null;
-  /** The user's own seats per page leg (from the hold, or the pending booking). */
+  /** The user's own seats per page leg (from the hold, or the pending order). */
   ownByLeg: readonly ReadonlySet<string>[];
-  /** The user's pending booking while it is live; null otherwise. */
-  pendingBooking: Booking | null;
+  /** The user's pending order while it is live; null otherwise. */
+  pendingOrder: Order | null;
 }
 
 function sameSeats(a: readonly string[], b: ReadonlySet<string>): boolean {
@@ -55,23 +60,24 @@ function holdMatches(hold: Hold, picks: HoldLegInput[]): boolean {
 }
 
 /**
- * True when the pending booking is on exactly the picked trips, in order (as
- * `holdMatches`), and each pick is exactly the user's own seats on its leg.
- * A round-trip booking is not the one-way pick on its outbound, nor a pick
- * of its legs in the other order.
+ * True when the pending order's bookings, taken in departure order, are on
+ * exactly the picked trips (as `holdMatches`), and each pick is exactly the
+ * user's own seats on its trip. A round-trip order is not the one-way pick on
+ * its outbound, nor a pick of its trips in the other order.
  */
-function bookingMatches(
-  booking: Booking,
+function orderMatches(
+  order: Order,
   picks: HoldLegInput[],
   ownByLeg: readonly ReadonlySet<string>[],
 ): boolean {
+  const bookings = bookingsByDeparture(order);
   return (
     picks.length > 0 &&
-    booking.legs.length === picks.length &&
+    bookings.length === picks.length &&
     picks.every((p, i) => {
       const own = ownByLeg[i];
       return (
-        booking.legs[i]?.trip.id === p.tripId &&
+        bookings[i]?.trip.id === p.tripId &&
         own !== undefined &&
         own.size > 0 &&
         sameSeats(p.seatNos, own)
@@ -83,20 +89,20 @@ function bookingMatches(
 /**
  * Continue on the seat map. A signed-out visitor signs in and comes back to
  * the same seats; exactly the live hold goes on to `/hold`; exactly the live
- * pending booking's seats (on every leg) go back to that booking; any other
- * pick with a live pending booking asks first, because the new hold cancels
- * it (B2, B6); anything else holds the picks.
+ * pending order's seats (on every trip) go back to that order; any other
+ * pick with a live pending order asks first, because the new hold cancels
+ * it with every booking of it (B2, B6); anything else holds the picks.
  */
 export function decideContinue(input: ContinueInput): ContinueDecision {
-  const { picks, liveHold, ownByLeg, pendingBooking } = input;
+  const { picks, liveHold, ownByLeg, pendingOrder } = input;
   if (!input.known || input.busy) return { kind: "wait" };
   if (!input.signedIn) return { kind: "signIn", href: signInForSeatsHref(picks) };
   if (liveHold && holdMatches(liveHold, picks)) return { kind: "toHold" };
-  if (pendingBooking) {
-    if (bookingMatches(pendingBooking, picks, ownByLeg)) {
-      return { kind: "toBooking", bookingId: pendingBooking.id };
+  if (pendingOrder) {
+    if (orderMatches(pendingOrder, picks, ownByLeg)) {
+      return { kind: "toOrder", orderId: pendingOrder.id };
     }
-    return { kind: "askReplace", ask: replaceAskFor(pendingBooking, picks) };
+    return { kind: "askReplace", ask: replaceAskFor(pendingOrder, picks) };
   }
   return { kind: "hold" };
 }
@@ -142,7 +148,7 @@ function legIndexOf(error: ApiError): number {
 
 /**
  * Sorts a failed `POST /holds`. P4 (payment in progress) and an unknown
- * pending booking (B6) become the sheet's question; taken seats are named per
+ * pending order (B6) become the sheet's question; taken seats are named per
  * leg (`legs[<i>].seatNos`), or else every seat the answer names, or else
  * every picked seat, on the first leg; a closed trip names its leg; a
  * validation error on a leg carries that leg's field code.
@@ -151,7 +157,7 @@ export function classifyHoldError(error: ApiError, picks: HoldLegInput[]): HoldF
   const inProgress = paymentInProgressFrom(error);
   if (inProgress)
     return { kind: "paymentInProgress", ask: paymentInProgressAsk(inProgress, picks) };
-  const pending = pendingBookingFrom(error);
+  const pending = pendingOrderFrom(error);
   if (pending) {
     return { kind: "pendingBooking", ask: { ...pending, picks, waitingPayment: false } };
   }

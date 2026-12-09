@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Booking, Payment, PaymentStatus } from "@/types/booking";
-import { paymentInProgressAsk, replaceAskFor } from "./replace-ask";
+import type { Payment, PaymentStatus } from "@/types/booking";
+import type { Order } from "@/types/order";
+import { orderReferences, paymentInProgressAsk, replaceAskFor } from "./replace-ask";
 
 const PICKS = [{ tripId: "T1", seatNos: ["2A"] }];
 const ROUND = [
@@ -19,36 +20,50 @@ function payment(status: PaymentStatus): Payment {
   };
 }
 
-function booking(...payments: Payment[]): Booking {
-  return { id: "B1", reference: "BX7K2M", status: "pending_payment", payments } as Booking;
+function order(...payments: Payment[]): Order {
+  return {
+    id: "o1",
+    status: "pending_payment",
+    payments,
+    bookings: [
+      { reference: "RETURN", trip: { departureAt: "2026-12-05T01:00:00Z" }, seats: [] },
+      { reference: "OUTBND", trip: { departureAt: "2026-12-03T01:00:00Z" }, seats: [] },
+    ],
+  } as unknown as Order;
 }
 
+describe("orderReferences", () => {
+  it("lists the bookings' references in departure order", () => {
+    expect(orderReferences(order())).toEqual(["OUTBND", "RETURN"]);
+  });
+});
+
 describe("replaceAskFor", () => {
-  it("asks for consent when the booking has no attempt", () => {
-    expect(replaceAskFor(booking(), PICKS)).toEqual({
-      bookingId: "B1",
-      reference: "BX7K2M",
+  it("asks for consent when the order has no attempt", () => {
+    expect(replaceAskFor(order(), PICKS)).toEqual({
+      orderId: "o1",
+      references: ["OUTBND", "RETURN"],
       picks: PICKS,
       waitingPayment: false,
     });
   });
 
   it("waits when the latest attempt awaits its result", () => {
-    expect(replaceAskFor(booking(payment("pending")), PICKS).waitingPayment).toBe(true);
+    expect(replaceAskFor(order(payment("pending")), PICKS).waitingPayment).toBe(true);
   });
 
   it("asks for consent when the latest attempt failed", () => {
-    expect(
-      replaceAskFor(booking(payment("failed"), payment("pending")), PICKS).waitingPayment,
-    ).toBe(false);
+    expect(replaceAskFor(order(payment("failed"), payment("pending")), PICKS).waitingPayment).toBe(
+      false,
+    );
   });
 });
 
 describe("paymentInProgressAsk", () => {
-  it("turns the 409's booking into a waiting ask", () => {
-    expect(paymentInProgressAsk({ bookingId: "B9", reference: "ZZ1" }, ROUND)).toEqual({
-      bookingId: "B9",
-      reference: "ZZ1",
+  it("turns the 409's order into a waiting ask", () => {
+    expect(paymentInProgressAsk({ orderId: "o9", references: ["ZZ1", "ZZ2"] }, ROUND)).toEqual({
+      orderId: "o9",
+      references: ["ZZ1", "ZZ2"],
       picks: ROUND,
       waitingPayment: true,
     });

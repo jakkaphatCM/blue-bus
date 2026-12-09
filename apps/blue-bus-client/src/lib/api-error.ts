@@ -90,36 +90,44 @@ export function unavailableSeatsByLeg(error: ApiError): { legIndex: number; seat
     .sort((a, b) => a.legIndex - b.legIndex);
 }
 
-/** The live pending booking that blocks a new hold (B6). */
-export interface PendingBookingRef {
-  bookingId: string;
-  reference: string;
+/**
+ * The live pending order that blocks a new hold (B6): its ID and its
+ * bookings' references in departure order.
+ */
+export interface PendingOrderRef {
+  orderId: string;
+  references: string[];
 }
 
-function bookingRefFrom(error: ApiError, code: string): PendingBookingRef | null {
+function orderRefFrom(error: ApiError, code: string): PendingOrderRef | null {
   if (error.code !== code) return null;
   const params = error.fields[0]?.params;
-  const bookingId = params?.bookingId;
-  const reference = params?.reference;
-  if (typeof bookingId !== "string" || bookingId === "") return null;
-  if (typeof reference !== "string" || reference === "") return null;
-  return { bookingId, reference };
+  const orderId = params?.orderId;
+  const references: unknown = params?.references;
+  if (typeof orderId !== "string" || orderId === "") return null;
+  if (!Array.isArray(references) || references.length === 0) return null;
+  const refs: string[] = [];
+  for (const r of references) {
+    if (typeof r !== "string" || r === "") return null;
+    refs.push(r);
+  }
+  return { orderId, references: refs };
 }
 
 /**
- * The booking a `PENDING_BOOKING_EXISTS` answer names
- * (`fields[0].params.bookingId` and `.reference`), or null for any other
+ * The order a `PENDING_BOOKING_EXISTS` answer names
+ * (`fields[0].params.orderId` and `.references`), or null for any other
  * error or a malformed answer.
  */
-export function pendingBookingFrom(error: ApiError): PendingBookingRef | null {
-  return bookingRefFrom(error, "PENDING_BOOKING_EXISTS");
+export function pendingOrderFrom(error: ApiError): PendingOrderRef | null {
+  return orderRefFrom(error, "PENDING_BOOKING_EXISTS");
 }
 
 /**
- * The booking a `PAYMENT_IN_PROGRESS` answer from `POST /holds` names
- * (same params), or null for any other error, the answer from `/payments`
- * (no fields) or a malformed one.
+ * The order a `PAYMENT_IN_PROGRESS` answer from `POST /holds` names (same
+ * params), or null for any other error, the answer from `/payments` (no
+ * fields) or a malformed one.
  */
-export function paymentInProgressFrom(error: ApiError): PendingBookingRef | null {
-  return bookingRefFrom(error, "PAYMENT_IN_PROGRESS");
+export function paymentInProgressFrom(error: ApiError): PendingOrderRef | null {
+  return orderRefFrom(error, "PAYMENT_IN_PROGRESS");
 }

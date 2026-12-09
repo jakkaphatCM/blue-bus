@@ -7,7 +7,8 @@ import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 import { Button } from "@/components/button";
 import { PageMain } from "@/components/page-main";
-import { bookingKeys } from "@/hooks/use-current-booking";
+import { orderKeys } from "@/hooks/use-current-order";
+import { bookingKeys } from "@/lib/booking-keys";
 import { cn } from "@/lib/utils";
 import type { BookingTab } from "@/types/booking";
 import { useBookingList } from "../api/use-bookings";
@@ -55,11 +56,11 @@ function BookingList({ tab }: { tab: BookingTab }) {
   const query = useBookingList(tab);
 
   // A pending card ran out (a second ago, so the server's deadline has passed
-  // too): both tabs and the current booking (the resume banner) are stale. A
+  // too): both tabs and the current order (the resume banner) are stale. A
   // refetch that still reads it pending makes the card ask again.
   const onExpired = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: [...bookingKeys.all, "list"] });
-    void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+    void queryClient.invalidateQueries({ queryKey: orderKeys.current() });
   }, [queryClient]);
 
   if (query.data) {

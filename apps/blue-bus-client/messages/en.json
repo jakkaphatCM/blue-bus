@@ -102,6 +102,7 @@
     "HOLD_NOT_FOUND": "We couldn't find this seat hold. It may have expired.",
     "HOLD_EXPIRED": "Your seat hold has expired.",
     "BOOKING_NOT_FOUND": "Booking not found.",
+    "ORDER_NOT_FOUND": "Order not found.",
     "PENDING_BOOKING_EXISTS": "You already have a booking waiting for payment.",
     "BOOKING_NOT_PAYABLE": "This booking can no longer be paid. It may have expired or already been confirmed.",
     "PAYMENT_IN_PROGRESS": "A payment for this booking is already waiting for its result. Please wait a moment.",
@@ -414,12 +415,12 @@
     "expiredBooking": "This booking expired at {time} because it was not paid in time. Seats {seats} are free for others again.",
     "legLine": "{label} · {date} · {from} → {to}",
     "pendingTitle": "You have a booking waiting for payment",
-    "pendingBody": "Booking <b>{reference}</b> (seats {seats}) will be cancelled and its seats released. Hold seats {newSeats} instead?",
-    "pendingBodyNoSeats": "Booking <b>{reference}</b> will be cancelled and its seats released. Hold seats {newSeats} instead?",
+    "pendingBody": "Your unpaid order (<b>{references}</b>, seats {seats}) will be cancelled and its seats released. Hold seats {newSeats} instead?",
+    "pendingBodyNoSeats": "Your unpaid order (<b>{references}</b>) will be cancelled and its seats released. Hold seats {newSeats} instead?",
     "pendingNewSeatsRound": "Outbound {outbound} · Return {ret}",
     "cancelAndHold": "Cancel the old booking and hold new seats",
     "gotoPending": "Go to the old booking",
-    "resume": "Booking {reference} is waiting for payment · <b>{time}</b> left",
+    "resume": "Waiting for payment: {references} · <b>{time}</b> left",
     "duration": "{hours} h",
     "durationMinutes": "{hours} h {minutes} min",
     "status": {
@@ -516,8 +517,8 @@
     "pickNewSeats": "Pick new seats",
     "seatSheet": {
       "title": "Waiting for the payment result",
-      "body": "Booking {reference} is waiting for its payment result, so you cannot pick new seats yet. Wait a moment, or go back to the booking.",
-      "toBooking": "Go to booking {reference}",
+      "body": "Your order ({references}) is waiting for its payment result, so you cannot pick new seats yet. Wait a moment, or go back to the payment.",
+      "toBooking": "Go to {references}",
       "close": "Close"
     },
     "viewStatus": "View payment status"

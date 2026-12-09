@@ -1,4 +1,5 @@
 import { formatCurrency } from "@/lib/format-currency";
+import { isBookingAwaiting } from "@/lib/order-payment";
 import { cancelledNotice, operatorNoticeKey, type OperatorNoticeKey } from "./cancellation";
 import type {
   Booking,
@@ -61,15 +62,12 @@ export function isNeverPaid(s: BookingSummary): boolean {
 }
 
 /**
- * Still waiting for the payment result: the latest attempt is pending, or it
- * succeeded while the booking still reads `pending_payment` (same rule as
- * `isAwaitingResult` for a full booking).
+ * Still waiting for the payment result: the order's latest attempt is
+ * pending, or it succeeded while the booking still reads `pending_payment`
+ * (`isBookingAwaiting`, the rule a full booking uses).
  */
 export function isSummaryAwaiting(s: BookingSummary): boolean {
-  return (
-    s.latestPaymentStatus === "pending" ||
-    (s.latestPaymentStatus === "succeeded" && s.status === "pending_payment")
-  );
+  return isBookingAwaiting(s);
 }
 
 /** A listed booking with the device-clock time of the page response that carried it. */

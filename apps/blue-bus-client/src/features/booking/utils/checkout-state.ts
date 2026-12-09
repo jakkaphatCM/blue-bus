@@ -12,26 +12,26 @@ export interface CheckoutViewInput {
   holdLoaded: boolean;
   /** GET /holds/current failed and there is nothing cached. */
   holdFailed: boolean;
-  /** GET /bookings/current has settled (answered or failed). */
-  bookingLoaded: boolean;
+  /** GET /orders/current has settled (answered or failed). */
+  orderLoaded: boolean;
   hasHold: boolean;
   /** The hold's countdown tone; null before the client clock starts. */
   holdTone: CountdownTone | null;
-  /** The caller's pending booking, from GET /bookings/current. */
-  pendingBookingId: string | null;
+  /** The caller's pending order, from GET /orders/current. */
+  pendingOrderId: string | null;
 }
 
 export type CheckoutView =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "form" }
-  | { kind: "redirect"; bookingId: string }
+  | { kind: "redirect"; orderId: string }
   | { kind: "expired" };
 
 /**
  * What `/booking` shows. A live hold always gets the form. Without one, a
- * pending booking wins (Back from the booking page must not land on an empty
- * form, Review Focus 5); otherwise the B9 expired state, built from the draft.
+ * pending order wins (Back from its pay page must not land on an empty form,
+ * Review Focus 5); otherwise the B9 expired state, built from the draft.
  */
 export function checkoutView(input: CheckoutViewInput): CheckoutView {
   if (!input.ready) return { kind: "loading" };
@@ -41,8 +41,8 @@ export function checkoutView(input: CheckoutViewInput): CheckoutView {
     if (input.holdTone === null) return { kind: "loading" };
     if (input.holdTone !== "expired") return { kind: "form" };
   }
-  if (!input.bookingLoaded) return { kind: "loading" };
-  if (input.pendingBookingId) return { kind: "redirect", bookingId: input.pendingBookingId };
+  if (!input.orderLoaded) return { kind: "loading" };
+  if (input.pendingOrderId) return { kind: "redirect", orderId: input.pendingOrderId };
   return { kind: "expired" };
 }
 

@@ -1,5 +1,6 @@
-import type { Booking, BookingSummary } from "@/types/booking";
+import type { Booking, BookingSummary, Payment, PaymentStatus } from "@/types/booking";
 import type { Hold } from "@/types/hold";
+import type { Order, OrderBooking } from "@/types/order";
 import type { CheckoutValues } from "./passenger-schema";
 
 export function holdFixture(tripId = "T1", seatNos = ["1A", "1B"]): Hold {
@@ -53,6 +54,7 @@ export function bookingFixture(): Booking {
   return {
     id: "B1",
     reference: "BX7K2M",
+    orderId: "o1",
     status: "pending_payment",
     expiresAt: "2026-12-02T18:40:00Z",
     serverTime: "2026-12-02T18:30:00Z",
@@ -72,8 +74,10 @@ export function bookingFixture(): Booking {
       },
     ],
     total: "1100.00",
-    payments: [],
     paymentStatus: "pending",
+    latestPaymentStatus: null,
+    refund: null,
+    pendingOrder: { total: "1100.00", others: [] },
     confirmedAt: null,
     tickets: [],
     cancelledAt: null,
@@ -154,6 +158,7 @@ export function summaryFixture(overrides: Partial<BookingSummary> = {}): Booking
   return {
     id: "B1",
     reference: "BX7K2M",
+    orderId: "o1",
     status: "pending_payment",
     expiresAt: "2026-12-02T18:40:00Z",
     createdAt: "2026-12-02T18:30:00Z",
@@ -164,6 +169,7 @@ export function summaryFixture(overrides: Partial<BookingSummary> = {}): Booking
     total: "1300.00",
     paymentStatus: "pending",
     latestPaymentStatus: null,
+    pendingOrder: { total: "1300.00", others: [] },
     cancellationRequestPending: false,
     cancellationReason: null,
     legs: [
@@ -180,4 +186,84 @@ export function summaryFixture(overrides: Partial<BookingSummary> = {}): Booking
     ],
     ...overrides,
   };
+}
+
+/** One payment attempt of 1100.00 with the given shown status. */
+export function paymentFixture(status: PaymentStatus, id = "P1"): Payment {
+  return {
+    id,
+    status,
+    amount: "1100.00",
+    failureReason: status === "failed" ? "card_declined" : null,
+    createdAt: "2026-12-02T18:31:00Z",
+    resolvedAt: null,
+  };
+}
+
+function orderBookingFixture(over: Partial<OrderBooking> = {}): OrderBooking {
+  const b = bookingFixture();
+  const leg = b.legs[0];
+  if (!leg) throw new Error("fixture has no leg");
+  return {
+    id: b.id,
+    reference: b.reference,
+    status: b.status,
+    trip: leg.trip,
+    seats: leg.seats,
+    passengers: b.passengers,
+    total: b.total,
+    requestDeadline: b.cancellation.requestDeadline,
+    refund: null,
+    ...over,
+  };
+}
+
+/** A pending one-way order (o1) with booking B1 (6A, 6B on T1), no attempts. */
+export function orderFixture(over: Partial<Order> = {}): Order {
+  return {
+    id: "o1",
+    status: "pending_payment",
+    expiresAt: "2026-12-02T18:40:00Z",
+    serverTime: "2026-12-02T18:30:00Z",
+    contact: { phone: "0812345678", email: "a@example.com" },
+    total: "1100.00",
+    paidAt: null,
+    cancelledAt: null,
+    cancellationReason: null,
+    cancellation: { allowed: true, reason: null },
+    bookings: [orderBookingFixture()],
+    payments: [],
+    paymentStatus: "pending",
+    ...over,
+  };
+}
+
+/**
+ * A pending round-trip order (o1): BX7K2M on `outId` (seats `outSeats`,
+ * departs 2026-12-03T01:00Z) and P4R9TB on `backId` (seats `backSeats`,
+ * departs 2026-12-05T01:00Z), 1100.00 each.
+ */
+export function roundOrderFixture(
+  outId = "A",
+  backId = "B",
+  outSeats = ["6A", "6B"],
+  backSeats = ["2A", "2B"],
+): Order {
+  const base = orderBookingFixture();
+  const seats = (seatNos: string[]) =>
+    seatNos.map((seatNo, i) => ({ seatNo, passengerPosition: i + 1, price: "550.00" }));
+  const out = { ...base, trip: { ...base.trip, id: outId }, seats: seats(outSeats) };
+  const back = {
+    ...base,
+    id: "B2",
+    reference: "P4R9TB",
+    trip: {
+      ...base.trip,
+      id: backId,
+      departureAt: "2026-12-05T01:00:00Z",
+      arrivalAt: "2026-12-05T03:00:00Z",
+    },
+    seats: seats(backSeats),
+  };
+  return orderFixture({ total: "2200.00", bookings: [out, back] });
 }

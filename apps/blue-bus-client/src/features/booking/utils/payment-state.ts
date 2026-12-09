@@ -1,16 +1,17 @@
-import { isAwaitingResult, latestPayment } from "@/lib/booking-payment";
-import type { Booking } from "@/types/booking";
+import { isAwaitingResult, latestPayment } from "@/lib/order-payment";
+import type { Booking, PaymentStatus } from "@/types/booking";
+import type { Order } from "@/types/order";
 
 export type PayStage = "form" | "waiting" | "closed";
 
 /**
- * What /bookings/[id]/pay shows. A pending attempt wins even at zero, so a
+ * What /orders/[id]/pay shows. A pending attempt wins even at zero, so a
  * reload mid-wait (or a late-callback attempt) keeps its wait and never offers
  * a second payment.
  */
-export function payStage(b: Booking, remainingMs: number): PayStage {
-  if (isAwaitingResult(b)) return "waiting";
-  if (b.status !== "pending_payment" || remainingMs <= 0) return "closed";
+export function payStage(o: Order, remainingMs: number): PayStage {
+  if (isAwaitingResult(o)) return "waiting";
+  if (o.status !== "pending_payment" || remainingMs <= 0) return "closed";
   return "form";
 }
 
@@ -18,12 +19,40 @@ export function payStage(b: Booking, remainingMs: number): PayStage {
 export const LATE_RESULT_WINDOW_MS = 30_000;
 
 /**
- * An expired booking whose latest attempt still reads `expired` (a pending
- * attempt on a dead booking) may be about to turn `refund_required`: keep
- * polling for a short window after the deadline.
+ * The one late-result rule: an expired order (or booking of one) whose
+ * latest attempt still reads `expired` (a pending attempt on a dead order)
+ * may be about to turn `refund_required`, so keep polling for a short window
+ * after the deadline.
  */
-export function shouldPollForLateResult(b: Booking, serverNowMs: number): boolean {
-  if (b.status !== "expired") return false;
-  if (latestPayment(b)?.status !== "expired") return false;
-  return serverNowMs < Date.parse(b.expiresAt) + LATE_RESULT_WINDOW_MS;
+function lateResultPossible(
+  expired: boolean,
+  latest: PaymentStatus | null | undefined,
+  expiresAt: string,
+  serverNowMs: number,
+): boolean {
+  if (!expired || latest !== "expired") return false;
+  return serverNowMs < Date.parse(expiresAt) + LATE_RESULT_WINDOW_MS;
+}
+
+/** `lateResultPossible` for an order. */
+export function shouldPollForLateResult(o: Order, serverNowMs: number): boolean {
+  return lateResultPossible(
+    o.status === "expired",
+    latestPayment(o)?.status,
+    o.expiresAt,
+    serverNowMs,
+  );
+}
+
+/** `lateResultPossible` for one booking, read from its order's latest attempt status. */
+export function shouldPollBookingForLateResult(
+  b: Pick<Booking, "status" | "latestPaymentStatus" | "expiresAt">,
+  serverNowMs: number,
+): boolean {
+  return lateResultPossible(
+    b.status === "expired",
+    b.latestPaymentStatus,
+    b.expiresAt,
+    serverNowMs,
+  );
 }

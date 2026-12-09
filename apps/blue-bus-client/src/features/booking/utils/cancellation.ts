@@ -17,6 +17,7 @@ import type {
   CancellationReason,
   CancellationRequest,
   CancellationRequestReason,
+  Payment,
 } from "@/types/booking";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
 
@@ -135,12 +136,16 @@ export function cancelledNotice(
 }
 
 /**
- * What an operator-cancelled booking got back: the refunded payment's amount
- * as money, or null when it was never charged (no refunded payment).
+ * What an operator-cancelled booking got back, as money: its own refund, or
+ * its total when the whole attempt was refunded at callback (`refunded`
+ * without a refund row); null when it was never charged.
  */
-export function operatorRefund(booking: Booking): string | null {
-  const refunded = booking.payments.find((p) => p.status === "refunded");
-  return refunded ? formatCurrency(Number(refunded.amount)) : null;
+export function operatorRefund(
+  booking: Pick<Booking, "refund" | "paymentStatus" | "total">,
+): string | null {
+  const amount =
+    booking.refund?.amount ?? (booking.paymentStatus === "refunded" ? booking.total : null);
+  return amount === null ? null : formatCurrency(Number(amount));
 }
 
 export type OperatorNoticeKey = "operatorRefundBody" | "operatorPendingBody" | "operatorUnpaidBody";
@@ -164,9 +169,7 @@ export function operatorNoticeKey(
  * dead (cancelled) booking as `expired` (it never writes that status), so on a
  * cancelled booking `expired` means the callback has not landed yet.
  */
-export function operatorAttemptUndecided(
-  payments: Pick<Booking["payments"][number], "status">[],
-): boolean {
+export function operatorAttemptUndecided(payments: Pick<Payment, "status">[]): boolean {
   return payments.some((p) => p.status === "pending" || p.status === "expired");
 }
 

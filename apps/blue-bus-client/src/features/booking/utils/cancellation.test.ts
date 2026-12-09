@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import en from "../../../../messages/en.json";
 import th from "../../../../messages/th.json";
 import type { ApiError } from "@/lib/api-error";
-import type { Booking, Cancellation, CancellationRequest } from "@/types/booking";
+import type { Booking, Cancellation, CancellationRequest, PaymentStatus } from "@/types/booking";
 import {
   cancelledNotice,
   cancellationCard,
@@ -345,14 +345,6 @@ describe("deadlineDelayMs", () => {
 });
 
 describe("operatorRefund", () => {
-  const payment = (status: Booking["payments"][number]["status"], amount: string) => ({
-    id: "P1",
-    status,
-    amount,
-    failureReason: null,
-    createdAt: "2026-12-01T10:00:00Z",
-    resolvedAt: null,
-  });
   const operator = (over: Partial<Booking>): Booking => ({
     ...bookingFixture(),
     status: "cancelled",
@@ -360,15 +352,21 @@ describe("operatorRefund", () => {
     ...over,
   });
 
-  it("is the refunded payment's amount, formatted with formatCurrency", () => {
+  it("is the booking's own refund, formatted with formatCurrency", () => {
     const b = operator({
+      total: "1300.00",
       paymentStatus: "refunded",
-      payments: [payment("refunded", "2000.00")],
+      latestPaymentStatus: "succeeded",
+      refund: { amount: "1300.00", refundedAt: "2026-12-02T02:00:00Z" },
     });
-    expect(operatorRefund(b)).toBe("฿2,000.00");
+    expect(operatorRefund(b)).toBe("฿1,300.00");
   });
-  it("is null for an unpaid booking", () => {
-    expect(operatorRefund(operator({ payments: [payment("expired", "2000.00")] }))).toBeNull();
+  it("is the booking total when the whole attempt was refunded without a refund row", () => {
+    const b = operator({ total: "1300.00", paymentStatus: "refunded", refund: null });
+    expect(operatorRefund(b)).toBe("฿1,300.00");
+  });
+  it("is null for a booking that was never charged", () => {
+    expect(operatorRefund(operator({ paymentStatus: "expired" }))).toBeNull();
     expect(operatorRefund(operator({}))).toBeNull();
   });
   it("has th and en copy, with the amount for a paid one", () => {
@@ -408,7 +406,7 @@ describe("operatorNoticeKey", () => {
 });
 
 describe("operatorAttemptUndecided", () => {
-  const p = (status: Booking["payments"][number]["status"]) => ({
+  const p = (status: PaymentStatus) => ({
     id: "P1",
     status,
     amount: "2000.00",

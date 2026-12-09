@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Hold } from "@/types/hold";
+import type { Order } from "@/types/order";
 import type { TripSummary } from "@/types/trip";
-import { createHold, fetchCurrentHold } from "./reservations";
+import { createHold, fetchCurrentHold, fetchCurrentOrder } from "./reservations";
 
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock("@/service/api", () => ({ api: { get, post } }));
@@ -45,12 +46,12 @@ describe("reservations api", () => {
     });
   });
 
-  it("names the pending booking to replace when asked", async () => {
+  it("names the pending order to replace when asked", async () => {
     post.mockResolvedValue(envelope("hold", HOLD));
-    await createHold([{ tripId: "T1", seatNos: ["6A"] }], "B1");
+    await createHold([{ tripId: "T1", seatNos: ["6A"] }], "o1");
     expect(post).toHaveBeenCalledWith("/api/v1/holds", {
       legs: [{ tripId: "T1", seatNos: ["6A"] }],
-      replaceBookingId: "B1",
+      replaceOrderId: "o1",
     });
   });
 
@@ -63,6 +64,18 @@ describe("reservations api", () => {
   it("returns null when there is no current hold", async () => {
     get.mockResolvedValue(envelope("hold.current", { hold: null }));
     await expect(fetchCurrentHold()).resolves.toBeNull();
+  });
+
+  it("returns the current order", async () => {
+    const order = { id: "o1", status: "pending_payment" } as Order;
+    get.mockResolvedValue(envelope("order.current", { order }));
+    await expect(fetchCurrentOrder()).resolves.toEqual(order);
+    expect(get).toHaveBeenCalledWith("/api/v1/orders/current");
+  });
+
+  it("returns null when there is no current order", async () => {
+    get.mockResolvedValue(envelope("order.current", { order: null }));
+    await expect(fetchCurrentOrder()).resolves.toBeNull();
   });
 
   it("propagates an API error", async () => {

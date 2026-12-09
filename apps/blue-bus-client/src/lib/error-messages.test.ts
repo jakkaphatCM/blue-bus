@@ -11,6 +11,7 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey("HOLD_EXPIRED")).toBe("errors.HOLD_EXPIRED");
     expect(errorMessageKey("BOOKING_NOT_FOUND")).toBe("errors.BOOKING_NOT_FOUND");
     expect(errorMessageKey("PENDING_BOOKING_EXISTS")).toBe("errors.PENDING_BOOKING_EXISTS");
+    expect(errorMessageKey("ORDER_NOT_FOUND")).toBe("errors.ORDER_NOT_FOUND");
   });
 
   it("knows the payment codes", () => {

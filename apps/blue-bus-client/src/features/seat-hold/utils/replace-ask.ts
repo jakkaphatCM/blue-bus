@@ -1,34 +1,47 @@
-import type { PendingBookingRef } from "@/lib/api-error";
-import { isAwaitingResult } from "@/lib/booking-payment";
-import type { Booking } from "@/types/booking";
+import type { PendingOrderRef } from "@/lib/api-error";
+import { isAwaitingResult } from "@/lib/order-payment";
 import type { HoldLegInput } from "@/types/hold";
+import type { Order, OrderBooking } from "@/types/order";
 
-/** A pick that would cancel the user's pending booking, waiting for consent (B6). */
+/** A pick that would cancel the user's pending order, waiting for consent (B6). */
 export interface ReplaceBookingAsk {
-  bookingId: string;
-  reference: string;
+  orderId: string;
+  /** The order's bookings' references, in departure order. */
+  references: string[];
   /** The seats the user picked, per leg in page order (outbound, then return). */
   picks: HoldLegInput[];
   /**
-   * The booking's payment awaits its result (P4): it cannot be replaced, so
+   * The order's payment awaits its result (P4): it cannot be replaced, so
    * the sheet only points back to it.
    */
   waitingPayment: boolean;
 }
 
-/** The question for a pick that would replace this (cached) booking. */
-export function replaceAskFor(booking: Booking, picks: HoldLegInput[]): ReplaceBookingAsk {
+/** The order's bookings in departure order (outbound, then return). */
+export function bookingsByDeparture(order: Order): OrderBooking[] {
+  return [...order.bookings].sort(
+    (a, b) => Date.parse(a.trip.departureAt) - Date.parse(b.trip.departureAt),
+  );
+}
+
+/** The order's bookings' references in departure order. */
+export function orderReferences(order: Order): string[] {
+  return bookingsByDeparture(order).map((b) => b.reference);
+}
+
+/** The question for a pick that would replace this (cached) order. */
+export function replaceAskFor(order: Order, picks: HoldLegInput[]): ReplaceBookingAsk {
   return {
-    bookingId: booking.id,
-    reference: booking.reference,
+    orderId: order.id,
+    references: orderReferences(order),
     picks,
-    waitingPayment: isAwaitingResult(booking),
+    waitingPayment: isAwaitingResult(order),
   };
 }
 
 /** The 409 `PAYMENT_IN_PROGRESS` answer to a replacing hold call. */
 export function paymentInProgressAsk(
-  ref: PendingBookingRef,
+  ref: PendingOrderRef,
   picks: HoldLegInput[],
 ): ReplaceBookingAsk {
   return { ...ref, picks, waitingPayment: true };
