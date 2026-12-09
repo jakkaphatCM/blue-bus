@@ -7,8 +7,8 @@ Last updated: 2026-12-09
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done; round trip as two bookings in PR `feat/booking-round-trip-two-bookings` | Two-leg holds were built in 08. Since 2026-12-09 a checkout is an `orders` row with one booking per trip (migration 000021); see the decision below. |
-| Client | done, PR #29; order pages in PR `feat/booking-round-trip-two-bookings` | RT-01..05: search with a return date, two-step results, a two-tab seat page, one hold for both legs. Checkout creates an order and pays on `/orders/[id]/pay`; the receipt is `/orders/[id]`. E2E in `e2e/round-trip.spec.ts` now pays a round trip end to end and checks two bookings. |
+| API | done; round trip as two bookings in PR #30 | Two-leg holds were built in 08. Since 2026-12-09 a checkout is an `orders` row with one booking per trip (migration 000021); see the decision below. |
+| Client | done, PR #29; order pages in PR #30 | RT-01..05: search with a return date, two-step results, a two-tab seat page, one hold for both legs. Checkout creates an order and pays on `/orders/[id]/pay`; the receipt is `/orders/[id]`. E2E in `e2e/round-trip.spec.ts` now pays a round trip end to end and checks two bookings. |
 | Backoffice | n/a | |
 
 ## Decisions

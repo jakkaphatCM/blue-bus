@@ -7,7 +7,7 @@ Last updated: 2026-12-09
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, merged (PR #14); per-booking cancel in PR `feat/booking-round-trip-two-bookings` | Request, withdraw, unpaid cancel, Admin queue/approve/reject/count, eligibility on every booking read. PR 2 adds `decidedByName` to the review response. Since 2026-12-09 the unpaid cancel is `POST /orders/:id/cancel` (was `POST /bookings/:id/cancel`) and approval writes a `booking_refunds` row. |
+| API | done, merged (PR #14); per-booking cancel in PR #30 | Request, withdraw, unpaid cancel, Admin queue/approve/reject/count, eligibility on every booking read. PR 2 adds `decidedByName` to the review response. Since 2026-12-09 the unpaid cancel is `POST /orders/:id/cancel` (was `POST /bookings/:id/cancel`) and approval writes a `booking_refunds` row. |
 | Client | done, merged (PR #14) | Cancellation card, request/withdraw/unpaid-cancel dialogs, banners, My Booking tag. |
 | Backoffice | done, merged (PR #15) | Nav badge, queue `/admin/cancellations` (pending/decided tabs), review page with approve/reject dialogs, 409 back to the queue with the A5 notice, E2E `e2e/cancellation-requests.spec.ts`. |
 

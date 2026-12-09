@@ -7,7 +7,7 @@ Last updated: 2026-12-09
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done; order payments in PR `feat/booking-round-trip-two-bookings` | Payments, tickets, signed callback endpoint, durable callback outbox and worker, P4 refusal in `POST /holds`. Since 2026-12-09 attempts are on the order: `POST /orders/:orderId/payments` (was `/bookings/:id/payments`). |
+| API | done; order payments in PR #30 | Payments, tickets, signed callback endpoint, durable callback outbox and worker, P4 refusal in `POST /holds`. Since 2026-12-09 attempts are on the order: `POST /orders/:orderId/payments` (was `/bookings/:id/payments`). |
 | Client | done; since 2026-12-09 `/orders/{id}/pay` and the order page `/orders/{id}` | `/bookings/{id}/pay` (simulator form, waiting state), attempts list, confirmed/refund states on the booking page, P4 message in the replace sheet. E2E: client `pnpm e2e` 13/13 passed (incl. `e2e/payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04. Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets). |
 | Backoffice | none | Admin payment view deferred to feature 21. |
 

@@ -7,7 +7,7 @@ Last updated: 2026-12-09
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, merged (PR #8); orders in PR `feat/booking-round-trip-two-bookings` | Since 2026-12-09: `POST /orders` (was `POST /bookings`), `GET /orders/current` (was `GET /bookings/current`), `GET /orders/:id`, booking reads per booking, replacement with `replaceOrderId`, order expiry in the hold sweeper. |
+| API | done, merged (PR #8); orders in PR #30 | Since 2026-12-09: `POST /orders` (was `POST /bookings`), `GET /orders/current` (was `GET /bookings/current`), `GET /orders/:id`, booking reads per booking, replacement with `replaceOrderId`, order expiry in the hold sweeper. |
 | Client | done, merged (PR #8); pay button now links to `/pay` (feature 11) | `/booking` (form, review, expired states), `/bookings/{id}`, resume banner, replace-booking sheet. Checked in a browser at 390px and 1280px against the mockup (all frames except M1d, which needs a second user); `pnpm e2e` passes (12 specs). |
 | Backoffice | n/a | |
 
