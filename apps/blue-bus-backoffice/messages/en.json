@@ -183,7 +183,7 @@
       "request": "Customer's request",
       "sentAt": "Sent",
       "decideUntil": "Decide by",
-      "decideUntilNote": "{time} (outbound departure)",
+      "decideUntilNote": "{time} (departure)",
       "reason": "Reason",
       "note": "Details",
       "booking": "Booking",
@@ -263,7 +263,7 @@
     },
     "blocked": {
       "checked_in": "A passenger has already checked in",
-      "departed": "The outbound trip has already departed"
+      "departed": "The trip has already departed"
     }
   },
   "staff": {

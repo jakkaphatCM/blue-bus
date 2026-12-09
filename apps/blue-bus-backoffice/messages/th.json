@@ -183,7 +183,7 @@
       "request": "คำขอจากลูกค้า",
       "sentAt": "ส่งเมื่อ",
       "decideUntil": "ตัดสินได้ถึง",
-      "decideUntilNote": "{time} (รถเที่ยวไปออก)",
+      "decideUntilNote": "{time} (รถออก)",
       "reason": "เหตุผล",
       "note": "รายละเอียด",
       "booking": "การจอง",
@@ -263,7 +263,7 @@
     },
     "blocked": {
       "checked_in": "มีผู้โดยสารเช็กอินขึ้นรถแล้ว",
-      "departed": "รถเที่ยวไปออกเดินทางแล้ว"
+      "departed": "รถออกเดินทางแล้ว"
     }
   },
   "staff": {

@@ -121,7 +121,7 @@ export interface Ticket {
 }
 
 export interface Cancellation {
-  kind: "cancel" | "request" | null;
+  kind: "request" | null;
   allowed: boolean;
   reason: string | null;
   deadline: string | null;
