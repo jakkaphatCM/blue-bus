@@ -130,13 +130,14 @@ func TestGetBooking_CancellationBlock(t *testing.T) {
 	dep := e.trip.DepartureAt
 	deadline := dep.Add(-repository.CancellationRequestCutoff)
 
-	// Pending booking: unpaid cancel, request deadline still reported (C11).
+	// Pending booking: no booking-level action (the unpaid cancel lives on the
+	// order), request deadline still reported (C11).
 	v, err := e.bk.GetBooking(t.Context(), e.user.ID, e.bk1.PublicID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := v.Cancellation
-	if c.Kind != enums.CancellationKindCancel || !c.Allowed || c.Request != nil || !c.RequestDeadline.Equal(deadline) || c.Deadline != nil {
+	if c.Kind != "" || c.Allowed || c.Reason != enums.CancellationBlockNotCancellable || c.Request != nil || !c.RequestDeadline.Equal(deadline) || c.Deadline != nil {
 		t.Fatalf("pending: %+v", c)
 	}
 	if v.CancelledAt != nil || v.CancellationReason != nil {

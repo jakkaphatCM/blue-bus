@@ -101,6 +101,10 @@ type BookingView struct {
 	CancelledAt        *time.Time
 	CancellationReason *enums.CancellationReason
 	Cancellation       CancellationView
+	// TripCancelled is true when the booking's own trip is cancelled. A
+	// booking cancelled with its pending order because the other booking's
+	// trip was cancelled reads trip_cancelled with TripCancelled false.
+	TripCancelled bool
 }
 
 // CancellationRequestView is a booking's newest cancellation request; Status
@@ -132,6 +136,7 @@ type BookingListLegView struct {
 	TripPublicID           string
 	DepartureAt, ArrivalAt time.Time
 	Origin, Destination    StationRef
+	TripCancelled          bool
 }
 
 // BookingListItemView is one row of "my bookings": a summary with no
@@ -153,6 +158,9 @@ type BookingListItemView struct {
 	CancellationRequestPending bool
 	// CancellationReason is set once the booking is cancelled, nil otherwise.
 	CancellationReason *enums.CancellationReason
+	// TripCancelled is true when the booking's own trip is cancelled (as on
+	// BookingView).
+	TripCancelled bool
 }
 
 // BookingListInput is one page of one tab. Tab must be valid.

@@ -34,7 +34,10 @@ If you did not request this, you can safely ignore this email.
 }
 
 const (
-	tripCancelledSubject   = "เที่ยวรถของคุณถูกยกเลิก · Your trip was cancelled"
+	tripCancelledSubject = "เที่ยวรถของคุณถูกยกเลิก · Your trip was cancelled"
+	// cancelledWithSubject is for a booking cancelled with its order: its own
+	// trip still runs.
+	cancelledWithSubject   = "การจองของคุณถูกยกเลิก · Your booking was cancelled"
 	tripTimeChangedSubject = "เวลาเดินทางเปลี่ยน · Your departure time changed"
 	bilingualBodyDivider   = "------------------------------------------------------------"
 )
@@ -98,7 +101,9 @@ func RenderTripCancelled(d TripCancelledData) Message {
 
 	headTH := fmt.Sprintf("เที่ยวรถตามการจอง %s ถูกยกเลิก\nเส้นทาง: ", d.Reference)
 	headEN := fmt.Sprintf("The trip for booking %s has been cancelled.\nRoute: ", d.Reference)
+	subject := tripCancelledSubject
 	if d.CancelledWith != "" {
+		subject = cancelledWithSubject
 		headTH = fmt.Sprintf("การจอง %s ถูกยกเลิกพร้อมคำสั่งซื้อ เพราะเที่ยวรถของการจอง %s ที่ซื้อพร้อมกันถูกยกเลิก\nเส้นทางที่ถูกยกเลิก: ",
 			d.Reference, d.CancelledWith)
 		headEN = fmt.Sprintf("Booking %s was cancelled with its order, because the trip of booking %s, bought in the same checkout, was cancelled.\nCancelled route: ",
@@ -124,7 +129,7 @@ Original departure: %[4]s
 
 View your booking: %[7]s
 `, headTH, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider, headEN)
-	return Message{Subject: tripCancelledSubject, Body: body}
+	return Message{Subject: subject, Body: body}
 }
 
 // RenderTripTimeChanged renders the bilingual time-change notice (Thai first).

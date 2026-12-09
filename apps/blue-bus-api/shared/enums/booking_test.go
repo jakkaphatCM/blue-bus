@@ -60,17 +60,15 @@ func TestCancellationEnums_Valid(t *testing.T) {
 			t.Errorf("CancellationRequestStatus %q ValidStored = %v, want %v", v, got, want)
 		}
 	}
-	for _, v := range []CancellationKind{CancellationKindCancel, CancellationKindRequest} {
-		if !v.Valid() {
-			t.Errorf("CancellationKind %q must be valid", v)
-		}
+	if !CancellationKindRequest.Valid() {
+		t.Errorf("CancellationKind %q must be valid", CancellationKindRequest)
 	}
 	for _, v := range []CancellationBlock{CancellationBlockPaymentInProgress, CancellationBlockCheckedIn, CancellationBlockDeparted, CancellationBlockRequestRejected, CancellationBlockRequestPending, CancellationBlockPastCutoff, CancellationBlockNotCancellable} {
 		if !v.Valid() {
 			t.Errorf("CancellationBlock %q must be valid", v)
 		}
 	}
-	for _, bad := range []string{"", "other_value"} {
+	for _, bad := range []string{"", "other_value", "cancel"} {
 		if CancellationReason(bad).Valid() || CancellationRequestReason(bad).Valid() ||
 			CancellationRequestStatus(bad).Valid() || CancellationRequestStatus(bad).ValidStored() ||
 			CancellationKind(bad).Valid() || CancellationBlock(bad).Valid() {

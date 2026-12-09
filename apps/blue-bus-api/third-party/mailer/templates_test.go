@@ -74,7 +74,8 @@ func TestRenderTripCancelled_CancelledWithOrder(t *testing.T) {
 			t.Errorf("body says %q", not)
 		}
 	}
-	if m.Subject != "เที่ยวรถของคุณถูกยกเลิก · Your trip was cancelled" {
+	// Its own trip still runs: the subject speaks of the booking, not the trip.
+	if m.Subject != "การจองของคุณถูกยกเลิก · Your booking was cancelled" {
 		t.Errorf("subject = %q", m.Subject)
 	}
 }

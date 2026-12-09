@@ -31,6 +31,8 @@ type BookingListLegRow struct {
 	DestinationNameTH   string    `gorm:"column:destination_name_th"`
 	DestinationNameEN   *string   `gorm:"column:destination_name_en"`
 	DestinationProvince string    `gorm:"column:destination_province"`
+	// TripStatus is the leg's trip's stored status.
+	TripStatus enums.TripStatus `gorm:"column:trip_status"`
 }
 
 // BookingCancellationFacts is what a cancellation decision reads about a

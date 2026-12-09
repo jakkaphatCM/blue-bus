@@ -178,6 +178,9 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		return nil, err
 	}
 	v.CancelledAt, v.CancellationReason = b.CancelledAt, b.CancellationReason
+	for _, t := range trips {
+		v.TripCancelled = v.TripCancelled || t.TripStatus == enums.TripStatusCancelled
+	}
 	v.Cancellation = cancellationView(cancellationEligibility(facts, now), latest, facts.FirstDeparture, now)
 	return v, nil
 }
@@ -385,6 +388,9 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 			if item.Legs == nil {
 				item.Legs = []BookingListLegView{}
 			}
+			for _, l := range item.Legs {
+				item.TripCancelled = item.TripCancelled || l.TripCancelled
+			}
 			res.Items = append(res.Items, item)
 		}
 		return nil
@@ -453,7 +459,8 @@ func (u *bookingUsecase) listPayments(ctx context.Context, bookingIDs, orderIDs 
 func bookingListLegView(l repository.BookingListLegRow) BookingListLegView {
 	return BookingListLegView{
 		LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
-		Origin:      StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
-		Destination: StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
+		TripCancelled: l.TripStatus == enums.TripStatusCancelled,
+		Origin:        StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
+		Destination:   StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
 	}
 }

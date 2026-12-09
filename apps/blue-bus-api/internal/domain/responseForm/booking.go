@@ -141,6 +141,11 @@ type BookingResponse struct {
 	CancelledAt        *string              `json:"cancelledAt" example:"2026-12-02T18:35:00Z"`
 	CancellationReason *string              `json:"cancellationReason" example:"customer" enums:"customer,replaced,request_approved,admin,trip_cancelled"`
 	Cancellation       CancellationResponse `json:"cancellation"`
+	// TripCancelled is true when this booking's own trip is cancelled. A
+	// booking cancelled with its pending order, because the other booking's
+	// trip was cancelled, has cancellationReason trip_cancelled and
+	// tripCancelled false.
+	TripCancelled bool `json:"tripCancelled" example:"false"`
 }
 
 // CancellationRequestResponse is a booking's newest cancellation request;
@@ -156,10 +161,11 @@ type CancellationRequestResponse struct {
 }
 
 // CancellationResponse is what the owner may do about cancelling now. Kind
-// and Reason are null when not applicable; Deadline is set only while a
+// and Reason are null when not applicable (an unpaid booking has no action of
+// its own: it is cancelled with its order); Deadline is set only while a
 // request can still be sent; RequestDeadline is always first departure - 24h.
 type CancellationResponse struct {
-	Kind            *string                      `json:"kind" example:"request" enums:"cancel,request"`
+	Kind            *string                      `json:"kind" example:"request" enums:"request"`
 	Allowed         bool                         `json:"allowed" example:"true"`
 	Reason          *string                      `json:"reason" example:"past_cutoff" enums:"payment_in_progress,checked_in,departed,request_rejected,request_pending,past_cutoff,not_cancellable"`
 	Deadline        *string                      `json:"deadline" example:"2026-12-02T01:00:00Z"`
@@ -236,6 +242,7 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 		CancelledAt:        formatTimePtr(v.CancelledAt),
 		CancellationReason: nilIfEmpty(derefReason(v.CancellationReason)),
 		Cancellation:       newCancellationResponse(v.Cancellation),
+		TripCancelled:      v.TripCancelled,
 	}
 }
 
@@ -297,6 +304,9 @@ type BookingSummaryResponse struct {
 	CancellationRequestPending bool `json:"cancellationRequestPending" example:"false"`
 	// CancellationReason is null until the booking is cancelled.
 	CancellationReason *string `json:"cancellationReason" example:"trip_cancelled" enums:"customer,replaced,request_approved,admin,trip_cancelled"`
+	// TripCancelled is true when the booking's own trip is cancelled (see
+	// BookingResponse).
+	TripCancelled bool `json:"tripCancelled" example:"false"`
 }
 
 func newBookingSummaryLegResponse(l usecase.BookingListLegView) BookingSummaryLegResponse {
@@ -320,6 +330,7 @@ func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Ti
 		PendingOrder: newPendingOrderResponse(v.PendingOrder), Legs: legs,
 		CancellationRequestPending: v.CancellationRequestPending,
 		CancellationReason:         nilIfEmpty(derefReason(v.CancellationReason)),
+		TripCancelled:              v.TripCancelled,
 	}
 }
 

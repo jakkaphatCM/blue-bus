@@ -31,6 +31,11 @@ type OrderBookingView struct {
 	Total           decimal.Decimal
 	RequestDeadline time.Time
 	Refund          *BookingRefundView
+	// CancellationReason is set once the booking is cancelled, nil otherwise.
+	CancellationReason *enums.CancellationReason
+	// TripCancelled is true when this booking's own trip is cancelled (as on
+	// BookingView).
+	TripCancelled bool
 }
 
 // OrderCancellationView says whether the owner may cancel the unpaid order now
@@ -48,6 +53,7 @@ type OrderCancellationView struct {
 type OrderView struct {
 	PublicID           string
 	Status             enums.OrderStatus
+	CreatedAt          time.Time
 	ExpiresAt          time.Time
 	ServerTime         time.Time
 	Phone              string

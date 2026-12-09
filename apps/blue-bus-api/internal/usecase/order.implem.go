@@ -449,6 +449,7 @@ func (u *orderUsecase) view(ctx context.Context, o *models.Order, now time.Time)
 	v := &OrderView{
 		PublicID:           o.PublicID,
 		Status:             o.StatusAt(now),
+		CreatedAt:          o.CreatedAt,
 		ExpiresAt:          o.ExpiresAt,
 		ServerTime:         now,
 		Phone:              o.ContactPhone,
@@ -511,6 +512,9 @@ func (u *orderUsecase) bookingView(ctx context.Context, bk *models.Booking, refu
 		Passengers:      make([]BookingPassengerView, len(ps)),
 		Total:           bk.Total,
 		RequestDeadline: facts.FirstDeparture.Add(-repository.CancellationRequestCutoff),
+
+		CancellationReason: bk.CancellationReason,
+		TripCancelled:      t.TripStatus == enums.TripStatusCancelled,
 	}
 	position := make(map[uint]int, len(ps))
 	for i, p := range ps {

@@ -6,7 +6,9 @@ import "github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 // (bus order) and its own passengers. Trip.Price and the seat prices are the
 // amounts stored at booking time; Total is this booking's share of the order.
 // RequestDeadline is 24 hours before this booking's departure. Refund is
-// null until this booking is refunded.
+// null until this booking is refunded. CancellationReason is null until the
+// booking is cancelled; TripCancelled is true when this booking's own trip is
+// cancelled (see BookingResponse).
 type OrderBookingResponse struct {
 	ID              string                     `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
 	Reference       string                     `json:"reference" example:"K7M2QX"`
@@ -17,6 +19,9 @@ type OrderBookingResponse struct {
 	Total           string                     `json:"total" example:"1300.00"`
 	RequestDeadline string                     `json:"requestDeadline" example:"2026-12-02T01:00:00Z"`
 	Refund          *BookingRefundResponse     `json:"refund"`
+
+	CancellationReason *string `json:"cancellationReason" example:"trip_cancelled" enums:"customer,replaced,request_approved,admin,trip_cancelled"`
+	TripCancelled      bool    `json:"tripCancelled" example:"false"`
 }
 
 // OrderCancellationResponse says whether the owner may cancel the unpaid
@@ -28,12 +33,14 @@ type OrderCancellationResponse struct {
 
 // OrderResponse is a customer's order: one checkout (hold, deadline, total
 // and payment attempts) with one booking per trip, in departure order. Times
-// are RFC 3339 in UTC; ServerTime is the now Status was judged against.
+// are RFC 3339 in UTC; CreatedAt is when the order was placed and ServerTime
+// the now Status was judged against.
 // Payments are the order's attempts, newest first, with their shown status;
 // PaymentStatus is the order-level summary.
 type OrderResponse struct {
 	ID         string                 `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PE"`
 	Status     string                 `json:"status" example:"pending_payment" enums:"pending_payment,paid,expired,cancelled"`
+	CreatedAt  string                 `json:"createdAt" example:"2026-12-02T18:30:00Z"`
 	ExpiresAt  string                 `json:"expiresAt" example:"2026-12-02T18:40:00Z"`
 	ServerTime string                 `json:"serverTime" example:"2026-12-02T18:30:00Z"`
 	Contact    BookingContactResponse `json:"contact"`
@@ -62,6 +69,7 @@ func newOrderBookingResponse(b usecase.OrderBookingView) OrderBookingResponse {
 		ID: b.PublicID, Reference: b.Reference, Status: string(b.Status), Trip: NewTripResponse(b.Trip),
 		Seats: seats, Passengers: pax, Total: b.Total.StringFixed(2),
 		RequestDeadline: formatTime(b.RequestDeadline), Refund: newBookingRefundResponse(b.Refund),
+		CancellationReason: nilIfEmpty(derefReason(b.CancellationReason)), TripCancelled: b.TripCancelled,
 	}
 }
 
@@ -77,6 +85,7 @@ func NewOrderResponse(v *usecase.OrderView) OrderResponse {
 	return OrderResponse{
 		ID:         v.PublicID,
 		Status:     string(v.Status),
+		CreatedAt:  formatTime(v.CreatedAt),
 		ExpiresAt:  formatTime(v.ExpiresAt),
 		ServerTime: formatTime(v.ServerTime),
 		Contact:    BookingContactResponse{Phone: v.Phone, Email: v.Email},

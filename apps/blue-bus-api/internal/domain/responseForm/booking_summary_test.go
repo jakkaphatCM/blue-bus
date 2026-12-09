@@ -113,3 +113,18 @@ func TestNewBookingResponse_OrderPaymentFields(t *testing.T) {
 	}
 	requireJSONEqual(t, "pendingOrder", m["pendingOrder"], `{"total":"2600.00","others":[{"reference":"P4R9TB","total":"1300.00"}]}`)
 }
+
+// tripCancelled is the booking's own trip, apart from cancellationReason: a
+// booking cancelled with its order keeps trip_cancelled as its reason while
+// its own trip still runs.
+func TestTripCancelledOnBookingReads(t *testing.T) {
+	now := time.Date(2026, 12, 7, 1, 0, 0, 0, time.UTC)
+	for _, tc := range []bool{false, true} {
+		if m := toJSON(t, NewBookingResponse(&usecase.BookingView{TripCancelled: tc})); m["tripCancelled"] != tc {
+			t.Errorf("booking tripCancelled = %v, want %v", m["tripCancelled"], tc)
+		}
+		if m := toJSON(t, NewBookingSummaryResponse(usecase.BookingListItemView{TripCancelled: tc}, now)); m["tripCancelled"] != tc {
+			t.Errorf("summary tripCancelled = %v, want %v", m["tripCancelled"], tc)
+		}
+	}
+}

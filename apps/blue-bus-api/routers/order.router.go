@@ -24,7 +24,7 @@ func RegisterOrderRoutes(e *engine.Engine, h *handler.OrderHandler, authn *middl
 		engine.Summary("Create an order from the caller's live hold"),
 		engine.Description("Converts the hold into a pending_payment order with one booking per trip of the hold (a round trip gives two bookings, each with its own reference), with a price snapshot per seat. "+
 			"Each passenger names one seat per trip. Answers 201 when created and 200 with the existing order when the hold was already converted. "+
-			"Field errors come back as VALIDATION_FAILED with fields[]; a hold that is gone or expired is HOLD_NOT_FOUND or HOLD_EXPIRED. The full identity number is never returned, only idLast4."),
+			"Field errors come back as VALIDATION_FAILED with fields[]; a hold that is gone or expired is HOLD_NOT_FOUND or HOLD_EXPIRED; a trip of the hold that is no longer scheduled is TRIP_NOT_BOOKABLE. The full identity number is never returned, only idLast4."),
 		tags,
 		engine.In[requestForm.CreateOrderRequest](),
 		engine.Out[responseForm.OrderEnvelope](http.StatusCreated),

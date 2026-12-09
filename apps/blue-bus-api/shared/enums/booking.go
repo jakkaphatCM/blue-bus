@@ -108,17 +108,15 @@ func (s CancellationRequestStatus) ValidStored() bool {
 	return false
 }
 
-// CancellationKind is what a customer may do about a booking: cancel it
-// outright (unpaid) or send a request (confirmed).
+// CancellationKind is what a customer may do about a booking: send a request
+// (confirmed). An unpaid booking is cancelled with its order, so it has no
+// kind of its own.
 type CancellationKind string
 
-const (
-	CancellationKindCancel  CancellationKind = "cancel"
-	CancellationKindRequest CancellationKind = "request"
-)
+const CancellationKindRequest CancellationKind = "request"
 
 func (k CancellationKind) Valid() bool {
-	return k == CancellationKindCancel || k == CancellationKindRequest
+	return k == CancellationKindRequest
 }
 
 // CancellationBlock is why a booking cannot be cancelled or a request sent.

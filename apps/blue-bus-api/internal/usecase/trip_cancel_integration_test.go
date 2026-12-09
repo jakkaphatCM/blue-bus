@@ -304,6 +304,10 @@ func TestCancelTrip_PendingOrderCancelledWhole(t *testing.T) {
 		}
 	}
 
+	// Both bookings read trip_cancelled, but only the outbound's own trip was
+	// cancelled: every read says which (booking, list item, order booking).
+	requireTripCancelledFact(t, e, map[string]bool{out.PublicID: true, ret.PublicID: false})
+
 	if n := len(e.outbox(t)); n != 2 {
 		t.Fatalf("outbox = %d rows, want 2 (one per booking)", n)
 	}
@@ -327,6 +331,47 @@ func TestCancelTrip_PendingOrderCancelledWhole(t *testing.T) {
 	e.requireOrderTripCancelled(t, e.order.PublicID)
 	if n := len(e.outbox(t)); n != 2 {
 		t.Errorf("outbox after the callback = %d, want 2", n)
+	}
+}
+
+// requireTripCancelledFact checks TripCancelled on the booking read, the
+// history list item and the order's booking for each booking of e's order.
+func requireTripCancelledFact(t *testing.T, e *payEnv, want map[string]bool) {
+	t.Helper()
+	for id, w := range want {
+		v, err := e.bk.GetBooking(t.Context(), e.user.ID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.TripCancelled != w {
+			t.Errorf("booking %s TripCancelled = %v, want %v", v.Reference, v.TripCancelled, w)
+		}
+	}
+	listed := 0
+	for _, tab := range []enums.BookingTab{enums.BookingTabUpcoming, enums.BookingTabHistory} {
+		for _, it := range e.list(t, tab) {
+			if w, ok := want[it.PublicID]; ok {
+				listed++
+				if it.TripCancelled != w {
+					t.Errorf("list item %s TripCancelled = %v, want %v", it.Reference, it.TripCancelled, w)
+				}
+			}
+		}
+	}
+	if listed != len(want) {
+		t.Errorf("listed %d of %d bookings", listed, len(want))
+	}
+	o, err := e.ord.GetOrder(t.Context(), e.user.ID, e.order.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range o.Bookings {
+		if b.TripCancelled != want[b.PublicID] {
+			t.Errorf("order booking %s TripCancelled = %v, want %v", b.Reference, b.TripCancelled, want[b.PublicID])
+		}
+		if b.CancellationReason == nil || *b.CancellationReason != enums.CancellationReasonTripCancelled {
+			t.Errorf("order booking %s CancellationReason = %v, want trip_cancelled", b.Reference, b.CancellationReason)
+		}
 	}
 }
 

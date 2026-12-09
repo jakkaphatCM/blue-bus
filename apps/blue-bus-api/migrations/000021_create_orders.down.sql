@@ -3,6 +3,7 @@
 -- order rows (and their status, paid_at and cancellation fields) are dropped;
 -- the bookings keep their own copies. Like the up file, this runs as one
 -- implicit transaction, so the refusal leaves the schema untouched.
+-- golang-migrate still marks version 21 dirty after the refusal: run `migrate force 21` before retrying.
 
 DO $$
 DECLARE
