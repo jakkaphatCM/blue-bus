@@ -41,7 +41,7 @@ Last updated: 2026-12-08
 - The `trip_seats_bump_version()` BEFORE UPDATE trigger also nulls `held_until` when `hold_id` becomes NULL; without that, `hold_id ON DELETE SET NULL` would break `trip_seats_hold_pair_check`. So deleting a hold, or a user (users → holds CASCADE), frees their seats and emits NOTIFY.
 - Times are UTC RFC 3339 to the second here, but the auth endpoints marshal `time.Time` raw.
 - Money is a string: `price`, `subtotal`, `total` use `StringFixed(2)`.
-- A `converted` hold keeps its seats (`hold_id` and `held_until` stay set) until payment, so seat state stays "held" and no one else can take them. It stays `converted` even when its booking expires; the sweeper then releases the seats. `POST /holds` can replace it only through the pending booking (`replaceBookingId`, see 10).
+- A `converted` hold keeps its seats (`hold_id` and `held_until` stay set) until payment, so seat state stays "held" and no one else can take them. It stays `converted` even when its order expires; the sweeper then releases the seats. `POST /holds` can replace it only through the pending order (`replaceOrderId`, see 10).
 
 ## Key files
 

@@ -1,13 +1,13 @@
 # 15 — Cancellation
 
 Spec: [features/15-cancellation.md](../features/15-cancellation.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-09
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, merged (PR #14) | Request, withdraw, unpaid cancel, Admin queue/approve/reject/count, eligibility on every booking read. PR 2 adds `decidedByName` to the review response. |
+| API | done, merged (PR #14); per-booking cancel in PR `feat/booking-round-trip-two-bookings` | Request, withdraw, unpaid cancel, Admin queue/approve/reject/count, eligibility on every booking read. PR 2 adds `decidedByName` to the review response. Since 2026-12-09 the unpaid cancel is `POST /orders/:id/cancel` (was `POST /bookings/:id/cancel`) and approval writes a `booking_refunds` row. |
 | Client | done, merged (PR #14) | Cancellation card, request/withdraw/unpaid-cancel dialogs, banners, My Booking tag. |
 | Backoffice | done, merged (PR #15) | Nav badge, queue `/admin/cancellations` (pending/decided tabs), review page with approve/reject dialogs, 409 back to the queue with the A5 notice, E2E `e2e/cancellation-requests.spec.ts`. |
 
@@ -15,11 +15,16 @@ Last updated: 2026-12-06
 
 Design: `.context/plans/2026-12-06-03-cancellation-design.md`, decisions C1-C12 (server decides eligibility, paid booking needs Admin approval, 24h cutoff constant, lapse derived from time, withdraw/rejected-is-final, reasons list, Admin-only decisions, CXL-06 moved to feature 21, pre-payment warning).
 
+- 2026-12-09 (design `.context/plans/2026-12-08-04-round-trip-as-two-bookings-design.md`, plan `.context/plans/2026-12-08-05-round-trip-as-two-bookings.md` (Decisions 1–10), frames `.context/mockups/round-trip-two-bookings/frames.html` O1–O11; CXL-04 rewritten): each booking of a round trip is cancelled and refunded on its own; the cutoff and lapse use that booking's own departure. Approval refunds exactly the booking's `total` as one `booking_refunds` row and the order's payment stays `succeeded` (Decision 4); `checkRefundFits` refuses refunds that would sum past the payment amount. The backoffice review shows the booking's total and counts paid bookings; its "outbound" wording is gone.
+- 2026-12-09 (Decision 5, mockup O3): before payment the customer cancels the whole order (`POST /orders/:id/cancel`, `CANCELLATION_NOT_ALLOWED` on field `order`), offered on the order pay page only, because the booking page must not name the other booking after payment. A booking's `cancellation.kind` is `request` or null (`cancel` is gone); a booking of a pending order reads `not_cancellable`.
+- 2026-12-09 (Decision 9): a cancellation request on a legacy two-leg booking split by migration 000021 stays on the leg-0 booking, and approving it refunds only that booking.
+
 ## Open items / next steps
 
-- [ ] Features 21 (admin cancel) and 20 (trip cancel) must settle a pending request when they cancel a confirmed booking.
+- [ ] Feature 21 (admin cancel) must settle a pending request when it cancels a confirmed booking (feature 20 trip cancel already does).
 - [ ] The whole-row link on the backoffice queue table relies on `position: relative` on `<tr>`; check once in Safari (older WebKit did not treat `<tr>` as a containing block).
-- [ ] `passenger-list.tsx` logs a duplicate-key warning on round trips with equal seat numbers (pre-existing).
+- [x] `passenger-list.tsx` duplicate-key warning on round trips with equal seat numbers: no longer applies (a booking has one trip, and seat chips are keyed by index).
+- [ ] Round-trip order cancel has no E2E (unit tests only).
 
 ## Gotchas
 
@@ -38,7 +43,7 @@ Design: `.context/plans/2026-12-06-03-cancellation-design.md`, decisions C1-C12 
 ## Key files
 
 - `apps/blue-bus-api/models/cancellation_request.go`
-- `apps/blue-bus-api/internal/usecase/booking_cancel.go`
+- `apps/blue-bus-api/internal/usecase/booking_cancel.go` (`checkRefundFits`), `order.implem.go` (unpaid order cancel)
 - `apps/blue-bus-client/src/features/booking/components/cancellation-card.tsx`
 - `apps/blue-bus-client/e2e/cancellation.spec.ts`
 - `apps/blue-bus-backoffice/src/features/cancellation-requests/components/review-page.tsx`

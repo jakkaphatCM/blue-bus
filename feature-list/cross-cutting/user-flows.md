@@ -57,7 +57,7 @@ Edge cases: one or more seats already taken, so nothing is held and the user res
 
 1. User enters a name and an identity document (national ID or passport number) for each seat, and booking contact details.
 2. User reviews legs, seats, passengers and total.
-3. User confirms; system creates a booking awaiting payment with a booking reference.
+3. User confirms; system creates one booking per trip awaiting payment, each with its own booking reference, together as one order.
 4. User is taken to the payment page.
 
 Edge cases: validation errors keep entered data; hold expires during entry, so the booking is refused and the user restarts from seats; double submit creates one booking; the trip is cancelled or closed by Admin mid-flow, so the booking is refused with an explanation.
@@ -67,14 +67,14 @@ Edge cases: validation errors keep entered data; hold expires during entry, so t
 1. Payment page shows amount, reference and the countdown.
 2. User selects "Simulate success" or "Simulate failure".
 3. Simulator sends a callback to the system.
-4. On success the system confirms the booking, books the seats and issues tickets together.
+4. On success the system confirms every booking of the order, books the seats and issues tickets together (or none, and the payment is refunded in full).
 5. User sees the confirmation page.
 
 Edge cases: failure keeps the booking payable and the timer running, and the user may retry; the deadline passes, so payment is disabled and the booking expires; the callback arrives twice, so the second has no effect; success arrives after expiry, so the booking stays expired and the payment is marked for simulated refund; user closes the browser after paying, so the booking still confirms and appears in My Booking.
 
 ## 9. Ticket Generation
 
-1. On confirmation the system issues one ticket per passenger per leg, each with a signed QR code.
+1. On confirmation the system issues one ticket per passenger per booking, each with a signed QR code.
 2. Confirmation page and My Booking show the e-tickets.
 3. User downloads the PDF through a short-lived link.
 
@@ -83,7 +83,7 @@ Edge cases: PDF creation or storage fails, so the booking remains confirmed, on-
 ## 10. View My Booking
 
 1. User opens My Booking and sees Upcoming and History.
-2. User opens a booking to see legs, passengers, seats, payment status and check-in status.
+2. User opens a booking to see its trip, passengers, seats, payment status and check-in status.
 3. User opens tickets or downloads the PDF.
 
 Edge cases: a pending booking with a live hold offers "Continue to payment"; expired and cancelled bookings show no tickets; a trip cancelled by Admin shows the booking as cancelled with the reason.
@@ -95,7 +95,7 @@ Edge cases: a pending booking with a live hold offers "Continue to payment"; exp
 3. Booking becomes Cancelled, seats are released and broadcast, tickets become invalid.
 4. Paid bookings show "Refunded (simulated)".
 
-Edge cases: past the cutoff, departed or a passenger already checked in, so cancel is unavailable with the reason; double submit cancels once; round trip cancels both legs; staff scanning a cancelled ticket sees "cancelled".
+Edge cases: past the cutoff, departed or a passenger already checked in, so cancel is unavailable with the reason; double submit cancels once; a round trip's two bookings cancel separately once paid (before payment the order cancels whole); staff scanning a cancelled ticket sees "cancelled".
 
 ## 12. Staff QR Check-in
 

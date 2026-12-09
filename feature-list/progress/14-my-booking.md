@@ -1,7 +1,7 @@
 # 14 — My Booking
 
 Spec: [features/14-my-booking.md](../features/14-my-booking.md)
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 Status: done, merged (PR #13)
 
 ## Status
@@ -27,10 +27,14 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 - Card date (agreed with the user 2026-12-06, option B2 of `.context/mockups/my-booking/date-options.html`): the first departure sits in a calendar tile (weekday / day / month with a short year, th "ธ.ค. 69", en "Dec ’26" — the apostrophe keeps it from reading as a day); a round trip dates each leg in its time line, with the year only when it differs from the tile's.
 - 2026-12-07 (feature 20 part 2): a booking cancelled with `cancellationReason: "trip_cancelled"` reads "ยกเลิกโดยผู้ให้บริการ" on the booking page (badge plus grey banner: "ผู้ให้บริการยกเลิกเที่ยวนี้ คืนเงินแล้ว ฿x", or "ไม่มีการตัดเงิน" when it was never charged; the amount is the refunded payment's). The list card shows the same badge plus the refund line (the summary's `total`, since a trip cancel refunds in full); `GET /bookings` summaries now carry `cancellationReason`.
 
+- 2026-12-09 (design `.context/plans/2026-12-08-04-round-trip-as-two-bookings-design.md`, plan `.context/plans/2026-12-08-05-round-trip-as-two-bookings.md` (Decisions 1–10), frames `.context/mockups/round-trip-two-bookings/frames.html` O1–O11): a round trip is two bookings, so My Bookings lists one card per booking with no trip-type tag (design decision 5); the per-leg list from `feat/booking-my-bookings-per-leg` was abandoned. M2's `max(trips.arrival_at)` is now the booking's own arrival. A pending card (O11) keeps the shared countdown and "ชำระเงินต่อ" to the order pay page and may name the other booking from `pendingOrder` ("การจองนี้ ฿1,300.00 + P4R9TB ฿1,300.00").
+- 2026-12-09 (ruling, final review): "ยกเลิกโดยผู้ให้บริการ" shows only when `cancellationReason` is `trip_cancelled` **and** `tripCancelled` (the booking's own trip is cancelled). A booking cancelled with its pending order because the other booking's trip was cancelled reads "ยกเลิกพร้อมคำสั่งซื้อ" (link to the order page) and its action offers its own trip's seats again.
+
 ## Open items / next steps
 
 - [x] Cancellation reason to tell a replaced booking apart from a customer-cancelled one: done in feature 15 (`cancellation_reason`).
 - [ ] `completed` is set by feature 20; until then "เดินทางแล้ว" is derived (M1).
+- [ ] The refund-owed rule and the refund amount formula are written more than once in the client (booking page vs `bookingNotice`, `PaidSummary` vs `operatorRefund`); some model branches are dead (`cancellationCard` view "unpaid").
 
 ## Gotchas
 
