@@ -25,6 +25,7 @@ var checkInQRSecret = []byte("0123456789abcdef0123456789abcdef")
 func (e *holdEnv) checkInUC() CheckInUsecase {
 	return NewCheckInUsecase(CheckInDeps{
 		Tx: e.db, Trips: repository.NewTripRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Orders:  repository.NewOrderRepository(e.db),
 		Tickets: repository.NewTicketRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 		CheckIns: repository.NewCheckInRepository(e.db), Access: repository.NewStaffAccessRepository(e.db),
 		QRSecret: checkInQRSecret, Clock: e.clk.Now,
@@ -277,7 +278,7 @@ func TestCheckInLookup_CancelledTripBeatsNotPaid(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	u := e.customer(t, "c@example.com")
-	b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+	b := e.mustOrder(t, u, e.mustHold(t, u, leg(trip, "1A"))).Bookings[0]
 	if err := e.db.Exec(`UPDATE trips SET status = 'cancelled' WHERE id = ?`, trip.ID).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +296,7 @@ func TestCheckInLookup_PendingIsNotPaid(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	u := e.customer(t, "c@example.com")
-	b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+	b := e.mustOrder(t, u, e.mustHold(t, u, leg(trip, "1A"))).Bookings[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	v, err := e.checkInUC().Lookup(t.Context(), staff, trip.PublicID, b.Reference)
 	if err != nil {
@@ -447,6 +448,7 @@ func TestCheckIn_Concurrent(t *testing.T) {
 	}
 	uc := NewCheckInUsecase(CheckInDeps{
 		Tx: e.db, Trips: repository.NewTripRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Orders:  repository.NewOrderRepository(e.db),
 		Tickets: repository.NewTicketRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 		CheckIns: gate, Access: repository.NewStaffAccessRepository(e.db), QRSecret: checkInQRSecret, Clock: e.clk.Now,
 	})
@@ -639,35 +641,28 @@ func TestCheckIn_CancelledAfterCheckInStaysOnManifest(t *testing.T) {
 	e := newHoldEnv(t)
 	out := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	ret := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(out, "1A"), leg(ret, "1A")).Bookings[0]
-	var outTicket, retTicket models.Ticket
-	for _, tk := range e.ticketsOf(t, b.PublicID) {
-		var tripID uint
-		if err := e.db.Raw(`SELECT trip_id FROM booking_items WHERE id = ?`, tk.BookingItemID).Scan(&tripID).Error; err != nil {
-			t.Fatal(err)
-		}
-		if tripID == out.ID {
-			outTicket = tk
-		} else {
-			retTicket = tk
-		}
-	}
+	o := e.paidOn(t, e.customer(t, "c@example.com"), leg(out, "1A"), leg(ret, "1A"))
+	b, rb := o.Bookings[0], o.Bookings[1]
+	outTicket, retTicket := e.ticketsOf(t, b.PublicID)[0], e.ticketsOf(t, rb.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	uc := e.checkInUC()
-	// Both legs' tickets on the outbound trip: the return ticket is wrong_trip
-	// and names its trip; results come in leg order.
-	got, err := uc.CheckIn(t.Context(), staff, out.PublicID, checkInIn(enums.CheckInMethodQR, retTicket, outTicket))
-	if err != nil || len(got) != 2 || got[0].Outcome != enums.CheckInCheckedIn || got[0].TicketID != outTicket.PublicID ||
-		got[1].Outcome != enums.CheckInWrongTrip || got[1].RealTrip == nil || got[1].RealTrip.PublicID != ret.PublicID {
+	// The return booking's ticket on the outbound trip is wrong_trip and names
+	// its trip.
+	wrong, err := uc.Verify(t.Context(), staff, out.PublicID, ticketqr.Sign(checkInQRSecret, retTicket.PublicID))
+	if err != nil || wrong.Outcome != enums.CheckInWrongTrip || wrong.RealTrip == nil || wrong.RealTrip.PublicID != ret.PublicID {
+		t.Fatalf("verify return ticket = %+v, %v", wrong, err)
+	}
+	got, err := uc.CheckIn(t.Context(), staff, out.PublicID, checkInIn(enums.CheckInMethodQR, outTicket))
+	if err != nil || len(got) != 1 || got[0].Outcome != enums.CheckInCheckedIn || got[0].TicketID != outTicket.PublicID {
 		t.Fatalf("check-in = %+v, %v", got, err)
 	}
-	admin := e.admin(t, "Admin", "a@example.com")
-	if _, err := e.tripOps().CancelTrip(t.Context(), admin.ID, ret.PublicID); err != nil {
+	// A later cancel of the checked-in booking, whatever its path (trip
+	// cancel is Task 8's), keeps the check-in row as the boarding record.
+	if err := e.db.Exec(`UPDATE bookings SET status = 'cancelled', cancellation_reason = 'admin', cancelled_at = ?
+		WHERE public_id = ?`, e.clk.Now(), b.PublicID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if s := e.bookingRow(t, b.PublicID).Status; s != enums.BookingStatusCancelled {
-		t.Fatalf("booking status = %s", s)
-	}
+	admin := e.admin(t, "Admin", "a@example.com")
 	m, err := uc.Manifest(t.Context(), *admin, out.PublicID)
 	if err != nil {
 		t.Fatal(err)
@@ -774,4 +769,39 @@ func TestGetBooking_CheckedInAt(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("trip cancelled")
+}
+
+// The payment status on a verdict is the booking's own (from its order's
+// attempts and its own refund): after the return booking of a paid round trip
+// is refunded, its tickets read refunded while the outbound's read succeeded.
+func TestCheckIn_PaymentStatusFromOrder(t *testing.T) {
+	e := newPayEnv(t)
+	e.payOrder(t)
+	ret := e.retBooking()
+	v, err := e.requestOn(t.Context(), ret.PublicID)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	admin := e.admin(t, "Admin", "a@example.com")
+	if _, err := e.reviewUC(e.clk.Now).Approve(t.Context(), admin.ID, v.Cancellation.Request.PublicID); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+	uc := e.checkInUC()
+
+	retTicket := e.ticketsOf(t, ret.PublicID)[0]
+	got, err := uc.Verify(t.Context(), staff, e.ret.PublicID, ticketqr.Sign(checkInQRSecret, retTicket.PublicID))
+	if err != nil || got.Outcome != enums.CheckInTicketCancelled || got.PaymentStatus != enums.PaymentStatusRefunded {
+		t.Fatalf("verify return = %+v, %v, want ticket_cancelled with payment refunded", got, err)
+	}
+	lv, err := uc.Lookup(t.Context(), staff, e.ret.PublicID, ret.Reference)
+	if err != nil || lv.PaymentStatus != enums.PaymentStatusRefunded || len(lv.Tickets) != 2 {
+		t.Fatalf("lookup return = %+v, %v, want refunded with 2 tickets", lv, err)
+	}
+
+	outTicket := e.ticketsOf(t, e.bk1.PublicID)[0]
+	got, err = uc.Verify(t.Context(), staff, e.out.PublicID, ticketqr.Sign(checkInQRSecret, outTicket.PublicID))
+	if err != nil || got.PaymentStatus != enums.PaymentStatusSucceeded || got.BookingStatus != enums.BookingStatusConfirmed {
+		t.Fatalf("verify outbound = %+v, %v, want confirmed and succeeded", got, err)
+	}
 }

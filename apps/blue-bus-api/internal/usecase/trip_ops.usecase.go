@@ -182,6 +182,7 @@ type TripOpsDeps struct {
 	Buses                repository.BusRepository
 	Holds                repository.HoldRepository
 	Seats                repository.TripSeatRepository
+	Orders               repository.OrderRepository
 	Bookings             repository.BookingRepository
 	Access               repository.StaffAccessRepository
 	Users                repository.UserRepository
@@ -200,7 +201,7 @@ func NewTripOpsUsecase(d TripOpsDeps) TripOpsUsecase {
 	}
 	// The booking usecase's cancel steps, over the same repositories.
 	b := newBookingUsecase(BookingDeps{
-		Tx: d.Tx, Users: d.Users, Trips: d.Trips, Seats: d.Seats, Holds: d.Holds, Bookings: d.Bookings,
+		Tx: d.Tx, Users: d.Users, Trips: d.Trips, Seats: d.Seats, Holds: d.Holds, Orders: d.Orders, Bookings: d.Bookings,
 		Payments: d.Payments, Tickets: d.Tickets, CancellationRequests: d.CancellationRequests, Clock: d.Clock,
 	})
 	return &tripOpsUsecase{d: d, b: b}

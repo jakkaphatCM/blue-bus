@@ -232,8 +232,8 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	), authn)
 	tripOps := handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
 		Tx: db, Trips: tripRepo, Routes: routeRepo, Buses: busRepo, Holds: repository.NewHoldRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Bookings: repository.NewBookingRepository(db), Access: repository.NewStaffAccessRepository(db), Clock: now,
-		Users: users, Payments: repository.NewPaymentRepository(db), Tickets: repository.NewTicketRepository(db),
+		Bookings: repository.NewBookingRepository(db), Orders: repository.NewOrderRepository(db),
+		Access: repository.NewStaffAccessRepository(db), Clock: now, Users: users, Payments: repository.NewPaymentRepository(db), Tickets: repository.NewTicketRepository(db),
 		CancellationRequests: repository.NewCancellationRequestRepository(db), CheckIns: repository.NewCheckInRepository(db), Log: log,
 		Emails: usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(db), now, cfg),
 	}))
@@ -242,7 +242,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	routers.RegisterStaffTripRoutes(e, tripOps, authn)
 	routers.RegisterCheckInRoutes(e, handler.NewCheckInHandler(usecase.NewCheckInUsecase(usecase.CheckInDeps{
 		Tx: db, Trips: tripRepo, Bookings: repository.NewBookingRepository(db), Tickets: repository.NewTicketRepository(db),
-		Payments: repository.NewPaymentRepository(db), CheckIns: repository.NewCheckInRepository(db),
+		Orders: repository.NewOrderRepository(db), Payments: repository.NewPaymentRepository(db), CheckIns: repository.NewCheckInRepository(db),
 		Access: repository.NewStaffAccessRepository(db), QRSecret: []byte(cfg.TicketQRSecret), Clock: now,
 	})), authn)
 	return &holdHarness{

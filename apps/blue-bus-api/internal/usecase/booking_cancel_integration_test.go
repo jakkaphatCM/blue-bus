@@ -393,3 +393,105 @@ func TestCancelBooking_LateSuccessCallback(t *testing.T) {
 		t.Errorf("tickets = %d, want 0", n)
 	}
 }
+
+// retBooking is the order's return booking (Bookings are in departure order).
+func (e *payEnv) retBooking() *OrderBookingView { return &e.order.Bookings[1] }
+
+// requestOn files a request on the caller's booking bookingPublicID.
+func (e *payEnv) requestOn(ctx context.Context, bookingPublicID string) (*BookingView, error) {
+	return e.bk.RequestCancellation(ctx, RequestCancellationInput{
+		UserID: e.user.ID, BookingPublicID: bookingPublicID, Reason: enums.CancellationRequestReasonChangeOfPlans,
+	})
+}
+
+// moveTrip sets trip's departure to dep (arrival two hours later) in the
+// database and in the env's copy.
+func (e *holdEnv) moveTrip(t *testing.T, trip *models.Trip, dep time.Time) {
+	t.Helper()
+	if err := e.db.Exec("UPDATE trips SET departure_at = ?, arrival_at = ? WHERE id = ?",
+		dep, dep.Add(2*time.Hour), trip.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	trip.DepartureAt, trip.ArrivalAt = dep, dep.Add(2*time.Hour)
+}
+
+// Review Focus 3: each booking of a paid round trip is judged against its own
+// departure. The outbound is inside its 24h cutoff, the return is not; once
+// the outbound departs, the return's request is still pending and its
+// deadline is still its own.
+func TestRequestCancellation_RoundTripUsesEachBookingsDeparture(t *testing.T) {
+	e := newPayEnv(t)
+	e.payOrder(t)
+	e.moveTrip(t, e.out, holdNow.Add(30*time.Hour))
+	e.moveTrip(t, e.ret, holdNow.Add(5*24*time.Hour))
+	e.setClock(holdNow.Add(7 * time.Hour))
+	retDeadline := e.ret.DepartureAt.Add(-repository.CancellationRequestCutoff)
+
+	_, err := e.requestOn(t.Context(), e.bk1.PublicID)
+	requireBlocked(t, err, enums.CancellationBlockPastCutoff)
+
+	if c := e.getBooking(t, e.retBooking().PublicID).Cancellation; !c.Allowed || c.Deadline == nil || !c.Deadline.Equal(retDeadline) {
+		t.Fatalf("return before request: %+v, want allowed until %s", c, retDeadline)
+	}
+	v, err := e.requestOn(t.Context(), e.retBooking().PublicID)
+	if err != nil {
+		t.Fatalf("return request: %v", err)
+	}
+	if r := v.Cancellation.Request; r == nil || r.Status != enums.CancellationRequestStatusPending {
+		t.Fatalf("return request = %+v, want pending", r)
+	}
+
+	if err := e.db.Exec("UPDATE trips SET status = 'departed' WHERE id = ?", e.out.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	e.setClock(e.out.DepartureAt.Add(time.Minute))
+	_, err = e.requestOn(t.Context(), e.bk1.PublicID)
+	requireBlocked(t, err, enums.CancellationBlockDeparted)
+
+	c := e.getBooking(t, e.retBooking().PublicID).Cancellation
+	if c.Request == nil || c.Request.Status != enums.CancellationRequestStatusPending ||
+		c.Reason != enums.CancellationBlockRequestPending || !c.RequestDeadline.Equal(retDeadline) {
+		t.Errorf("return after outbound departed: %+v / %+v, want pending, deadline %s", c, c.Request, retDeadline)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusConfirmed {
+		t.Errorf("outbound status = %s, want confirmed", s)
+	}
+}
+
+// A request on the return booking lapses at the return's departure, not at the
+// outbound's.
+func TestWithdraw_LapsesAtOwnDeparture(t *testing.T) {
+	setup := func(t *testing.T) *payEnv {
+		e := newPayEnv(t)
+		e.payOrder(t)
+		if _, err := e.requestOn(t.Context(), e.retBooking().PublicID); err != nil {
+			t.Fatalf("request: %v", err)
+		}
+		return e
+	}
+	t.Run("pending at the outbound's departure", func(t *testing.T) {
+		e := setup(t)
+		e.setClock(e.out.DepartureAt)
+		if r := e.getBooking(t, e.retBooking().PublicID).Cancellation.Request; r == nil ||
+			r.Status != enums.CancellationRequestStatusPending {
+			t.Fatalf("request = %+v, want pending", r)
+		}
+		v, err := e.bk.WithdrawCancellationRequest(t.Context(), e.user.ID, e.retBooking().PublicID)
+		if err != nil {
+			t.Fatalf("withdraw: %v", err)
+		}
+		if r := v.Cancellation.Request; r == nil || r.Status != enums.CancellationRequestStatusWithdrawn {
+			t.Errorf("request = %+v, want withdrawn", r)
+		}
+	})
+	t.Run("lapsed at its own departure", func(t *testing.T) {
+		e := setup(t)
+		e.setClock(e.ret.DepartureAt)
+		_, err := e.bk.WithdrawCancellationRequest(t.Context(), e.user.ID, e.retBooking().PublicID)
+		requireErr(t, err, apperror.ErrCancellationRequestNotPending)
+		if r := e.getBooking(t, e.retBooking().PublicID).Cancellation.Request; r == nil ||
+			r.Status != enums.CancellationRequestStatusLapsed {
+			t.Errorf("request = %+v, want lapsed", r)
+		}
+	})
+}

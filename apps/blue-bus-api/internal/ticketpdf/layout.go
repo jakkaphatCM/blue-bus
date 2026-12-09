@@ -285,12 +285,12 @@ func layoutPage(t Ticket, p pageInfo, fam *canvas.FontFamily, qr *qrcode.QRCode,
 
 	w.fillPath(0, 0, canvas.White, canvas.Rectangle(pageW, pageH))
 
-	// Header: wordmark left; title and "ticket i/n · leg" right.
+	// Header: wordmark left; title and "ticket i/n" right.
 	y := marginTop
 	right := marginX + contentW
 	titleH := w.line(w.face(20, colInk, canvas.FontBold), label(lang, keyTitle), right, y, canvas.Right)
 	subH := w.line(w.face(14, colLabel, canvas.FontRegular),
-		labelf(lang, keyTicketOf, p.index+1, p.count)+" · "+legLabel(lang, t.LegIndex), right, y+titleH, canvas.Right)
+		labelf(lang, keyTicketOf, p.index+1, p.count), right, y+titleH, canvas.Right)
 	brand := w.face(18, colInk, canvas.FontBold)
 	brandH := brand.Metrics().Ascent + brand.Metrics().Descent
 	logo := px(28)

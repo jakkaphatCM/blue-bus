@@ -230,6 +230,7 @@ func TestListener_BusChangeResyncsTrip(t *testing.T) {
 		Tx: env.db, Trips: repository.NewTripRepository(env.db), Routes: repository.NewRouteRepository(env.db),
 		Buses: repository.NewBusRepository(env.db), Holds: repository.NewHoldRepository(env.db),
 		Seats: repository.NewTripSeatRepository(env.db), Bookings: repository.NewBookingRepository(env.db),
+		Orders: repository.NewOrderRepository(env.db),
 		Access: repository.NewStaffAccessRepository(env.db), Clock: time.Now,
 		Emails: usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(env.db), time.Now, cfg),
 	})

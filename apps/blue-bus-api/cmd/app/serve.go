@@ -231,23 +231,24 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 
 // newCheckInDeps builds the check-in usecase's dependencies.
 func newCheckInDeps(tx usecase.TxRunner, trips repository.TripRepository, bookings repository.BookingRepository,
-	tickets repository.TicketRepository, payments repository.PaymentRepository, checkIns repository.CheckInRepository,
-	access repository.StaffAccessRepository, c clock.Clock, cfg *config.Config) usecase.CheckInDeps {
+	orders repository.OrderRepository, tickets repository.TicketRepository, payments repository.PaymentRepository,
+	checkIns repository.CheckInRepository, access repository.StaffAccessRepository, c clock.Clock,
+	cfg *config.Config) usecase.CheckInDeps {
 	return usecase.CheckInDeps{
-		Tx: tx, Trips: trips, Bookings: bookings, Tickets: tickets, Payments: payments, CheckIns: checkIns,
-		Access: access, QRSecret: []byte(cfg.TicketQRSecret), Clock: c,
+		Tx: tx, Trips: trips, Bookings: bookings, Orders: orders, Tickets: tickets, Payments: payments,
+		CheckIns: checkIns, Access: access, QRSecret: []byte(cfg.TicketQRSecret), Clock: c,
 	}
 }
 
 // newTripOpsDeps builds the trip operations usecase's dependencies.
 func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes repository.RouteRepository,
 	buses repository.BusRepository, holds repository.HoldRepository, seats repository.TripSeatRepository,
-	bookings repository.BookingRepository, access repository.StaffAccessRepository, users repository.UserRepository,
-	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	orders repository.OrderRepository, bookings repository.BookingRepository, access repository.StaffAccessRepository,
+	users repository.UserRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
 	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
 	emails usecase.EmailEnqueuer, c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
 	return usecase.TripOpsDeps{
-		Tx: tx, Trips: trips, Routes: routes, Buses: buses, Holds: holds, Seats: seats, Bookings: bookings,
+		Tx: tx, Trips: trips, Routes: routes, Buses: buses, Holds: holds, Seats: seats, Orders: orders, Bookings: bookings,
 		Access: access, Users: users, Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests,
 		CheckIns: checkIns, Emails: emails, Clock: c, Log: log,
 	}

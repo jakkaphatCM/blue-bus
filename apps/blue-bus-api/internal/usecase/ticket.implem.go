@@ -53,7 +53,7 @@ func (u *ticketUsecase) TicketsPDF(ctx context.Context, in TicketsPDFInput) (*Ti
 		}
 		trip := v.Legs[t.LegIndex].Trip
 		tk := ticketpdf.Ticket{
-			Seat: t.SeatNo, Passenger: names[t.PassengerPosition], LegIndex: t.LegIndex, Status: t.Status,
+			Seat: t.SeatNo, Passenger: names[t.PassengerPosition], Status: t.Status,
 			Origin: station(trip.Origin), Destination: station(trip.Destination),
 			DepartureAt: trip.DepartureAt, ArrivalAt: trip.ArrivalAt, BusType: trip.BusType, Layout: trip.Layout,
 		}

@@ -25,7 +25,6 @@ func sampleTicket() Ticket {
 	return Ticket{
 		Seat:        "6A",
 		Passenger:   "สมชาย ใจดี",
-		LegIndex:    0,
 		Status:      enums.TicketStatusValid,
 		QRToken:     sampleToken,
 		Origin:      Station{NameTH: "หมอชิต 2", NameEN: &en, Province: "กรุงเทพมหานคร"},
@@ -306,6 +305,25 @@ func TestStrings_Complete(t *testing.T) {
 		if len(table) != len(allLabelKeys) {
 			t.Errorf("%s: %d labels, want %d (a key not in allLabelKeys)", lang, len(table), len(allLabelKeys))
 		}
+	}
+}
+
+// A booking has one trip, so a ticket names no leg: no label is a leg name,
+// and a one-ticket document still renders.
+func TestLabels_NoLegNames(t *testing.T) {
+	legNames := []string{"ขาไป", "ขากลับ", "Outbound", "Return"}
+	for _, lang := range []Lang{LangTH, LangEN} {
+		for k, v := range labels[lang] {
+			for _, n := range legNames {
+				if v == n {
+					t.Errorf("%s: label %q is the leg name %q", lang, k, n)
+				}
+			}
+		}
+	}
+	out, err := Render(sampleDocument(sampleTicket()))
+	if err != nil || !bytes.HasPrefix(out, []byte("%PDF")) {
+		t.Fatalf("Render = %d bytes, %v", len(out), err)
 	}
 }
 

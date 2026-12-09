@@ -169,6 +169,18 @@ type ticketRow struct {
 	TripPublicID  string // the trip of the ticket's leg
 }
 
+// paymentStatus is booking b's shown payment status at now: its order's
+// attempts and its own refund (bookingPayment, models.ShownPaymentStatus),
+// so the refunded booking of a round-trip order reads refunded while the
+// other reads succeeded.
+func (u *checkInUsecase) paymentStatus(ctx context.Context, b *models.Booking, now time.Time) (enums.PaymentStatus, error) {
+	o, ps, refund, err := bookingPayment(ctx, u.d.Orders, u.d.Payments, b)
+	if err != nil {
+		return "", err
+	}
+	return models.ShownPaymentStatus(*o, ps, refund != nil, now), nil
+}
+
 // judgeTickets judges tickets of booking b against the selected trip sel at
 // now and builds their views, in the order given. It is the one place that
 // turns a ticket into a CheckInTicketView (Verify, Lookup, CheckIn).
@@ -181,12 +193,11 @@ func (u *checkInUsecase) judgeTickets(ctx context.Context, sel *models.Trip, b *
 	if err != nil {
 		return nil, err
 	}
-	payments, err := u.d.Payments.ListByBooking(ctx, b.ID)
+	paid, err := u.paymentStatus(ctx, b, now)
 	if err != nil {
 		return nil, err
 	}
 	shown := b.StatusAt(now)
-	paid := models.PaymentSummary(*b, payments, now)
 	realTrips := map[string]*AdminTripView{}
 	out := make([]CheckInTicketView, 0, len(rows))
 	for _, r := range rows {
@@ -291,11 +302,9 @@ func (u *checkInUsecase) Lookup(ctx context.Context, actor models.User, tripID, 
 		v := &LookupView{BookingID: b.PublicID, BookingReference: b.Reference, BookingStatus: b.StatusAt(now)}
 		if len(rows) == 0 {
 			// No tickets: never paid (pending, expired), or cancelled before payment.
-			payments, err := u.d.Payments.ListByBooking(ctx, b.ID)
-			if err != nil {
+			if v.PaymentStatus, err = u.paymentStatus(ctx, b, now); err != nil {
 				return err
 			}
-			v.PaymentStatus = models.PaymentSummary(*b, payments, now)
 			// Same rule order as JudgeTicket: trip cancelled, then cancelled, then not paid.
 			outcome := enums.CheckInNotPaid
 			switch {

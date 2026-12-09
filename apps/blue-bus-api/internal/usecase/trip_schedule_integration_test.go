@@ -1071,6 +1071,7 @@ func (e *ttEnv) tripOpsWith(trips repository.TripRepository) TripOpsUsecase {
 	return NewTripOpsUsecase(TripOpsDeps{
 		Tx: e.db, Trips: trips, Routes: repository.NewRouteRepository(e.db), Buses: repository.NewBusRepository(e.db),
 		Holds: repository.NewHoldRepository(e.db), Seats: repository.NewTripSeatRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Orders: repository.NewOrderRepository(e.db),
 		Access: repository.NewStaffAccessRepository(e.db), Clock: now,
 		Users: repository.NewUserRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 		Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db),

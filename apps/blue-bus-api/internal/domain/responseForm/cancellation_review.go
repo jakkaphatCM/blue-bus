@@ -8,15 +8,15 @@ import (
 )
 
 // CancellationQueueItemResponse is one row of the Admin cancellation queue.
-// Request.Status is the shown status. FirstLeg is leg 0; RoundTrip is true
-// when the booking has more than one leg. PreviousRequests counts the
-// customer's requests created before this one, any status. DecidedByName is
-// the deciding Admin's name, null for pending, withdrawn (decided by the
-// customer) and lapsed requests. CancellationReason is the booking's, null
-// while the booking is not cancelled (a request settled by a trip cancel is
-// approved with trip_cancelled). ServerTime and PendingCount are the same on
-// every item of a page, as serverTime is on the bookings list: the now the
-// page was read at, and the pending tab's size whatever tab was asked for.
+// Request.Status is the shown status. FirstLeg is the booking's one trip
+// (leg 0). PreviousRequests counts the customer's requests created before
+// this one, any status. DecidedByName is the deciding Admin's name, null for
+// pending, withdrawn (decided by the customer) and lapsed requests.
+// CancellationReason is the booking's, null while the booking is not
+// cancelled (a request settled by a trip cancel is approved with
+// trip_cancelled). ServerTime and PendingCount are the same on every item of
+// a page, as serverTime is on the bookings list: the now the page was read
+// at, and the pending tab's size whatever tab was asked for.
 type CancellationQueueItemResponse struct {
 	Request            CancellationRequestResponse `json:"request"`
 	BookingID          string                      `json:"bookingId" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
@@ -24,7 +24,6 @@ type CancellationQueueItemResponse struct {
 	CustomerName       string                      `json:"customerName" example:"Somchai Jaidee"`
 	CustomerEmail      string                      `json:"customerEmail" example:"somchai@example.com"`
 	PassengerCount     int                         `json:"passengerCount" example:"2"`
-	RoundTrip          bool                        `json:"roundTrip" example:"false"`
 	FirstLeg           BookingSummaryLegResponse   `json:"firstLeg"`
 	Total              string                      `json:"total" example:"1300.00"`
 	PreviousRequests   int                         `json:"previousRequests" example:"0"`
@@ -39,8 +38,8 @@ func NewCancellationQueueItemResponse(v usecase.CancellationQueueItem, serverTim
 		Request:   newCancellationRequestResponse(v.Request),
 		BookingID: v.BookingPublicID, Reference: v.Reference,
 		CustomerName: v.CustomerName, CustomerEmail: v.CustomerEmail,
-		PassengerCount: v.PassengerCount, RoundTrip: v.RoundTrip,
-		FirstLeg: newBookingSummaryLegResponse(v.FirstLeg), Total: v.Total.StringFixed(2),
+		PassengerCount: v.PassengerCount,
+		FirstLeg:       newBookingSummaryLegResponse(v.FirstLeg), Total: v.Total.StringFixed(2),
 		PreviousRequests: v.PreviousRequests, DecidedByName: v.DecidedByName,
 		CancellationReason: nilIfEmpty(derefReason(v.CancellationReason)),
 		ServerTime:         formatTime(serverTime), PendingCount: pendingCount,
