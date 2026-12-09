@@ -387,20 +387,11 @@ func TestReject_Lapsed(t *testing.T) {
 	}
 }
 
-// paidBooking books seat on trip for u and pays it through the success
-// callback.
-func (e *reviewEnv) paidBooking(t *testing.T, u *models.User, trip *models.Trip, seat string) *BookingView {
+// paidBooking orders seat on trip for u, pays it through the success
+// callback and returns its one booking.
+func (e *reviewEnv) paidBooking(t *testing.T, u *models.User, trip *models.Trip, seat string) *OrderBookingView {
 	t.Helper()
-	b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, seat)))
-	pay := newPaymentUC(e.holdEnv, e.clk.Now)
-	p, _, err := pay.CreatePayment(t.Context(), CreatePaymentInput{
-		UserID: u.ID, BookingPublicID: b.PublicID, IdempotencyKey: "key-" + id.New(), Outcome: enums.PaymentOutcomeSuccess,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.callback(t, pay, successCallback(p), "succeeded")
-	return b
+	return &e.paidOn(t, u, leg(trip, seat)).Bookings[0]
 }
 
 // queueBooking is paidBooking plus a request; it returns the request's ID.

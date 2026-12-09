@@ -404,6 +404,10 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
+	o, err := u.orders.FindByID(ctx, b.OrderID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
 	tickets, err := u.tickets.ListByBooking(ctx, b.ID)
 	if err != nil {
 		return nil, apperror.Internal(err)
@@ -415,7 +419,7 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		}
 	}
 	v := bookingView(b, ps, items, trips, now)
-	addPaymentsAndTickets(v, b, payments, ps, items, tickets, checkedIn, u.qrSecret, now)
+	addPaymentsAndTickets(v, b, o, payments, ps, items, tickets, checkedIn, u.qrSecret, now)
 	facts, latest, err := u.cancellationFacts(ctx, b, payments, now)
 	if err != nil {
 		return nil, err
@@ -482,14 +486,15 @@ func cancellationRequestView(r *models.CancellationRequest, firstDeparture, now 
 
 // addPaymentsAndTickets fills the payment and ticket parts of the view.
 // payments is newest first; tickets follow items' order, not booking_item_id.
-// checkedIn is checked_in_at by ticket ID (may be nil).
-func addPaymentsAndTickets(v *BookingView, b *models.Booking, payments []models.Payment,
+// checkedIn is checked_in_at by ticket ID (may be nil). o is the booking's
+// order, which the attempts belong to.
+func addPaymentsAndTickets(v *BookingView, b *models.Booking, o *models.Order, payments []models.Payment,
 	ps []models.BookingPassenger, items []models.BookingItem, tickets []models.Ticket, checkedIn map[uint]time.Time, qrSecret []byte, now time.Time) {
 	v.ConfirmedAt = b.ConfirmedAt
 	v.PaymentStatus = models.PaymentSummary(*b, payments, now)
 	v.Payments = make([]PaymentView, len(payments))
 	for i := range payments {
-		v.Payments[i] = *paymentView(&payments[i], b, now)
+		v.Payments[i] = *paymentViewOn(&payments[i], o, now)
 	}
 	byItem := make(map[uint]models.Ticket, len(tickets))
 	for _, t := range tickets {
@@ -617,7 +622,11 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 				item.Legs = []BookingListLegView{}
 			}
 			if len(ps) > 0 {
-				st := paymentView(&ps[0], b, now).Status
+				o, err := u.orders.FindByID(ctx, b.OrderID)
+				if err != nil {
+					return apperror.Internal(err)
+				}
+				st := paymentViewOn(&ps[0], o, now).Status
 				item.LatestPaymentStatus = &st
 			}
 			res.Items = append(res.Items, item)

@@ -47,7 +47,7 @@ func (e *holdEnv) checkInDirect(t *testing.T, tk models.Ticket, tripID, staffID 
 func TestCheckInVerify_Valid(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	v, err := e.checkInUC().Verify(t.Context(), staff, trip.PublicID, ticketqr.Sign(checkInQRSecret, tk.PublicID))
@@ -64,7 +64,7 @@ func TestCheckInVerify_Valid(t *testing.T) {
 func TestCheckInVerify_TamperedAndUnknown(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	uc := e.checkInUC()
@@ -91,7 +91,7 @@ func TestCheckInVerify_WrongTripNamesRealTrip(t *testing.T) {
 	e := newHoldEnv(t)
 	a := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	b := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
-	bk := e.paidOn(t, e.customer(t, "c@example.com"), leg(a, "1A"))
+	bk := e.paidOn(t, e.customer(t, "c@example.com"), leg(a, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, bk.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	v, err := e.checkInUC().Verify(t.Context(), staff, b.PublicID, ticketqr.Sign(checkInQRSecret, tk.PublicID))
@@ -107,7 +107,7 @@ func TestCheckInVerify_TooEarlyGivesOpensAt(t *testing.T) {
 	e := newHoldEnv(t)
 	dep := holdNow.Add(3 * time.Hour)
 	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	v, err := e.checkInUC().Verify(t.Context(), staff, trip.PublicID, ticketqr.Sign(checkInQRSecret, tk.PublicID))
@@ -122,7 +122,7 @@ func TestCheckInVerify_TooEarlyGivesOpensAt(t *testing.T) {
 func TestCheckInVerify_AlreadyCheckedInCarriesRecord(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	e.checkInDirect(t, tk, trip.ID, staff.ID)
@@ -139,7 +139,7 @@ func TestCheckInManifest_AdminAndCounts(t *testing.T) {
 	e := newHoldEnv(t)
 	dep := holdNow.Add(3 * time.Hour)
 	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
-	b1 := e.paidOn(t, e.customer(t, "c1@example.com"), leg(trip, "2B", "1A"))
+	b1 := e.paidOn(t, e.customer(t, "c1@example.com"), leg(trip, "2B", "1A")).Bookings[0]
 	e.paidOn(t, e.customer(t, "c2@example.com"), leg(trip, "1C"))
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	e.checkInDirect(t, e.ticketsOf(t, b1.PublicID)[0], trip.ID, staff.ID)
@@ -217,7 +217,7 @@ func (e *holdEnv) checkInRowCount(t *testing.T) int64 {
 func TestCheckInLookup_FindsAndNormalizes(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "2B", "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "2B", "1A")).Bookings[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	uc := e.checkInUC()
 
@@ -245,7 +245,7 @@ func TestCheckInLookup_OtherTripAndUnknownSame(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	other := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(other, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(other, "1A")).Bookings[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	uc := e.checkInUC()
 	for _, ref := range []string{b.Reference, "ZZZZZZ"} {
@@ -310,7 +310,7 @@ func TestCheckInLookup_PendingIsNotPaid(t *testing.T) {
 func TestCheckIn_SingleThenAlready(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A", "1B"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A", "1B")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	uc := e.checkInUC()
@@ -355,7 +355,7 @@ func TestCheckIn_SingleThenAlready(t *testing.T) {
 func TestCheckIn_WholeBookingSkipsChecked(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1C", "1A", "1B"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1C", "1A", "1B")).Bookings[0]
 	ts := e.ticketsOf(t, b.PublicID)
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	other := e.statusActor(t, "o@example.com", enums.StaffPresetSupervisor)
@@ -435,7 +435,7 @@ func (e *holdEnv) waitForLockWait(t *testing.T) {
 func TestCheckIn_Concurrent(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	actors := []models.User{
 		e.statusActor(t, "s1@example.com", enums.StaffPresetSupervisor),
@@ -502,7 +502,7 @@ func TestCheckIn_Concurrent(t *testing.T) {
 func TestCheckIn_RacesDeparted(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	uc := e.checkInUC()
@@ -571,8 +571,8 @@ func TestCheckIn_RacesDeparted(t *testing.T) {
 func TestCheckIn_RejectsBadInput(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b1 := e.paidOn(t, e.customer(t, "c1@example.com"), leg(trip, "1A"))
-	b2 := e.paidOn(t, e.customer(t, "c2@example.com"), leg(trip, "1B"))
+	b1 := e.paidOn(t, e.customer(t, "c1@example.com"), leg(trip, "1A")).Bookings[0]
+	b2 := e.paidOn(t, e.customer(t, "c2@example.com"), leg(trip, "1B")).Bookings[0]
 	t1, t2 := e.ticketsOf(t, b1.PublicID)[0], e.ticketsOf(t, b2.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	uc := e.checkInUC()
@@ -607,7 +607,7 @@ func TestCheckIn_RejectsBadInput(t *testing.T) {
 func TestCheckIn_CheckerOutOfScope404(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	checker := e.statusActor(t, "ck@example.com", enums.StaffPresetChecker)
 	uc := e.checkInUC()
@@ -639,7 +639,7 @@ func TestCheckIn_CancelledAfterCheckInStaysOnManifest(t *testing.T) {
 	e := newHoldEnv(t)
 	out := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	ret := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(out, "1A"), leg(ret, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(out, "1A"), leg(ret, "1A")).Bookings[0]
 	var outTicket, retTicket models.Ticket
 	for _, tk := range e.ticketsOf(t, b.PublicID) {
 		var tripID uint
@@ -682,7 +682,7 @@ func TestCheckIn_BookingOnOtherTripIsUnknown(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	other := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(other, "1A"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(other, "1A")).Bookings[0]
 	tk := e.ticketsOf(t, b.PublicID)[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 
@@ -701,7 +701,7 @@ func TestStaffTrips_CheckInCounts(t *testing.T) {
 	day := clock.StartOfDay(holdNow)
 	dep := day.Add(13 * time.Hour)
 	trip := e.cat.Trip(t, e.cat.RouteAB, dep)
-	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A", "1B", "1C"))
+	b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A", "1B", "1C")).Bookings[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	e.checkInDirect(t, e.ticketsOf(t, b.PublicID)[0], trip.ID, staff.ID)
 
@@ -748,7 +748,7 @@ func TestGetBooking_CheckedInAt(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
 	u := e.customer(t, "c@example.com")
-	b := e.paidOn(t, u, leg(trip, "1A", "1B"))
+	b := e.paidOn(t, u, leg(trip, "1A", "1B")).Bookings[0]
 	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
 	tks := e.ticketsOf(t, b.PublicID)
 	e.checkInDirect(t, tks[0], trip.ID, staff.ID)

@@ -39,7 +39,8 @@ func NewPaymentHandler(uc usecase.PaymentUsecase, cfg *config.Config, c clock.Cl
 	return &PaymentHandler{uc: uc, secret: []byte(cfg.PaymentCallbackSecret), clock: c}
 }
 
-// Create starts a payment attempt on the caller's booking.
+// Create starts a payment attempt on the caller's order (the route's
+// :bookingId names the order until the order routes replace it).
 func (h *PaymentHandler) Create(c *engine.Context) {
 	p, ok := middlewares.PrincipalFrom(c)
 	if !ok {
@@ -51,7 +52,7 @@ func (h *PaymentHandler) Create(c *engine.Context) {
 		return
 	}
 	in := usecase.CreatePaymentInput{
-		UserID: p.User.ID, BookingPublicID: c.Param("bookingId"),
+		UserID: p.User.ID, OrderPublicID: c.Param("bookingId"),
 		IdempotencyKey:    c.GetHeader("Idempotency-Key"),
 		Outcome:           enums.PaymentOutcome(req.Outcome),
 		DuplicateCallback: req.DuplicateCallback, LateCallback: req.LateCallback,

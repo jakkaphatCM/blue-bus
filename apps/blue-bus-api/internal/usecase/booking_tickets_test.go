@@ -27,7 +27,7 @@ func TestAddPaymentsAndTickets_QRToken(t *testing.T) {
 		tickets = append(tickets, models.Ticket{ID: uint(i + 1), PublicID: ids[i], BookingItemID: uint(i + 1), Status: st})
 	}
 	v := &BookingView{}
-	addPaymentsAndTickets(v, &models.Booking{}, nil, ps, items, tickets, nil, secret, time.Now())
+	addPaymentsAndTickets(v, &models.Booking{}, &models.Order{}, nil, ps, items, tickets, nil, secret, time.Now())
 
 	if len(v.Tickets) != 4 {
 		t.Fatalf("tickets = %d, want 4", len(v.Tickets))

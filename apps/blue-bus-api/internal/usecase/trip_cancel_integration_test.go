@@ -20,19 +20,24 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
 
-// paidOn books the legs for u and pays through the success callback.
-func (e *holdEnv) paidOn(t *testing.T, u *models.User, legs ...HoldLegInput) *BookingView {
+// paidOn orders the legs for u, pays through the success callback and
+// returns the paid order.
+func (e *holdEnv) paidOn(t *testing.T, u *models.User, legs ...HoldLegInput) *OrderView {
 	t.Helper()
-	b := e.mustBook(t, u, e.mustHold(t, u, legs...))
+	o := e.mustOrder(t, u, e.mustHold(t, u, legs...))
 	pay := newPaymentUC(e, e.clk.Now)
 	p, _, err := pay.CreatePayment(t.Context(), CreatePaymentInput{
-		UserID: u.ID, BookingPublicID: b.PublicID, IdempotencyKey: "key-" + id.New(), Outcome: enums.PaymentOutcomeSuccess,
+		UserID: u.ID, OrderPublicID: o.PublicID, IdempotencyKey: "key-" + id.New(), Outcome: enums.PaymentOutcomeSuccess,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.callback(t, pay, successCallback(p), "succeeded")
-	return b
+	o, err = e.ord.GetOrder(t.Context(), u.ID, o.PublicID)
+	if err != nil {
+		t.Fatalf("GetOrder: %v", err)
+	}
+	return o
 }
 
 // cancelFixture is the trip-cancel scene: on trip (three days out) a paid
@@ -41,7 +46,8 @@ func (e *holdEnv) paidOn(t *testing.T, u *models.User, legs ...HoldLegInput) *Bo
 type cancelFixture struct {
 	trip, other               *models.Trip
 	admin                     *models.User
-	paid, pending, roundTrip  *BookingView
+	paid, roundTrip           *OrderBookingView
+	pending                   *BookingView
 	holdID                    string
 	requestID                 string
 	paidUser, pendUser, rUser *models.User
@@ -57,7 +63,7 @@ func (e *holdEnv) cancelFixture(t *testing.T) cancelFixture {
 	}
 	users := e.customers(t, 4)
 	f.paidUser, f.pendUser, f.rUser = users[0], users[1], users[2]
-	f.paid = e.paidOn(t, users[0], leg(f.trip, "1A"))
+	f.paid = &e.paidOn(t, users[0], leg(f.trip, "1A")).Bookings[0]
 	v, err := e.bk.RequestCancellation(t.Context(), RequestCancellationInput{
 		UserID: users[0].ID, BookingPublicID: f.paid.PublicID, Reason: enums.CancellationRequestReasonChangeOfPlans,
 	})
@@ -66,7 +72,7 @@ func (e *holdEnv) cancelFixture(t *testing.T) cancelFixture {
 	}
 	f.requestID = v.Cancellation.Request.PublicID
 	f.pending = e.mustBook(t, users[1], e.mustHold(t, users[1], leg(f.trip, "2A")))
-	f.roundTrip = e.paidOn(t, users[2], leg(f.trip, "3A"), leg(f.other, "3A"))
+	f.roundTrip = &e.paidOn(t, users[2], leg(f.trip, "3A"), leg(f.other, "3A")).Bookings[0]
 	f.holdID = e.mustHold(t, users[3], leg(f.trip, "4A")).PublicID
 	return f
 }
@@ -126,7 +132,7 @@ func TestCancelTrip_Full(t *testing.T) {
 	}
 
 	now := e.clk.Now()
-	for _, b := range []*BookingView{f.paid, f.roundTrip} {
+	for _, b := range []*OrderBookingView{f.paid, f.roundTrip} {
 		row := e.requireTripCancelled(t, b.PublicID)
 		ps := e.paymentsOf(t, row.ID)
 		if len(ps) != 1 || ps[0].Status != enums.PaymentStatusRefunded {
@@ -274,7 +280,7 @@ func TestCancelTrip_RerunIsIdempotent(t *testing.T) {
 	admin := e.admin(t, "Admin", "admin@example.com")
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(72*time.Hour))
 	users := e.customers(t, 2)
-	first := e.paidOn(t, users[0], leg(trip, "1A"))
+	first := e.paidOn(t, users[0], leg(trip, "1A")).Bookings[0]
 	second := e.mustBook(t, users[1], e.mustHold(t, users[1], leg(trip, "2A")))
 
 	deps := e.tripOpsDeps()
@@ -479,6 +485,7 @@ func TestCancelTrip_RacesPaymentSuccess(t *testing.T) {
 			Tx: e.db, Users: repository.NewUserRepository(e.db),
 			Trips: &pausingScheduled{TripRepository: repository.NewTripRepository(e.db), g: g},
 			Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
+			Orders:   repository.NewOrderRepository(e.db),
 			Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 			Tickets: repository.NewTicketRepository(e.db), Clock: e.clk.Now, CallbackDelay: payDelay, Log: zap.NewNop(),
 		})

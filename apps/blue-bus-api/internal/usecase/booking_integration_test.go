@@ -3,7 +3,6 @@
 package usecase
 
 import (
-	"context"
 	"errors"
 	"regexp"
 	"slices"
@@ -60,23 +59,6 @@ func legSeats(l BookingLegView) []string {
 		out[i] = s.SeatNo + "/" + string(rune('0'+s.PassengerPosition))
 	}
 	return out
-}
-
-// afterListDueBookings runs hook once, right after the first ListDue, which
-// is where a new hold can slip in before the sweeper takes its locks.
-type afterListDueBookings struct {
-	repository.BookingRepository
-	hook func()
-}
-
-func (r *afterListDueBookings) ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error) {
-	out, err := r.BookingRepository.ListDue(ctx, now, limit)
-	if r.hook != nil {
-		h := r.hook
-		r.hook = nil
-		h()
-	}
-	return out, err
 }
 
 func requireHoldStatus(t *testing.T, e *holdEnv, hold *HoldView, want enums.HoldStatus) {

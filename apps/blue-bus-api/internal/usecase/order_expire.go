@@ -33,8 +33,8 @@ func expireLockedOrder(ctx context.Context, seats repository.TripSeatRepository,
 
 // expireLockedBooking is the booking-keyed predecessor of expireLockedOrder.
 //
-// Deprecated: kept only for the old payment path until Task 5 moves payment
-// to orders and calls expireLockedOrder.
+// Deprecated: kept only for the old BookingUsecase.ExpireDueBookings until
+// Task 9 deletes it; payment calls expireLockedOrder.
 func expireLockedBooking(ctx context.Context, seats repository.TripSeatRepository, bookings repository.BookingRepository, holdID, bookingID uint) error {
 	if _, err := seats.LockByHold(ctx, holdID); err != nil {
 		return err

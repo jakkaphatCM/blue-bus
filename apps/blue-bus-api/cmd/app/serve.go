@@ -256,11 +256,11 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 // newPaymentDeps builds the payment usecase's dependencies with the
 // configured simulated callback delay.
 func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
-	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
-	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
+	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
 	c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
 	return usecase.PaymentDeps{
-		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
 		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
 	}
 }

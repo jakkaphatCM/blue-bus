@@ -226,7 +226,8 @@ func TestPaymentFlow_EndToEnd(t *testing.T) {
 	db := h.db
 	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Tx: db, Users: repository.NewUserRepository(db), Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
+		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db),
+		Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
 		Tickets: repository.NewTicketRepository(db), Clock: later,
 	})
 	// The signature is stamped with the handler's clock so it verifies.

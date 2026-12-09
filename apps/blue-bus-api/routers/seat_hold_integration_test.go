@@ -202,7 +202,8 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	bookings := usecase.NewBookingUsecase(bookingDeps)
 	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
+		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db),
+		Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
 		Tickets: repository.NewTicketRepository(db), Clock: now, CallbackDelay: 2 * time.Second, Log: log,
 	})
 	e := httpserver.NewEngine(cfg, log)
