@@ -12,8 +12,8 @@ type HoldLegRequest struct {
 // CreateHoldRequest holds seats on one trip, or on both legs of a round trip.
 type CreateHoldRequest struct {
 	Legs []HoldLegRequest `json:"legs" description:"One leg, or two for a round trip"`
-	// ReplaceBookingID consents to cancel the caller's live pending booking.
-	ReplaceBookingID string `json:"replaceBookingId,omitempty" description:"Public ID of the caller's pending booking to cancel"`
+	// ReplaceOrderID consents to cancel the caller's live pending order.
+	ReplaceOrderID string `json:"replaceOrderId,omitempty" description:"Public ID of the caller's pending order to cancel (with every booking of it)"`
 }
 
 // HoldPath is the hold in a path.

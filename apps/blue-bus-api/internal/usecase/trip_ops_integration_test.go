@@ -872,7 +872,7 @@ func (p *pausingBookings) LiveByTrip(ctx context.Context, tripID uint, now time.
 func (e *holdEnv) holdUCWith(trips repository.TripRepository) HoldUsecase {
 	return NewHoldUsecase(HoldDeps{
 		Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: trips, Seats: repository.NewTripSeatRepository(e.db),
-		Holds: repository.NewHoldRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Holds: repository.NewHoldRepository(e.db), Orders: repository.NewOrderRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
 		Payments: repository.NewPaymentRepository(e.db), Clock: e.clk.Now, TTL: holdTTL,
 	})
 }

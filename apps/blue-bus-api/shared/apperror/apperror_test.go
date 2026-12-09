@@ -3,6 +3,7 @@ package apperror_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -62,8 +63,20 @@ func TestPaymentErrors(t *testing.T) {
 			t.Fatalf("%+v", c.e)
 		}
 	}
-	f := apperror.PaymentInProgress("b1", "BB-1")
-	if f.Field != "replaceBookingId" || f.Code != "PAYMENT_IN_PROGRESS" || f.Params["bookingId"] != "b1" || f.Params["reference"] != "BB-1" {
+	f := apperror.PaymentInProgress("o1", []string{"AAAAAA", "BBBBBB"})
+	if refs, _ := f.Params["references"].([]string); f.Field != "replaceOrderId" || f.Code != "PAYMENT_IN_PROGRESS" ||
+		f.Params["orderId"] != "o1" || !slices.Equal(refs, []string{"AAAAAA", "BBBBBB"}) {
+		t.Fatalf("%+v", f)
+	}
+}
+
+func TestOrderErrors(t *testing.T) {
+	if e := apperror.ErrOrderNotFound; e.Status != 404 || e.Code != "ORDER_NOT_FOUND" {
+		t.Fatalf("%+v", e)
+	}
+	f := apperror.PendingOrderExists("o1", []string{"AAAAAA", "BBBBBB"})
+	if refs, _ := f.Params["references"].([]string); f.Field != "replaceOrderId" || f.Code != "PENDING_BOOKING_EXISTS" ||
+		f.Params["orderId"] != "o1" || !slices.Equal(refs, []string{"AAAAAA", "BBBBBB"}) || len(f.Params) != 2 {
 		t.Fatalf("%+v", f)
 	}
 }
@@ -86,6 +99,10 @@ func TestCancellationErrors(t *testing.T) {
 	}
 	f := apperror.CancellationBlocked("past_cutoff")
 	if f.Field != "booking" || f.Code != "CANCELLATION_BLOCKED" || f.Params["reason"] != "past_cutoff" {
+		t.Fatalf("%+v", f)
+	}
+	f = apperror.CancellationBlockedOn("order", "payment_in_progress")
+	if f.Field != "order" || f.Code != "CANCELLATION_BLOCKED" || f.Params["reason"] != "payment_in_progress" {
 		t.Fatalf("%+v", f)
 	}
 }

@@ -37,7 +37,7 @@ func newPayEnv(t *testing.T) *payEnv {
 	u := e.customer(t, "pay@example.com")
 	hold := e.mustHold(t, u, leg(trip, "1A", "1B"))
 	e.clk.Advance(time.Minute)
-	b, _, err := e.bk.CreateBooking(t.Context(), bookingInput(u, hold))
+	b, _, err := e.bk.CreateBooking(t.Context(), orderInput(u, hold))
 	if err != nil {
 		t.Fatalf("CreateBooking: %v", err)
 	}

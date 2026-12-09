@@ -188,6 +188,7 @@ type BookingDeps struct {
 	Trips                repository.TripRepository
 	Seats                repository.TripSeatRepository
 	Holds                repository.HoldRepository
+	Orders               repository.OrderRepository
 	Bookings             repository.BookingRepository
 	Payments             repository.PaymentRepository
 	Tickets              repository.TicketRepository
@@ -205,6 +206,7 @@ type bookingUsecase struct {
 	trips                repository.TripRepository
 	seats                repository.TripSeatRepository
 	holds                repository.HoldRepository
+	orders               repository.OrderRepository
 	bookings             repository.BookingRepository
 	payments             repository.PaymentRepository
 	tickets              repository.TicketRepository
@@ -219,7 +221,7 @@ func NewBookingUsecase(d BookingDeps) BookingUsecase { return newBookingUsecase(
 
 func newBookingUsecase(d BookingDeps) *bookingUsecase {
 	return &bookingUsecase{
-		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
+		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds, orders: d.Orders,
 		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, cancellationRequests: d.CancellationRequests, checkIns: d.CheckIns, now: d.Clock, qrSecret: d.QRSecret,
 	}
 }

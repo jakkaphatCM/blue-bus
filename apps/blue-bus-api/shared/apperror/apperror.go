@@ -77,6 +77,7 @@ var (
 	ErrHoldNotFound            = New(http.StatusNotFound, "HOLD_NOT_FOUND")
 	ErrHoldExpired             = New(http.StatusConflict, "HOLD_EXPIRED")
 	ErrBookingNotFound         = New(http.StatusNotFound, "BOOKING_NOT_FOUND")
+	ErrOrderNotFound           = New(http.StatusNotFound, "ORDER_NOT_FOUND")
 	ErrPendingBookingExists    = New(http.StatusConflict, "PENDING_BOOKING_EXISTS")
 	ErrBookingNotPayable       = New(http.StatusConflict, "BOOKING_NOT_PAYABLE")
 	ErrPaymentInProgress       = New(http.StatusConflict, "PAYMENT_IN_PROGRESS")
@@ -186,22 +187,38 @@ func SeatsMismatch(field string) FieldError { return FieldError{Field: field, Co
 
 // PendingBookingExists points at the caller's pending booking that blocks a
 // new one for the same trip; the client offers to replace it.
+//
+// Deprecated: a hold now meets a pending order (PendingOrderExists); kept
+// only until Task 9 removes it.
 func PendingBookingExists(bookingID, reference string) FieldError {
 	return FieldError{Field: "replaceBookingId", Code: "PENDING_BOOKING_EXISTS",
 		Params: map[string]any{"bookingId": bookingID, "reference": reference}}
 }
 
-// PaymentInProgress points at the caller's pending booking that has a payment
-// attempt in flight, so a new hold cannot replace it.
-func PaymentInProgress(bookingID, reference string) FieldError {
-	return FieldError{Field: "replaceBookingId", Code: "PAYMENT_IN_PROGRESS",
-		Params: map[string]any{"bookingId": bookingID, "reference": reference}}
+// PendingOrderExists points at the caller's pending order that blocks a new
+// hold; references are its bookings' references in departure order. The
+// client offers to replace it (replaceOrderId).
+func PendingOrderExists(orderID string, references []string) FieldError {
+	return FieldError{Field: "replaceOrderId", Code: "PENDING_BOOKING_EXISTS",
+		Params: map[string]any{"orderId": orderID, "references": references}}
+}
+
+// PaymentInProgress points at the caller's pending order that has a payment
+// attempt in flight, so a new hold cannot replace it; references are its
+// bookings' references in departure order.
+func PaymentInProgress(orderID string, references []string) FieldError {
+	return FieldError{Field: "replaceOrderId", Code: "PAYMENT_IN_PROGRESS",
+		Params: map[string]any{"orderId": orderID, "references": references}}
 }
 
 // CancellationBlocked says why a booking cannot be cancelled or a
 // cancellation requested; reason is an enums.CancellationBlock value.
-func CancellationBlocked(reason string) FieldError {
-	return FieldError{Field: "booking", Code: "CANCELLATION_BLOCKED", Params: map[string]any{"reason": reason}}
+func CancellationBlocked(reason string) FieldError { return CancellationBlockedOn("booking", reason) }
+
+// CancellationBlockedOn is CancellationBlocked on the named field ("booking",
+// or "order" when an unpaid order cannot be cancelled).
+func CancellationBlockedOn(field, reason string) FieldError {
+	return FieldError{Field: field, Code: "CANCELLATION_BLOCKED", Params: map[string]any{"reason": reason}}
 }
 
 // TripNotAssignable says why a trip cannot be assigned to a staff member;

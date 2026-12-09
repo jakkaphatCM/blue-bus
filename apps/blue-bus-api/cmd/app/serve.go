@@ -125,6 +125,7 @@ func coreProviders() fx.Option {
 		repository.NewTripSeatRepository,
 		repository.NewTripScheduleRepository,
 		repository.NewHoldRepository,
+		repository.NewOrderRepository,
 		repository.NewBookingRepository,
 		repository.NewPaymentRepository,
 		repository.NewEmailOutboxRepository,
@@ -139,6 +140,7 @@ func coreProviders() fx.Option {
 		usecase.NewCatalogueUsecase,
 		usecase.NewHoldUsecase,
 		usecase.NewBookingUsecase,
+		usecase.NewOrderUsecase,
 		usecase.NewPaymentUsecase,
 		usecase.NewEmailOutboxUsecase,
 		usecase.NewEmailEnqueuer,
@@ -185,22 +187,22 @@ func newTokenIssuer(j *engine.JWT) usecase.TokenIssuer { return j }
 // newHoldDeps builds the hold usecase's dependencies with the configured
 // seat hold TTL.
 func newHoldDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
-	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
-	payments repository.PaymentRepository, c clock.Clock, cfg *config.Config) usecase.HoldDeps {
+	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
+	bookings repository.BookingRepository, payments repository.PaymentRepository, c clock.Clock, cfg *config.Config) usecase.HoldDeps {
 	return usecase.HoldDeps{
-		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings, Payments: payments,
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings, Payments: payments,
 		Clock: c, TTL: cfg.SeatHoldTTL,
 	}
 }
 
 // newBookingDeps builds the booking usecase's dependencies.
 func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
-	seats repository.TripSeatRepository, holds repository.HoldRepository, bookings repository.BookingRepository,
-	payments repository.PaymentRepository, tickets repository.TicketRepository,
+	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
+	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
 	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
 	c clock.Clock, cfg *config.Config) usecase.BookingDeps {
 	return usecase.BookingDeps{
-		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Bookings: bookings,
+		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
 		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, CheckIns: checkIns, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 }

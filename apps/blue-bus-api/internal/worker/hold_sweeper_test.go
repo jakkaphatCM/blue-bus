@@ -50,7 +50,7 @@ func TestHoldSweeper_TicksUntilStopped(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
 	holds := &fakeHolds{}
 	lc := fxtest.NewLifecycle(t)
-	RunHoldSweeper(lc, holds, &fakeBookings{}, &config.Config{SeatHoldSweepInterval: 10 * time.Millisecond}, zap.New(core))
+	RunHoldSweeper(lc, holds, &fakeOrders{}, &config.Config{SeatHoldSweepInterval: 10 * time.Millisecond}, zap.New(core))
 	lc.RequireStart()
 
 	// Three calls prove the loop survives an error.
@@ -98,17 +98,17 @@ func TestHoldSweeper_TicksUntilStopped(t *testing.T) {
 	}
 }
 
-// fakeBookings counts ExpireDueBookings calls. The first call expires
-// firstN bookings, the rest expire nothing.
-type fakeBookings struct {
-	usecase.BookingUsecase
+// fakeOrders counts ExpireDueOrders calls. The first call expires firstN
+// orders, the rest expire nothing.
+type fakeOrders struct {
+	usecase.OrderUsecase
 
 	firstN int
 	mu     sync.Mutex
 	calls  int
 }
 
-func (f *fakeBookings) ExpireDueBookings(context.Context) (int, error) {
+func (f *fakeOrders) ExpireDueOrders(context.Context) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
@@ -118,24 +118,24 @@ func (f *fakeBookings) ExpireDueBookings(context.Context) (int, error) {
 	return 0, nil
 }
 
-func (f *fakeBookings) count() int {
+func (f *fakeOrders) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.calls
 }
 
-// The hold pass fails on its second tick; the booking pass must still run
+// The hold pass fails on its second tick; the order pass must still run
 // every tick and log its own count.
-func TestRunHoldSweeper_SweepsBookings(t *testing.T) {
+func TestRunHoldSweeper_SweepsOrders(t *testing.T) {
 	core, logs := observer.New(zapcore.InfoLevel)
-	holds, bookings := &fakeHolds{}, &fakeBookings{firstN: 2}
+	holds, orders := &fakeHolds{}, &fakeOrders{firstN: 2}
 	lc := fxtest.NewLifecycle(t)
-	RunHoldSweeper(lc, holds, bookings, &config.Config{SeatHoldSweepInterval: 10 * time.Millisecond}, zap.New(core))
+	RunHoldSweeper(lc, holds, orders, &config.Config{SeatHoldSweepInterval: 10 * time.Millisecond}, zap.New(core))
 	lc.RequireStart()
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		if n, _ := holds.snapshot(); n >= 3 && bookings.count() >= 3 {
+		if n, _ := holds.snapshot(); n >= 3 && orders.count() >= 3 {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -145,7 +145,7 @@ func TestRunHoldSweeper_SweepsBookings(t *testing.T) {
 	}
 	lc.RequireStop()
 
-	if n := logs.FilterLevelExact(zapcore.InfoLevel).FilterField(zap.Int("expired", 2)).Len(); n != 1 {
-		t.Errorf("info logs with expired=2: %d, want 1", n)
+	if n := logs.FilterMessage("expired orders").FilterField(zap.Int("expired", 2)).Len(); n != 1 {
+		t.Errorf("info logs \"expired orders\" with expired=2: %d, want 1", n)
 	}
 }

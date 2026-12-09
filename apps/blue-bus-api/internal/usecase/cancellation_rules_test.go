@@ -53,3 +53,13 @@ func TestCancellationEligibility(t *testing.T) {
 		})
 	}
 }
+
+func TestUnpaidCancellation(t *testing.T) {
+	if got := unpaidCancellation(false); got.Kind != enums.CancellationKindCancel || !got.Allowed || got.Reason != "" || got.Deadline != nil {
+		t.Errorf("no pending attempt: %+v, want an allowed cancel", got)
+	}
+	if got := unpaidCancellation(true); got.Kind != enums.CancellationKindCancel || got.Allowed ||
+		got.Reason != enums.CancellationBlockPaymentInProgress {
+		t.Errorf("pending attempt: %+v, want payment_in_progress", got)
+	}
+}

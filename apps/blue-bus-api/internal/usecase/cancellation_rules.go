@@ -38,11 +38,9 @@ func cancellationEligibility(f CancellationFacts, now time.Time) CancellationEli
 	}
 	switch f.Status {
 	case enums.BookingStatusPendingPayment:
-		if f.HasPendingPayment {
-			return block(enums.CancellationKindCancel, enums.CancellationBlockPaymentInProgress)
-		}
-		e.Kind, e.Allowed = enums.CancellationKindCancel, true
-		return e
+		u := unpaidCancellation(f.HasPendingPayment)
+		u.RequestDeadline = e.RequestDeadline
+		return u
 	case enums.BookingStatusConfirmed:
 		switch {
 		case f.AnyTicketUsed:
@@ -61,4 +59,14 @@ func cancellationEligibility(f CancellationFacts, now time.Time) CancellationEli
 		return e
 	}
 	return block("", enums.CancellationBlockNotCancellable)
+}
+
+// unpaidCancellation is the only rule for cancelling an unpaid order (and so
+// each of its bookings): allowed at once unless a payment attempt is still
+// pending, whose result is on its way. It leaves RequestDeadline unset.
+func unpaidCancellation(hasPendingPayment bool) CancellationEligibility {
+	if hasPendingPayment {
+		return CancellationEligibility{Kind: enums.CancellationKindCancel, Reason: enums.CancellationBlockPaymentInProgress}
+	}
+	return CancellationEligibility{Kind: enums.CancellationKindCancel, Allowed: true}
 }

@@ -614,7 +614,7 @@ func TestCancelTrip_WaitsForInflightBooking(t *testing.T) {
 	})
 	booked := make(chan error, 1)
 	go func() {
-		_, _, err := bk.CreateBooking(context.Background(), bookingInput(u, hold))
+		_, _, err := bk.CreateBooking(context.Background(), orderInput(u, hold))
 		booked <- err
 	}()
 	<-g.paused
