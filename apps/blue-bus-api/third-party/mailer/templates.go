@@ -1,6 +1,9 @@
 package mailer
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 const resetSubject = "รีเซ็ตรหัสผ่าน Blue Bus / Reset your Blue Bus password"
 
@@ -36,9 +39,15 @@ const (
 	bilingualBodyDivider   = "------------------------------------------------------------"
 )
 
-// TripCancelledData is the frozen payload of a trip_cancelled email. Refund
-// is the amount as "2,000.00" (FormatBaht) and is set only when the booking
-// was paid; PaymentPending marks a booking whose payment attempt was still open.
+// TripCancelledData is the frozen payload of a trip_cancelled email. Route and
+// the departures are the cancelled trip's. Refund is the amount as "2,000.00"
+// (FormatBaht) and is set only when the booking was paid; PaymentPending
+// marks a booking whose order's payment attempt was still open.
+//
+// An unpaid order with a booking on the cancelled trip is cancelled whole,
+// and each of its bookings gets its own email: the one on the trip lists the
+// others in AlsoCancelled; each other one sets CancelledWith to the
+// reference of the booking on the trip (its own trip was not cancelled).
 type TripCancelledData struct {
 	Reference      string
 	Route          string
@@ -47,6 +56,8 @@ type TripCancelledData struct {
 	Paid           bool
 	Refund         string
 	PaymentPending bool
+	AlsoCancelled  []string `json:",omitempty"`
+	CancelledWith  string   `json:",omitempty"`
 	Link           string
 }
 
@@ -79,10 +90,23 @@ func RenderTripCancelled(d TripCancelledData) Message {
 		th = "การจองนี้ยังไม่มีการชำระเงิน จึงไม่มีค่าใช้จ่ายใด ๆ"
 		en = "This booking was not paid, so there is nothing to refund."
 	}
+	if len(d.AlsoCancelled) > 0 {
+		refs := strings.Join(d.AlsoCancelled, ", ")
+		th = fmt.Sprintf("การจอง %s ที่ซื้อพร้อมกันถูกยกเลิกด้วย\n%s", refs, th)
+		en = fmt.Sprintf("Booking %s, bought in the same checkout, was cancelled too.\n%s", refs, en)
+	}
+
+	headTH := fmt.Sprintf("เที่ยวรถตามการจอง %s ถูกยกเลิก\nเส้นทาง: ", d.Reference)
+	headEN := fmt.Sprintf("The trip for booking %s has been cancelled.\nRoute: ", d.Reference)
+	if d.CancelledWith != "" {
+		headTH = fmt.Sprintf("การจอง %s ถูกยกเลิกพร้อมคำสั่งซื้อ เพราะเที่ยวรถของการจอง %s ที่ซื้อพร้อมกันถูกยกเลิก\nเส้นทางที่ถูกยกเลิก: ",
+			d.Reference, d.CancelledWith)
+		headEN = fmt.Sprintf("Booking %s was cancelled with its order, because the trip of booking %s, bought in the same checkout, was cancelled.\nCancelled route: ",
+			d.Reference, d.CancelledWith)
+	}
 	body := fmt.Sprintf(`เรียน ลูกค้า Blue Bus
 
-เที่ยวรถตามการจอง %[1]s ถูกยกเลิก
-เส้นทาง: %[2]s
+%[1]s%[2]s
 เวลาออกเดินทางเดิม: %[3]s
 
 %[5]s
@@ -93,14 +117,13 @@ func RenderTripCancelled(d TripCancelledData) Message {
 
 Dear Blue Bus customer,
 
-The trip for booking %[1]s has been cancelled.
-Route: %[2]s
+%[9]s%[2]s
 Original departure: %[4]s
 
 %[6]s
 
 View your booking: %[7]s
-`, d.Reference, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider)
+`, headTH, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider, headEN)
 	return Message{Subject: tripCancelledSubject, Body: body}
 }
 

@@ -73,8 +73,8 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 	g.GET("/trips/:tripId/cancel-preview", h.CancelPreview).Doc(
 		engine.Summary("Count what cancelling a trip would touch"),
 		engine.Description("paid (confirmed bookings, refunded in full), pending (bookings awaiting payment before their deadline), liveHolds, "+
-			"pendingRequests (pending cancellation requests, approved by the cancel), roundTrips (round-trip bookings among them, cancelled whole), "+
-			"emails (one per paid or pending booking) and overdue (still scheduled at or after departure: the bus may never have left). "+
+			"pendingRequests (pending cancellation requests, approved by the cancel), "+
+			"emails (one per booking cancelled: each paid or pending booking, plus the other bookings of the pending orders, which are cancelled whole) and overdue (still scheduled at or after departure: the bus may never have left). "+
 			"The counts inform the confirmation only; the cancel re-judges everything under its locks. An unknown trip is TRIP_NOT_FOUND."),
 		tags,
 		engine.In[requestForm.TripPath](),
@@ -88,8 +88,9 @@ func RegisterTripOpsRoutes(e *engine.Engine, h *handler.TripOpsHandler, authn *m
 		engine.Summary("Cancel a trip"),
 		engine.Description("Cancels a scheduled trip, also one past its departure time; departed and completed trips are TRIP_NOT_CANCELLABLE (409). "+
 			"The trip becomes cancelled and hand-edited, and keeps its timetable day, so no trip is generated for that day. "+
-			"Then every live booking is cancelled (reason trip_cancelled): a paid one is refunded in full with its tickets cancelled and a pending cancellation request approved; "+
-			"a pending one has its seats released (a payment still in progress is refunded if it succeeds later); a round trip is cancelled whole, both legs. "+
+			"Then every live booking on the trip is cancelled (reason trip_cancelled): a paid one alone, refunded its own total with its tickets cancelled and a pending cancellation request approved "+
+			"(the other booking of its order stays); a pending one with its whole order, every booking of it, and their seats released on every trip "+
+			"(a payment still in progress is refunded if it succeeds later). "+
 			"Each cancelled booking's contact gets one email. Live seat holds are released. "+
 			"A booking that fails is skipped and counted in unfinishedCancel; calling this again on the cancelled trip finishes the rest and never emails a booking twice. "+
 			"Answers with the trip as GET /admin/trips/{tripId} does."),

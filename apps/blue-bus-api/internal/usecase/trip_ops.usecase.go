@@ -68,7 +68,8 @@ type TripOpsUsecase interface {
 	// locks the trip's seats, then the trip row, and judges live business at
 	// a time read after the locks: live business locks route, bus, price and
 	// the service day, and the departure must clear every live deadline by
-	// HoldDeadlineMargin and keep round trips in order. Refusals are field
+	// HoldDeadlineMargin and keep the bookings of a still-pending order in
+	// trip order (after payment they are independent). Refusals are field
 	// errors (VALIDATION_FAILED). ROUTE_INACTIVE and BUS_INACTIVE apply only
 	// to a route or bus that changes. A bus change rebuilds the seats. When a
 	// time changes, every live booking on the trip gets a time-change email
@@ -76,22 +77,24 @@ type TripOpsUsecase interface {
 	EditTrip(ctx context.Context, tripID string, in EditTripInput) (*TripOpsView, error)
 	// CancelPreview counts what CancelTrip would touch at this moment (one
 	// read snapshot): live paid and pending bookings, live holds, pending
-	// cancellation requests, the round trips among the bookings, one email
-	// per booking, and whether the trip is overdue. The counts inform the
-	// confirmation only; CancelTrip re-judges everything under its locks. An
-	// unknown trip is TRIP_NOT_FOUND.
+	// cancellation requests, one email per booking the cancel would cancel
+	// (each paid or pending booking on the trip, plus the other bookings of
+	// the pending orders, cancelled whole), and whether the trip is overdue.
+	// The counts inform the confirmation only; CancelTrip re-judges
+	// everything under its locks. An unknown trip is TRIP_NOT_FOUND.
 	CancelPreview(ctx context.Context, tripID string) (*CancelPreview, error)
 	// CancelTrip cancels a scheduled trip, also past its departure (ATR-06),
 	// for the Admin adminID; departed and completed trips are
 	// TRIP_NOT_CANCELLABLE. It marks the trip cancelled and hand-edited (the
 	// slot-day key stays) in one short transaction, then cancels each live
-	// booking in its own transaction in the seat lock order (a paid one is
-	// refunded in full and its pending request approved; a round trip is
-	// cancelled whole) with an email queued in that transaction, then
-	// releases each live hold in its own transaction. A failing booking or
-	// hold is logged and skipped; on an already cancelled trip it only runs
-	// those passes, so calling it again finishes what is left and never
-	// emails a booking twice. Returns the trip as Detail shows it, whose
+	// booking on the trip in its own transaction in the seat lock order: a
+	// paid one alone (refunded its own total, its pending request approved;
+	// the other booking of its order stays), a pending one with its whole
+	// order. Each cancelled booking gets an email queued in that transaction.
+	// It then releases each live hold in its own transaction. A failing
+	// booking or hold is logged and skipped; on an already cancelled trip it
+	// only runs those passes, so calling it again finishes what is left and
+	// never emails a booking twice. Returns the trip as Detail shows it, whose
 	// UnfinishedCancel counts the bookings still live.
 	CancelTrip(ctx context.Context, adminID uint, tripID string) (*TripOpsView, error)
 	// DeleteTrip deletes a one-off trip that was never booked: no slot key
@@ -161,11 +164,13 @@ type StaffTripView struct {
 }
 
 // CancelPreview is what cancelling a trip would touch, from
-// TripOpsUsecase.CancelPreview. Emails is one per live booking; Overdue is
-// the trip still scheduled at or after its departure.
+// TripOpsUsecase.CancelPreview. Emails is one per booking the cancel would
+// cancel: each live booking on the trip and the other bookings of the
+// pending orders among them. Overdue is the trip still scheduled at or after
+// its departure.
 type CancelPreview struct {
-	Paid, Pending, LiveHolds, PendingRequests, RoundTrips, Emails int
-	Overdue                                                       bool
+	Paid, Pending, LiveHolds, PendingRequests, Emails int
+	Overdue                                           bool
 }
 
 // EditTripInput is the raw body of a trip edit, like CreateTripInput: every

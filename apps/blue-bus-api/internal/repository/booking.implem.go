@@ -326,12 +326,20 @@ func (r *bookingRepository) LiveByTrip(ctx context.Context, tripID uint, now tim
 	for i, b := range bs {
 		ids[i] = b.ID
 	}
+	// The trips of the other bookings of each booking's order, while that
+	// order is pending at now (expires_at > now, the Order.StatusAt rule).
 	var legs []struct {
 		BookingID uint
 		TripID    uint
 	}
-	err = conn.Table("booking_items").Distinct("booking_id", "trip_id").
-		Where("booking_id IN ? AND trip_id <> ?", ids, tripID).Scan(&legs).Error
+	err = conn.Raw(`
+SELECT DISTINCT b.id AS booking_id, bi.trip_id
+FROM bookings b
+JOIN orders o ON o.id = b.order_id
+JOIN bookings ob ON ob.order_id = b.order_id AND ob.id <> b.id
+JOIN booking_items bi ON bi.booking_id = ob.id
+WHERE b.id IN ? AND o.status = ? AND o.expires_at > ?`,
+		ids, enums.OrderStatusPendingPayment, now).Scan(&legs).Error
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -357,7 +365,7 @@ func (r *bookingRepository) LiveByTrip(ctx context.Context, tripID uint, now tim
 	for i, b := range bs {
 		o := others[b.ID]
 		slices.SortFunc(o, func(a, b models.Trip) int { return a.DepartureAt.Compare(b.DepartureAt) })
-		out[i] = LiveTripBooking{Booking: b, OtherLegs: o}
+		out[i] = LiveTripBooking{Booking: b, PendingOrderTrips: o}
 	}
 	return out, nil
 }
@@ -373,11 +381,13 @@ func (r *bookingRepository) LiveIDsByTrip(ctx context.Context, tripID uint, now 
 func (r *bookingRepository) CancelPreviewCounts(ctx context.Context, tripID uint, now time.Time) (TripCancelCounts, error) {
 	var c TripCancelCounts
 	err := r.db.Conn(ctx).Raw(`
-WITH live AS (SELECT bookings.id, bookings.status FROM bookings WHERE `+liveOnTripPredicate+`)
+WITH live AS (SELECT bookings.id, bookings.order_id, bookings.status FROM bookings WHERE `+liveOnTripPredicate+`)
 SELECT
   count(*) FILTER (WHERE live.status = 'confirmed') AS paid,
   count(*) FILTER (WHERE live.status = 'pending_payment') AS pending,
-  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = live.id AND bi.trip_id <> @trip)) AS round_trips,
+  (SELECT count(*) FROM bookings ob JOIN live l ON l.order_id = ob.order_id AND ob.id <> l.id
+    WHERE l.status = 'pending_payment'
+  ) AS pending_order_others,
   (SELECT count(*) FROM cancellation_requests cr JOIN live l ON l.id = cr.booking_id
     WHERE cr.status = 'pending'
       AND (SELECT min(t.departure_at) FROM booking_items bi JOIN trips t ON t.id = bi.trip_id WHERE bi.booking_id = cr.booking_id) > @now

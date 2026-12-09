@@ -656,13 +656,20 @@ func TestCheckIn_CancelledAfterCheckInStaysOnManifest(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Outcome != enums.CheckInCheckedIn || got[0].TicketID != outTicket.PublicID {
 		t.Fatalf("check-in = %+v, %v", got, err)
 	}
-	// A later cancel of the checked-in booking, whatever its path (trip
-	// cancel is Task 8's), keeps the check-in row as the boarding record.
-	if err := e.db.Exec(`UPDATE bookings SET status = 'cancelled', cancellation_reason = 'admin', cancelled_at = ?
-		WHERE public_id = ?`, e.clk.Now(), b.PublicID).Error; err != nil {
-		t.Fatal(err)
-	}
+	// The operator then cancels the outbound trip: the checked-in booking is
+	// cancelled (its ticket too), its check-in row stays as the boarding
+	// record, and the return booking is untouched.
 	admin := e.admin(t, "Admin", "a@example.com")
+	if _, err := e.tripOps().CancelTrip(t.Context(), admin.ID, out.PublicID); err != nil {
+		t.Fatalf("CancelTrip: %v", err)
+	}
+	e.requireTripCancelled(t, b.PublicID)
+	if s := e.bookingRow(t, rb.PublicID).Status; s != enums.BookingStatusConfirmed {
+		t.Errorf("return booking = %s, want confirmed", s)
+	}
+	if n := e.checkInRowCount(t); n != 1 {
+		t.Errorf("check-in rows = %d, want 1", n)
+	}
 	m, err := uc.Manifest(t.Context(), *admin, out.PublicID)
 	if err != nil {
 		t.Fatal(err)

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func TestEmailOutbox_PayloadRoundTripAndLease(t *testing.T) {
 		t.Fatalf("claim 1 = %+v, %v", got, err)
 	}
 	var back mailer.TripCancelledData
-	if err := json.Unmarshal(got[0].Payload, &back); err != nil || back != want {
+	if err := json.Unmarshal(got[0].Payload, &back); err != nil || !reflect.DeepEqual(back, want) {
 		t.Fatalf("payload round trip = %+v, %v; want %+v", back, err, want)
 	}
 	if got[0].PublicID == "" || got[0].Attempts != 1 || !got[0].NextAt.Equal(now.Add(lease)) || got[0].BookingID == nil || *got[0].BookingID != b.ID {
