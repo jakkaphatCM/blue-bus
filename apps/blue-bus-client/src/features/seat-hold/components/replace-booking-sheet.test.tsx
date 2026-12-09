@@ -19,7 +19,7 @@ function render(ask: ReplaceBookingAsk, bookingSeats: string[][] | null = [["9A"
   );
 }
 
-const base = { bookingId: "B1", reference: "BX7K2M", waitingPayment: false };
+const base = { orderId: "o1", references: ["BX7K2M"], waitingPayment: false };
 
 describe("ReplaceBookingSheet", () => {
   it("names one leg's new seats as before", () => {
@@ -57,5 +57,30 @@ describe("ReplaceBookingSheet", () => {
       ],
     );
     expect(html).toContain("(ที่นั่ง ขาไป 9A, 9B · ขากลับ 8C, 8D)");
+  });
+
+  it("lists both references of a pending round-trip order", () => {
+    const html = render(
+      {
+        ...base,
+        references: ["AAAAAA", "BBBBBB"],
+        picks: [{ tripId: "A", seatNos: ["2C"] }],
+      },
+      null,
+    );
+    expect(html).toContain("AAAAAA");
+    expect(html).toContain("BBBBBB");
+    expect(html).toContain('href="/orders/o1/pay"');
+  });
+
+  it("names both references while the order's payment awaits its result", () => {
+    const html = render({
+      ...base,
+      references: ["AAAAAA", "BBBBBB"],
+      picks: [{ tripId: "A", seatNos: ["2C"] }],
+      waitingPayment: true,
+    });
+    expect(html).toContain("AAAAAA, BBBBBB");
+    expect(html).toContain('href="/orders/o1/pay"');
   });
 });

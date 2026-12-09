@@ -17,10 +17,10 @@ type CancellationQueueInput struct {
 }
 
 // CancellationQueueItem is one row of the Admin queue. Request.Status is the
-// shown status. FirstLeg is the booking's leg 0; RoundTrip is true when the
-// booking has more than one leg. PreviousRequests counts the customer's
-// requests created before this one, any status. DecidedByName is the deciding
-// Admin's name, nil for pending, withdrawn and lapsed requests.
+// shown status. FirstLeg is the booking's one trip (leg 0); a booking bought
+// in a round-trip order is reviewed on its own. PreviousRequests counts the
+// customer's requests created before this one, any status. DecidedByName is
+// the deciding Admin's name, nil for pending, withdrawn and lapsed requests.
 // CancellationReason is the booking's, nil while the booking is not
 // cancelled; a request settled by a trip cancel reads approved with
 // trip_cancelled.
@@ -31,7 +31,6 @@ type CancellationQueueItem struct {
 	CustomerName       string
 	CustomerEmail      string
 	PassengerCount     int
-	RoundTrip          bool
 	FirstLeg           BookingListLegView
 	Total              decimal.Decimal
 	PreviousRequests   int
@@ -83,7 +82,8 @@ type CancellationReviewUsecase interface {
 	// ErrCancellationRequestNotFound.
 	Get(ctx context.Context, requestPublicID string) (*CancellationReviewView, error)
 	// Approve cancels the booking, frees its seats, cancels its tickets and
-	// refunds its payment, then marks the request approved. A request no
+	// refunds its total from its order's payment (one booking refund; the
+	// order's other booking is untouched), then marks the request approved. A request no
 	// longer pending (decided, withdrawn or lapsed) or a booking no longer
 	// confirmed is ErrCancellationRequestNotPending; a used ticket or a
 	// departed trip is ErrCancellationNotAllowed naming checked_in or

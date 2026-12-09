@@ -3,14 +3,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { bookingKeys, useCurrentBooking } from "@/hooks/use-current-booking";
 import { holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
+import { orderKeys, useCurrentOrder } from "@/hooks/use-current-order";
 import { parseApiError } from "@/lib/api-error";
+import { bookingsByDeparture } from "@/lib/order-bookings";
 import { remainingMs } from "@/lib/countdown";
+import { orderPayHref } from "@/lib/order-urls";
 import type { HoldLegInput, HoldSnapshot } from "@/types/hold";
 import { seatMapKeys } from "../api/use-seat-map";
 import type { SeatMap } from "../types";
-import { bookingHref } from "../utils/booking-href";
 import { classifyHoldError, decideContinue, type LegFieldError } from "../utils/hold-decision";
 import {
   currentReservation,
@@ -18,7 +19,7 @@ import {
   ownSeatsFor,
   reservationExpiresAt,
 } from "../utils/own-seats";
-import type { ReplaceBookingAsk } from "../utils/replace-ask";
+import { type ReplaceBookingAsk } from "../utils/replace-ask";
 import { useHoldCheckpoints } from "./use-hold-checkpoints";
 import { useSignedIn } from "./use-signed-in";
 
@@ -62,7 +63,7 @@ export type { ReplaceBookingAsk };
  * outbound then return). The decisions live in `decideContinue` and
  * `classifyHoldError`; this hook runs their side effects (navigation, query
  * invalidation, the hold call). It also derives the user's own seats per leg
- * from their current hold, or else their pending booking; they stay
+ * from their current hold, or else their pending order; they stay
  * selectable and preselected. `onTaken` lets the page drop (round trip) or
  * clear (one-way) seats a hold call found taken.
  */
@@ -71,13 +72,13 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
   const queryClient = useQueryClient();
   const { known, signedIn } = useSignedIn();
   const holdQuery = useCurrentHold({ enabled: signedIn });
-  const bookingQuery = useCurrentBooking({ enabled: signedIn });
-  const reservation = signedIn ? currentReservation(holdQuery.data, bookingQuery.data) : null;
+  const orderQuery = useCurrentOrder({ enabled: signedIn });
+  const reservation = signedIn ? currentReservation(holdQuery.data, orderQuery.data) : null;
   // Once the reservation is past its deadline plus the grace, ask the API
   // again so the cache stops carrying one that no longer exists.
   const refreshReservation = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: holdKeys.current() });
-    void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+    void queryClient.invalidateQueries({ queryKey: orderKeys.current() });
   }, [queryClient]);
   const expiresAt = reservation ? reservationExpiresAt(reservation) : null;
   const offset = reservation?.offsetMs ?? 0;
@@ -120,9 +121,9 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
           snapshot: holdQuery.data,
         }
       : null;
-  // A pending booking only stands in the way while it is live; past its
+  // A pending order only stands in the way while it is live; past its
   // deadline the API replaces it without asking.
-  const pendingBooking = reservation?.kind === "booking" && live ? reservation.booking : null;
+  const pendingOrder = reservation?.kind === "order" && live ? reservation.order : null;
 
   const create = useCreateHold();
   const [failure, setFailure] = useState<HoldFailureNotice | null>(null);
@@ -133,13 +134,13 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
   }, []);
 
   const hold = useCallback(
-    (picks: HoldLegInput[], onTaken: (byLeg: TakenByLeg) => void, replaceBookingId?: string) => {
+    (picks: HoldLegInput[], onTaken: (byLeg: TakenByLeg) => void, replaceOrderId?: string) => {
       dismiss();
       const invalidateMap = (legIndex: number) => {
         const tripId = picks[legIndex]?.tripId;
         if (tripId) void queryClient.invalidateQueries({ queryKey: seatMapKeys.detail(tripId) });
       };
-      create.mutate(replaceBookingId ? { legs: picks, replaceBookingId } : { legs: picks }, {
+      create.mutate(replaceOrderId ? { legs: picks, replaceOrderId } : { legs: picks }, {
         onSuccess: () => {
           setAsk(null);
           router.push("/hold");
@@ -151,9 +152,9 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
             case "paymentInProgress":
             case "pendingBooking":
               // P4: its payment awaits a result, so it cannot be replaced.
-              // B6: this page did not know about the booking (another tab, a
+              // B6: this page did not know about the order (another tab, a
               // stale cache). Either way learn it, then ask.
-              void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+              void queryClient.invalidateQueries({ queryKey: orderKeys.current() });
               setAsk(result.ask);
               break;
             case "seatsTaken":
@@ -184,7 +185,7 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
         picks,
         liveHold,
         ownByLeg,
-        pendingBooking,
+        pendingOrder,
       });
       switch (decision.kind) {
         case "wait":
@@ -196,9 +197,9 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
           // Same seats as the live hold: nothing to hold again.
           router.push("/hold");
           return;
-        case "toBooking":
-          // Exactly the booking's seats: go back to it, no new hold.
-          router.push(bookingHref(decision.bookingId));
+        case "toOrder":
+          // Exactly the order's seats: go back to paying it, no new hold.
+          router.push(orderPayHref(decision.orderId));
           return;
         case "askReplace":
           dismiss();
@@ -208,14 +209,14 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
           hold(picks, onTaken);
       }
     },
-    [known, signedIn, create.isPending, liveHold, ownByLeg, pendingBooking, router, dismiss, hold],
+    [known, signedIn, create.isPending, liveHold, ownByLeg, pendingOrder, router, dismiss, hold],
   );
 
-  /** Consent given in the sheet: cancel the booking and hold the picked seats. */
+  /** Consent given in the sheet: cancel the order and hold the picked seats. */
   const confirmReplace = useCallback(
     (onTaken: (byLeg: TakenByLeg) => void) => {
       if (!ask || ask.waitingPayment || create.isPending) return;
-      hold(ask.picks, onTaken, ask.bookingId);
+      hold(ask.picks, onTaken, ask.orderId);
     },
     [ask, create.isPending, hold],
   );
@@ -224,15 +225,16 @@ export function useSeatHoldFlow(legs: FlowLeg[]) {
     setAsk(null);
   }, []);
 
-  // The booking's seats per leg for the sheet's copy, when the cache knows them.
-  const cachedBooking = bookingQuery.data?.booking;
+  // The order's seats per booking (departure order) for the sheet's copy,
+  // when the cache knows them.
+  const cachedOrder = orderQuery.data?.order;
   const askBookingSeats =
-    ask && cachedBooking?.id === ask.bookingId
-      ? cachedBooking.legs.map((l) => l.seats.map((s) => s.seatNo))
+    ask && cachedOrder?.id === ask.orderId
+      ? bookingsByDeparture(cachedOrder).map((b) => b.seats.map((s) => s.seatNo))
       : null;
 
   return {
-    /** The user's own seats per page leg (from the live hold or pending booking). */
+    /** The user's own seats per page leg (from the live hold or pending order). */
     ownByLeg,
     mine,
     failure,

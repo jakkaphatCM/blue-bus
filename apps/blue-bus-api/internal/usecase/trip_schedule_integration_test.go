@@ -137,8 +137,9 @@ func (e *ttEnv) firstSeat(t *testing.T, trip models.Trip) models.TripSeat {
 	return seat
 }
 
-// book puts a fresh customer's one-seat booking on the trip. A confirmed
-// booking also marks the seat booked, as BookByHold does.
+// book puts a fresh customer's one-seat booking on the trip, in an order of
+// the matching status (pending, paid or expired). A confirmed booking also
+// marks the seat booked, as BookByHold does.
 func (e *ttEnv) book(t *testing.T, trip models.Trip, status enums.BookingStatus, expiresAt time.Time) {
 	t.Helper()
 	ctx := t.Context()
@@ -147,8 +148,26 @@ func (e *ttEnv) book(t *testing.T, trip models.Trip, status enums.BookingStatus,
 	if err := e.db.Create(hold).Error; err != nil {
 		t.Fatal(err)
 	}
+	o := &models.Order{
+		PublicID: id.New(), UserID: u.ID, HoldID: hold.ID, ContactPhone: "0812345678",
+		ContactEmail: u.Email, ExpiresAt: expiresAt, Total: trip.Price,
+	}
+	switch status {
+	case enums.BookingStatusPendingPayment:
+		o.Status = enums.OrderStatusPendingPayment
+	case enums.BookingStatusConfirmed:
+		paidAt := expiresAt
+		o.Status, o.PaidAt = enums.OrderStatusPaid, &paidAt
+	case enums.BookingStatusExpired:
+		o.Status = enums.OrderStatusExpired
+	default:
+		t.Fatalf("book: status %s not supported", status)
+	}
+	if err := repository.NewOrderRepository(e.db).Create(ctx, o); err != nil {
+		t.Fatalf("order: %v", err)
+	}
 	b := &models.Booking{
-		PublicID: id.New(), UserID: u.ID, HoldID: hold.ID, Status: status, ContactPhone: "0812345678",
+		PublicID: id.New(), UserID: u.ID, OrderID: o.ID, Status: status, ContactPhone: "0812345678",
 		ContactEmail: u.Email, ExpiresAt: expiresAt, Total: trip.Price,
 	}
 	bookings := repository.NewBookingRepository(e.db)
@@ -1052,6 +1071,7 @@ func (e *ttEnv) tripOpsWith(trips repository.TripRepository) TripOpsUsecase {
 	return NewTripOpsUsecase(TripOpsDeps{
 		Tx: e.db, Trips: trips, Routes: repository.NewRouteRepository(e.db), Buses: repository.NewBusRepository(e.db),
 		Holds: repository.NewHoldRepository(e.db), Seats: repository.NewTripSeatRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Orders: repository.NewOrderRepository(e.db),
 		Access: repository.NewStaffAccessRepository(e.db), Clock: now,
 		Users: repository.NewUserRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 		Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db),

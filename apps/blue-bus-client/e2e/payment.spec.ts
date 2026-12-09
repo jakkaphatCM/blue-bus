@@ -23,19 +23,19 @@ test.describe("payment", () => {
     await page.getByTestId("checkout-review").click();
     await page.getByTestId("checkout-confirm").click();
 
-    await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
-    await expect(page.getByTestId("booking-status")).toHaveText("รอชำระเงิน");
-    await page.getByTestId("booking-pay").click();
-
-    await expect(page).toHaveURL(/\/bookings\/[^/]+\/pay$/);
+    await expect(page).toHaveURL(/\/orders\/[^/]+\/pay$/);
     await page.getByTestId("pay-outcome-success").click();
     await page.getByTestId("pay-submit").click();
 
-    // Waiting for the callback, then the booking page with the result.
-    await expect(page).toHaveURL(/\/bookings\/[^/]+$/, { timeout: 15_000 });
-    await expect(page.getByTestId("booking-status")).toHaveText("ยืนยันแล้ว", {
-      timeout: 15_000,
-    });
+    // Waiting for the callback, then the order page with its one booking.
+    await expect(page).toHaveURL(/\/orders\/[^/]+$/, { timeout: 15_000 });
+    await expect(page.getByTestId("order-paid-alert")).toBeVisible({ timeout: 15_000 });
+    const orderBooking = page.getByTestId("order-booking");
+    await expect(orderBooking).toHaveCount(1);
+    await orderBooking.getByRole("link").click();
+
+    await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
+    await expect(page.getByTestId("booking-status")).toHaveText("ยืนยันแล้ว");
     await expect(page.getByTestId("booking-confirmed-alert")).toBeVisible();
     await expect(page.getByTestId("ticket")).toHaveCount(2);
 

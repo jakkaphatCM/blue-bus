@@ -1,7 +1,7 @@
 # 20 — Trip management
 
 Spec: [features/20-trip-management.md](../features/20-trip-management.md)
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 ## Status
 
@@ -33,7 +33,7 @@ Last updated: 2026-12-07
 - 2026-12-06 (backoffice): Per-module sidebar icons (inline SVG, no new dependency) were added at the user's request.
 - 2026-12-06 (backoffice): Utils return structured data (counts, weekdays, clash reasons) and components format the copy through next-intl, so the th/en text lives only in `messages/`.
 - 2026-12-06: VIP plate class is 11 (fixed-route) instead of 30 (non-fixed): `11-1101`..`11-1115 กรุงเทพมหานคร`, renamed in place from `30-30NN` by the seed.
-- 2026-12-07: Part 2 API settled: close/reopen booking stops only new holds; existing holds and bookings still confirm and pay (ATR-05). Edit with live business is time-only within the Bangkok service day and at least the latest live deadline + 5m; a bus change needs no booking rows. Edit, close and cancel set `schedule_override`; an active slot save skips overridden trips, disabling or deleting a slot still applies the rules. Cancel refunds every confirmed booking in full, is idempotent on re-run and cancels a round trip whole. Delete is for never-booked one-off trips. Staff may only change status (within `CanAccessTrip`).
+- 2026-12-07: Part 2 API settled: close/reopen booking stops only new holds; existing holds and bookings still confirm and pay (ATR-05). Edit with live business is time-only within the Bangkok service day and at least the latest live deadline + 5m; a bus change needs no booking rows. Edit, close and cancel set `schedule_override`; an active slot save skips overridden trips, disabling or deleting a slot still applies the rules. Cancel refunds every confirmed booking in full, is idempotent on re-run and cancels a round trip whole (superseded 2026-12-09, see below). Delete is for never-booked one-off trips. Staff may only change status (within `CanAccessTrip`).
 - 2026-12-07 (ruling): Bus change keeps seat `version` (old max + 1) and migration 000019 adds a `trip_seats` DELETE trigger sending a per-trip resync, so open seat streams do not drop later events. Route/bus usability checks on edit apply only to a changed field.
 - 2026-12-07 (ruling): A success payment callback for a booking of an already cancelled trip ends `refunded` (was `refund_required`); departed trips stay `refund_required`.
 - 2026-12-07 (ruling): Email outbox lease is 6m (at least batch 20 x 15s send timeout) so a second instance cannot re-claim a live batch; delivery is at-least-once. Refund amounts in emails use a thousands separator (`1,300.00`).
@@ -43,6 +43,10 @@ Last updated: 2026-12-07
 - 2026-12-07 (backoffice): Gaps against the mockup, because the API does not return the data: no actual departed time, no result box after a cancel finishes, no weekday text for the slot link. The "ทำต่อ" bar for an unfinished cancel exists but is not covered by E2E (needs the API to stop mid-cancel).
 
 - 2026-12-07: Seat blocking is per trip, Admin only, with no reason field, and does not set `schedule_override`; the Admin seat map refetches after a write instead of subscribing to the SSE stream.
+- 2026-12-09 (design `.context/plans/2026-12-08-04-round-trip-as-two-bookings-design.md`, plan `.context/plans/2026-12-08-05-round-trip-as-two-bookings.md` (Decisions 1–10), frames `.context/mockups/round-trip-two-bookings/frames.html` O1–O11): a round trip is two bookings. Trip cancel cancels and refunds only the paid booking on that trip (its own `total`, a `booking_refunds` row); the other booking of its order stays confirmed with valid tickets. A pending order with a booking on the cancelled trip is cancelled whole (Decision 6, every booking `trip_cancelled`), and a late success of its attempt ends `refunded`. The preview's `roundTrips` count is gone; `emails` includes `PendingOrderOthers`.
+- 2026-12-09 (ruling, overrides the plan's single email): one trip-cancelled email per cancelled booking. On a pending order cancelled whole, the booking on the trip lists the others (`AlsoCancelled`), each other one names it (`CancelledWith`, subject "การจองของคุณถูกยกเลิก · Your booking was cancelled", because its own trip still runs).
+- 2026-12-09 (Decision 7): the edit's "round-trip leg order kept" check applies only to a still-pending order (`LiveTripBooking.PendingOrderTrips`); after payment the bookings are independent.
+- 2026-12-09 (ruling): booking reads carry `tripCancelled` (own trip cancelled), so the client says "ยกเลิกโดยผู้ให้บริการ" only on the booking whose trip was cancelled.
 
 ## Open items / next steps
 
@@ -51,6 +55,7 @@ Last updated: 2026-12-07
 - [x] Part 2 client (2026-12-07, merged PR #23): operator-cancelled bookings in My Booking (list card and booking page); `GET /bookings` summaries carry `cancellationReason`. Part 2 is complete; part 3 (ATR-07) is next.
 - [x] Part 3: ATR-07 (2026-12-07, PR #25). Blocked seats are `TripActivity.Blocked`; reconcile treats `History || Blocked` as cancel-and-detach, so a trip with only blocked seats is never deleted.
 - [ ] Later: bus position and turnaround between legs (not modelled).
+- [ ] `tripCancelled` (`TripStatus == cancelled`) is computed in three places in Go (`booking.implem.go` twice, `order.implem.go`); a helper would unify them (left as is by ruling: no behaviour difference).
 - [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (merged PR #20).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
 - [x] Staff section on the trip page (part 2 backoffice, done), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
@@ -73,7 +78,7 @@ Last updated: 2026-12-07
 - Fixtures: `len(seed.Slots())` slots (2 per service, 23 services = 46), 35 buses, VIP plates `11-11NN`.
 - An edited trip date keeps its original `(schedule_id, service_date)` key, so that slot day stays empty (no trip is generated for it) even though the trip now departs on another day.
 - A bus change drops admin-blocked seats (the new bus's layout is copied fresh) and is refused when the trip has any booking row.
-- A round-trip booking whose other leg already ran is still cancelled whole by a trip cancel and refunded in full (used tickets on that leg are cancelled too), as agreed.
+- (Superseded 2026-12-09) A round trip is two bookings: a trip cancel no longer touches the paid booking on the other trip, used tickets included.
 
 - Bus picker (backoffice): it starts closed and the trigger opens it; a screen-reader click selects but leaves it open; Space selects without closing.
 - The create-trip dialog's date is a native date input, so it shows a CE year even in Thai (the list filter is a ‹ › stepper).

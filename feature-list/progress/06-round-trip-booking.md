@@ -1,14 +1,14 @@
 # 06 — Round-trip booking
 
 Spec: [features/06-round-trip-booking.md](../features/06-round-trip-booking.md)
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done (no change in 06) | Two-leg holds, bookings, payment, tickets, PDF and cancellation were built in features 08–15. 06 added nothing to the API. |
-| Client | done, PR #29 | RT-01..05: search with a return date, two-step results, a two-tab seat page, one hold for both legs. E2E in `e2e/round-trip.spec.ts`. |
+| API | done; round trip as two bookings in PR #30 | Two-leg holds were built in 08. Since 2026-12-09 a checkout is an `orders` row with one booking per trip (migration 000021); see the decision below. |
+| Client | done, PR #29; order pages in PR #30 | RT-01..05: search with a return date, two-step results, a two-tab seat page, one hold for both legs. Checkout creates an order and pays on `/orders/[id]/pay`; the receipt is `/orders/[id]`. E2E in `e2e/round-trip.spec.ts` now pays a round trip end to end and checks two bookings. |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -32,13 +32,23 @@ Last updated: 2026-12-08
   - **A failed two-leg hold** drops only the lost seats from their leg and switches to the first failing tab. The user's older hold stays live, because the API rolls the whole call back. The single atomic call already meets HOLD-07: there is never a separate outbound hold.
   - **Holds and bookings as "mine".**
     - A live hold counts as "mine" (go to `/hold`) only when it covers exactly the page's legs, in order.
-    - A pending booking counts as "go back to it" only when it has the same legs, in order, and the same seats.
+    - A pending booking counts as "go back to it" only when it has the same legs, in order, and the same seats. (2026-12-09: now a pending order, compared by its bookings' trips in departure order.)
     - On a one-way page of its outbound, a round-trip hold or booking is replaced only after the B6 question.
   - **Checkout draft.** The sessionStorage key is still the fixed `CHECKOUT_DRAFT_KEY`. Only the stored match value changed, to the leg trip IDs joined by "+", so old one-way drafts still match.
   - **Shared helpers.** URL helpers used by several features live in `src/lib/trip-urls.ts` (`seatsHref`, `seatsHrefForLegs`, `resultsHref`). The leg pill is `src/components/leg-chip.tsx`.
   - **Labels.** New UI uses "ขาไป / ขากลับ". The existing `/hold` copy keeps "เที่ยวไป / เที่ยวกลับ".
 
+- 2026-12-09 (user, scope change; design `.context/plans/2026-12-08-04-round-trip-as-two-bookings-design.md`, plan `.context/plans/2026-12-08-05-round-trip-as-two-bookings.md` (Decisions 1–10), frames `.context/mockups/round-trip-two-bookings/frames.html` O1–O11): **a round trip is two bookings bought in one checkout.** RT-04 was rewritten (the old "one booking, two legs, cancelled whole" is gone).
+  - Decisions 1–3 (user): two real bookings and one payment; before payment they are one unit (one deadline; they expire, are cancelled and are replaced together); a payment confirms both or neither and is refunded in full otherwise.
+  - Decision 4–6: an `orders` table owns the pre-payment rules (chosen over "bookings sharing a hold"); the order page is the receipt; after payment only the order page shows the two were bought together.
+  - Decision 8: "ขาไป / ขากลับ" leave every post-payment surface (booking page, e-ticket, PDF, My Bookings, order page). The pre-payment pages (seats, hold, checkout, pay) keep them.
+  - Decision 10 (user's mockup choices, "ok แก้ให้หมด"): O4-A order page (one card per booking with "ดูการจอง ›"; total, paid time and attempts in the side column), O9-A booking page (its own share "ชำระแล้ว ฿1,300.00" with "ดูการชำระเงิน ›"), the unpaid cancel on the order pay page only (O3), and before payment (O8, O11) the other booking may be named to explain the order total. Order page title "คำสั่งซื้อ".
+  - The abandoned branch `feat/booking-my-bookings-per-leg` (per-leg My Bookings) is not merged; deleting it needs the user's OK.
+
 ## Open items / next steps
+
+- [ ] Round-trip order cancel (O3, cancel on the pay page) has no E2E; unit tests only.
+- [ ] A booking cancelled with its order (its sibling's trip was cancelled before payment) has no mockup frame; built from a controller ruling ("ยกเลิกพร้อมคำสั่งซื้อ" with a link to the order) and shown in the PR screenshots.
 
 - [ ] Minor, deferred from reviews:
   - If a user who already holds seats empties the outbound, the return still accepts up to that many picks. Continue stays disabled, so no wrong hold can be sent.

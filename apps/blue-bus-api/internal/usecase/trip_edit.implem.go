@@ -143,10 +143,10 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 
 // editRefusals lists the field errors that refuse moving cur to next: a
 // changed field the locks forbid, then at most one error on departureAt
-// (another service day, too close to a live deadline, or a round trip out of
-// order, in that order). live and holds are the trip's live bookings and
-// holds; without live business both are empty and only the bus lock (any
-// booking history) can refuse.
+// (another service day, too close to a live deadline, or a pending round-trip
+// order out of order, in that order). live and holds are the trip's live
+// bookings and holds; without live business both are empty and only the bus
+// lock (any booking history) can refuse.
 func editRefusals(cur, next models.Trip, locks EditLocks, live []repository.LiveTripBooking, holds []models.Hold) []apperror.FieldError {
 	var fields []apperror.FieldError
 	if locks.Route && next.RouteID != cur.RouteID {
@@ -182,9 +182,11 @@ func editRefusals(cur, next models.Trip, locks EditLocks, live []repository.Live
 			return append(fields, apperror.BeforeHoldDeadline("departureAt", deadline))
 		}
 	}
+	// Only a still-pending order keeps its bookings in trip order; once paid
+	// they are independent (PendingOrderTrips is empty).
 	for _, lb := range live {
-		for _, other := range lb.OtherLegs {
-			// The legs were in order before this edit, so the leg departing
+		for _, other := range lb.PendingOrderTrips {
+			// The trips were in order before this edit, so the one departing
 			// later is the return.
 			inOrder := LegsInOrder(other.DepartureAt, other.ArrivalAt, next.DepartureAt)
 			if other.DepartureAt.After(cur.DepartureAt) {

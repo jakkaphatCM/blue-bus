@@ -20,10 +20,11 @@ import (
 // CreateHold runs one READ COMMITTED transaction whose lock order is the
 // same for every writer: the users row, then the old reservation's holds row
 // (the user's active hold, or else the converted hold of their pending
-// booking) and its bookings row, then every trip_seats row involved
-// (requested seats plus the old hold's seats) in one SELECT ... FOR UPDATE
-// ordered by (trip_id, bus_seat_id). Any error rolls the whole thing back,
-// so the old hold, or the pending booking, survives a failed replacement.
+// order), its orders row and the order's bookings rows, then every
+// trip_seats row involved (requested seats plus the old hold's seats) in one
+// SELECT ... FOR UPDATE ordered by (trip_id, bus_seat_id). Any error rolls
+// the whole thing back, so the old hold, or the pending order, survives a
+// failed replacement.
 func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*HoldView, error) {
 	if fields := ValidateHoldRequest(in); len(fields) > 0 {
 		return nil, apperror.Validation(fields...)
@@ -46,9 +47,9 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 		case err != nil:
 			return apperror.Internal(err)
 		}
-		// A user has an active hold or a pending booking, never both: booking
-		// converts the active hold, and this replaces the pending booking.
-		var pending *models.Booking
+		// A user has an active hold or a pending order, never both: an order
+		// converts the active hold, and this replaces the pending order.
+		var pending *models.Order
 		if old == nil {
 			if pending, old, err = u.pendingToReplace(ctx, in, now); err != nil {
 				return err
@@ -135,7 +136,7 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 		}
 
 		// The old hold leaves "active" before the insert: holds_one_active_per_user.
-		// A pending booking's hold is already converted and stays so.
+		// A pending order's hold is already converted and stays so.
 		if old != nil && old.Status == enums.HoldStatusActive {
 			status := enums.HoldStatusExpired
 			if old.ExpiresAt.After(now) {
@@ -169,13 +170,7 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 		// chosen again moves straight from the old hold to the new one: one
 		// update, one NOTIFY.
 		if pending != nil {
-			var err error
-			if pending.ExpiresAt.After(now) {
-				err = u.bookings.MarkCancelled(ctx, pending.ID, enums.CancellationReasonReplaced, now)
-			} else {
-				err = u.bookings.SetStatus(ctx, pending.ID, enums.BookingStatusExpired)
-			}
-			if err != nil {
+			if err := u.retirePending(ctx, pending, now); err != nil {
 				return apperror.Internal(err)
 			}
 		}
@@ -198,51 +193,109 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 	return view, nil
 }
 
-// pendingToReplace finds the user's pending booking and locks its hold, then
-// the booking (seat lock order). The caller holds the users row lock, so the
-// unlocked lookup cannot race another writer. With no pending booking it
-// returns nil, nil, nil and ReplaceBookingID is ignored. A live booking not
-// named by ReplaceBookingID is ErrPendingBookingExists (B6); one past its
-// deadline is replaced without consent, even with a pending payment attempt.
-// A live booking named by ReplaceBookingID that has a pending payment attempt
-// is ErrPaymentInProgress (P4): the result is still on its way. The returned
-// hold is converted; its seats count as the caller's own.
-func (u *holdUsecase) pendingToReplace(ctx context.Context, in CreateHoldInput, now time.Time) (*models.Booking, *models.Hold, error) {
-	b, err := u.bookings.FindPendingByUser(ctx, in.UserID)
+// pendingToReplace finds the user's pending order and locks its hold, the
+// order, then the order's bookings (seat lock order). The caller holds the
+// users row lock, so the unlocked lookup cannot race another writer. With no
+// pending order it returns nil, nil, nil and ReplaceOrderID is ignored. A
+// live order not named by ReplaceOrderID is ErrPendingBookingExists (B6);
+// one past its deadline is replaced without consent, even with a pending
+// payment attempt. A live order named by ReplaceOrderID that has a pending
+// payment attempt is ErrPaymentInProgress (P4): the result is still on its
+// way. Both errors name the order and its bookings' references in departure
+// order. The returned hold is converted; its seats count as the caller's own.
+func (u *holdUsecase) pendingToReplace(ctx context.Context, in CreateHoldInput, now time.Time) (*models.Order, *models.Hold, error) {
+	o, err := u.orders.FindPendingByUser(ctx, in.UserID)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return nil, nil, nil
 	case err != nil:
 		return nil, nil, apperror.Internal(err)
 	}
-	h, err := u.holds.FindByIDForUpdate(ctx, b.HoldID)
+	h, err := u.holds.FindByIDForUpdate(ctx, o.HoldID)
 	if err != nil {
 		return nil, nil, apperror.Internal(err)
 	}
-	b, err = u.bookings.FindByIDForUpdate(ctx, b.ID)
+	o, err = u.orders.FindByIDForUpdate(ctx, o.ID)
 	if err != nil {
 		return nil, nil, apperror.Internal(err)
 	}
-	if b.Status != enums.BookingStatusPendingPayment {
+	if o.Status != enums.OrderStatusPendingPayment {
 		return nil, nil, nil
 	}
-	if b.ExpiresAt.After(now) && in.ReplaceBookingID != b.PublicID {
-		e := *apperror.ErrPendingBookingExists
-		e.Fields = []apperror.FieldError{apperror.PendingBookingExists(b.PublicID, b.Reference)}
-		return nil, nil, &e
+	bs, err := u.bookings.LockByOrder(ctx, o.ID)
+	if err != nil {
+		return nil, nil, apperror.Internal(err)
 	}
-	if b.ExpiresAt.After(now) {
-		_, err := u.payments.FindPendingByBooking(ctx, b.ID)
+	if !o.ExpiresAt.After(now) {
+		return o, h, nil
+	}
+
+	var blocked *apperror.AppError
+	if in.ReplaceOrderID != o.PublicID {
+		blocked = apperror.ErrPendingBookingExists
+	} else {
+		_, err := u.payments.FindPendingByOrder(ctx, o.ID)
 		switch {
 		case err == nil:
-			e := *apperror.ErrPaymentInProgress
-			e.Fields = []apperror.FieldError{apperror.PaymentInProgress(b.PublicID, b.Reference)}
-			return nil, nil, &e
+			blocked = apperror.ErrPaymentInProgress
 		case !errors.Is(err, repository.ErrNotFound):
 			return nil, nil, apperror.Internal(err)
 		}
 	}
-	return b, h, nil
+	if blocked == nil {
+		return o, h, nil
+	}
+	refs, err := u.referencesByDeparture(ctx, bs)
+	if err != nil {
+		return nil, nil, err
+	}
+	e := *blocked
+	if blocked == apperror.ErrPaymentInProgress {
+		e.Fields = []apperror.FieldError{apperror.PaymentInProgress(o.PublicID, refs)}
+	} else {
+		e.Fields = []apperror.FieldError{apperror.PendingOrderExists(o.PublicID, refs)}
+	}
+	return nil, nil, &e
+}
+
+// referencesByDeparture lists the bookings' references ordered by their
+// trip's departure (then id), as the order lists its bookings.
+func (u *holdUsecase) referencesByDeparture(ctx context.Context, bs []models.Booking) ([]string, error) {
+	type ref struct {
+		dep time.Time
+		ref string
+	}
+	rs := make([]ref, len(bs))
+	for i := range bs {
+		f, err := u.bookings.CancellationFacts(ctx, bs[i].ID)
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
+		rs[i] = ref{f.FirstDeparture, bs[i].Reference}
+	}
+	slices.SortStableFunc(rs, func(a, b ref) int { return a.dep.Compare(b.dep) })
+	out := make([]string, len(rs))
+	for i, r := range rs {
+		out[i] = r.ref
+	}
+	return out, nil
+}
+
+// retirePending ends the replaced order with every booking of it: a live one
+// is cancelled as replaced at now, one past its deadline is expired. The
+// caller holds pendingToReplace's locks; the seats are released afterwards
+// with the rest of the old hold.
+func (u *holdUsecase) retirePending(ctx context.Context, o *models.Order, now time.Time) error {
+	if o.ExpiresAt.After(now) {
+		if err := u.orders.MarkCancelled(ctx, o.ID, enums.CancellationReasonReplaced, now); err != nil {
+			return err
+		}
+		return u.bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonReplaced, now)
+	}
+	if err := u.orders.SetStatus(ctx, o.ID, enums.OrderStatusExpired); err != nil {
+		return err
+	}
+	return u.bookings.SetStatusByOrder(ctx, o.ID, enums.BookingStatusExpired)
 }
 
 // resolveTrips finds each leg's trip in request order and checks it is

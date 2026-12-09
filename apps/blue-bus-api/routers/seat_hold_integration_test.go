@@ -191,23 +191,25 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	})
 	holds := usecase.NewHoldUsecase(usecase.HoldDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db),
+		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db), Bookings: repository.NewBookingRepository(db),
 		Payments: repository.NewPaymentRepository(db), Clock: now, TTL: 10 * time.Minute,
 	})
 	bookingDeps := usecase.BookingDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
+		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
 		Tickets: repository.NewTicketRepository(db), CancellationRequests: repository.NewCancellationRequestRepository(db), CheckIns: repository.NewCheckInRepository(db), Clock: now, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 	bookings := usecase.NewBookingUsecase(bookingDeps)
 	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Holds: repository.NewHoldRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
+		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db),
+		Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
 		Tickets: repository.NewTicketRepository(db), Clock: now, CallbackDelay: 2 * time.Second, Log: log,
 	})
 	e := httpserver.NewEngine(cfg, log)
 	authn := middlewares.NewAuthenticator(jwt, auth)
 	routers.RegisterHoldRoutes(e, handler.NewHoldHandler(holds), authn)
+	routers.RegisterOrderRoutes(e, handler.NewOrderHandler(usecase.NewOrderUsecase(bookingDeps)), authn)
 	routers.RegisterBookingRoutes(e, handler.NewBookingHandler(bookings), authn)
 	routers.RegisterPaymentRoutes(e, handler.NewPaymentHandler(payments, cfg, now), authn)
 	routers.RegisterTicketRoutes(e, handler.NewTicketHandler(usecase.NewTicketUsecase(usecase.TicketDeps{Bookings: bookings, Clock: now})), authn)
@@ -231,8 +233,8 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	), authn)
 	tripOps := handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
 		Tx: db, Trips: tripRepo, Routes: routeRepo, Buses: busRepo, Holds: repository.NewHoldRepository(db), Seats: repository.NewTripSeatRepository(db),
-		Bookings: repository.NewBookingRepository(db), Access: repository.NewStaffAccessRepository(db), Clock: now,
-		Users: users, Payments: repository.NewPaymentRepository(db), Tickets: repository.NewTicketRepository(db),
+		Bookings: repository.NewBookingRepository(db), Orders: repository.NewOrderRepository(db),
+		Access: repository.NewStaffAccessRepository(db), Clock: now, Users: users, Payments: repository.NewPaymentRepository(db), Tickets: repository.NewTicketRepository(db),
 		CancellationRequests: repository.NewCancellationRequestRepository(db), CheckIns: repository.NewCheckInRepository(db), Log: log,
 		Emails: usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(db), now, cfg),
 	}))
@@ -241,7 +243,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	routers.RegisterStaffTripRoutes(e, tripOps, authn)
 	routers.RegisterCheckInRoutes(e, handler.NewCheckInHandler(usecase.NewCheckInUsecase(usecase.CheckInDeps{
 		Tx: db, Trips: tripRepo, Bookings: repository.NewBookingRepository(db), Tickets: repository.NewTicketRepository(db),
-		Payments: repository.NewPaymentRepository(db), CheckIns: repository.NewCheckInRepository(db),
+		Orders: repository.NewOrderRepository(db), Payments: repository.NewPaymentRepository(db), CheckIns: repository.NewCheckInRepository(db),
 		Access: repository.NewStaffAccessRepository(db), QRSecret: []byte(cfg.TicketQRSecret), Clock: now,
 	})), authn)
 	return &holdHarness{

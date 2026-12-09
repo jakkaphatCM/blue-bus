@@ -66,20 +66,8 @@ func (r *bookingRepository) first(ctx context.Context, lock bool, query string, 
 	return &b, nil
 }
 
-func (r *bookingRepository) FindByHoldID(ctx context.Context, holdID uint) (*models.Booking, error) {
-	return r.first(ctx, false, "hold_id = ?", holdID)
-}
-
 func (r *bookingRepository) FindOwnedByPublicID(ctx context.Context, publicID string, userID uint) (*models.Booking, error) {
 	return r.first(ctx, false, "public_id = ? AND user_id = ?", publicID, userID)
-}
-
-func (r *bookingRepository) FindPendingByUser(ctx context.Context, userID uint) (*models.Booking, error) {
-	return r.first(ctx, false, "user_id = ? AND status = ?", userID, enums.BookingStatusPendingPayment)
-}
-
-func (r *bookingRepository) FindLivePendingByUser(ctx context.Context, userID uint, now time.Time) (*models.Booking, error) {
-	return r.first(ctx, false, "user_id = ? AND status = ? AND expires_at > ?", userID, enums.BookingStatusPendingPayment, now)
 }
 
 func (r *bookingRepository) FindByPublicID(ctx context.Context, publicID string) (*models.Booking, error) {
@@ -100,28 +88,62 @@ func (r *bookingRepository) FindByIDForUpdate(ctx context.Context, id uint) (*mo
 	return r.first(ctx, true, "id = ?", id)
 }
 
-func (r *bookingRepository) ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error) {
+func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
+		Updates(cancelledColumns(reason, at)).Error)
+}
+
+func cancelledColumns(reason enums.CancellationReason, at time.Time) map[string]any {
+	return map[string]any{
+		"status":              enums.BookingStatusCancelled,
+		"cancellation_reason": reason,
+		"cancelled_at":        at,
+	}
+}
+
+func (r *bookingRepository) listByOrder(ctx context.Context, orderID uint, lock bool) ([]models.Booking, error) {
+	q := r.db.Conn(ctx)
+	if lock {
+		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
 	var out []models.Booking
-	err := r.db.Conn(ctx).
-		Where("status = ? AND expires_at <= ?", enums.BookingStatusPendingPayment, now).
-		Order("expires_at, id").Limit(limit).Find(&out).Error
-	if err != nil {
+	if err := q.Where("order_id = ?", orderID).Order("id").Find(&out).Error; err != nil {
 		return nil, mapErr(err)
 	}
 	return out, nil
 }
 
-func (r *bookingRepository) SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error {
-	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).Update("status", s).Error)
+func (r *bookingRepository) ListByOrder(ctx context.Context, orderID uint) ([]models.Booking, error) {
+	return r.listByOrder(ctx, orderID, false)
 }
 
-func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error {
-	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
-		Updates(map[string]any{
-			"status":              enums.BookingStatusCancelled,
-			"cancellation_reason": reason,
-			"cancelled_at":        at,
-		}).Error)
+func (r *bookingRepository) ListByOrders(ctx context.Context, orderIDs []uint) ([]models.Booking, error) {
+	if len(orderIDs) == 0 {
+		return nil, nil
+	}
+	var out []models.Booking
+	if err := r.db.Conn(ctx).Where("order_id IN ?", orderIDs).Order("order_id, id").Find(&out).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
+func (r *bookingRepository) LockByOrder(ctx context.Context, orderID uint) ([]models.Booking, error) {
+	return r.listByOrder(ctx, orderID, true)
+}
+
+func (r *bookingRepository) SetStatusByOrder(ctx context.Context, orderID uint, s enums.BookingStatus) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).Update("status", s).Error)
+}
+
+func (r *bookingRepository) MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).
+		Updates(cancelledColumns(reason, at)).Error)
+}
+
+func (r *bookingRepository) ConfirmByOrder(ctx context.Context, orderID uint, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).
+		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
 }
 
 func (r *bookingRepository) CancellationFacts(ctx context.Context, bookingID uint) (BookingCancellationFacts, error) {
@@ -144,11 +166,6 @@ WHERE bi.booking_id = ?`, enums.TripStatusDeparted, bookingID, enums.TicketStatu
 		return BookingCancellationFacts{}, ErrNotFound
 	}
 	return BookingCancellationFacts{FirstDeparture: *row.FirstDeparture, AnyTripDeparted: row.AnyTripDeparted, AnyTicketUsed: row.AnyTicketUsed}, nil
-}
-
-func (r *bookingRepository) Confirm(ctx context.Context, id uint, at time.Time) error {
-	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
-		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
 }
 
 func (r *bookingRepository) Details(ctx context.Context, bookingID uint) ([]models.BookingPassenger, []models.BookingItem, error) {
@@ -221,7 +238,7 @@ func (r *bookingRepository) ListLegs(ctx context.Context, bookingIDs []uint) ([]
 	err := r.db.Conn(ctx).Raw(`
 		SELECT DISTINCT ON (bi.booking_id, bi.leg_index)
 			bi.booking_id, bi.leg_index,
-			t.public_id AS trip_public_id, t.departure_at, t.arrival_at,
+			t.public_id AS trip_public_id, t.departure_at, t.arrival_at, t.status AS trip_status,
 			o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en, o.province AS origin_province,
 			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en, d.province AS destination_province
 		FROM booking_items bi
@@ -277,12 +294,20 @@ func (r *bookingRepository) LiveByTrip(ctx context.Context, tripID uint, now tim
 	for i, b := range bs {
 		ids[i] = b.ID
 	}
+	// The trips of the other bookings of each booking's order, while that
+	// order is pending at now (expires_at > now, the Order.StatusAt rule).
 	var legs []struct {
 		BookingID uint
 		TripID    uint
 	}
-	err = conn.Table("booking_items").Distinct("booking_id", "trip_id").
-		Where("booking_id IN ? AND trip_id <> ?", ids, tripID).Scan(&legs).Error
+	err = conn.Raw(`
+SELECT DISTINCT b.id AS booking_id, bi.trip_id
+FROM bookings b
+JOIN orders o ON o.id = b.order_id
+JOIN bookings ob ON ob.order_id = b.order_id AND ob.id <> b.id
+JOIN booking_items bi ON bi.booking_id = ob.id
+WHERE b.id IN ? AND o.status = ? AND o.expires_at > ?`,
+		ids, enums.OrderStatusPendingPayment, now).Scan(&legs).Error
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -308,7 +333,7 @@ func (r *bookingRepository) LiveByTrip(ctx context.Context, tripID uint, now tim
 	for i, b := range bs {
 		o := others[b.ID]
 		slices.SortFunc(o, func(a, b models.Trip) int { return a.DepartureAt.Compare(b.DepartureAt) })
-		out[i] = LiveTripBooking{Booking: b, OtherLegs: o}
+		out[i] = LiveTripBooking{Booking: b, PendingOrderTrips: o}
 	}
 	return out, nil
 }
@@ -324,11 +349,13 @@ func (r *bookingRepository) LiveIDsByTrip(ctx context.Context, tripID uint, now 
 func (r *bookingRepository) CancelPreviewCounts(ctx context.Context, tripID uint, now time.Time) (TripCancelCounts, error) {
 	var c TripCancelCounts
 	err := r.db.Conn(ctx).Raw(`
-WITH live AS (SELECT bookings.id, bookings.status FROM bookings WHERE `+liveOnTripPredicate+`)
+WITH live AS (SELECT bookings.id, bookings.order_id, bookings.status FROM bookings WHERE `+liveOnTripPredicate+`)
 SELECT
   count(*) FILTER (WHERE live.status = 'confirmed') AS paid,
   count(*) FILTER (WHERE live.status = 'pending_payment') AS pending,
-  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM booking_items bi WHERE bi.booking_id = live.id AND bi.trip_id <> @trip)) AS round_trips,
+  (SELECT count(*) FROM bookings ob JOIN live l ON l.order_id = ob.order_id AND ob.id <> l.id
+    WHERE l.status = 'pending_payment'
+  ) AS pending_order_others,
   (SELECT count(*) FROM cancellation_requests cr JOIN live l ON l.id = cr.booking_id
     WHERE cr.status = 'pending'
       AND (SELECT min(t.departure_at) FROM booking_items bi JOIN trips t ON t.id = bi.trip_id WHERE bi.booking_id = cr.booking_id) > @now

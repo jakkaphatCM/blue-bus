@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { BookingLeg, CancellationRequest, Payment, Ticket } from "../types";
+import type { BookingLeg, CancellationRequest, ReviewBooking, Ticket } from "../types";
 import {
   canApprove,
   firstDeparture,
   isDecidable,
   legSeats,
-  paidPayment,
+  paymentLine,
   previousRows,
   seatsLabel,
   ticketSummary,
@@ -25,15 +25,6 @@ const ticket = (status: Ticket["status"]): Ticket => ({
   legIndex: 0,
   seatNo: "1A",
   qrToken: null,
-});
-
-const payment = (status: Payment["status"], createdAt: string): Payment => ({
-  id: createdAt,
-  status,
-  amount: "2200.00",
-  failureReason: null,
-  createdAt,
-  resolvedAt: createdAt,
 });
 
 describe("firstDeparture", () => {
@@ -94,19 +85,40 @@ describe("ticketSummary", () => {
   });
 });
 
-describe("paidPayment", () => {
-  it("is the succeeded attempt", () => {
-    const paid = payment("succeeded", "2026-12-05T07:58:00Z");
-    expect(paidPayment([payment("failed", "2026-12-05T07:50:00Z"), paid])).toBe(paid);
+describe("paymentLine", () => {
+  const booking = (over: Partial<ReviewBooking>) => ({
+    total: "1300.00",
+    paymentStatus: "succeeded" as const,
+    refund: null,
+    confirmedAt: "2026-12-05T07:58:00Z",
+    ...over,
   });
 
-  it("is still found once refunded", () => {
-    const refunded = payment("refunded", "2026-12-05T07:58:00Z");
-    expect(paidPayment([refunded])).toBe(refunded);
+  it("shows the booking's own refund", () => {
+    expect(
+      paymentLine(
+        booking({
+          paymentStatus: "refunded",
+          refund: { amount: "1300.00", refundedAt: "2026-12-06T02:00:00Z" },
+        }),
+      ),
+    ).toEqual({ amount: "1300.00", status: "refunded", at: "2026-12-06T02:00:00Z" });
   });
 
-  it("is null without a paid attempt", () => {
-    expect(paidPayment([payment("failed", "2026-12-05T07:50:00Z")])).toBeNull();
+  it("shows a paid booking's total at its confirmation", () => {
+    expect(paymentLine(booking({}))).toEqual({
+      amount: "1300.00",
+      status: "succeeded",
+      at: "2026-12-05T07:58:00Z",
+    });
+  });
+
+  it("shows an unpaid booking's total with its payment status and no time", () => {
+    expect(paymentLine(booking({ paymentStatus: "failed", confirmedAt: null }))).toEqual({
+      amount: "1300.00",
+      status: "failed",
+      at: null,
+    });
   });
 });
 

@@ -18,12 +18,13 @@ type HoldLegInput struct {
 }
 
 // CreateHoldInput holds seats on one leg, or two legs of a round trip, for a
-// customer. ReplaceBookingID is the customer's consent to cancel their live
-// pending booking: it must name that booking's public ID (B6).
+// customer. ReplaceOrderID is the customer's consent to cancel their live
+// pending order (every booking of it): it must name that order's public ID
+// (B6).
 type CreateHoldInput struct {
-	UserID           uint
-	Legs             []HoldLegInput
-	ReplaceBookingID string
+	UserID         uint
+	Legs           []HoldLegInput
+	ReplaceOrderID string
 }
 
 // HoldLegView is one leg of a hold. SeatNos are ordered by row, then column.
@@ -50,11 +51,12 @@ type HoldUsecase interface {
 	// CreateHold atomically holds every requested seat, or none, until
 	// now + TTL. It replaces the user's previous hold in the same
 	// transaction; if it fails, the previous hold is untouched. With no
-	// active hold, the previous reservation is the user's pending booking:
-	// a live one needs ReplaceBookingID (else ErrPendingBookingExists) and
-	// is cancelled, one past its deadline is expired; either way only if
-	// the new hold succeeds. A live booking whose payment attempt is still
-	// pending is never cancelled (P4): ErrPaymentInProgress, even with consent.
+	// active hold, the previous reservation is the user's pending order: a
+	// live one needs ReplaceOrderID (else ErrPendingBookingExists) and is
+	// cancelled with all its bookings, one past its deadline is expired;
+	// either way only if the new hold succeeds. A live order whose payment
+	// attempt is still pending is never cancelled (P4): ErrPaymentInProgress,
+	// even with consent.
 	CreateHold(ctx context.Context, in CreateHoldInput) (*HoldView, error)
 	// ReleaseHold frees the owner's hold. It is idempotent: a hold that is
 	// no longer active returns nil. An unknown hold, or another user's,
@@ -80,6 +82,7 @@ type HoldDeps struct {
 	Trips    repository.TripRepository
 	Seats    repository.TripSeatRepository
 	Holds    repository.HoldRepository
+	Orders   repository.OrderRepository
 	Bookings repository.BookingRepository
 	Payments repository.PaymentRepository
 	Clock    clock.Clock
@@ -92,6 +95,7 @@ type holdUsecase struct {
 	trips    repository.TripRepository
 	seats    repository.TripSeatRepository
 	holds    repository.HoldRepository
+	orders   repository.OrderRepository
 	bookings repository.BookingRepository
 	payments repository.PaymentRepository
 	now      clock.Clock
@@ -101,7 +105,7 @@ type holdUsecase struct {
 // NewHoldUsecase builds the HoldUsecase.
 func NewHoldUsecase(d HoldDeps) HoldUsecase {
 	return &holdUsecase{
-		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds, bookings: d.Bookings,
+		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds, orders: d.Orders, bookings: d.Bookings,
 		payments: d.Payments, now: d.Clock, ttl: d.TTL,
 	}
 }

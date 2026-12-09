@@ -84,47 +84,6 @@ func TestCancellationRoutes_Validation(t *testing.T) {
 		t.Errorf("withdraw again = %d %s, want 409 CANCELLATION_REQUEST_NOT_PENDING", r.Status, r.Raw)
 	}
 
-	r = h.do(http.MethodPost, "/api/v1/bookings/"+bookingID+"/cancel", tok, nil)
-	if r.Status != http.StatusConflict || r.Body.Error.Code != "CANCELLATION_REQUIRES_REQUEST" {
-		t.Errorf("cancel confirmed = %d %s, want 409 CANCELLATION_REQUIRES_REQUEST", r.Status, r.Raw)
-	}
-}
-
-func TestCancellationRoutes_CancelUnpaid(t *testing.T) {
-	h := newHoldHarness(t)
-	tok := h.token("c@example.com", enums.RoleCustomer)
-	bookingID := h.bookedFor(tok)
-	path := "/api/v1/bookings/" + bookingID + "/cancel"
-
-	for i := range 2 {
-		r := h.do(http.MethodPost, path, tok, nil)
-		if r.Status != http.StatusOK || r.Body.Data.Item["status"] != "cancelled" ||
-			r.Body.Data.Item["cancellationReason"] != "customer" || r.Body.Data.Item["cancelledAt"] == nil {
-			t.Fatalf("cancel #%d = %d %s", i+1, r.Status, r.Raw)
-		}
-	}
-
-	r := h.do(http.MethodPost, cancellationRequestPath(bookingID), tok, map[string]any{"reason": "change_of_plans"})
-	e := r.Body.Error
-	if r.Status != http.StatusConflict || e.Code != "CANCELLATION_NOT_ALLOWED" || len(e.Fields) != 1 ||
-		e.Fields[0].Field != "booking" || e.Fields[0].Code != "CANCELLATION_BLOCKED" || e.Fields[0].Params["reason"] != "not_cancellable" {
-		t.Errorf("request on a cancelled booking = %d %s", r.Status, r.Raw)
-	}
-}
-
-func TestCancellationRoutes_CancelWhilePaying(t *testing.T) {
-	h := newHoldHarness(t)
-	tok := h.token("c@example.com", enums.RoleCustomer)
-	bookingID := h.bookedFor(tok)
-	if r := h.pay(tok, bookingID, "key-12345678", map[string]any{"outcome": "success"}); r.Status != http.StatusCreated {
-		t.Fatalf("pay = %d %s", r.Status, r.Raw)
-	}
-	r := h.do(http.MethodPost, "/api/v1/bookings/"+bookingID+"/cancel", tok, nil)
-	e := r.Body.Error
-	if r.Status != http.StatusConflict || e.Code != "CANCELLATION_NOT_ALLOWED" || len(e.Fields) != 1 ||
-		e.Fields[0].Params["reason"] != "payment_in_progress" {
-		t.Errorf("cancel while paying = %d %s", r.Status, r.Raw)
-	}
 }
 
 func TestCancellationRoutes_RolesAndOwner(t *testing.T) {
@@ -133,10 +92,9 @@ func TestCancellationRoutes_RolesAndOwner(t *testing.T) {
 	other := h.token("o@example.com", enums.RoleCustomer)
 	staff := h.token("staff@example.com", enums.RoleStaff)
 	admin := h.token("admin@example.com", enums.RoleAdmin)
-	bookingID := h.bookedFor(owner)
+	_, bookingID := h.order(owner)
 	body := map[string]any{"reason": "change_of_plans"}
 	routes := []struct{ method, path string }{
-		{http.MethodPost, "/api/v1/bookings/" + bookingID + "/cancel"},
 		{http.MethodPost, cancellationRequestPath(bookingID)},
 		{http.MethodDelete, cancellationRequestPath(bookingID)},
 	}
@@ -153,8 +111,8 @@ func TestCancellationRoutes_RolesAndOwner(t *testing.T) {
 			t.Errorf("%s %s as another customer = %d %s, want 404 BOOKING_NOT_FOUND", rt.method, rt.path, r.Status, r.Raw)
 		}
 	}
-	unknown := "/api/v1/bookings/" + id.New() + "/cancel"
-	if r := h.do(http.MethodPost, unknown, owner, nil); r.Status != http.StatusNotFound || r.Body.Error.Code != "BOOKING_NOT_FOUND" {
+	unknown := cancellationRequestPath(id.New())
+	if r := h.do(http.MethodPost, unknown, owner, body); r.Status != http.StatusNotFound || r.Body.Error.Code != "BOOKING_NOT_FOUND" {
 		t.Errorf("unknown booking = %d %s", r.Status, r.Raw)
 	}
 }

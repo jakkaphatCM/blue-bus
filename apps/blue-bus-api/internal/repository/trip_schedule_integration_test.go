@@ -178,8 +178,7 @@ func TestTripRepo_ScheduleDays(t *testing.T) {
 func bookOnTrip(t *testing.T, db *repo.DB, userID uint, ref string, status enums.BookingStatus, expiresAt time.Time, trip *models.Trip) {
 	t.Helper()
 	ctx := t.Context()
-	b := bookingFor(t, db, userID, ref, expiresAt)
-	setStatus(b, status)
+	b := bookingFor(t, db, userID, ref, status, expiresAt)
 	bookings := repository.NewBookingRepository(db)
 	if err := bookings.CreateWithReference(ctx, b, fixedRef(ref), 1); err != nil {
 		t.Fatalf("booking: %v", err)

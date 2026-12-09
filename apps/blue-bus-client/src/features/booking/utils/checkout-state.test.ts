@@ -16,10 +16,10 @@ const base: CheckoutViewInput = {
   ready: true,
   holdLoaded: true,
   holdFailed: false,
-  bookingLoaded: true,
+  orderLoaded: true,
   hasHold: true,
   holdTone: "active",
-  pendingBookingId: null,
+  pendingOrderId: null,
 };
 
 describe("checkoutView", () => {
@@ -41,23 +41,23 @@ describe("checkoutView", () => {
     expect(checkoutView({ ...base, holdTone: "lastMinute" }).kind).toBe("form");
   });
 
-  it("keeps the form for a live hold even when a booking is pending", () => {
-    expect(checkoutView({ ...base, pendingBookingId: "B1" }).kind).toBe("form");
+  it("keeps the form for a live hold even when an order is pending", () => {
+    expect(checkoutView({ ...base, pendingOrderId: "o1" }).kind).toBe("form");
   });
 
-  it("redirects to a pending booking when there is no live hold", () => {
-    expect(checkoutView({ ...base, hasHold: false, pendingBookingId: "B1" })).toEqual({
+  it("redirects to a pending order when there is no live hold", () => {
+    expect(checkoutView({ ...base, hasHold: false, pendingOrderId: "o1" })).toEqual({
       kind: "redirect",
-      bookingId: "B1",
+      orderId: "o1",
     });
-    expect(checkoutView({ ...base, holdTone: "expired", pendingBookingId: "B1" })).toEqual({
+    expect(checkoutView({ ...base, holdTone: "expired", pendingOrderId: "o1" })).toEqual({
       kind: "redirect",
-      bookingId: "B1",
+      orderId: "o1",
     });
   });
 
-  it("waits for the current booking before showing the expired state", () => {
-    expect(checkoutView({ ...base, hasHold: false, bookingLoaded: false }).kind).toBe("loading");
+  it("waits for the current order before showing the expired state", () => {
+    expect(checkoutView({ ...base, hasHold: false, orderLoaded: false }).kind).toBe("loading");
   });
 
   it("shows the expired state when the hold ran out or is gone", () => {

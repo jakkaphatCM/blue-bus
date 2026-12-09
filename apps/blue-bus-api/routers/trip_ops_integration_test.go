@@ -312,10 +312,13 @@ func TestTripOpsRoutes_CancelPreview(t *testing.T) {
 	}
 	want := map[string]any{
 		"paid": float64(0), "pending": float64(0), "liveHolds": float64(1), "pendingRequests": float64(0),
-		"roundTrips": float64(0), "emails": float64(0), "overdue": false,
+		"emails": float64(0), "overdue": false,
 	}
 	if body.Data.Kind != "admin.tripCancelPreview" || len(body.Data.Item) != len(want) {
 		t.Fatalf("body = %s", r.Raw)
+	}
+	if _, ok := body.Data.Item["roundTrips"]; ok {
+		t.Errorf("preview still has roundTrips: %s", r.Raw)
 	}
 	for k, v := range want {
 		if body.Data.Item[k] != v {

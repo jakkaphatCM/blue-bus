@@ -52,6 +52,7 @@ type holdEnv struct {
 	clk *testClock
 	uc  HoldUsecase
 	bk  BookingUsecase
+	ord OrderUsecase
 }
 
 func newHoldEnv(t *testing.T) *holdEnv {
@@ -64,31 +65,37 @@ func newHoldEnv(t *testing.T) *holdEnv {
 	seats := repository.NewTripSeatRepository(db)
 	holds := repository.NewHoldRepository(db)
 	bookings := repository.NewBookingRepository(db)
+	orders := repository.NewOrderRepository(db)
 	uc := NewHoldUsecase(HoldDeps{
 		Tx:       db,
 		Users:    users,
 		Trips:    trips,
 		Seats:    seats,
 		Holds:    holds,
+		Orders:   orders,
 		Bookings: bookings,
 		Payments: repository.NewPaymentRepository(db),
 		Clock:    clk.Now,
 		TTL:      holdTTL,
 	})
-	bk := NewBookingUsecase(BookingDeps{
+	deps := BookingDeps{
 		Tx:                   db,
 		Users:                users,
 		Trips:                trips,
 		Seats:                seats,
 		Holds:                holds,
+		Orders:               orders,
 		Bookings:             bookings,
 		Payments:             repository.NewPaymentRepository(db),
 		Tickets:              repository.NewTicketRepository(db),
 		CancellationRequests: repository.NewCancellationRequestRepository(db),
 		CheckIns:             repository.NewCheckInRepository(db),
 		Clock:                clk.Now,
-	})
-	return &holdEnv{db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc, bk: bk}
+	}
+	return &holdEnv{
+		db: db, cat: testsupport.NewCatalogue(t, db), clk: clk, uc: uc,
+		bk: NewBookingUsecase(deps), ord: NewOrderUsecase(deps),
+	}
 }
 
 func (e *holdEnv) customer(t *testing.T, email string) *models.User {
@@ -132,10 +139,10 @@ func (e *holdEnv) mustHold(t *testing.T, u *models.User, legs ...HoldLegInput) *
 // sampleNationalID has a valid check digit; its IDLast4 is 4521.
 const sampleNationalID = "1103701234521"
 
-// bookingInput books hold for u with one passenger per seat of the first
+// orderInput books hold for u with one passenger per seat of the first
 // leg: passenger i takes seat i of every leg (seats in the view's order).
 // names default to "Passenger A", "Passenger B", ...
-func bookingInput(u *models.User, hold *HoldView, names ...string) CreateBookingInput {
+func orderInput(u *models.User, hold *HoldView, names ...string) CreateBookingInput {
 	n := len(hold.Legs[0].SeatNos)
 	ps := make([]BookingPassengerInput, n)
 	for i := range ps {
@@ -155,11 +162,12 @@ func bookingInput(u *models.User, hold *HoldView, names ...string) CreateBooking
 	}
 }
 
-func (e *holdEnv) mustBook(t *testing.T, u *models.User, hold *HoldView) *BookingView {
+// mustOrder converts hold into an order for u (orderInput's passengers).
+func (e *holdEnv) mustOrder(t *testing.T, u *models.User, hold *HoldView) *OrderView {
 	t.Helper()
-	v, created, err := e.bk.CreateBooking(t.Context(), bookingInput(u, hold))
+	v, created, err := e.ord.CreateOrder(t.Context(), orderInput(u, hold))
 	if err != nil || !created {
-		t.Fatalf("CreateBooking: created=%v err=%v", created, err)
+		t.Fatalf("CreateOrder: created=%v err=%v", created, err)
 	}
 	return v
 }

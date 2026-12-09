@@ -171,6 +171,9 @@ type TripSummaryRow struct {
 	RouteOriginID       uint    `gorm:"column:route_origin_id"`
 	RouteDestinationID  uint    `gorm:"column:route_destination_id"`
 	SeatsLeft           int     `gorm:"column:seats_left"`
+	// TripStatus is the trip's stored status (a booking read tells a
+	// cancelled trip apart from a booking cancelled with its order).
+	TripStatus enums.TripStatus `gorm:"column:trip_status"`
 }
 
 // SeatStateSQL is the only SQL definition of a seat's public state at now

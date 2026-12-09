@@ -236,7 +236,7 @@ func TestBlockSeats_ExpiredHoldIsBlockable(t *testing.T) {
 	e := newPayEnv(t)
 	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
 	// Past the booking's deadline; no sweep has run, so 1A still names the hold.
-	e.clk.Advance(e.bk1.ExpiresAt.Add(payDelay).Sub(e.clk.Now()))
+	e.clk.Advance(e.order.ExpiresAt.Add(payDelay).Sub(e.clk.Now()))
 	old := e.holdOfBooking(t, e.bk1.PublicID)
 	if got := e.seatsOf(t, e.trip, old.ID); !slices.Contains(got, "1A") {
 		t.Fatalf("hold seats = %v, want 1A still linked", got)

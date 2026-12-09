@@ -109,6 +109,7 @@ type CheckInDeps struct {
 	Tx       TxRunner
 	Trips    repository.TripRepository
 	Bookings repository.BookingRepository
+	Orders   repository.OrderRepository
 	Tickets  repository.TicketRepository
 	Payments repository.PaymentRepository
 	CheckIns repository.CheckInRepository

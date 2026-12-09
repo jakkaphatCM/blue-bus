@@ -11,7 +11,7 @@
 - [ ] Atomic seat hold with 10-minute countdown and automatic expiry
 - [ ] Live seat updates over SSE with reconnect and resync
 - [ ] Passenger details, review, booking creation with reference and status
-- [ ] Round-trip as one booking, one payment
+- [ ] Round-trip as two bookings bought in one checkout, one payment
 - [ ] Simulated payment: success, failure, timeout, callback, idempotent confirmation
 - [ ] E-ticket with signed QR code and downloadable PDF
 - [ ] My Booking: upcoming, history, details, ticket access

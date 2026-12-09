@@ -58,10 +58,9 @@ func StationLabel(s Station, lang Lang) string {
 }
 
 // Ticket is one page of the PDF. An empty QRToken means no QR: the page shows
-// a void stamp instead.
+// a void stamp instead. A booking has one trip, so a ticket names no leg.
 type Ticket struct {
 	Seat, Passenger        string
-	LegIndex               int
 	Status                 enums.TicketStatus
 	QRToken                string
 	Origin, Destination    Station

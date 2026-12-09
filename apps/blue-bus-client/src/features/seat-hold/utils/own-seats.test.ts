@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Booking } from "@/types/booking";
 import type { Hold } from "@/types/hold";
+import type { Order } from "@/types/order";
 import {
   currentReservation,
   EXPIRED_HOLD_GRACE_MS,
@@ -23,43 +23,42 @@ function hold(tripId = "T1"): Hold {
   };
 }
 
-function booking(tripId = "T1", seatNos = ["1C", "1D"]): Booking {
+function order(tripId = "T1", seatNos = ["1C", "1D"]): Order {
   const trip = { ...seatMap().trip, id: tripId };
   return {
-    id: "B1",
-    reference: "BX7K2M",
+    id: "o1",
     status: "pending_payment",
+    createdAt: "2026-12-02T10:00:00Z",
     expiresAt: "2026-12-02T10:10:00Z",
     serverTime: "2026-12-02T10:02:00Z",
     contact: { phone: "0812345678", email: "a@b.co" },
-    passengers: seatNos.map((_, i) => ({
-      position: i + 1,
-      fullName: `P ${String(i + 1)}`,
-      idType: "passport",
-      idLast4: "4567",
-    })),
-    legs: [
-      {
-        trip,
-        seats: seatNos.map((seatNo, i) => ({ seatNo, passengerPosition: i + 1, price: "550.00" })),
-        subtotal: "1100.00",
-      },
-    ],
     total: "1100.00",
-    payments: [],
-    paymentStatus: "pending",
-    confirmedAt: null,
-    tickets: [],
+    paidAt: null,
     cancelledAt: null,
     cancellationReason: null,
-    cancellation: {
-      kind: "cancel",
-      allowed: true,
-      reason: null,
-      deadline: null,
-      requestDeadline: "2026-12-03T01:00:00Z",
-      request: null,
-    },
+    cancellation: { allowed: true, reason: null },
+    bookings: [
+      {
+        id: "B1",
+        reference: "BX7K2M",
+        status: "pending_payment",
+        trip,
+        seats: seatNos.map((seatNo, i) => ({ seatNo, passengerPosition: i + 1, price: "550.00" })),
+        passengers: seatNos.map((_, i) => ({
+          position: i + 1,
+          fullName: `P ${String(i + 1)}`,
+          idType: "passport",
+          idLast4: "4567",
+        })),
+        total: "1100.00",
+        requestDeadline: "2026-12-03T01:00:00Z",
+        refund: null,
+        cancellationReason: null,
+        tripCancelled: false,
+      },
+    ],
+    payments: [],
+    paymentStatus: "pending",
   };
 }
 
@@ -67,8 +66,8 @@ function holdRes(tripId = "T1", offsetMs = 0): OwnReservation {
   return { kind: "hold", hold: hold(tripId), offsetMs };
 }
 
-function bookingRes(tripId = "T1", offsetMs = 0): OwnReservation {
-  return { kind: "booking", booking: booking(tripId), offsetMs };
+function orderRes(tripId = "T1", offsetMs = 0): OwnReservation {
+  return { kind: "order", order: order(tripId), offsetMs };
 }
 
 const heldMap = seatMap([seat("1A", "held"), seat("1B", "held"), seat("1C"), seat("1D")]);
@@ -106,47 +105,45 @@ describe("ownSeatsFor: a hold", () => {
   });
 });
 
-describe("ownSeatsFor: a pending booking", () => {
-  it("is the booking's seats on this trip while it is live", () => {
-    expect(ownSeatsFor(bookingRes(), "T1", seatMap(), EXPIRES - 1000)).toEqual(["1C", "1D"]);
-    expect(ownSeatsFor(bookingRes("T2"), "T1", allHeld, EXPIRES - 1000)).toEqual([]);
+describe("ownSeatsFor: a pending order", () => {
+  it("is the order's seats on this trip while it is live", () => {
+    expect(ownSeatsFor(orderRes(), "T1", seatMap(), EXPIRES - 1000)).toEqual(["1C", "1D"]);
+    expect(ownSeatsFor(orderRes("T2"), "T1", allHeld, EXPIRES - 1000)).toEqual([]);
   });
 
   it("keeps them just after the deadline only while the map still shows them held", () => {
     const map = seatMap([seat("1A"), seat("1B"), seat("1C", "held"), seat("1D")]);
-    expect(ownSeatsFor(bookingRes(), "T1", map, EXPIRES + 5000)).toEqual(["1C"]);
+    expect(ownSeatsFor(orderRes(), "T1", map, EXPIRES + 5000)).toEqual(["1C"]);
   });
 
   it("drops them once the deadline plus the grace is over", () => {
-    expect(ownSeatsFor(bookingRes(), "T1", allHeld, EXPIRES + EXPIRED_HOLD_GRACE_MS + 1)).toEqual(
-      [],
-    );
+    expect(ownSeatsFor(orderRes(), "T1", allHeld, EXPIRES + EXPIRED_HOLD_GRACE_MS + 1)).toEqual([]);
   });
 });
 
 describe("currentReservation", () => {
-  it("is the hold when there is one, even with a pending booking cached", () => {
+  it("is the hold when there is one, even with a pending order cached", () => {
     const r = currentReservation(
       { hold: hold(), receivedAt: Date.parse("2026-12-02T10:00:00Z") },
-      { booking: booking(), receivedAt: Date.parse("2026-12-02T10:02:00Z") },
+      { order: order(), receivedAt: Date.parse("2026-12-02T10:02:00Z") },
     );
     expect(r?.kind).toBe("hold");
     expect(ownSeatsFor(r, "T1", allHeld, EXPIRES - 1000)).toEqual(["1A", "1B"]);
   });
 
-  it("is the pending booking without a hold", () => {
+  it("is the pending order without a hold", () => {
     const r = currentReservation(
       { hold: null, receivedAt: 0 },
-      { booking: booking(), receivedAt: Date.parse("2026-12-02T10:02:00Z") },
+      { order: order(), receivedAt: Date.parse("2026-12-02T10:02:00Z") },
     );
-    expect(r?.kind).toBe("booking");
+    expect(r?.kind).toBe("order");
     expect(ownSeatsFor(r, "T1", allHeld, EXPIRES - 1000)).toEqual(["1C", "1D"]);
   });
 
   it("carries the server-clock offset of the snapshot it came from", () => {
-    // The booking answered 10:02 server time, received at device 10:07.
+    // The order answered 10:02 server time, received at device 10:07.
     const r = currentReservation(undefined, {
-      booking: booking(),
+      order: order(),
       receivedAt: Date.parse("2026-12-02T10:07:00Z"),
     });
     expect(r?.offsetMs).toBe(-5 * 60_000);
@@ -155,7 +152,7 @@ describe("currentReservation", () => {
   it("is null with neither", () => {
     expect(currentReservation(undefined, undefined)).toBeNull();
     expect(
-      currentReservation({ hold: null, receivedAt: 0 }, { booking: null, receivedAt: 0 }),
+      currentReservation({ hold: null, receivedAt: 0 }, { order: null, receivedAt: 0 }),
     ).toBeNull();
   });
 });
@@ -163,7 +160,19 @@ describe("currentReservation", () => {
 describe("reservationSeats", () => {
   it("lists the reservation's seats on one trip", () => {
     expect(reservationSeats(holdRes(), "T1")).toEqual(["1A", "1B"]);
-    expect(reservationSeats(bookingRes(), "T1")).toEqual(["1C", "1D"]);
-    expect(reservationSeats(bookingRes(), "T2")).toEqual([]);
+    expect(reservationSeats(orderRes(), "T1")).toEqual(["1C", "1D"]);
+    expect(reservationSeats(orderRes(), "T2")).toEqual([]);
+  });
+
+  it("finds a round-trip order's seats on either trip", () => {
+    const out = order("T1", ["1C", "1D"]);
+    const back = order("T2", ["2A", "2B"]).bookings;
+    const round: OwnReservation = {
+      kind: "order",
+      order: { ...out, bookings: [...out.bookings, ...back] },
+      offsetMs: 0,
+    };
+    expect(reservationSeats(round, "T1")).toEqual(["1C", "1D"]);
+    expect(reservationSeats(round, "T2")).toEqual(["2A", "2B"]);
   });
 });

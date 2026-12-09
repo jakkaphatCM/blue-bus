@@ -114,15 +114,13 @@ export function lockedReason(field: LockedField, v: { locks: EditLocks }): LockR
   return v.locks.route ? "live" : "history";
 }
 
-export type CancelLineKey =
-  "paid" | "pending" | "liveHolds" | "pendingRequests" | "roundTrips" | "emails";
+export type CancelLineKey = "paid" | "pending" | "liveHolds" | "pendingRequests" | "emails";
 
 const CANCEL_LINES: readonly CancelLineKey[] = [
   "paid",
   "pending",
   "liveHolds",
   "pendingRequests",
-  "roundTrips",
   "emails",
 ];
 

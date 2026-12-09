@@ -8,14 +8,15 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
-// Booking turns a live hold into an order awaiting payment. Its seats stay
-// held through HoldID; ExpiresAt is copied from the hold.
+// Booking is one trip of an order. Until payment its seats stay held by the
+// order's hold; Status and ExpiresAt are copied from the order and written in
+// the same transaction as the order's.
 type Booking struct {
 	ID           uint   `gorm:"primaryKey" json:"-"`
 	PublicID     string `gorm:"column:public_id"`
 	Reference    string
 	UserID       uint `gorm:"column:user_id"`
-	HoldID       uint `gorm:"column:hold_id"`
+	OrderID      uint `gorm:"column:order_id"`
 	Status       enums.BookingStatus
 	ContactPhone string
 	ContactEmail string
@@ -36,14 +37,20 @@ func (Booking) TableName() string { return "bookings" }
 // unpaid booking at or past its deadline reads expired even before a sweep
 // has written it. SQL that filters on it must agree.
 func (b Booking) StatusAt(now time.Time) enums.BookingStatus {
-	if b.Status == enums.BookingStatusPendingPayment && !b.ExpiresAt.After(now) {
+	if b.Status == enums.BookingStatusPendingPayment && deadlinePassed(b.ExpiresAt, now) {
 		return enums.BookingStatusExpired
 	}
 	return b.Status
 }
 
-// BookingPassenger is one person on a booking. A round-trip passenger is one
-// row that sits on both legs.
+// deadlinePassed is the payment-deadline rule of Booking.StatusAt and
+// Order.StatusAt: a deadline equal to now has passed.
+func deadlinePassed(expiresAt, now time.Time) bool {
+	return !expiresAt.After(now)
+}
+
+// BookingPassenger is one person on a booking. A round-trip passenger has one
+// row on each of the order's two bookings.
 type BookingPassenger struct {
 	ID        uint `gorm:"primaryKey"`
 	BookingID uint `gorm:"column:booking_id"`
@@ -55,7 +62,8 @@ type BookingPassenger struct {
 
 func (BookingPassenger) TableName() string { return "booking_passengers" }
 
-// BookingItem is one passenger's seat on one leg, with the price at booking time.
+// BookingItem is one passenger's seat on the booking's trip, with the price at
+// booking time. LegIndex is always 0 (booking_items_leg_index_zero).
 type BookingItem struct {
 	ID          uint `gorm:"primaryKey"`
 	BookingID   uint `gorm:"column:booking_id"`

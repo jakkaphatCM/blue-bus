@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
@@ -28,6 +30,7 @@ func (e *holdEnv) reviewUC(clk func() time.Time) CancellationReviewUsecase {
 	return NewCancellationReviewUsecase(BookingDeps{
 		Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
 		Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
+		Orders:   repository.NewOrderRepository(e.db),
 		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 		Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db),
 		Clock: clk, QRSecret: []byte("review-test-qr-secret-0123456789abcdef"),
@@ -89,8 +92,13 @@ func requireApproved(t *testing.T, e *reviewEnv, at time.Time) {
 		}
 	}
 	ps := e.paymentRows(t)
-	if len(ps) != 1 || ps[0].Status != enums.PaymentStatusRefunded {
-		t.Errorf("payments = %+v, want one refunded", ps)
+	if len(ps) != 1 || ps[0].Status != enums.PaymentStatusSucceeded || ps[0].Amount.StringFixed(2) != "2600.00" {
+		t.Errorf("payments = %+v, want one succeeded of 2600.00", ps)
+	}
+	refunds := e.refundRows(t)
+	if len(refunds) != 1 || refunds[0].BookingID != bk.ID || refunds[0].PaymentID != ps[0].ID ||
+		refunds[0].Amount.StringFixed(2) != "1300.00" || !sameMicros(refunds[0].CreatedAt, at) {
+		t.Errorf("refunds = %+v, want one of 1300.00 on booking %d from payment %d at %s", refunds, bk.ID, ps[0].ID, at)
 	}
 	r := e.requestRow(t, e.reqID)
 	if r.Status != enums.CancellationRequestStatusApproved || r.DecidedBy == nil || *r.DecidedBy != e.admin.ID ||
@@ -155,7 +163,8 @@ func TestApprove_CancelsAndRefunds(t *testing.T) {
 	}
 	b := v.Booking
 	if b == nil || b.Status != enums.BookingStatusCancelled || b.CancellationReason == nil ||
-		*b.CancellationReason != enums.CancellationReasonRequestApproved || b.PaymentStatus != enums.PaymentStatusRefunded {
+		*b.CancellationReason != enums.CancellationReasonRequestApproved || b.PaymentStatus != enums.PaymentStatusRefunded ||
+		b.Refund == nil || b.Refund.Amount.StringFixed(2) != "1300.00" {
 		t.Fatalf("booking view = %+v", b)
 	}
 	for _, tk := range b.Tickets {
@@ -180,6 +189,9 @@ func TestApprove_Refused(t *testing.T) {
 		}
 		if ps := e.paymentRows(t); len(ps) != 1 || ps[0].Status != enums.PaymentStatusSucceeded {
 			t.Errorf("payments = %+v, want one succeeded", ps)
+		}
+		if refunds := e.refundRows(t); len(refunds) != 0 {
+			t.Errorf("refunds = %+v, want none", refunds)
 		}
 	}
 	t.Run("lapsed at departure", func(t *testing.T) {
@@ -264,6 +276,9 @@ func TestApprove_RacesWithdraw(t *testing.T) {
 			}
 			if ps := e.paymentRows(t); ps[0].Status != enums.PaymentStatusSucceeded {
 				t.Fatalf("iteration %d: payment %s, want succeeded", i, ps[0].Status)
+			}
+			if refunds := e.refundRows(t); len(refunds) != 0 {
+				t.Fatalf("iteration %d: refunds %+v, want none", i, refunds)
 			}
 			withdrawn++
 		default:
@@ -387,20 +402,11 @@ func TestReject_Lapsed(t *testing.T) {
 	}
 }
 
-// paidBooking books seat on trip for u and pays it through the success
-// callback.
-func (e *reviewEnv) paidBooking(t *testing.T, u *models.User, trip *models.Trip, seat string) *BookingView {
+// paidBooking orders seat on trip for u, pays it through the success
+// callback and returns its one booking.
+func (e *reviewEnv) paidBooking(t *testing.T, u *models.User, trip *models.Trip, seat string) *OrderBookingView {
 	t.Helper()
-	b := e.mustBook(t, u, e.mustHold(t, u, leg(trip, seat)))
-	pay := newPaymentUC(e.holdEnv, e.clk.Now)
-	p, _, err := pay.CreatePayment(t.Context(), CreatePaymentInput{
-		UserID: u.ID, BookingPublicID: b.PublicID, IdempotencyKey: "key-" + id.New(), Outcome: enums.PaymentOutcomeSuccess,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.callback(t, pay, successCallback(p), "succeeded")
-	return b
+	return &e.paidOn(t, u, leg(trip, seat)).Bookings[0]
 }
 
 // queueBooking is paidBooking plus a request; it returns the request's ID.
@@ -452,7 +458,7 @@ func TestQueue(t *testing.T) {
 	}
 	first := res.Items[0]
 	if first.PreviousRequests != 1 || first.CustomerEmail != "other@example.com" || first.CustomerName != "Customer" ||
-		first.PassengerCount != 1 || first.RoundTrip || first.Total.StringFixed(2) != "650.00" ||
+		first.PassengerCount != 1 || first.Total.StringFixed(2) != "650.00" ||
 		first.FirstLeg.TripPublicID != sooner.PublicID || first.FirstLeg.Origin.Province == "" || first.Reference == "" ||
 		first.DecidedByName != nil || first.Request.Status != enums.CancellationRequestStatusPending {
 		t.Errorf("first item = %+v", first)
@@ -556,11 +562,181 @@ func TestGetReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := v.Customer
-	if c.Name != "Customer" || c.Email != "pay@example.com" || c.PaidBookings != 2 || !c.MemberSince.Equal(user.CreatedAt) {
+	// Paid bookings count bookings: the round-trip order's two plus b2.
+	if c.Name != "Customer" || c.Email != "pay@example.com" || c.PaidBookings != 3 || !c.MemberSince.Equal(user.CreatedAt) {
 		t.Errorf("customer = %+v", c)
 	}
 	want := map[enums.CancellationRequestStatus]int{enums.CancellationRequestStatusLapsed: 1, enums.CancellationRequestStatusRejected: 1}
 	if len(c.Previous) != len(want) || c.Previous[enums.CancellationRequestStatusLapsed] != 1 || c.Previous[enums.CancellationRequestStatusRejected] != 1 {
 		t.Errorf("previous = %v, want %v", c.Previous, want)
+	}
+}
+
+// refundRows reads every booking_refunds row ordered by id.
+func (e *holdEnv) refundRows(t *testing.T) []models.BookingRefund {
+	t.Helper()
+	var rs []models.BookingRefund
+	if err := e.db.Order("id").Find(&rs).Error; err != nil {
+		t.Fatal(err)
+	}
+	return rs
+}
+
+// roundTripReviewEnv is a paid 2-passenger round trip (2600.00, both trips
+// three days out) with a pending request on each booking in requestOn, and
+// an Admin. It returns the request IDs by booking public ID.
+func roundTripReviewEnv(t *testing.T, requestOn ...func(*payEnv) *OrderBookingView) (*reviewEnv, map[string]string) {
+	t.Helper()
+	e := newPayEnv(t)
+	e.confirmedFarOut(t)
+	reqs := map[string]string{}
+	for _, pick := range requestOn {
+		b := pick(e)
+		v, err := e.requestOn(t.Context(), b.PublicID)
+		if err != nil {
+			t.Fatalf("request on %s: %v", b.Reference, err)
+		}
+		reqs[b.PublicID] = v.Cancellation.Request.PublicID
+	}
+	return &reviewEnv{payEnv: e, rv: e.reviewUC(e.clk.Now), admin: e.admin(t, "Admin Somsri", "admin@example.com")}, reqs
+}
+
+func outBooking(e *payEnv) *OrderBookingView { return e.bk1 }
+func retBooking(e *payEnv) *OrderBookingView { return e.retBooking() }
+
+// requireBookingKept checks a booking the approval must not touch: confirmed,
+// its tickets valid, its seats booked and no refund.
+func requireBookingKept(t *testing.T, e *reviewEnv, b *OrderBookingView, trip *models.Trip, seats ...string) {
+	t.Helper()
+	if row := e.bookingRow(t, b.PublicID); row.Status != enums.BookingStatusConfirmed || row.CancelledAt != nil {
+		t.Errorf("booking %s status %s cancelled_at %v, want confirmed", b.Reference, row.Status, row.CancelledAt)
+	}
+	tickets := e.ticketsOf(t, b.PublicID)
+	if len(tickets) != len(seats) {
+		t.Fatalf("booking %s tickets = %d, want %d", b.Reference, len(tickets), len(seats))
+	}
+	for _, tk := range tickets {
+		if tk.Status != enums.TicketStatusValid {
+			t.Errorf("booking %s ticket %s = %s, want valid", b.Reference, tk.PublicID, tk.Status)
+		}
+	}
+	for seat, st := range e.seatStates(t, trip, e.clk.Now(), seats...) {
+		if st != enums.SeatStateBooked {
+			t.Errorf("seat %s = %s, want booked", seat, st)
+		}
+	}
+	v := e.getBooking(t, b.PublicID)
+	if v.PaymentStatus != enums.PaymentStatusSucceeded || v.Refund != nil {
+		t.Errorf("booking %s view payment %s refund %+v, want succeeded with no refund", b.Reference, v.PaymentStatus, v.Refund)
+	}
+}
+
+// Review Focus 2: approving the return booking of a paid 2-passenger round
+// trip refunds exactly that booking's 1300.00 from the order's payment and
+// frees only its seats and tickets; the outbound booking stays as it was.
+func TestApprove_RoundTripRefundsOnlyThatBooking(t *testing.T) {
+	e, reqs := roundTripReviewEnv(t, retBooking)
+	ret := e.retBooking()
+	at := e.clk.Now()
+
+	v, err := e.rv.Approve(t.Context(), e.admin.ID, reqs[ret.PublicID])
+	if err != nil {
+		t.Fatalf("Approve: %v", err)
+	}
+	if v.Booking == nil || v.Booking.PublicID != ret.PublicID || v.Booking.PaymentStatus != enums.PaymentStatusRefunded ||
+		v.Booking.Refund == nil || v.Booking.Refund.Amount.StringFixed(2) != "1300.00" {
+		t.Fatalf("review booking = %+v", v.Booking)
+	}
+
+	row := e.bookingRow(t, ret.PublicID)
+	if row.Status != enums.BookingStatusCancelled || row.CancellationReason == nil ||
+		*row.CancellationReason != enums.CancellationReasonRequestApproved {
+		t.Errorf("return status %s reason %v, want cancelled request_approved", row.Status, row.CancellationReason)
+	}
+	ps := e.paymentRows(t)
+	if len(ps) != 1 || ps[0].Status != enums.PaymentStatusSucceeded || ps[0].Amount.StringFixed(2) != "2600.00" {
+		t.Fatalf("payments = %+v, want one succeeded of 2600.00", ps)
+	}
+	refunds := e.refundRows(t)
+	if len(refunds) != 1 || refunds[0].BookingID != row.ID || refunds[0].PaymentID != ps[0].ID ||
+		refunds[0].Amount.StringFixed(2) != "1300.00" || !sameMicros(refunds[0].CreatedAt, at) {
+		t.Errorf("refunds = %+v, want one of 1300.00 on booking %d from payment %d", refunds, row.ID, ps[0].ID)
+	}
+	for _, tk := range e.ticketsOf(t, ret.PublicID) {
+		if tk.Status != enums.TicketStatusCancelled {
+			t.Errorf("return ticket %s = %s, want cancelled", tk.PublicID, tk.Status)
+		}
+	}
+	for seat, st := range e.seatStates(t, e.ret, at, "2A", "2B") {
+		if st != enums.SeatStateAvailable {
+			t.Errorf("return seat %s = %s, want available", seat, st)
+		}
+	}
+	rv := e.getBooking(t, ret.PublicID)
+	if rv.PaymentStatus != enums.PaymentStatusRefunded || rv.Refund == nil || rv.Refund.Amount.StringFixed(2) != "1300.00" {
+		t.Errorf("return view payment %s refund %+v, want refunded 1300.00", rv.PaymentStatus, rv.Refund)
+	}
+	requireBookingKept(t, e, e.bk1, e.out, "1A", "1B")
+}
+
+// Approving both bookings of the order writes one refund each, and together
+// they return exactly the payment.
+func TestApprove_BothBookingsRefundsSumToPayment(t *testing.T) {
+	e, reqs := roundTripReviewEnv(t, outBooking, retBooking)
+	for _, b := range []*OrderBookingView{e.bk1, e.retBooking()} {
+		if _, err := e.rv.Approve(t.Context(), e.admin.ID, reqs[b.PublicID]); err != nil {
+			t.Fatalf("Approve %s: %v", b.Reference, err)
+		}
+	}
+	ps := e.paymentRows(t)
+	if len(ps) != 1 || ps[0].Status != enums.PaymentStatusSucceeded {
+		t.Fatalf("payments = %+v, want one succeeded", ps)
+	}
+	refunds := e.refundRows(t)
+	sum := decimal.Zero
+	for _, r := range refunds {
+		if r.PaymentID != ps[0].ID || r.Amount.StringFixed(2) != "1300.00" {
+			t.Errorf("refund = %+v, want 1300.00 from payment %d", r, ps[0].ID)
+		}
+		sum = sum.Add(r.Amount)
+	}
+	if len(refunds) != 2 || refunds[0].BookingID == refunds[1].BookingID || !sum.Equal(ps[0].Amount) {
+		t.Errorf("refunds = %+v (sum %s), want two bookings summing to %s", refunds, sum.StringFixed(2), ps[0].Amount.StringFixed(2))
+	}
+	for seat, st := range e.seatStates(t, e.out, e.clk.Now(), "1A", "1B") {
+		if st != enums.SeatStateAvailable {
+			t.Errorf("outbound seat %s = %s, want available", seat, st)
+		}
+	}
+}
+
+// The refunds of an order never sum to more than its succeeded payment: an
+// approval that would is refused and changes nothing.
+func TestApprove_RefusesRefundBeyondPayment(t *testing.T) {
+	e, reqs := roundTripReviewEnv(t, retBooking)
+	out := e.bookingRow(t, e.bk1.PublicID)
+	p := e.paymentRows(t)[0]
+	// A stray refund on the outbound larger than its share (not something any
+	// path writes) leaves less than the return's 1300.00 of the payment.
+	if err := e.db.Exec(`INSERT INTO booking_refunds (booking_id, payment_id, amount) VALUES (?, ?, 1300.01)`, out.ID, p.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.rv.Approve(t.Context(), e.admin.ID, reqs[e.retBooking().PublicID])
+	if ae := asAppError(t, err); ae.Status != 500 {
+		t.Fatalf("err = %v, want internal", err)
+	}
+	if row := e.bookingRow(t, e.retBooking().PublicID); row.Status != enums.BookingStatusConfirmed {
+		t.Errorf("return status = %s, want confirmed", row.Status)
+	}
+	if refunds := e.refundRows(t); len(refunds) != 1 {
+		t.Errorf("refunds = %+v, want only the stray one", refunds)
+	}
+	if st := e.requestRow(t, reqs[e.retBooking().PublicID]).Status; st != enums.CancellationRequestStatusPending {
+		t.Errorf("request = %s, want pending", st)
+	}
+	for seat, st := range e.seatStates(t, e.ret, e.clk.Now(), "2A", "2B") {
+		if st != enums.SeatStateBooked {
+			t.Errorf("return seat %s = %s, want booked", seat, st)
+		}
 	}
 }

@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  checkedInClock,
-  initialTicketIndex,
-  pdfErrorFrom,
-  pdfFilename,
-  ticketCards,
-  ticketTone,
-} from "./ticket-view";
-import { roundTripTicketsFixture } from "./test-fixtures";
+import { checkedInClock, pdfErrorFrom, pdfFilename, ticketCards, ticketTone } from "./ticket-view";
+import { paidBookingFixture } from "./test-fixtures";
 
 // Shaped like an AxiosError: axios' own guard checks `isAxiosError === true`.
 function axiosError(response?: { status: number; data: unknown }) {
@@ -15,51 +8,19 @@ function axiosError(response?: { status: number; data: unknown }) {
 }
 
 describe("ticketCards", () => {
-  it("flattens a round trip by leg, then passenger position", () => {
-    const cards = ticketCards(roundTripTicketsFixture());
-    expect(cards).toHaveLength(4);
-    expect(cards.map((c) => c.count)).toEqual([4, 4, 4, 4]);
-    expect(cards.map((c) => c.index)).toEqual([1, 2, 3, 4]);
-    expect(cards.map((c) => c.legIndex)).toEqual([0, 0, 1, 1]);
-    expect(cards.map((c) => c.passengerName)).toEqual([
-      "สมชาย ใจดี",
-      "Jane Doe",
-      "สมชาย ใจดี",
-      "Jane Doe",
-    ]);
-    expect(cards[2]?.leg.trip.id).toBe("T2");
+  it("lists the booking's one trip by passenger position, with no leg", () => {
+    const booking = paidBookingFixture();
+    const cards = ticketCards({ ...booking, tickets: [...booking.tickets].reverse() });
+    expect(cards.map((c) => c.ticket.id)).toEqual(["K1", "K2"]);
+    expect(cards.map((c) => c.index)).toEqual([1, 2]);
+    expect(cards.map((c) => c.count)).toEqual([2, 2]);
+    expect(cards.map((c) => c.passengerName)).toEqual(["สมชาย ใจดี", "Jane Doe"]);
+    expect(cards.every((c) => c.leg.trip.id === "T1")).toBe(true);
+    expect(cards[0]).not.toHaveProperty("legIndex");
   });
-});
 
-describe("initialTicketIndex", () => {
-  const cards = ticketCards(roundTripTicketsFixture());
-  it("is 0 before the outbound departure", () => {
-    expect(initialTicketIndex(cards, new Date("2026-12-02T00:00:00Z"))).toBe(0);
-  });
-  it("points at the return leg between the departures", () => {
-    expect(initialTicketIndex(cards, new Date("2026-12-04T00:00:00Z"))).toBe(2);
-  });
-  it("is 0 after both departures", () => {
-    expect(initialTicketIndex(cards, new Date("2026-12-06T00:00:00Z"))).toBe(0);
-  });
-  it("is 0 for no cards", () => {
-    expect(initialTicketIndex([], new Date())).toBe(0);
-  });
-  it("ignores ticket statuses (outbound cancelled still opens at 0)", () => {
-    const booking = roundTripTicketsFixture();
-    booking.tickets = booking.tickets.map((t) =>
-      t.legIndex === 0 && t.passengerPosition === 1
-        ? { ...t, status: "cancelled", qrToken: null }
-        : t,
-    );
-    const mixed = ticketCards(booking);
-    expect(mixed).toHaveLength(4);
-    expect(mixed.map((c) => c.index)).toEqual([1, 2, 3, 4]);
-    expect(mixed.map((c) => c.count)).toEqual([4, 4, 4, 4]);
-    expect(mixed.map((c) => c.ticket.id)).toEqual(
-      ticketCards(roundTripTicketsFixture()).map((c) => c.ticket.id),
-    );
-    expect(initialTicketIndex(mixed, new Date("2026-12-02T00:00:00Z"))).toBe(0);
+  it("is empty without tickets", () => {
+    expect(ticketCards({ ...paidBookingFixture(), tickets: [] })).toEqual([]);
   });
 });
 
@@ -106,7 +67,7 @@ describe("pdfErrorFrom", () => {
 });
 
 describe("checkedInClock", () => {
-  const [valid, used] = roundTripTicketsFixture().tickets;
+  const [valid, used] = paidBookingFixture().tickets;
   if (!valid || used?.status !== "used") throw new Error("fixture shape changed");
   const at = "2026-12-06T23:42:00Z";
 

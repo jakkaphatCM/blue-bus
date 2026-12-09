@@ -17,7 +17,7 @@ import (
 // report back.
 type CreatePaymentInput struct {
 	UserID            uint
-	BookingPublicID   string
+	OrderPublicID     string
 	IdempotencyKey    string
 	Outcome           enums.PaymentOutcome
 	FailureReason     *enums.PaymentFailureReason
@@ -26,7 +26,7 @@ type CreatePaymentInput struct {
 }
 
 // PaymentView is a payment attempt as its owner sees it. Status is the shown
-// status (models.Payment.ShownStatus).
+// status on its order (models.Payment.ShownStatusOn).
 type PaymentView struct {
 	PublicID      string
 	Status        enums.PaymentStatus
@@ -67,17 +67,19 @@ type CallbackJob struct {
 
 // PaymentUsecase runs the simulated payment flow.
 type PaymentUsecase interface {
-	// CreatePayment records a pending attempt on the caller's booking, to be
-	// settled by the simulated callback. A repeated Idempotency-Key returns
-	// the existing attempt with created=false, whatever the booking's state
-	// is now. It does not touch holds or seats.
+	// CreatePayment records a pending attempt on the caller's order, for the
+	// order's total, to be settled by the simulated callback. A repeated
+	// Idempotency-Key returns the existing attempt with created=false,
+	// whatever the order's state is now. It does not touch holds or seats.
 	CreatePayment(ctx context.Context, in CreatePaymentInput) (view *PaymentView, created bool, err error)
 	// HandleCallback applies a verified callback idempotently and returns the
 	// payment's stored status after processing, or CallbackIgnored. A success
-	// confirms the booking, books its seats and issues its tickets in one
-	// transaction when the booking is still live; past its deadline (or
-	// cancelled, or with a trip closed) the payment becomes refund_required.
-	// A payment that is no longer pending is returned unchanged.
+	// confirms every booking of the order or none: when the order is still
+	// live, every trip still scheduled and every seat still held by its hold,
+	// it marks the order paid, confirms all its bookings, books their seats
+	// and issues their tickets in one transaction. Otherwise the payment
+	// becomes refund_required (refunded when a trip of the order was
+	// cancelled). A payment that is no longer pending is returned unchanged.
 	HandleCallback(ctx context.Context, cb PaymentCallback) (status string, err error)
 	// ClaimDueCallbacks leases the due, undelivered callbacks in one short
 	// statement; delivery happens outside any transaction.
@@ -93,6 +95,7 @@ type PaymentDeps struct {
 	Trips         repository.TripRepository
 	Seats         repository.TripSeatRepository
 	Holds         repository.HoldRepository
+	Orders        repository.OrderRepository
 	Bookings      repository.BookingRepository
 	Payments      repository.PaymentRepository
 	Tickets       repository.TicketRepository
@@ -108,6 +111,7 @@ type paymentUsecase struct {
 	trips         repository.TripRepository
 	seats         repository.TripSeatRepository
 	holds         repository.HoldRepository
+	orders        repository.OrderRepository
 	bookings      repository.BookingRepository
 	payments      repository.PaymentRepository
 	tickets       repository.TicketRepository
@@ -124,7 +128,7 @@ func NewPaymentUsecase(d PaymentDeps) PaymentUsecase {
 	}
 	return &paymentUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
-		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets,
+		orders: d.Orders, bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets,
 		now: d.Clock, callbackDelay: d.CallbackDelay, log: log,
 	}
 }

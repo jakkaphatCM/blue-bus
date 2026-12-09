@@ -1,7 +1,7 @@
 # 12 — E-ticket
 
 Spec: [features/12-e-ticket.md](../features/12-e-ticket.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-09
 
 ## Status
 
@@ -23,6 +23,7 @@ Design: `.context/plans/2026-12-05-01-e-ticket-design.md`.
 - E6: the API signs a `qrToken` per ticket on each booking read and the client draws the QR; the API draws its own QR in the PDF. Nothing is stored.
 - 2026-12-05 (ruling): ticket page says "ใช้ได้/ยกเลิก" (matches the PDF and the mockup); the booking page's ticket list keeps "ใช้งานได้/ยกเลิกแล้ว" (feature 11, matches the mockup). A small copy inconsistency, both as designed.
 - 2026-12-05 (ruling): `go.mod` moved from Go 1.25.0 to 1.26.0 because the latest canvas requires it.
+- 2026-12-09 (design `.context/plans/2026-12-08-04-round-trip-as-two-bookings-design.md`, plan `.context/plans/2026-12-08-05-round-trip-as-two-bookings.md` (Decisions 1–10), frames `.context/mockups/round-trip-two-bookings/frames.html` O1–O11): a booking has one trip, so a round trip's tickets sit on two bookings (TKT-01: 2 passengers → 2 tickets on each of 2 bookings). Decision 8: the PDF header, the ticket page and the booking page carry no leg label ("ขาไป / ขากลับ"). `tickets[].legIndex` stays on the wire and is always 0 (Decision 2). E3's "earliest leg" is now simply the booking's trip.
 
 ## Open items / next steps
 

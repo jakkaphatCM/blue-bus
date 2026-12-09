@@ -103,13 +103,6 @@ export function QueueTable({
                   <br />
                   <span className="text-caption text-muted">
                     {t("passengers", { count: item.passengerCount })}
-                    {/* "ไป-กลับ" must not break at its hyphen. */}
-                    {item.roundTrip ? (
-                      <>
-                        {" · "}
-                        <span className="whitespace-nowrap">{t("roundTrip")}</span>
-                      </>
-                    ) : null}
                   </span>
                 </td>
                 <td className="px-3.5 py-3.5">

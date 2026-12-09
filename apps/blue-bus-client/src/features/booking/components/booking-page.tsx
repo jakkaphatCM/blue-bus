@@ -8,8 +8,9 @@ import { PageMain } from "@/components/page-main";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { bangkokDateKey, formatClock } from "@/lib/bangkok-time";
-import { isAwaitingResult } from "@/lib/booking-payment";
 import { formatPhone } from "@/lib/format-phone";
+import { isBookingAwaiting } from "@/lib/order-payment";
+import { orderPayHref } from "@/lib/order-urls";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types/booking";
@@ -23,22 +24,20 @@ import {
   passengerSeats,
   shownBookingStatus,
 } from "../utils/booking-display";
+import { displayBookingStatus, lastArrivalOf } from "../utils/booking-list";
 import {
+  byTripCancel,
   cancelledNotice,
   cancellationCard,
   reselectTarget,
-  showsPayWarning,
 } from "../utils/cancellation";
+import { ConfirmedAlert, OrderPaymentLink, PaidSummary, usePaidAtText } from "./booking-confirmed";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { CancellationBanner } from "./cancellation-banner";
-import { CancellationCard, UnpaidCancel } from "./cancellation-card";
-import { CancellationPayWarning } from "./cancellation-pay-warning";
-import { ConfirmedAlert, PaidSummary, RefundAlert } from "./booking-confirmed";
+import { CancellationCard } from "./cancellation-card";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
-import { displayBookingStatus, lastArrivalOf } from "../utils/booking-list";
 import { PassengerList } from "./passenger-list";
-import { PaymentAttempts } from "./payment-attempts";
-import { money, PriceLines } from "./price-lines";
+import { money, PriceLines, type PriceLine } from "./price-lines";
 import { TicketsCard } from "./tickets-card";
 import { TripCard } from "./trip-card";
 
@@ -99,10 +98,100 @@ interface BookingDetailsProps {
 }
 
 /**
- * M3/D3 while pending, M4/D4 once expired, the cancellation views (feature
- * 15) while pending, confirmed or cancelled; other statuses keep only the summary.
+ * PAY-09 for one booking: a payment arrived that could not confirm it. The
+ * amount is the order's, so it is shown on the order page, not here.
  */
-function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps) {
+function RefundAtOrderAlert({ booking, released }: { booking: Booking; released: boolean }) {
+  const t = useTranslations("booking");
+  const tPay = useTranslations("payment");
+  return (
+    <Alert tone="warn" data-testid="booking-refund-alert">
+      {t.rich("refundAtOrder", { b: (chunks) => <b className="font-bold">{chunks}</b> })}
+      {released ? ` ${tPay("seatsReleased", { seats: bookingSeatNos(booking).join(", ") })}` : null}
+      <OrderPaymentLink booking={booking} className="-mb-3 mt-0" />
+    </Alert>
+  );
+}
+
+/**
+ * The amount due while the order awaits payment (O8): the order's total, and
+ * when the order has other bookings, why ("การจองนี้ ฿1,300.00 + P4R9TB
+ * ฿1,300.00"). Before payment the booking page may name them.
+ */
+function PendingAmount({ booking }: { booking: Booking }) {
+  const t = useTranslations("booking");
+  const others = booking.pendingOrder?.others ?? [];
+  const total = booking.pendingOrder?.total ?? booking.total;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-lead font-semibold">{t("amountDue")}</span>
+        <span className="text-xl font-bold tabular-nums">{money(total)}</span>
+      </div>
+      {others.length > 0 ? (
+        <span data-testid="booking-pay-split" className="text-caption text-muted tabular-nums">
+          {[
+            t("thisBookingAmount", { amount: money(booking.total) }),
+            ...others.map((o) => `${o.reference} ${money(o.total)}`),
+          ].join(" + ")}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** From lg, the side card of a pending booking: its share, the other bookings, the order total. */
+function PendingPriceCard({ booking, line }: { booking: Booking; line: PriceLine }) {
+  const t = useTranslations("booking");
+  const others = booking.pendingOrder?.others ?? [];
+  const total = booking.pendingOrder?.total ?? booking.total;
+  if (others.length === 0) {
+    return (
+      <section className={cn(CARD, "max-lg:hidden")}>
+        <PriceLines
+          lines={[line]}
+          total={total}
+          totalLabel={t("amountDue")}
+          totalClassName="text-2xl"
+        />
+      </section>
+    );
+  }
+  const row = "flex items-baseline justify-between gap-3 text-sm text-muted";
+  return (
+    <section className={cn(CARD, "max-lg:hidden")}>
+      <div data-testid="price-line" className={row}>
+        <span>{t("thisBookingLine", { count: line.count, price: money(line.price) })}</span>
+        <span className="tabular-nums">{money(booking.total)}</span>
+      </div>
+      {others.map((o) => (
+        <div key={o.reference} data-testid="price-line" className={row}>
+          <span>{t("boughtWithLine", { reference: o.reference })}</span>
+          <span className="tabular-nums">{money(o.total)}</span>
+        </div>
+      ))}
+      <div className="h-px bg-line" />
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-lead font-semibold">{t("amountDue")}</span>
+        <span className="text-2xl font-bold tabular-nums">{money(total)}</span>
+      </div>
+      <span className="text-caption text-muted">
+        {t.rich("payTogetherNote", {
+          references: others.map((o) => o.reference).join(", "),
+          b: (chunks) => <b className="font-bold tracking-widest text-ink">{chunks}</b>,
+        })}
+      </span>
+    </section>
+  );
+}
+
+/**
+ * One booking, one trip: M3/D3 (O8) while its order is pending, M4/D4 once
+ * expired, O9A once paid, the cancellation views (feature 15) while confirmed
+ * or cancelled (O10). After payment it shows only its own share and links to
+ * the order page for the payment; it never names the other bookings.
+ */
+export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps) {
   const t = useTranslations("booking");
   const tPay = useTranslations("payment");
   const locale = useTimeLocale();
@@ -112,8 +201,9 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
       ? { expiresAt: booking.expiresAt, serverTime: booking.serverTime, receivedAt }
       : null,
   );
-  // Re-renders at the request deadline, so the card and the pay warning follow it.
+  // Re-renders at the request deadline, so the cancellation card follows it.
   const serverNow = useRequestDeadline(booking, receivedAt, onRefetch);
+  const paidAt = usePaidAtText(booking);
   if (pendingStored && !countdown) return <BookingLoading />;
 
   const status = shownBookingStatus(booking.status, countdown?.tone ?? null);
@@ -124,10 +214,12 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
   const cancelled = status === "cancelled";
   const inactive = expired || cancelled;
   const notice = bookingNotice(booking);
+  // A success that could not confirm it: the money goes back from the order.
+  const refundOwed = inactive && booking.paymentStatus === "refund_required";
   const card = cancellationCard(booking, serverNow);
   // The orange "awaiting review" banner takes the confirmed alert's place (C3/CD1).
   const requestPending = confirmed && card.view === "pending";
-  const awaiting = isAwaitingResult(booking);
+  const awaiting = isBookingAwaiting(booking);
   const deadline = formatClock(booking.expiresAt, locale);
   const docName = (type: string) => (type === "passport" ? t("passport") : t("nationalId"));
   const passengers = passengerSeats(booking).map(({ passenger, seatNos }) => ({
@@ -138,15 +230,27 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
       ? undefined
       : t("idMasked", { type: docName(passenger.idType), last4: passenger.idLast4 }),
   }));
-  const firstTrip = booking.legs[0]?.trip;
+  const leg = booking.legs[0];
+  const trip = leg?.trip;
+  // A trip cancel's banner already states the money (its own trip's, or its order's).
+  const tripCancel = cancelled && byTripCancel(cancelledNotice(booking));
   const operatorCancelled = cancelled && cancelledNotice(booking) === "operator";
   const reselect = cancelled ? reselectTarget(booking, bangkokDateKey(new Date(serverNow))) : null;
-  const priceLines = booking.legs.map((leg) => ({
-    key: leg.trip.id,
-    count: leg.seats.length,
-    price: leg.seats[0]?.price ?? leg.trip.price,
-    subtotal: leg.subtotal,
-  }));
+  const ownLine: PriceLine = {
+    key: trip?.id ?? booking.id,
+    count: leg?.seats.length ?? 0,
+    price: leg?.seats[0]?.price ?? trip?.price ?? "0",
+    subtotal: booking.total,
+  };
+  const amountDue = booking.pendingOrder?.total ?? booking.total;
+  const contactLine = (
+    <span className="hidden text-sm text-muted tabular-nums lg:block">
+      {t("contactLine", {
+        phone: formatPhone(booking.contact.phone),
+        email: booking.contact.email,
+      })}
+    </span>
+  );
 
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-6 lg:gap-y-5">
@@ -159,51 +263,44 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
           the reference and the timer are moved up with `order` (M3). */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
         <ReferenceCard booking={booking} status={status} badgeStatus={badgeStatus} />
-        {expired && notice === "refund" ? (
-          <RefundAlert booking={booking} seatNos={bookingSeatNos(booking)} />
-        ) : null}
-        {expired && notice !== "refund" ? (
+        {refundOwed ? <RefundAtOrderAlert booking={booking} released /> : null}
+        {expired && !refundOwed ? (
           <Alert tone="error" data-testid="booking-expired-alert">
             {t("expiredBooking", { time: deadline, seats: bookingSeatNos(booking).join(", ") })}
           </Alert>
         ) : null}
         <section className={CARD}>
-          {booking.legs.map((leg, i) => (
-            <TripCard key={leg.trip.id} trip={leg.trip} legIndex={i} dense={expired} />
-          ))}
-          <div className="h-px bg-line" />
+          {trip ? <TripCard trip={trip} dense={expired} /> : null}
+          {/* Mobile hides a confirmed booking's passengers (the tickets list them): one rule only. */}
+          <div className={cn("h-px bg-line", confirmed && "max-lg:hidden")} />
           <div className={cn(confirmed && "max-lg:hidden")}>
             <PassengerList items={passengers} muted={inactive} />
           </div>
           {confirmed ? (
             <>
+              {/* M (O9A): the paid share and the payment link sit in this card. */}
               <div className="h-px bg-line lg:hidden" />
               <div className="flex flex-col gap-1 lg:hidden">
                 <PaidSummary booking={booking} />
               </div>
+              <div className="h-px bg-line lg:hidden" />
+              <OrderPaymentLink
+                booking={booking}
+                testId="booking-order-link-mobile"
+                className="lg:hidden"
+              />
               <div className="hidden h-px bg-line lg:block" />
-              <span className="hidden text-sm text-muted tabular-nums lg:block">
-                {t("contactLine", {
-                  phone: formatPhone(booking.contact.phone),
-                  email: booking.contact.email,
-                })}
-              </span>
+              {contactLine}
             </>
           ) : null}
           {pending ? (
             <>
               <div className="h-px bg-line lg:hidden" />
-              <div className="flex items-baseline justify-between gap-3 lg:hidden">
-                <span className="text-lead font-semibold">{t("amountDue")}</span>
-                <span className="text-xl font-bold tabular-nums">{money(booking.total)}</span>
+              <div className="lg:hidden">
+                <PendingAmount booking={booking} />
               </div>
               <div className="hidden h-px bg-line lg:block" />
-              <span className="hidden text-sm text-muted tabular-nums lg:block">
-                {t("contactLine", {
-                  phone: formatPhone(booking.contact.phone),
-                  email: booking.contact.email,
-                })}
-              </span>
+              {contactLine}
             </>
           ) : null}
         </section>
@@ -214,6 +311,7 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
             face={countdown}
             activeLabel={t("payWithin")}
             note={t("payDeadlineNote", { time: deadline })}
+            noteClassName="max-lg:hidden"
             timerTestId="booking-timer"
             large
             className="max-lg:-order-1"
@@ -229,46 +327,31 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
         ) : null}
         {pending ? (
           <>
-            <section className={cn(CARD, "max-lg:hidden")}>
-              <PriceLines
-                lines={priceLines}
-                total={booking.total}
-                totalLabel={t("amountDue")}
-                totalClassName="text-2xl"
-              />
-            </section>
-            {showsPayWarning(booking, serverNow) ? <CancellationPayWarning /> : null}
+            <PendingPriceCard booking={booking} line={ownLine} />
+            {/* One payment pays the whole order (O8); unpaid cancel lives there too. */}
             <Link
-              href={`/bookings/${encodeURIComponent(booking.id)}/pay`}
+              href={orderPayHref(booking.orderId)}
               data-testid="booking-pay"
               className={buttonVariants({ intent: "primary", size: "lg", block: true })}
             >
-              {awaiting ? tPay("viewStatus") : t("pay", { amount: money(booking.total) })}
+              {awaiting ? tPay("viewStatus") : t("pay", { amount: money(amountDue) })}
             </Link>
-            {card.view === "unpaid" ? (
-              <UnpaidCancel
-                booking={booking}
-                awaiting={card.awaiting || awaiting}
-                onRefetch={onRefetch}
-              />
-            ) : null}
-            <PaymentAttempts payments={booking.payments} />
           </>
         ) : null}
         {confirmed ? (
           <>
             <section className={cn(CARD, "max-lg:hidden")}>
               <PriceLines
-                lines={priceLines}
+                lines={[ownLine]}
                 total={booking.total}
                 totalLabel={tPay("paid")}
                 totalClassName="text-2xl"
               />
-              {booking.confirmedAt ? (
-                <span className="text-caption text-muted">
-                  {tPay("paidAt", { time: formatClock(booking.confirmedAt, locale) })}
-                </span>
+              {paidAt ? (
+                <span className="text-caption text-muted tabular-nums">{paidAt}</span>
               ) : null}
+              <div className="h-px bg-line" />
+              <OrderPaymentLink booking={booking} />
             </section>
             <TicketsCard booking={booking} />
             {/* A travelled booking reads "completed": the badge says it, no card. */}
@@ -279,14 +362,20 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
         ) : null}
         {cancelled ? (
           <>
-            {/* The operator banner already states the refund. */}
-            {booking.paymentStatus === "refunded" && !operatorCancelled ? (
+            {/* A trip cancel's banner already states the refund: only the link here. */}
+            {booking.paymentStatus === "refunded" && !tripCancel ? (
               <section className={CARD}>
                 <PaidSummary booking={booking} />
+                <div className="h-px bg-line" />
+                <OrderPaymentLink booking={booking} />
               </section>
             ) : null}
+            {booking.paymentStatus === "refunded" && operatorCancelled ? (
+              <OrderPaymentLink booking={booking} className="my-0 self-center text-lead" />
+            ) : null}
             {booking.tickets.length > 0 ? <TicketsCard booking={booking} /> : null}
-            {/* Never paid (C8): the seats were released, so offer new ones; an operator cancel searches again. */}
+            {/* Never paid (C8): the seats were released, so offer new ones (its own trip
+                still runs when cancelled with its order); an operator cancel searches again. */}
             {reselect ? (
               <Link
                 href={reselect.href}
@@ -299,22 +388,17 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
           </>
         ) : null}
         {expired ? (
-          <>
-            <PaymentAttempts payments={booking.payments} />
-            <Link
-              href={firstTrip ? seatsHrefForLegs(booking.legs.map((l) => l.trip.id)) : "/"}
-              data-testid="booking-reselect"
-              className={buttonVariants({ intent: "primary", size: "lg", block: true })}
-            >
-              {t("pickNewSeats")}
-            </Link>
-          </>
+          <Link
+            href={trip ? seatsHrefForLegs([trip.id]) : "/"}
+            data-testid="booking-reselect"
+            className={buttonVariants({ intent: "primary", size: "lg", block: true })}
+          >
+            {t("pickNewSeats")}
+          </Link>
         ) : null}
         <Link
           href="/"
-          className={cn(
-            "flex min-h-touch items-center justify-center text-lead font-semibold text-brand",
-          )}
+          className="flex min-h-touch items-center justify-center text-lead font-semibold text-brand"
         >
           {t("home")}
         </Link>
@@ -323,7 +407,7 @@ function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetailsProps)
   );
 }
 
-/** `/bookings/[bookingId]`: a booking awaiting payment, or why it no longer is. */
+/** `/bookings/[bookingId]`: one booking (one trip) of an order. */
 export function BookingPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations("booking");
   const tList = useTranslations("myBookings");

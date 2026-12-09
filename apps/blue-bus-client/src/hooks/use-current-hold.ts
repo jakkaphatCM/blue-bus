@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { bookingKeys } from "@/lib/booking-keys";
 import type { Deadline } from "@/lib/countdown";
 import { createHold, fetchCurrentHold } from "@/service/reservations";
 import type { HoldLegInput, HoldSnapshot } from "@/types/hold";
-import { bookingKeys, writeCurrentBooking } from "./use-current-booking";
+import { orderKeys, writeCurrentOrder } from "./use-current-order";
 
 export const holdKeys = {
   all: ["holds"] as const,
@@ -38,19 +39,23 @@ export async function writeCurrentHold(
 
 /**
  * After a successful POST /holds: the new hold is current, and there is no
- * live pending booking any more (one would have been refused with 409 unless
+ * live pending order any more (one would have been refused with 409 unless
  * named, and then it was cancelled in the same transaction). The replaced
- * booking's details are marked stale so its page shows it cancelled.
+ * order and every booking (its bookings are now cancelled) are marked stale
+ * so their pages and My Bookings show it.
  */
 export async function writeCreatedHold(
   queryClient: QueryClient,
   snapshot: HoldSnapshot,
-  replacedBookingId?: string,
+  replacedOrderId?: string,
 ): Promise<void> {
   await writeCurrentHold(queryClient, snapshot);
-  await writeCurrentBooking(queryClient, { booking: null, receivedAt: snapshot.receivedAt });
-  if (replacedBookingId) {
-    await queryClient.invalidateQueries({ queryKey: bookingKeys.detail(replacedBookingId) });
+  await writeCurrentOrder(queryClient, { order: null, receivedAt: snapshot.receivedAt });
+  if (replacedOrderId) {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: orderKeys.detail(replacedOrderId) }),
+      queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+    ]);
   }
 }
 
@@ -77,16 +82,16 @@ export function useCurrentHold({ enabled }: UseCurrentHoldOptions) {
 
 export interface CreateHoldVariables {
   legs: HoldLegInput[];
-  /** The caller's pending booking to cancel for this hold (B6), after consent. */
-  replaceBookingId?: string;
+  /** The caller's pending order to cancel for this hold (B6), after consent. */
+  replaceOrderId?: string;
 }
 
 /** Holds seats on one trip or both legs of a round trip; the new hold becomes the current one. */
 export function useCreateHold() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ legs, replaceBookingId }: CreateHoldVariables) => {
-      const hold = await createHold(legs, replaceBookingId);
+    mutationFn: async ({ legs, replaceOrderId }: CreateHoldVariables) => {
+      const hold = await createHold(legs, replaceOrderId);
       const snapshot: HoldSnapshot = {
         hold,
         receivedAt: Date.now(),
@@ -94,8 +99,8 @@ export function useCreateHold() {
       };
       return snapshot;
     },
-    onSuccess: (snapshot, { replaceBookingId }) =>
-      writeCreatedHold(queryClient, snapshot, replaceBookingId),
+    onSuccess: (snapshot, { replaceOrderId }) =>
+      writeCreatedHold(queryClient, snapshot, replaceOrderId),
   });
 }
 

@@ -45,7 +45,7 @@ None of these are downgraded. Each keeps its core value at lower cost.
 | --- | --- | --- |
 | Google OAuth | Customers only; automatic link by matching email; no account-unlinking screen | One-click sign-up and sign-in |
 | Password recovery | Emails go through a sandbox or test mail service | Full reset flow with expiring, single-use links |
-| Round trip | Return is the reverse route; one booking, one payment, one hold deadline; whole-booking cancellation only | Two-leg consistency and all-or-nothing behavior |
+| Round trip | Return is the reverse route; one order (two bookings), one payment, one hold deadline; each booking cancelled on its own after payment | Two-booking consistency and all-or-nothing payment |
 | Advanced filters | Filters and sorting act on the already-loaded result set for the chosen date | Every listed filter and sort |
 | Thai and English | Two fixed languages with translation keys from day one; only station names are bilingual data | Complete language switching across the app |
 | Seat layout | Templates plus row count instead of a free-form editor | Different bus types with accurate seat maps |

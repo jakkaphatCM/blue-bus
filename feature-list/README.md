@@ -42,9 +42,9 @@ Proposed values. Confirm before planning.
 | A2 | Seat hold duration | 10 minutes, covering passenger details and payment |
 | A3 | Payment timeout | Same deadline as the seat hold |
 | A4 | Max passengers per booking | 6 |
-| A5 | Cancellation cutoff | Up to 2 hours before the first leg departs |
+| A5 | Cancellation cutoff | Up to 2 hours before the booking's trip departs |
 | A6 | Check-in window | Opens 2 hours before departure, closes when the trip is marked Departed |
-| A7 | Ticket granularity | One ticket per passenger per trip leg |
+| A7 | Ticket granularity | One ticket per passenger per booking (a booking covers one trip) |
 | A8 | Currency and timezone | THB only; all times shown in Asia/Bangkok |
 | A9 | Operator filter | Not applicable in a single-operator system; not built |
 | A10 | Google sign-in | Customers only; Staff and Admin use email and password |

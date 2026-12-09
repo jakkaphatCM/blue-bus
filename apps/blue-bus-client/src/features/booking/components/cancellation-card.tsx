@@ -18,7 +18,6 @@ import {
   type CancellationCard as CardModel,
   type CancellationErrorAction,
 } from "../utils/cancellation";
-import { CancelBookingDialog } from "./cancel-booking-dialog";
 import { CancellationRequestDialog } from "./cancellation-request-dialog";
 import { WithdrawRequestDialog } from "./withdraw-request-dialog";
 
@@ -55,7 +54,6 @@ const SHIELD = (
     <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />
   </>
 );
-const LINES = <path d="M4 7h16M4 12h16M4 17h10" />;
 
 function RuleLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -141,9 +139,6 @@ export function CancellationCard({ booking, card, onRefetch }: CancellationCardP
             {t("card.deadlineNote")}
           </RuleLine>
           <RuleLine icon={SHIELD}>{t("card.review")}</RuleLine>
-          {booking.legs.length > 1 ? (
-            <RuleLine icon={LINES}>{t("card.wholeBooking")}</RuleLine>
-          ) : null}
           <button
             type="button"
             data-testid="cancellation-open"
@@ -272,51 +267,6 @@ export function CancellationCard({ booking, card, onRefetch }: CancellationCardP
       ) : null}
       {dialog === "withdraw" ? (
         <WithdrawRequestDialog booking={booking} onClose={closeDialog} onRefetch={onRefetch} />
-      ) : null}
-    </>
-  );
-}
-
-export interface UnpaidCancelProps {
-  booking: Booking;
-  /** The payment's result is not known yet: cancelling waits for it (P4). */
-  awaiting: boolean;
-  onRefetch: () => void;
-}
-
-/** C7: under the pay button, the red "cancel this booking" link, or why it waits. */
-export function UnpaidCancel({ booking, awaiting, onRefetch }: UnpaidCancelProps) {
-  const t = useTranslations("cancellation.unpaid");
-  const [open, setOpen] = useState(false);
-  if (awaiting && !open) {
-    return (
-      <p data-testid="cancel-booking-awaiting" className="text-center text-caption text-muted">
-        {t("awaiting")}
-      </p>
-    );
-  }
-  return (
-    <>
-      {awaiting ? null : (
-        <button
-          type="button"
-          data-testid="cancel-booking-open"
-          onClick={() => {
-            setOpen(true);
-          }}
-          className="-my-1 flex min-h-touch items-center justify-center rounded-field text-lead font-semibold text-danger hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
-          {t("link")}
-        </button>
-      )}
-      {open ? (
-        <CancelBookingDialog
-          booking={booking}
-          onClose={() => {
-            setOpen(false);
-          }}
-          onRefetch={onRefetch}
-        />
       ) : null}
     </>
   );

@@ -32,6 +32,54 @@ func TestRenderTripCancelled_PendingSaysIfCharged(t *testing.T) {
 	}
 }
 
+func TestRenderTripCancelled_AlsoCancelled(t *testing.T) {
+	lines := []string{"การจอง DEF456 ที่ซื้อพร้อมกันถูกยกเลิกด้วย", "Booking DEF456, bought in the same checkout, was cancelled too."}
+	m := RenderTripCancelled(TripCancelledData{Reference: "ABC123", PaymentPending: true, AlsoCancelled: []string{"DEF456"}})
+	for _, want := range lines {
+		if !strings.Contains(m.Body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+	m = RenderTripCancelled(TripCancelledData{Reference: "ABC123", AlsoCancelled: []string{"DEF456", "GHI789"}})
+	if !strings.Contains(m.Body, "การจอง DEF456, GHI789 ที่ซื้อพร้อมกัน") || !strings.Contains(m.Body, "Booking DEF456, GHI789, bought") {
+		t.Errorf("references not joined with \", \":\n%s", m.Body)
+	}
+	m = RenderTripCancelled(TripCancelledData{Reference: "ABC123", PaymentPending: true})
+	for _, line := range []string{"ที่ซื้อพร้อมกันถูกยกเลิกด้วย", "was cancelled too"} {
+		if strings.Contains(m.Body, line) {
+			t.Errorf("empty list printed %q", line)
+		}
+	}
+}
+
+// A booking not on the cancelled trip, cancelled with its order: the notice
+// names the booking whose trip was cancelled, keeps the payment line and
+// does not claim its own trip was cancelled.
+func TestRenderTripCancelled_CancelledWithOrder(t *testing.T) {
+	m := RenderTripCancelled(TripCancelledData{
+		Reference: "DEF456", CancelledWith: "ABC123", Route: "A - B",
+		DepartureTH: "8 ธ.ค. 2569 08:00", DepartureEN: "8 Dec 2026 08:00", PaymentPending: true, Link: "http://c/bookings/Y",
+	})
+	for _, want := range []string{
+		"การจอง DEF456 ถูกยกเลิกพร้อมคำสั่งซื้อ เพราะเที่ยวรถของการจอง ABC123 ที่ซื้อพร้อมกันถูกยกเลิก",
+		"Booking DEF456 was cancelled with its order, because the trip of booking ABC123, bought in the same checkout, was cancelled.",
+		"A - B", "8 ธ.ค. 2569 08:00", "8 Dec 2026 08:00", "ถ้ามีการตัดเงิน จะคืนเต็มจำนวน", "if you were charged", "http://c/bookings/Y",
+	} {
+		if !strings.Contains(m.Body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+	for _, not := range []string{"เที่ยวรถตามการจอง DEF456 ถูกยกเลิก", "The trip for booking DEF456 has been cancelled"} {
+		if strings.Contains(m.Body, not) {
+			t.Errorf("body says %q", not)
+		}
+	}
+	// Its own trip still runs: the subject speaks of the booking, not the trip.
+	if m.Subject != "การจองของคุณถูกยกเลิก · Your booking was cancelled" {
+		t.Errorf("subject = %q", m.Subject)
+	}
+}
+
 func TestRenderTripTimeChanged_ShowsOldAndNew(t *testing.T) {
 	m := RenderTripTimeChanged(TripTimeChangedData{
 		OldDepartureTH: "08:00", NewDepartureTH: "09:30", OldDepartureEN: "08:00", NewDepartureEN: "09:30",

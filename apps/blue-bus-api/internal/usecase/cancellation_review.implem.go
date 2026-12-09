@@ -51,10 +51,8 @@ func (u *cancellationReviewUsecase) List(ctx context.Context, in CancellationQue
 		if err != nil {
 			return apperror.Internal(err)
 		}
-		legCount := make(map[uint]int, len(rows))
 		firstLeg := make(map[uint]BookingListLegView, len(rows))
 		for _, l := range legRows {
-			legCount[l.BookingID]++
 			if l.LegIndex == 0 {
 				firstLeg[l.BookingID] = bookingListLegView(l)
 			}
@@ -65,8 +63,8 @@ func (u *cancellationReviewUsecase) List(ctx context.Context, in CancellationQue
 				Request:         cancellationRequestView(&r.CancellationRequest, r.FirstDepartureAt, now),
 				BookingPublicID: r.BookingPublicID, Reference: r.BookingReference,
 				CustomerName: r.CustomerName, CustomerEmail: r.CustomerEmail,
-				PassengerCount: r.PassengerCount, RoundTrip: legCount[r.BookingID] > 1,
-				FirstLeg: firstLeg[r.BookingID], Total: r.BookingTotal,
+				PassengerCount: r.PassengerCount,
+				FirstLeg:       firstLeg[r.BookingID], Total: r.BookingTotal,
 				PreviousRequests: r.PreviousRequests, DecidedByName: r.DecidedByName,
 				CancellationReason: r.BookingCancellationReason,
 			})
@@ -110,14 +108,17 @@ func (u *cancellationReviewUsecase) Get(ctx context.Context, requestPublicID str
 }
 
 // Approve runs one transaction in the seat lock order: the customer's users
-// row, the booking's hold row, the booking row, the request row, then (in
-// cancelConfirmedLocked) the succeeded payment and the booking's trip_seats
-// rows. now is read after the row locks, so an approval that waited behind
-// a withdrawal sees it.
+// row, the hold of the booking's order, the order row, the booking row, the
+// request row, then (in cancelConfirmedLocked) the order's succeeded payment
+// and the booking's trip_seats rows. now is read after the row locks, so an
+// approval that waited behind a withdrawal sees it. Only this booking is
+// cancelled and refunded (its total); the order's other booking stays as it
+// is, and the request and its lapse are judged against this booking's own
+// departure.
 func (u *cancellationReviewUsecase) Approve(ctx context.Context, adminID uint, requestPublicID string) (*CancellationReviewView, error) {
 	var view *CancellationReviewView
 	err := u.b.writeTx(ctx, func(ctx context.Context) error {
-		r, b, now, err := u.lockRequest(ctx, requestPublicID)
+		r, b, now, err := u.lockRequest(ctx, requestPublicID, true)
 		if err != nil {
 			return err
 		}
@@ -130,9 +131,9 @@ func (u *cancellationReviewUsecase) Approve(ctx context.Context, adminID uint, r
 			b.StatusAt(now) != enums.BookingStatusConfirmed:
 			return apperror.ErrCancellationRequestNotPending
 		case f.AnyTicketUsed:
-			return cancellationNotAllowed(enums.CancellationBlockCheckedIn)
+			return cancellationNotAllowed("booking", enums.CancellationBlockCheckedIn)
 		case f.AnyTripDeparted:
-			return cancellationNotAllowed(enums.CancellationBlockDeparted)
+			return cancellationNotAllowed("booking", enums.CancellationBlockDeparted)
 		}
 		if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonRequestApproved); err != nil {
 			return err
@@ -150,7 +151,7 @@ func (u *cancellationReviewUsecase) Approve(ctx context.Context, adminID uint, r
 }
 
 // Reject validates the note before any lock, then takes the same locks as
-// Approve up to the request row.
+// Approve up to the request row, without the hold (it frees no seat).
 func (u *cancellationReviewUsecase) Reject(ctx context.Context, adminID uint, requestPublicID, note string) (*CancellationReviewView, error) {
 	note = strings.TrimSpace(note)
 	switch {
@@ -162,7 +163,7 @@ func (u *cancellationReviewUsecase) Reject(ctx context.Context, adminID uint, re
 
 	var view *CancellationReviewView
 	err := u.b.writeTx(ctx, func(ctx context.Context) error {
-		r, b, now, err := u.lockRequest(ctx, requestPublicID)
+		r, b, now, err := u.lockRequest(ctx, requestPublicID, false)
 		if err != nil {
 			return err
 		}
@@ -198,9 +199,10 @@ func (u *cancellationReviewUsecase) request(ctx context.Context, publicID string
 }
 
 // lockRequest resolves the request and its booking without a lock (only
-// their immutable ids are trusted), then locks the customer's users row, the
-// booking's hold row, the booking row and the request row, and reads now.
-func (u *cancellationReviewUsecase) lockRequest(ctx context.Context, publicID string) (*models.CancellationRequest, *models.Booking, time.Time, error) {
+// their immutable ids are trusted), then locks the customer's users row,
+// (holdToo) the hold of the booking's order, the order row, the booking row
+// and the request row, and reads now.
+func (u *cancellationReviewUsecase) lockRequest(ctx context.Context, publicID string, holdToo bool) (*models.CancellationRequest, *models.Booking, time.Time, error) {
 	ref, err := u.request(ctx, publicID)
 	if err != nil {
 		return nil, nil, time.Time{}, err
@@ -209,7 +211,7 @@ func (u *cancellationReviewUsecase) lockRequest(ctx context.Context, publicID st
 	if err != nil {
 		return nil, nil, time.Time{}, apperror.Internal(err)
 	}
-	b, err := u.b.lockUserAndBooking(ctx, bref, true)
+	b, err := u.b.lockUserAndBooking(ctx, bref, holdToo)
 	if err != nil {
 		if errors.Is(err, apperror.ErrUnauthorized) {
 			// The users row is the customer's, not the caller's.

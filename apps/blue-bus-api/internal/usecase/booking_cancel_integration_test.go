@@ -74,98 +74,10 @@ func (e *holdEnv) pendingRequestCount(t *testing.T) int64 {
 	return n
 }
 
-func TestCancelBooking_Unpaid(t *testing.T) {
-	e := newPayEnv(t)
-	v, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID)
-	if err != nil {
-		t.Fatalf("CancelBooking: %v", err)
-	}
-	if v.Status != enums.BookingStatusCancelled || v.CancellationReason == nil ||
-		*v.CancellationReason != enums.CancellationReasonCustomer || v.CancelledAt == nil ||
-		v.PaymentStatus != enums.PaymentStatusExpired {
-		t.Fatalf("view: status %s reason %v at %v payment %s", v.Status, v.CancellationReason, v.CancelledAt, v.PaymentStatus)
-	}
-	if c := v.Cancellation; c.Allowed || c.Reason != enums.CancellationBlockNotCancellable {
-		t.Errorf("cancellation = %+v, want not_cancellable", c)
-	}
-	row := e.bookingRow(t, e.bk1.PublicID)
-	if row.Status != enums.BookingStatusCancelled || row.CancelledAt == nil || !sameMicros(*row.CancelledAt, e.clk.Now()) {
-		t.Errorf("row status %s cancelled_at %v, want cancelled at %s", row.Status, row.CancelledAt, e.clk.Now())
-	}
-	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
-		if st != enums.SeatStateAvailable {
-			t.Errorf("seat %s = %s, want available", seat, st)
-		}
-	}
-	if s := e.holdOfBooking(t, e.bk1.PublicID).Status; s != enums.HoldStatusConverted {
-		t.Errorf("hold status = %s, want converted", s)
-	}
-}
-
-func TestCancelBooking_PaymentInProgress(t *testing.T) {
-	e := newPayEnv(t)
-	e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
-	_, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID)
-	requireBlocked(t, err, enums.CancellationBlockPaymentInProgress)
-	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusPendingPayment {
-		t.Errorf("booking status = %s, want pending_payment", s)
-	}
-	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
-		if st != enums.SeatStateHeld {
-			t.Errorf("seat %s = %s, want held", seat, st)
-		}
-	}
-}
-
-func TestCancelBooking_Confirmed(t *testing.T) {
-	e := newPayEnv(t)
-	e.confirmedFarOut(t)
-	_, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID)
-	requireErr(t, err, apperror.ErrCancellationRequiresRequest)
-	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusConfirmed {
-		t.Errorf("booking status = %s, want confirmed", s)
-	}
-}
-
-func TestCancelBooking_Twice(t *testing.T) {
-	e := newPayEnv(t)
-	first, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID)
-	if err != nil {
-		t.Fatalf("first: %v", err)
-	}
-	e.clk.Advance(time.Minute)
-	second, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID)
-	if err != nil {
-		t.Fatalf("second: %v", err)
-	}
-	if second.Status != enums.BookingStatusCancelled || second.CancelledAt == nil || !second.CancelledAt.Equal(*first.CancelledAt) {
-		t.Errorf("second: status %s cancelled_at %v, want the first's %v", second.Status, second.CancelledAt, first.CancelledAt)
-	}
-}
-
-func TestCancelBooking_NotCancellable(t *testing.T) {
-	t.Run("expired", func(t *testing.T) {
-		e := newPayEnv(t)
-		e.clk.Advance(holdTTL)
-		_, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID)
-		requireBlocked(t, err, enums.CancellationBlockNotCancellable)
-	})
-	t.Run("replaced", func(t *testing.T) {
-		e := newPayEnv(t)
-		if _, err := e.holdWith(t.Context(), e.user, e.bk1.PublicID, leg(e.trip, "2A")); err != nil {
-			t.Fatal(err)
-		}
-		_, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID)
-		requireBlocked(t, err, enums.CancellationBlockNotCancellable)
-	})
-}
-
 func TestCancellation_OtherUser(t *testing.T) {
 	e := newPayEnv(t)
 	other := e.customer(t, "other@example.com")
-	_, err := e.bk.CancelBooking(t.Context(), other.ID, e.bk1.PublicID)
-	requireErr(t, err, apperror.ErrBookingNotFound)
-	_, err = e.bk.RequestCancellation(t.Context(), RequestCancellationInput{
+	_, err := e.bk.RequestCancellation(t.Context(), RequestCancellationInput{
 		UserID: other.ID, BookingPublicID: e.bk1.PublicID, Reason: enums.CancellationRequestReasonWrongBooking,
 	})
 	requireErr(t, err, apperror.ErrBookingNotFound)
@@ -354,42 +266,104 @@ func TestWithdraw_Lapsed(t *testing.T) {
 	}
 }
 
-// Review Focus 4: a success callback that lands after the customer cancelled
-// the unpaid booking ends refund_required and changes nothing else. A cancel
-// is refused while an attempt is pending, so the attempt is inserted after
-// the cancel, as one that slipped past would be.
-func TestCancelBooking_LateSuccessCallback(t *testing.T) {
-	e := newPayEnv(t)
-	if _, err := e.bk.CancelBooking(t.Context(), e.user.ID, e.bk1.PublicID); err != nil {
-		t.Fatalf("CancelBooking: %v", err)
-	}
-	b := e.bookingRow(t, e.bk1.PublicID)
-	now := e.clk.Now()
-	p := &models.Payment{
-		PublicID: id.New(), BookingID: b.ID, UserID: e.user.ID, IdempotencyKey: "key-" + id.New(),
-		Amount: b.Total, Status: enums.PaymentStatusPending, Outcome: enums.PaymentOutcomeSuccess,
-		CallbackDueAt: now.Add(payDelay), CallbackNextAt: now.Add(payDelay), CreatedAt: now, UpdatedAt: now,
-	}
-	if err := repository.NewPaymentRepository(e.db).Create(t.Context(), p); err != nil {
+// retBooking is the order's return booking (Bookings are in departure order).
+func (e *payEnv) retBooking() *OrderBookingView { return &e.order.Bookings[1] }
+
+// requestOn files a request on the caller's booking bookingPublicID.
+func (e *payEnv) requestOn(ctx context.Context, bookingPublicID string) (*BookingView, error) {
+	return e.bk.RequestCancellation(ctx, RequestCancellationInput{
+		UserID: e.user.ID, BookingPublicID: bookingPublicID, Reason: enums.CancellationRequestReasonChangeOfPlans,
+	})
+}
+
+// moveTrip sets trip's departure to dep (arrival two hours later) in the
+// database and in the env's copy.
+func (e *holdEnv) moveTrip(t *testing.T, trip *models.Trip, dep time.Time) {
+	t.Helper()
+	if err := e.db.Exec("UPDATE trips SET departure_at = ?, arrival_at = ? WHERE id = ?",
+		dep, dep.Add(2*time.Hour), trip.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	e.clk.Advance(payDelay)
+	trip.DepartureAt, trip.ArrivalAt = dep, dep.Add(2*time.Hour)
+}
 
-	e.callback(t, e.pay, PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeSuccess}, "refund_required")
-	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired || pr.ResolvedAt == nil {
-		t.Errorf("payment status %s resolved_at %v, want refund_required", pr.Status, pr.ResolvedAt)
+// Review Focus 3: each booking of a paid round trip is judged against its own
+// departure. The outbound is inside its 24h cutoff, the return is not; once
+// the outbound departs, the return's request is still pending and its
+// deadline is still its own.
+func TestRequestCancellation_RoundTripUsesEachBookingsDeparture(t *testing.T) {
+	e := newPayEnv(t)
+	e.payOrder(t)
+	e.moveTrip(t, e.out, holdNow.Add(30*time.Hour))
+	e.moveTrip(t, e.ret, holdNow.Add(5*24*time.Hour))
+	e.setClock(holdNow.Add(7 * time.Hour))
+	retDeadline := e.ret.DepartureAt.Add(-repository.CancellationRequestCutoff)
+
+	_, err := e.requestOn(t.Context(), e.bk1.PublicID)
+	requireBlocked(t, err, enums.CancellationBlockPastCutoff)
+
+	if c := e.getBooking(t, e.retBooking().PublicID).Cancellation; !c.Allowed || c.Deadline == nil || !c.Deadline.Equal(retDeadline) {
+		t.Fatalf("return before request: %+v, want allowed until %s", c, retDeadline)
 	}
-	row := e.bookingRow(t, e.bk1.PublicID)
-	if row.Status != enums.BookingStatusCancelled || row.CancellationReason == nil ||
-		*row.CancellationReason != enums.CancellationReasonCustomer || row.ConfirmedAt != nil {
-		t.Errorf("booking status %s reason %v confirmed_at %v, want cancelled by customer", row.Status, row.CancellationReason, row.ConfirmedAt)
+	v, err := e.requestOn(t.Context(), e.retBooking().PublicID)
+	if err != nil {
+		t.Fatalf("return request: %v", err)
 	}
-	for seat, st := range e.seatStates(t, e.trip, e.clk.Now(), "1A", "1B") {
-		if st != enums.SeatStateAvailable {
-			t.Errorf("seat %s = %s, want available", seat, st)
+	if r := v.Cancellation.Request; r == nil || r.Status != enums.CancellationRequestStatusPending {
+		t.Fatalf("return request = %+v, want pending", r)
+	}
+
+	if err := e.db.Exec("UPDATE trips SET status = 'departed' WHERE id = ?", e.out.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	e.setClock(e.out.DepartureAt.Add(time.Minute))
+	_, err = e.requestOn(t.Context(), e.bk1.PublicID)
+	requireBlocked(t, err, enums.CancellationBlockDeparted)
+
+	c := e.getBooking(t, e.retBooking().PublicID).Cancellation
+	if c.Request == nil || c.Request.Status != enums.CancellationRequestStatusPending ||
+		c.Reason != enums.CancellationBlockRequestPending || !c.RequestDeadline.Equal(retDeadline) {
+		t.Errorf("return after outbound departed: %+v / %+v, want pending, deadline %s", c, c.Request, retDeadline)
+	}
+	if s := e.bookingRow(t, e.bk1.PublicID).Status; s != enums.BookingStatusConfirmed {
+		t.Errorf("outbound status = %s, want confirmed", s)
+	}
+}
+
+// A request on the return booking lapses at the return's departure, not at the
+// outbound's.
+func TestWithdraw_LapsesAtOwnDeparture(t *testing.T) {
+	setup := func(t *testing.T) *payEnv {
+		e := newPayEnv(t)
+		e.payOrder(t)
+		if _, err := e.requestOn(t.Context(), e.retBooking().PublicID); err != nil {
+			t.Fatalf("request: %v", err)
 		}
+		return e
 	}
-	if n := len(e.ticketsOf(t, e.bk1.PublicID)); n != 0 {
-		t.Errorf("tickets = %d, want 0", n)
-	}
+	t.Run("pending at the outbound's departure", func(t *testing.T) {
+		e := setup(t)
+		e.setClock(e.out.DepartureAt)
+		if r := e.getBooking(t, e.retBooking().PublicID).Cancellation.Request; r == nil ||
+			r.Status != enums.CancellationRequestStatusPending {
+			t.Fatalf("request = %+v, want pending", r)
+		}
+		v, err := e.bk.WithdrawCancellationRequest(t.Context(), e.user.ID, e.retBooking().PublicID)
+		if err != nil {
+			t.Fatalf("withdraw: %v", err)
+		}
+		if r := v.Cancellation.Request; r == nil || r.Status != enums.CancellationRequestStatusWithdrawn {
+			t.Errorf("request = %+v, want withdrawn", r)
+		}
+	})
+	t.Run("lapsed at its own departure", func(t *testing.T) {
+		e := setup(t)
+		e.setClock(e.ret.DepartureAt)
+		_, err := e.bk.WithdrawCancellationRequest(t.Context(), e.user.ID, e.retBooking().PublicID)
+		requireErr(t, err, apperror.ErrCancellationRequestNotPending)
+		if r := e.getBooking(t, e.retBooking().PublicID).Cancellation.Request; r == nil ||
+			r.Status != enums.CancellationRequestStatusLapsed {
+			t.Errorf("request = %+v, want lapsed", r)
+		}
+	})
 }

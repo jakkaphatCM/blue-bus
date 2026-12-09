@@ -15,9 +15,9 @@ import (
 )
 
 // CreatePayment locks only the users row: that serializes double submits and
-// keeps "one pending attempt per booking" race-free. The callback re-checks
-// the booking and seats under its own locks, so the checks here are early
-// answers, not the final word.
+// keeps "one pending attempt per order" race-free. The callback re-checks the
+// order, its trips and seats under its own locks, so the checks here are
+// early answers, not the final word.
 func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInput) (*PaymentView, bool, error) {
 	if fields := ValidatePaymentRequest(in); len(fields) > 0 {
 		return nil, false, apperror.Validation(fields...)
@@ -34,57 +34,54 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 		}
 		// Read the clock only once the users lock is held.
 		now := u.now()
-		b, err := u.bookings.FindOwnedByPublicID(ctx, in.BookingPublicID, in.UserID)
+		o, err := u.orders.FindOwnedByPublicID(ctx, in.OrderPublicID, in.UserID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
-			return apperror.ErrBookingNotFound
+			return apperror.ErrOrderNotFound
 		case err != nil:
 			return apperror.Internal(err)
 		}
 
-		// A replay answers before the payable check: the booking may have
+		// A replay answers before the payable check: the order may have
 		// changed since the first call.
 		existing, err := u.payments.FindByIdempotencyKey(ctx, in.UserID, in.IdempotencyKey)
 		switch {
 		case err == nil:
-			// The key belongs to this user; it must also belong to this booking.
-			if existing.BookingID != b.ID {
+			// The key belongs to this user; it must also belong to this order.
+			if existing.OrderID != o.ID {
 				return apperror.Validation(apperror.InvalidValue(idempotencyKeyField))
 			}
-			view = paymentView(existing, b, now)
+			view = paymentViewOn(existing, o, now)
 			return nil
 		case !errors.Is(err, repository.ErrNotFound):
 			return apperror.Internal(err)
 		}
 
-		if shown := b.StatusAt(now); shown != enums.BookingStatusPendingPayment {
+		if shown := o.StatusAt(now); shown != enums.OrderStatusPendingPayment {
 			e := *apperror.ErrBookingNotPayable
 			e.Fields = []apperror.FieldError{{
-				Field: "bookingId", Code: e.Code, Params: map[string]any{"status": string(shown)},
+				Field: "orderId", Code: e.Code, Params: map[string]any{"status": string(shown)},
 			}}
 			return &e
 		}
 
-		_, items, err := u.bookings.Details(ctx, b.ID)
+		bs, err := u.bookings.ListByOrder(ctx, o.ID)
 		if err != nil {
 			return apperror.Internal(err)
 		}
-		checked := map[uint]struct{}{}
-		for _, it := range items {
-			if _, ok := checked[it.TripID]; ok {
-				continue
-			}
-			checked[it.TripID] = struct{}{}
-			open, err := u.trips.IsStillScheduled(ctx, it.TripID)
-			if err != nil {
-				return apperror.Internal(err)
-			}
-			if !open {
-				return apperror.ErrTripNotBookable
-			}
+		items, err := u.itemsOf(ctx, bs)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		open, err := u.allLegsScheduled(ctx, items)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if !open {
+			return apperror.ErrTripNotBookable
 		}
 
-		if _, err := u.payments.FindPendingByBooking(ctx, b.ID); err == nil {
+		if _, err := u.payments.FindPendingByOrder(ctx, o.ID); err == nil {
 			return apperror.ErrPaymentInProgress
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return apperror.Internal(err)
@@ -92,14 +89,14 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 
 		due := now.Add(u.callbackDelay)
 		if in.LateCallback {
-			due = b.ExpiresAt.Add(u.callbackDelay)
+			due = o.ExpiresAt.Add(u.callbackDelay)
 		}
 		p := &models.Payment{
 			PublicID:          id.New(),
-			BookingID:         b.ID,
+			OrderID:           o.ID,
 			UserID:            in.UserID,
 			IdempotencyKey:    in.IdempotencyKey,
-			Amount:            b.Total,
+			Amount:            o.Total,
 			Status:            enums.PaymentStatusPending,
 			Outcome:           in.Outcome,
 			FailureReason:     in.FailureReason,
@@ -111,7 +108,7 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 		if err := u.payments.Create(ctx, p); err != nil {
 			return apperror.Internal(err)
 		}
-		view = paymentView(p, b, now)
+		view = paymentViewOn(p, o, now)
 		created = true
 		return nil
 	})
@@ -125,23 +122,12 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 	return view, created, nil
 }
 
-func paymentView(p *models.Payment, b *models.Booking, now time.Time) *PaymentView {
-	return &PaymentView{
-		PublicID:      p.PublicID,
-		Status:        p.ShownStatus(*b, now),
-		Amount:        p.Amount,
-		FailureReason: p.FailureReason,
-		CreatedAt:     p.CreatedAt,
-		ResolvedAt:    p.ResolvedAt,
-	}
-}
-
 // HandleCallback reads the attempt without a lock to reject unknown and
 // mismatched payloads, then settles it in one transaction. A failure locks
 // only the payment row. A success takes the seat lock order (users, hold,
-// booking, payment, trip_seats) like the sweeper's booking pass, so the two
-// serialize and the deadline is judged once, under the locks, against a now
-// read after them.
+// order, its bookings, payment, trip_seats) like the sweeper's order pass, so
+// the two serialize and the deadline is judged once, under the locks, against
+// a now read after them.
 func (u *paymentUsecase) HandleCallback(ctx context.Context, cb PaymentCallback) (string, error) {
 	p, err := u.payments.FindByPublicID(ctx, cb.PaymentID)
 	switch {
@@ -192,16 +178,19 @@ func (u *paymentUsecase) settleFailure(ctx context.Context, p *models.Payment) (
 	return string(enums.PaymentStatusFailed), nil
 }
 
-// settleSuccess confirms the booking or ends the attempt refund_required.
-// When the operator cancelled a trip of the booking (the booking is
-// cancelled with trip_cancelled, or the trip is cancelled and the trip
-// cancel's pass has not reached the booking yet) it ends refunded instead.
-// A missing user, hold or booking means the booking was deleted, and its
+// settleSuccess confirms every booking of the order or none (all or
+// nothing). It ends the attempt refund_required when any booking cannot be
+// confirmed: the order is past its deadline, cancelled or already paid, a
+// trip is no longer scheduled, or a seat is no longer held by the order's
+// hold. It ends refunded instead when the operator cancelled a trip of the
+// order: the order or one of its bookings is cancelled with trip_cancelled,
+// or a trip is cancelled and the trip cancel's pass has not reached the order
+// yet. A missing user, hold or order means the order was deleted, and its
 // payment with it (ON DELETE CASCADE), so the callback is ignored.
 func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (string, error) {
 	// user_id and hold_id never change, so an unlocked read is enough to
 	// know which rows to lock.
-	ref, err := u.bookings.FindByID(ctx, p.BookingID)
+	ref, err := u.orders.FindByID(ctx, p.OrderID)
 	if err != nil {
 		return ignoreNotFound(err)
 	}
@@ -211,9 +200,13 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 	if _, err := u.holds.FindByIDForUpdate(ctx, ref.HoldID); err != nil {
 		return ignoreNotFound(err)
 	}
-	b, err := u.bookings.FindByIDForUpdate(ctx, ref.ID)
+	o, err := u.orders.FindByIDForUpdate(ctx, ref.ID)
 	if err != nil {
 		return ignoreNotFound(err)
+	}
+	bs, err := u.bookings.LockByOrder(ctx, o.ID)
+	if err != nil {
+		return "", err
 	}
 	lp, err := u.payments.FindByIDForUpdate(ctx, p.ID)
 	if err != nil {
@@ -225,36 +218,36 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 	}
 	now := u.now()
 
-	// The operator cancelled the trip and this booking with it: the money
-	// goes straight back. Checked before any seat or booking write.
-	if b.Status == enums.BookingStatusCancelled && b.CancellationReason != nil &&
-		*b.CancellationReason == enums.CancellationReasonTripCancelled {
-		return u.refundTripCancelled(ctx, lp, b, now)
+	// The operator cancelled a trip and the order, or a booking of it, with
+	// it: the money goes straight back. Checked before any seat or status
+	// write.
+	if tripCancelled(o, bs) {
+		return u.refundTripCancelled(ctx, lp, o, now)
 	}
 
-	if b.StatusAt(now) != enums.BookingStatusPendingPayment {
+	if o.StatusAt(now) != enums.OrderStatusPendingPayment {
 		// Past the deadline (written or not), cancelled, or already paid.
-		if b.Status == enums.BookingStatusPendingPayment {
+		if o.Status == enums.OrderStatusPendingPayment {
 			// The sweeper has not run yet: expire it here, exactly as it would.
-			if err := expireLockedBooking(ctx, u.seats, u.bookings, b.HoldID, b.ID); err != nil {
+			if err := expireLockedOrder(ctx, u.seats, u.orders, u.bookings, o.HoldID, o.ID); err != nil {
 				return "", err
 			}
 		}
-		u.log.Info("payment arrived for a booking that is no longer payable; refund required",
-			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID),
-			zap.String("bookingStatus", string(b.StatusAt(now))))
+		u.log.Info("payment arrived for an order that is no longer payable; refund required",
+			zap.String("payment", lp.PublicID), zap.String("order", o.PublicID),
+			zap.String("orderStatus", string(o.StatusAt(now))))
 		return u.refund(ctx, lp, now)
 	}
 
-	locked, err := u.seats.LockByHold(ctx, b.HoldID)
+	locked, err := u.seats.LockByHold(ctx, o.HoldID)
 	if err != nil {
 		return "", err
 	}
-	_, items, err := u.bookings.Details(ctx, b.ID)
+	items, err := u.itemsOf(ctx, bs)
 	if err != nil {
 		return "", err
 	}
-	// Checked under the seat lock, like CreateBooking.
+	// Checked under the seat lock, like CreateOrder.
 	open, err := u.allLegsScheduled(ctx, items)
 	if err != nil {
 		return "", err
@@ -265,28 +258,31 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 			return "", err
 		}
 		if cancelled {
-			// The trip cancel marked the trip and has not reached this
-			// booking yet; its pass cancels the booking and frees the seats.
-			return u.refundTripCancelled(ctx, lp, b, now)
+			// The trip cancel marked the trip and has not reached this order
+			// yet; its pass cancels the order and frees the seats.
+			return u.refundTripCancelled(ctx, lp, o, now)
 		}
 		// The customer is not told why yet (feature 21/23): log it loudly.
-		u.log.Warn("payment arrived for a trip not scheduled; refund required",
-			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID))
+		u.log.Warn("payment arrived for an order with a trip not scheduled; refund required",
+			zap.String("payment", lp.PublicID), zap.String("order", o.PublicID))
 		return u.refund(ctx, lp, now)
 	}
 	if !heldForItems(locked, items, now) {
-		// The current code cannot reach this; settle safely instead of rolling
-		// back a callback the worker would retry forever.
-		u.log.Error("booking's seats are no longer held by its hold; refund required",
-			zap.String("payment", lp.PublicID), zap.String("booking", b.PublicID),
+		// Settle safely instead of rolling back a callback the worker would
+		// retry forever.
+		u.log.Error("order's seats are no longer held by its hold; refund required",
+			zap.String("payment", lp.PublicID), zap.String("order", o.PublicID),
 			zap.Int("lockedSeats", len(locked)), zap.Int("items", len(items)))
 		return u.refund(ctx, lp, now)
 	}
 
-	if _, err := u.seats.BookByHold(ctx, b.HoldID); err != nil {
+	if _, err := u.seats.BookByHold(ctx, o.HoldID); err != nil {
 		return "", err
 	}
-	if err := u.bookings.Confirm(ctx, b.ID, now); err != nil {
+	if err := u.orders.MarkPaid(ctx, o.ID, now); err != nil {
+		return "", err
+	}
+	if err := u.bookings.ConfirmByOrder(ctx, o.ID, now); err != nil {
 		return "", err
 	}
 	if err := u.payments.Resolve(ctx, lp.ID, enums.PaymentStatusSucceeded, now); err != nil {
@@ -295,13 +291,45 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 	tickets := make([]models.Ticket, len(items))
 	for i, it := range items {
 		tickets[i] = models.Ticket{
-			PublicID: id.New(), BookingID: b.ID, BookingItemID: it.ID, Status: enums.TicketStatusValid,
+			PublicID: id.New(), BookingID: it.BookingID, BookingItemID: it.ID, Status: enums.TicketStatusValid,
 		}
 	}
 	if err := u.tickets.CreateMany(ctx, tickets); err != nil {
 		return "", err
 	}
 	return string(enums.PaymentStatusSucceeded), nil
+}
+
+// tripCancelled reports whether the operator's trip cancel already cancelled
+// the order or any of its bookings.
+func tripCancelled(o *models.Order, bs []models.Booking) bool {
+	if o.Status == enums.OrderStatusCancelled && isTripCancelReason(o.CancellationReason) {
+		return true
+	}
+	for i := range bs {
+		if bs[i].Status == enums.BookingStatusCancelled && isTripCancelReason(bs[i].CancellationReason) {
+			return true
+		}
+	}
+	return false
+}
+
+func isTripCancelReason(r *enums.CancellationReason) bool {
+	return r != nil && *r == enums.CancellationReasonTripCancelled
+}
+
+// itemsOf returns the items of every booking, booking by booking (each in
+// Details' order).
+func (u *paymentUsecase) itemsOf(ctx context.Context, bs []models.Booking) ([]models.BookingItem, error) {
+	var items []models.BookingItem
+	for i := range bs {
+		_, its, err := u.bookings.Details(ctx, bs[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, its...)
+	}
+	return items, nil
 }
 
 func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time.Time) (string, error) {
@@ -311,11 +339,11 @@ func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time
 	return string(enums.PaymentStatusRefundRequired), nil
 }
 
-// refundTripCancelled ends a success on a booking whose trip the operator
+// refundTripCancelled ends a success on an order whose trip the operator
 // cancelled: refunded at once (simulated), not refund_required.
-func (u *paymentUsecase) refundTripCancelled(ctx context.Context, p *models.Payment, b *models.Booking, now time.Time) (string, error) {
-	u.log.Info("payment arrived for a booking whose trip was cancelled; refunded",
-		zap.String("payment", p.PublicID), zap.String("booking", b.PublicID))
+func (u *paymentUsecase) refundTripCancelled(ctx context.Context, p *models.Payment, o *models.Order, now time.Time) (string, error) {
+	u.log.Info("payment arrived for an order whose trip was cancelled; refunded",
+		zap.String("payment", p.PublicID), zap.String("order", o.PublicID))
 	if err := u.payments.Resolve(ctx, p.ID, enums.PaymentStatusRefunded, now); err != nil {
 		return "", err
 	}
@@ -355,9 +383,10 @@ func (u *paymentUsecase) allLegsScheduled(ctx context.Context, items []models.Bo
 }
 
 // heldForItems reports whether the hold's locked seats are exactly the
-// items' seats and every one is still held at now (held_until > now).
+// items' seats and every one is still held at now (held_until > now). No
+// items is never held.
 func heldForItems(locked []models.TripSeat, items []models.BookingItem, now time.Time) bool {
-	if len(locked) != len(items) {
+	if len(items) == 0 || len(locked) != len(items) {
 		return false
 	}
 	want := make(map[uint]struct{}, len(items))

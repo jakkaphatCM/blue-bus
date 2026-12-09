@@ -11,13 +11,14 @@ import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useCountdown, type Countdown } from "@/hooks/use-countdown";
-import { bookingKeys, useCurrentBooking } from "@/hooks/use-current-booking";
 import { holdDeadline, holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
+import { orderKeys, useCurrentOrder } from "@/hooks/use-current-order";
 import { useErrorText } from "@/hooks/use-error-text";
 import { parseApiError, unavailableSeatsFrom, type ApiError } from "@/lib/api-error";
+import { orderPayHref } from "@/lib/order-urls";
 import { cn } from "@/lib/utils";
 import type { Hold } from "@/types/hold";
-import { useCreateBooking } from "../api/use-bookings";
+import { useCreateOrder } from "../api/use-orders";
 import { useSessionUser } from "../hooks/use-session-user";
 import {
   checkoutView,
@@ -48,10 +49,6 @@ import { PriceLines } from "./price-lines";
 import { TripBrief } from "./trip-card";
 
 type Step = 1 | 2;
-
-function bookingHref(id: string): string {
-  return `/bookings/${encodeURIComponent(id)}`;
-}
 
 function Steps({ step }: { step: Step }) {
   const t = useTranslations("booking");
@@ -154,7 +151,7 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
   const [confirmError, setConfirmError] = useState<ConfirmError | null>(null);
   const pendingFocus = useRef<FieldPath<CheckoutValues> | null>(null);
   const stepChanged = useRef(false);
-  const createBooking = useCreateBooking();
+  const createOrder = useCreateOrder();
 
   useEffect(() => {
     const save = () => {
@@ -203,7 +200,7 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
       case "HOLD_NOT_FOUND":
         // The server no longer has this hold: refetch it. The refetch finds
         // no live hold, so the page shows the B9 expired state (or the
-        // pending booking, if one exists).
+        // pending order, if one exists).
         void queryClient.invalidateQueries({ queryKey: holdKeys.current() });
         return;
       case "TRIP_NOT_BOOKABLE":
@@ -234,17 +231,17 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
 
   const onConfirm = async () => {
     setConfirmError(null);
-    let bookingId: string;
+    let orderId: string;
     try {
-      const { booking } = await createBooking.mutateAsync(toBookingRequest(hold, getValues()));
-      bookingId = booking.id;
+      const { order } = await createOrder.mutateAsync(toBookingRequest(hold, getValues()));
+      orderId = order.id;
     } catch (error) {
       onConfirmFailed(parseApiError(error));
       return;
     }
-    // The values hold full document numbers: gone once the booking exists.
+    // The values hold full document numbers: gone once the order exists.
     clearDraft();
-    router.replace(bookingHref(bookingId));
+    router.replace(orderPayHref(orderId));
   };
 
   const errorCount = countFieldErrors(form.formState.errors);
@@ -263,8 +260,8 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
           hold={hold}
           values={getValues()}
           face={countdown}
-          confirming={createBooking.isPending}
-          confirmDisabled={expired || createBooking.isSuccess}
+          confirming={createOrder.isPending}
+          confirmDisabled={expired || createOrder.isSuccess}
           error={confirmError}
           errorText={formError}
           onConfirm={() => void onConfirm()}
@@ -380,10 +377,10 @@ function ExpiredSection({ userId, tripKey }: { userId: string; tripKey: string |
           if (!draft) return;
           createHold.mutate(reholdVariables(draft), {
             onError: (error) => {
-              // A pending booking exists (made in another tab): refetch it,
+              // A pending order exists (made in another tab): refetch it,
               // so the page sends the user to it instead of a dead end.
               if (parseApiError(error).code === "PENDING_BOOKING_EXISTS") {
-                void queryClient.invalidateQueries({ queryKey: bookingKeys.current() });
+                void queryClient.invalidateQueries({ queryKey: orderKeys.current() });
               }
             },
           });
@@ -395,31 +392,31 @@ function ExpiredSection({ userId, tripKey }: { userId: string; tripKey: string |
 
 /**
  * `/booking` (feature 10, B9). Steps 1 and 2 while the hold is live; the
- * expired state from the draft once it is not; a pending booking without a
- * live hold sends the user to it with `replace`, so Back never lands on a
- * form that could be sent again (Review Focus 5).
+ * expired state from the draft once it is not; a pending order without a
+ * live hold sends the user to its pay page with `replace`, so Back never
+ * lands on a form that could be sent again (Review Focus 5).
  */
 export function CheckoutPage() {
   const t = useTranslations("booking");
   const router = useRouter();
   const { known, signedIn, userId, email } = useSessionUser();
   const holdQuery = useCurrentHold({ enabled: signedIn });
-  const bookingQuery = useCurrentBooking({ enabled: signedIn });
+  const orderQuery = useCurrentOrder({ enabled: signedIn });
   const countdown = useCountdown(holdDeadline(holdQuery.data));
   const hold = holdQuery.data?.hold ?? null;
   const view = checkoutView({
     ready: known && signedIn && userId !== "",
     holdLoaded: holdQuery.data !== undefined,
     holdFailed: holdQuery.isError && holdQuery.data === undefined,
-    bookingLoaded: bookingQuery.data !== undefined || bookingQuery.isError,
+    orderLoaded: orderQuery.data !== undefined || orderQuery.isError,
     hasHold: hold !== null,
     holdTone: countdown?.tone ?? null,
-    pendingBookingId: bookingQuery.data?.booking?.id ?? null,
+    pendingOrderId: orderQuery.data?.order?.id ?? null,
   });
-  const redirectTo = view.kind === "redirect" ? view.bookingId : null;
+  const redirectTo = view.kind === "redirect" ? view.orderId : null;
 
   useEffect(() => {
-    if (redirectTo) router.replace(bookingHref(redirectTo));
+    if (redirectTo) router.replace(orderPayHref(redirectTo));
   }, [redirectTo, router]);
 
   let body;

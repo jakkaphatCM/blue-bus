@@ -1,5 +1,13 @@
 import { formatCurrency } from "@/lib/format-currency";
-import { cancelledNotice, operatorNoticeKey, type OperatorNoticeKey } from "./cancellation";
+import { isBookingAwaiting } from "@/lib/order-payment";
+import { orderPayHref } from "@/lib/order-urls";
+import {
+  byTripCancel,
+  cancelledNotice,
+  operatorAttemptUndecided,
+  operatorNoticeKey,
+  type OperatorNoticeKey,
+} from "./cancellation";
 import type {
   Booking,
   BookingStatus,
@@ -61,15 +69,12 @@ export function isNeverPaid(s: BookingSummary): boolean {
 }
 
 /**
- * Still waiting for the payment result: the latest attempt is pending, or it
- * succeeded while the booking still reads `pending_payment` (same rule as
- * `isAwaitingResult` for a full booking).
+ * Still waiting for the payment result: the order's latest attempt is
+ * pending, or it succeeded while the booking still reads `pending_payment`
+ * (`isBookingAwaiting`, the rule a full booking uses).
  */
 export function isSummaryAwaiting(s: BookingSummary): boolean {
-  return (
-    s.latestPaymentStatus === "pending" ||
-    (s.latestPaymentStatus === "succeeded" && s.status === "pending_payment")
-  );
+  return isBookingAwaiting(s);
 }
 
 /** A listed booking with the device-clock time of the page response that carried it. */
@@ -122,19 +127,23 @@ export interface SummaryCardModel {
   status: BookingStatus;
   muted: boolean;
   action: SummaryAction;
+  /** Where "pay" and "awaiting" lead: the order's pay page; null otherwise. */
+  payHref: string | null;
   showTotal: boolean;
   showCountdown: boolean;
   /** A confirmed booking with a cancellation request awaiting review. */
   requestPending: boolean;
   /** Cancelled after payment and the money is returned (simulated). */
   refunded: boolean;
-  /** Cancelled by the operator (a cancelled trip): the badge and notice differ. */
+  /** Cancelled by the operator (its own trip was cancelled): the badge differs. */
   operator: boolean;
-  /** The refunded money for an operator cancel; null when it was never charged. */
+  /** The refunded money after a trip cancel; null when it was never charged. */
   operatorRefund: string | null;
-  /** Which operator body line to show; null when not an operator cancel. */
+  /** The trip-cancel notice's title: the operator's, or cancelled with its order; null otherwise. */
+  noticeTitleKey: "operatorTitle" | "withOrderTitle" | null;
+  /** Which money line the trip-cancel notice shows; null when there is no notice. */
   operatorKey: OperatorNoticeKey | null;
-  /** The generic "refunded (simulated)" tag: not on an operator card, its line says it. */
+  /** The generic "refunded (simulated)" tag: not with a trip-cancel notice, its line says it. */
   refundTag: boolean;
 }
 
@@ -156,24 +165,29 @@ export function summaryCardModel(
   let action: SummaryAction = null;
   if (status === "pending_payment") action = isSummaryAwaiting(s) ? "awaiting" : "pay";
   else if (status === "confirmed" && tab === "upcoming") action = "tickets";
-  const operator = status === "cancelled" && cancelledNotice(s) === "operator";
-  // A trip cancel always refunds in full, so the total is the refunded amount.
+  const notice = status === "cancelled" ? cancelledNotice(s) : null;
+  const operator = notice === "operator";
+  const tripCancel = byTripCancel(notice);
+  // A trip cancel always refunds the booking in full, so its total is the refunded amount.
   const operatorRefund =
-    operator && s.paymentStatus === "refunded" ? formatCurrency(Number(s.total)) : null;
-  // The newest attempt reads `expired` on a dead booking while it is unsettled.
-  const undecided = s.latestPaymentStatus === "pending" || s.latestPaymentStatus === "expired";
+    tripCancel && s.paymentStatus === "refunded" ? formatCurrency(Number(s.total)) : null;
   return {
     status,
     muted,
     action,
+    // One payment pays the whole order, so it happens on the order's pay page.
+    payHref: action === "pay" || action === "awaiting" ? orderPayHref(s.orderId) : null,
     showTotal: !muted,
     showCountdown: status === "pending_payment",
     requestPending: status === "confirmed" && s.cancellationRequestPending,
     refunded: s.paymentStatus === "refunded",
     operator,
     operatorRefund,
-    operatorKey: operator ? operatorNoticeKey(operatorRefund, undecided) : null,
+    noticeTitleKey: tripCancel ? (operator ? "operatorTitle" : "withOrderTitle") : null,
+    operatorKey: tripCancel
+      ? operatorNoticeKey(operatorRefund, operatorAttemptUndecided(s.latestPaymentStatus))
+      : null,
     // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
-    refundTag: s.paymentStatus === "refunded" && action === null && !operator,
+    refundTag: s.paymentStatus === "refunded" && action === null && !tripCancel,
   };
 }

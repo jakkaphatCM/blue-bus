@@ -23,7 +23,12 @@ import {
   showsPayWarning,
 } from "./cancellation";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
-import { bookingFixture, roundTripTicketsFixture } from "./test-fixtures";
+import {
+  bookingFixture,
+  paidRoundTrip,
+  pendingRoundTrip,
+  paidBookingFixture,
+} from "./test-fixtures";
 
 const DEADLINE = "2026-12-02T01:00:00Z";
 const DEADLINE_MS = Date.parse(DEADLINE);
@@ -136,14 +141,8 @@ describe("cancellationCard", () => {
     expect(cancellationCard(b, 0)).toEqual({ view: "blocked", reason: "checked_in" });
   });
 
-  it("offers an unpaid booking's cancel, awaiting while a payment is in progress", () => {
-    const b = bookingFixture();
-    expect(cancellationCard(b, 0)).toEqual({ view: "unpaid", awaiting: false });
-    const waiting = {
-      ...b,
-      cancellation: { ...b.cancellation, allowed: false, reason: "payment_in_progress" as const },
-    };
-    expect(cancellationCard(waiting, 0)).toEqual({ view: "unpaid", awaiting: true });
+  it("hides on an unpaid booking: it is cancelled with its order, on the pay page", () => {
+    expect(cancellationCard(bookingFixture(), 0)).toEqual({ view: "hidden" });
   });
 
   it("hides when nothing applies", () => {
@@ -159,9 +158,14 @@ describe("cancelledNotice", () => {
     ["customer", "customer"],
     ["replaced", "replaced"],
     ["admin", "admin"],
-    ["trip_cancelled", "operator"],
   ] as const)("maps %s", (reason, notice) => {
     expect(cancelledNotice({ ...bookingFixture(), cancellationReason: reason })).toBe(notice);
+  });
+  it("reads a trip cancel as the operator's only when the booking's own trip was cancelled", () => {
+    const b = { ...bookingFixture(), cancellationReason: "trip_cancelled" as const };
+    expect(cancelledNotice({ ...b, tripCancelled: true })).toBe("operator");
+    // Cancelled with its pending order because the other booking's trip was cancelled.
+    expect(cancelledNotice({ ...b, tripCancelled: false })).toBe("withOrder");
   });
   it("is null without a reason", () => {
     expect(cancelledNotice(bookingFixture())).toBeNull();
@@ -169,13 +173,29 @@ describe("cancelledNotice", () => {
 });
 
 describe("showsPayWarning", () => {
-  const b = bookingFixture(); // pending, requestDeadline DEADLINE
-  it("starts at the deadline", () => {
-    expect(showsPayWarning(b, DEADLINE_MS - 1)).toBe(false);
-    expect(showsPayWarning(b, DEADLINE_MS)).toBe(true);
+  // Outbound requestDeadline DEADLINE, the return's a day later.
+  const later = "2026-12-03T01:00:00Z";
+  const base = pendingRoundTrip();
+  const order = {
+    ...base,
+    bookings: base.bookings.map((b, i) => (i === 1 ? { ...b, requestDeadline: later } : b)),
+  };
+  it("starts at the earliest booking's deadline", () => {
+    expect(showsPayWarning(order, DEADLINE_MS - 1)).toBe(false);
+    expect(showsPayWarning(order, DEADLINE_MS)).toBe(true);
   });
-  it("is only for a pending booking", () => {
-    expect(showsPayWarning(paid({}), DEADLINE_MS + 1)).toBe(false);
+  it("starts at the return's deadline when only the return books inside it", () => {
+    const o = {
+      ...order,
+      bookings: order.bookings.map((b, i) =>
+        i === 0 ? { ...b, requestDeadline: "2026-12-04T01:00:00Z" } : b,
+      ),
+    };
+    expect(showsPayWarning(o, Date.parse(later) - 1)).toBe(false);
+    expect(showsPayWarning(o, Date.parse(later))).toBe(true);
+  });
+  it("is only for a pending order", () => {
+    expect(showsPayWarning(paidRoundTrip(), DEADLINE_MS + 1)).toBe(false);
   });
 });
 
@@ -324,10 +344,8 @@ describe("cancellation time formats", () => {
 });
 
 describe("firstDepartureOf", () => {
-  it("is the earliest departure over the legs, whatever their order", () => {
-    const b = roundTripTicketsFixture();
-    const reversed = { ...b, legs: [...b.legs].reverse() };
-    expect(firstDepartureOf(reversed)).toBe("2026-12-03T01:00:00Z");
+  it("is the departure of the booking's trip", () => {
+    expect(firstDepartureOf(paidBookingFixture())).toBe("2026-12-03T01:00:00Z");
   });
 });
 
@@ -345,14 +363,6 @@ describe("deadlineDelayMs", () => {
 });
 
 describe("operatorRefund", () => {
-  const payment = (status: Booking["payments"][number]["status"], amount: string) => ({
-    id: "P1",
-    status,
-    amount,
-    failureReason: null,
-    createdAt: "2026-12-01T10:00:00Z",
-    resolvedAt: null,
-  });
   const operator = (over: Partial<Booking>): Booking => ({
     ...bookingFixture(),
     status: "cancelled",
@@ -360,15 +370,21 @@ describe("operatorRefund", () => {
     ...over,
   });
 
-  it("is the refunded payment's amount, formatted with formatCurrency", () => {
+  it("is the booking's own refund, formatted with formatCurrency", () => {
     const b = operator({
+      total: "1300.00",
       paymentStatus: "refunded",
-      payments: [payment("refunded", "2000.00")],
+      latestPaymentStatus: "succeeded",
+      refund: { amount: "1300.00", refundedAt: "2026-12-02T02:00:00Z" },
     });
-    expect(operatorRefund(b)).toBe("฿2,000.00");
+    expect(operatorRefund(b)).toBe("฿1,300.00");
   });
-  it("is null for an unpaid booking", () => {
-    expect(operatorRefund(operator({ payments: [payment("expired", "2000.00")] }))).toBeNull();
+  it("is the booking total when the whole attempt was refunded without a refund row", () => {
+    const b = operator({ total: "1300.00", paymentStatus: "refunded", refund: null });
+    expect(operatorRefund(b)).toBe("฿1,300.00");
+  });
+  it("is null for a booking that was never charged", () => {
+    expect(operatorRefund(operator({ paymentStatus: "expired" }))).toBeNull();
     expect(operatorRefund(operator({}))).toBeNull();
   });
   it("has th and en copy, with the amount for a paid one", () => {
@@ -408,22 +424,15 @@ describe("operatorNoticeKey", () => {
 });
 
 describe("operatorAttemptUndecided", () => {
-  const p = (status: Booking["payments"][number]["status"]) => ({
-    id: "P1",
-    status,
-    amount: "2000.00",
-    failureReason: null,
-    createdAt: "2026-12-01T10:00:00Z",
-    resolvedAt: null,
+  it("is true while the newest attempt is unsettled (the API reads it expired on a dead booking)", () => {
+    expect(operatorAttemptUndecided("expired")).toBe(true);
+    expect(operatorAttemptUndecided("pending")).toBe(true);
   });
-  it("is true for an attempt still pending (the API reads it expired on a dead booking)", () => {
-    expect(operatorAttemptUndecided([p("expired")])).toBe(true);
-    expect(operatorAttemptUndecided([p("pending")])).toBe(true);
-  });
-  it("is false with no attempt or only settled ones", () => {
-    expect(operatorAttemptUndecided([])).toBe(false);
-    expect(operatorAttemptUndecided([p("failed")])).toBe(false);
-    expect(operatorAttemptUndecided([p("refunded")])).toBe(false);
+  it("is false with no attempt or a settled one", () => {
+    expect(operatorAttemptUndecided(null)).toBe(false);
+    for (const status of ["failed", "succeeded", "refund_required", "refunded"] as const) {
+      expect(operatorAttemptUndecided(status)).toBe(false);
+    }
   });
 });
 
@@ -432,24 +441,20 @@ describe("reselectTarget", () => {
   if (!trip) throw new Error("fixture has no leg");
   const base = { ...bookingFixture(), status: "cancelled" as const };
   const today = "2026-12-02";
+  const operator = { ...base, cancellationReason: "trip_cancelled" as const, tripCancelled: true };
   it("sends an operator-cancelled booking to a search with the route and day prefilled", () => {
-    const b = { ...base, cancellationReason: "trip_cancelled" as const, confirmedAt: null };
+    const b = { ...operator, confirmedAt: null };
     expect(reselectTarget(b, today)).toEqual({
       labelKey: "searchOther",
       href: "/?from=S1&to=S2&date=2026-12-03",
     });
   });
   it("never links to the cancelled trip, even for a paid one", () => {
-    const b = {
-      ...base,
-      cancellationReason: "trip_cancelled" as const,
-      confirmedAt: "2026-12-01T10:00:00Z",
-    };
+    const b = { ...operator, confirmedAt: "2026-12-01T10:00:00Z" };
     expect(reselectTarget(b, today)?.href).not.toContain("/trips/");
   });
   it("drops a past day so the form falls back to today", () => {
-    const b = { ...base, cancellationReason: "trip_cancelled" as const };
-    expect(reselectTarget(b, "2026-12-09")?.href).toBe("/?from=S1&to=S2");
+    expect(reselectTarget(operator, "2026-12-09")?.href).toBe("/?from=S1&to=S2");
   });
   it("keeps the seat picker for an unpaid customer cancel", () => {
     const b = { ...base, cancellationReason: "customer" as const, confirmedAt: null };
@@ -458,17 +463,19 @@ describe("reselectTarget", () => {
       href: `/trips/${trip.id}/seats`,
     });
   });
-  it("offers both seat pages for an unpaid cancelled round trip", () => {
-    const rt = roundTripTicketsFixture();
-    const b = {
-      ...rt,
-      status: "cancelled" as const,
-      cancellationReason: "customer" as const,
-      confirmedAt: null,
-    };
-    const ids = b.legs.map((l) => l.trip.id);
-    expect(reselectTarget(b, today)?.href).toBe(seatsHrefForLegs(ids));
-    expect(ids).toHaveLength(2);
+  it("offers only its own trip's seats, even when the order had another booking", () => {
+    const b = { ...base, cancellationReason: "replaced" as const, confirmedAt: null };
+    expect(reselectTarget(b, today)?.href).toBe(seatsHrefForLegs([trip.id]));
+  });
+  it("searches one way after an operator cancel (the booking has one trip)", () => {
+    expect(reselectTarget(operator, today)?.href).not.toContain("return=");
+  });
+  it("offers its own still-running trip's seats when it was cancelled with its order", () => {
+    const b = { ...base, cancellationReason: "trip_cancelled" as const, confirmedAt: null };
+    expect(reselectTarget(b, today)).toEqual({
+      labelKey: "pickNewSeats",
+      href: seatsHrefForLegs([trip.id]),
+    });
   });
   it("offers nothing for a paid non-operator cancel", () => {
     const b = {

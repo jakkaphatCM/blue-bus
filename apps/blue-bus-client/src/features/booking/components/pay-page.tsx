@@ -4,21 +4,24 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
+import { LegChip } from "@/components/leg-chip";
 import { PageMain } from "@/components/page-main";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError, type ApiError } from "@/lib/api-error";
 import { formatClock, formatTripDate } from "@/lib/bangkok-time";
-import { latestPayment } from "@/lib/booking-payment";
+import { bookingsByDeparture } from "@/lib/order-bookings";
+import { latestPayment } from "@/lib/order-payment";
+import { orderHref } from "@/lib/order-urls";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
-import type { Booking } from "@/types/booking";
-import { useBooking, useCreatePayment } from "../api/use-bookings";
+import type { Order, OrderBooking } from "@/types/order";
+import { useCreatePayment, useOrder } from "../api/use-orders";
 import {
   keepSubmitError,
   keyForSubmit,
@@ -35,6 +38,7 @@ import { payStage, type PayStage } from "../utils/payment-state";
 import { BookingLoadError, BookingLoading } from "./booking-states";
 import { CancellationPayWarning } from "./cancellation-pay-warning";
 import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
+import { OrderCancel } from "./order-cancel";
 import { PaymentAttempts } from "./payment-attempts";
 import { PaymentWaiting } from "./payment-waiting";
 import { money, PriceLines } from "./price-lines";
@@ -87,41 +91,109 @@ function SummaryRow({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-/** Reference, each leg's route, departure and seats, then the amount due (M1, D1). */
-function PaySummary({ booking, className }: { booking: Booking; className?: string }) {
+/** O2: today's one-booking layout, label by label. */
+function OneWayRows({ booking }: { booking: OrderBooking }) {
   const t = useTranslations("payment");
   const tb = useTranslations("booking");
   const locale = useTimeLocale();
-  const count = booking.passengers.length;
+  const { trip } = booking;
+  return (
+    <dl data-testid="pay-booking" className="flex flex-col gap-2.5">
+      <SummaryRow label={tb("reference")}>
+        <span data-testid="pay-reference" className="font-bold tracking-[0.08em] tabular-nums">
+          {booking.reference}
+        </span>
+      </SummaryRow>
+      <SummaryRow label={tb("outbound")}>
+        {stationLabel(trip.origin, locale)} → {stationLabel(trip.destination, locale)}
+      </SummaryRow>
+      <SummaryRow label={tb("departs")}>
+        <span className="tabular-nums">
+          {formatTripDate(trip.departureAt, locale)} · {formatClock(trip.departureAt, locale)}
+        </span>
+      </SummaryRow>
+      <SummaryRow label={tb("seat")}>
+        {t("seatsLine", {
+          seats: booking.seats.map((s) => s.seatNo).join(", "),
+          count: booking.passengers.length,
+        })}
+      </SummaryRow>
+    </dl>
+  );
+}
+
+/**
+ * O1: one row per booking in departure order, each with its leg, reference,
+ * own amount, route, departure and seats. Before payment the legs may be named.
+ */
+function RoundTripRows({ bookings }: { bookings: OrderBooking[] }) {
+  const t = useTranslations("payment");
+  const tLeg = useTranslations("ticket.leg");
+  const locale = useTimeLocale();
+  return (
+    <>
+      <p className="text-caption text-muted">
+        {t("roundCaption", {
+          count: bookings.length,
+          passengers: bookings[0]?.passengers.length ?? 0,
+        })}
+      </p>
+      <ul className="flex flex-col">
+        {bookings.map((b, i) => (
+          <li
+            key={b.id}
+            data-testid="pay-booking"
+            className={cn(
+              "flex flex-col gap-1.5",
+              i > 0 && "mt-3 border-t border-dashed border-divider pt-3",
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <LegChip tone={i === 0 ? "outbound" : "return"}>
+                {tLeg(i === 0 ? "outbound" : "return")}
+              </LegChip>
+              <span data-testid="pay-reference" className="font-bold tracking-[0.1em] tabular-nums">
+                {b.reference}
+              </span>
+              <span className="ml-auto font-bold tabular-nums">{money(b.total)}</span>
+            </div>
+            <span className="text-sm">
+              {stationLabel(b.trip.origin, locale)} → {stationLabel(b.trip.destination, locale)}
+            </span>
+            <span className="text-caption text-muted tabular-nums">
+              {t("bookingLine", {
+                date: formatTripDate(b.trip.departureAt, locale),
+                time: formatClock(b.trip.departureAt, locale),
+                seats: b.seats.map((s) => s.seatNo).join(", "),
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/**
+ * What the one payment covers (M1, D1; O1, O2): every booking of the order,
+ * then the order's amount due.
+ */
+export function PaySummary({ order, className }: { order: Order; className?: string }) {
+  const t = useTranslations("payment");
+  const tb = useTranslations("booking");
+  const bookings = bookingsByDeparture(order);
+  const [only] = bookings;
   return (
     <section aria-label={t("summary")} className={cn(CARD, "gap-2.5", className)}>
-      <dl className="flex flex-col gap-2.5">
-        <SummaryRow label={tb("reference")}>
-          <span data-testid="pay-reference" className="font-bold tracking-[0.08em] tabular-nums">
-            {booking.reference}
-          </span>
-        </SummaryRow>
-        {booking.legs.map((leg, i) => (
-          <Fragment key={leg.trip.id}>
-            <SummaryRow label={i === 0 ? tb("outbound") : tb("return")}>
-              {stationLabel(leg.trip.origin, locale)} → {stationLabel(leg.trip.destination, locale)}
-            </SummaryRow>
-            <SummaryRow label={tb("departs")}>
-              <span className="tabular-nums">
-                {formatTripDate(leg.trip.departureAt, locale)} ·{" "}
-                {formatClock(leg.trip.departureAt, locale)}
-              </span>
-            </SummaryRow>
-            <SummaryRow label={tb("seat")}>
-              {t("seatsLine", { seats: leg.seats.map((s) => s.seatNo).join(", "), count })}
-            </SummaryRow>
-          </Fragment>
-        ))}
-      </dl>
+      {bookings.length === 1 && only ? (
+        <OneWayRows booking={only} />
+      ) : (
+        <RoundTripRows bookings={bookings} />
+      )}
       <div className="h-px bg-line" />
       <PriceLines
         lines={[]}
-        total={booking.total}
+        total={order.total}
         totalLabel={tb("amountDue")}
         rule={false}
         totalClassName="text-2xl"
@@ -131,7 +203,7 @@ function PaySummary({ booking, className }: { booking: Booking; className?: stri
 }
 
 interface PayContentProps {
-  booking: Booking;
+  order: Order;
   receivedAt: number;
   onRefetch: () => void;
 }
@@ -139,31 +211,30 @@ interface PayContentProps {
 /**
  * The stage decides the page (`payStage`): the form (M1/D1, M1b after a
  * failure), the wait for the callback (M2/D2, M2b), or a redirect to the
- * booking once it is no longer payable (confirmed, expired, at zero).
+ * order page once the order is no longer payable (paid, expired, cancelled,
+ * at zero). The order page owns the late-result wait.
  */
-function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
+function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
   const t = useTranslations("payment");
   const tb = useTranslations("booking");
   const { formError } = useErrorText();
   const locale = useTimeLocale();
   const router = useRouter();
   const formId = useId();
-  const pendingStored = booking.status === "pending_payment";
+  const pendingStored = order.status === "pending_payment";
   const countdown = useCountdown(
-    pendingStored
-      ? { expiresAt: booking.expiresAt, serverTime: booking.serverTime, receivedAt }
-      : null,
+    pendingStored ? { expiresAt: order.expiresAt, serverTime: order.serverTime, receivedAt } : null,
   );
   // Null until the client clock runs: nothing time-dependent renders before.
   const stage: PayStage | null =
-    countdown || !pendingStored ? payStage(booking, countdown?.ms ?? 0) : null;
-  const createPayment = useCreatePayment(booking.id);
+    countdown || !pendingStored ? payStage(order, countdown?.ms ?? 0) : null;
+  const createPayment = useCreatePayment(order.id);
   const form = useForm<PaymentFormValues, unknown, CreatePaymentBody>({
     resolver: zodResolver(paymentFormSchema),
     defaultValues: DEFAULT_VALUES,
   });
   // One key per attempt, made at its first submit and tied to the latest
-  // attempt the booking showed then (`keyForSubmit`).
+  // attempt the order showed then (`keyForSubmit`).
   const keyRef = useRef<AttemptKey | null>(null);
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
   // M2b copy: only this tab knows the attempt it just sent asked to be late.
@@ -177,18 +248,18 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
     if (prevStage === "waiting") setLateChosen(false);
   }
 
-  const bookingHref = `/bookings/${encodeURIComponent(booking.id)}`;
+  const receiptHref = orderHref(order.id);
   // A submit in flight may still turn into an attempt to wait for.
   const leaving = stage === "closed" && !createPayment.isPending;
   useEffect(() => {
-    if (leaving) router.replace(bookingHref);
-  }, [leaving, router, bookingHref]);
+    if (leaving) router.replace(receiptHref);
+  }, [leaving, router, receiptHref]);
 
   if (stage === null || stage === "closed") return <BookingLoading />;
 
   const face = countdown ?? EXPIRED_FACE;
   const waiting = stage === "waiting";
-  const latest = latestPayment(booking);
+  const latest = latestPayment(order);
   const blocked = submitError !== null && submitErrorAction(submitError).blocksSubmit;
   const canSubmit = !waiting && face.tone !== "expired" && !createPayment.isPending && !blocked;
 
@@ -238,7 +309,7 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
       <p role="status" className="sr-only">
         {waiting ? t("waitingTitle") : ""}
       </p>
-      {!waiting && showsPayWarning(booking, serverNowMs(booking, receivedAt)) ? (
+      {!waiting && showsPayWarning(order, serverNowMs(order, receivedAt)) ? (
         <CancellationPayWarning />
       ) : null}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
@@ -247,8 +318,8 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
         <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
           {waiting ? (
             <PaymentWaiting
-              amount={money(latest?.amount ?? booking.total)}
-              lateAt={lateChosen ? formatClock(booking.expiresAt, locale) : undefined}
+              amount={money(latest?.amount ?? order.total)}
+              lateAt={lateChosen ? formatClock(order.expiresAt, locale) : undefined}
               className="max-lg:order-3"
             />
           ) : (
@@ -260,7 +331,7 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
                 disabled={createPayment.isPending}
                 className="max-lg:order-3"
               />
-              <PaymentAttempts payments={booking.payments} className="max-lg:order-5" />
+              <PaymentAttempts payments={order.payments} className="max-lg:order-6" />
             </>
           )}
         </div>
@@ -268,17 +339,14 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
           <DeadlineStrip
             face={face}
             activeLabel={tb("payWithin")}
-            note={tb("payDeadlineNote", { time: formatClock(booking.expiresAt, locale) })}
+            note={tb("payDeadlineNote", { time: formatClock(order.expiresAt, locale) })}
             noteClassName="max-lg:hidden"
             timerTestId="pay-timer"
             large
             className="max-lg:order-1"
           />
           {/* M2 drops the summary on mobile; D2 keeps it in the side column. */}
-          <PaySummary
-            booking={booking}
-            className={cn("max-lg:order-2", waiting && "max-lg:hidden")}
-          />
+          <PaySummary order={order} className={cn("max-lg:order-2", waiting && "max-lg:hidden")} />
           {waiting ? null : (
             <Button
               type="submit"
@@ -290,15 +358,24 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
               data-testid="pay-submit"
               className="font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100 max-lg:order-4"
             >
-              {t("submit", { amount: money(booking.total) })}
+              {t("submit", { amount: money(order.total) })}
             </Button>
           )}
+          {order.cancellation.allowed || order.cancellation.reason === "payment_in_progress" ? (
+            <div className="flex flex-col max-lg:order-5">
+              <OrderCancel
+                order={order}
+                awaiting={waiting || order.cancellation.reason === "payment_in_progress"}
+                onRefetch={onRefetch}
+              />
+            </div>
+          ) : null}
           <Link
-            href={bookingHref}
+            href="/bookings"
             data-testid="pay-back"
-            className="flex min-h-touch items-center justify-center text-lead font-semibold text-ink hover:text-ink max-lg:order-6"
+            className="flex min-h-touch items-center justify-center text-lead font-semibold text-ink hover:text-ink max-lg:order-7"
           >
-            {t("backToBooking")}
+            {t("toMyBookings")}
           </Link>
         </div>
       </div>
@@ -306,16 +383,16 @@ function PayContent({ booking, receivedAt, onRefetch }: PayContentProps) {
   );
 }
 
-/** `/bookings/[bookingId]/pay`: the simulated payment for a booking awaiting payment. */
-export function PayPage({ bookingId }: { bookingId: string }) {
+/** `/orders/[orderId]/pay`: the simulated payment for an order awaiting payment. */
+export function PayPage({ orderId }: { orderId: string }) {
   const t = useTranslations("payment");
-  const query = useBooking(bookingId, { pollWhileAwaiting: true });
+  const query = useOrder(orderId, { pollWhileAwaiting: true });
 
   let body;
   if (query.data) {
     body = (
       <PayContent
-        booking={query.data}
+        order={query.data}
         receivedAt={query.dataUpdatedAt}
         onRefetch={() => void query.refetch()}
       />

@@ -76,8 +76,11 @@ export type CancellationBlock =
   | "past_cutoff"
   | "not_cancellable";
 
-/** `cancel` = unpaid booking, outright; `request` = paid booking, needs admin approval. */
-export type CancellationKind = "cancel" | "request";
+/**
+ * `request` = paid booking, needs admin approval. An unpaid booking has no
+ * kind (null): it is cancelled with its whole order, on the order's pay page.
+ */
+export type CancellationKind = "request";
 
 export interface CancellationRequest {
   id: string;
@@ -101,13 +104,39 @@ export interface Cancellation {
   request: CancellationRequest | null;
 }
 
+/** One booking's own refund: its total, returned from the order's payment. */
+export interface BookingRefund {
+  /** Decimal string. */
+  amount: string;
+  refundedAt: string;
+}
+
+/** Another booking of the same pending order. */
+export interface PendingOrderBooking {
+  reference: string;
+  /** Decimal string. */
+  total: string;
+}
+
 /**
- * A booking (`POST /bookings`, `GET /bookings/current`, `GET /bookings/{id}`).
- * Times are RFC 3339; `serverTime` is the API's now when it answered.
+ * What one payment of the booking's order covers, while the order awaits
+ * payment: the order's total and its other bookings (`[]` for a one-way order).
+ */
+export interface PendingOrder {
+  /** Decimal string. */
+  total: string;
+  others: PendingOrderBooking[];
+}
+
+/**
+ * A booking (`GET /bookings/{id}`): one trip of an order. Times are RFC 3339;
+ * `serverTime` is the API's now when it answered. The payment attempts live
+ * on the order (`orderId`).
  */
 export interface Booking {
   id: string;
   reference: string;
+  orderId: string;
   status: BookingStatus;
   expiresAt: string;
   serverTime: string;
@@ -115,20 +144,32 @@ export interface Booking {
   passengers: BookingPassenger[];
   legs: BookingLeg[];
   total: string;
-  /** Attempts, newest first. */
-  payments: Payment[];
+  /**
+   * This booking's payment summary: `refunded` once its own refund exists,
+   * or when the whole attempt was refunded at callback (then `refund` is null).
+   */
   paymentStatus: PaymentStatus;
+  /**
+   * The shown status of the order's newest attempt, null when there is none.
+   * It stays `succeeded` on a booking refunded on its own: read
+   * `paymentStatus` for the booking's money.
+   */
+  latestPaymentStatus: PaymentStatus | null;
+  /** This booking's own refund; null when there is none. */
+  refund: BookingRefund | null;
+  /** Null unless the order awaits payment. */
+  pendingOrder: PendingOrder | null;
   confirmedAt: string | null;
   tickets: Ticket[];
   cancelledAt: string | null;
   cancellationReason: CancellationReason | null;
   cancellation: Cancellation;
-}
-
-/** The current booking as cached on the client, with when it arrived (device clock). */
-export interface BookingSnapshot {
-  booking: Booking | null;
-  receivedAt: number;
+  /**
+   * This booking's own trip is cancelled. A booking cancelled with its
+   * pending order, because the other booking's trip was cancelled, reads
+   * `trip_cancelled` with `tripCancelled` false.
+   */
+  tripCancelled: boolean;
 }
 
 export type BookingTab = "upcoming" | "history";
@@ -148,6 +189,7 @@ export interface BookingSummaryLeg {
 export interface BookingSummary {
   id: string;
   reference: string;
+  orderId: string;
   status: BookingStatus;
   expiresAt: string;
   createdAt: string;
@@ -159,9 +201,13 @@ export interface BookingSummary {
   total: string;
   paymentStatus: PaymentStatus;
   latestPaymentStatus: PaymentStatus | null;
+  /** Null unless the order awaits payment. */
+  pendingOrder: PendingOrder | null;
   legs: BookingSummaryLeg[];
   /** A request is pending and the first departure is still ahead. */
   cancellationRequestPending: boolean;
   /** Why it was cancelled; null until then. */
   cancellationReason: CancellationReason | null;
+  /** The booking's own trip is cancelled (see `Booking.tripCancelled`). */
+  tripCancelled: boolean;
 }

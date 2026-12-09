@@ -22,10 +22,13 @@ func TestCancellationFacts(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	first, second := now.Add(48*time.Hour), now.Add(72*time.Hour)
 
-	oneWay := bookingWithLegs(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 1,
+	oneWay := bookingWithLeg(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 1,
 		legSpec{cat.RouteAB, first, first.Add(2 * time.Hour)})
-	twoLeg := bookingWithLegs(t, db, cat, u.ID, "BBBBBB", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 1,
-		legSpec{cat.RouteBA, second, second.Add(2 * time.Hour)},
+	// A round trip is two bookings under one order; each has its own facts.
+	o := newOrder(t, db, u.ID, enums.OrderStatusPaid, now.Add(time.Hour))
+	ret := bookingInOrder(t, db, cat, o, "BBBBBB", enums.BookingStatusConfirmed, time.Time{}, 1,
+		legSpec{cat.RouteBA, second, second.Add(2 * time.Hour)})
+	out := bookingInOrder(t, db, cat, o, "CCCCCC", enums.BookingStatusConfirmed, time.Time{}, 1,
 		legSpec{cat.RouteAB, first, first.Add(2 * time.Hour)})
 
 	r := repository.NewBookingRepository(db)
@@ -33,31 +36,37 @@ func TestCancellationFacts(t *testing.T) {
 	if err != nil || !got.FirstDeparture.Equal(first) || got.AnyTripDeparted || got.AnyTicketUsed {
 		t.Fatalf("one-way = %+v, %v", got, err)
 	}
-	got, err = r.CancellationFacts(ctx, twoLeg.ID)
-	if err != nil || !got.FirstDeparture.Equal(first) {
-		t.Fatalf("two-leg = %+v, %v", got, err)
+	if got, err = r.CancellationFacts(ctx, ret.ID); err != nil || !got.FirstDeparture.Equal(second) {
+		t.Fatalf("return = %+v, %v, want its own departure %v", got, err, second)
+	}
+	if got, err = r.CancellationFacts(ctx, out.ID); err != nil || !got.FirstDeparture.Equal(first) {
+		t.Fatalf("outbound = %+v, %v", got, err)
 	}
 
-	_, items, err := r.Details(ctx, twoLeg.ID)
+	_, items, err := r.Details(ctx, out.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tickets := make([]models.Ticket, len(items))
 	for i, it := range items {
-		tickets[i] = models.Ticket{PublicID: id.New(), BookingID: twoLeg.ID, BookingItemID: it.ID, Status: enums.TicketStatusValid}
+		tickets[i] = models.Ticket{PublicID: id.New(), BookingID: out.ID, BookingItemID: it.ID, Status: enums.TicketStatusValid}
 	}
 	if err := repository.NewTicketRepository(db).CreateMany(ctx, tickets); err != nil {
 		t.Fatal(err)
 	}
 	mustExec(t, db, "UPDATE tickets SET status = 'used' WHERE id = ?", tickets[0].ID)
-	got, _ = r.CancellationFacts(ctx, twoLeg.ID)
+	got, _ = r.CancellationFacts(ctx, out.ID)
 	if !got.AnyTicketUsed || got.AnyTripDeparted {
-		t.Fatalf("after used = %+v", got)
+		t.Fatalf("outbound after used = %+v", got)
 	}
 	mustExec(t, db, "UPDATE trips SET status = 'departed' WHERE id = ?", items[0].TripID)
-	got, _ = r.CancellationFacts(ctx, twoLeg.ID)
+	got, _ = r.CancellationFacts(ctx, out.ID)
 	if !got.AnyTripDeparted {
-		t.Fatalf("after departed = %+v", got)
+		t.Fatalf("outbound after departed = %+v", got)
+	}
+	// The outbound's used ticket and departed trip are not the return's.
+	if got, _ = r.CancellationFacts(ctx, ret.ID); got.AnyTicketUsed || got.AnyTripDeparted {
+		t.Fatalf("return after outbound used and departed = %+v", got)
 	}
 	if _, err := r.CancellationFacts(ctx, 999999); err != repository.ErrNotFound {
 		t.Fatalf("missing = %v, want ErrNotFound", err)
@@ -69,9 +78,8 @@ func TestLockByBooking_ReleaseBooked(t *testing.T) {
 	cat := testsupport.NewCatalogue(t, db)
 	u := newUser(t, db, "u@example.com")
 	now := time.Now().UTC()
-	b := bookingWithLegs(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 2,
-		legSpec{cat.RouteAB, now.Add(48 * time.Hour), now.Add(50 * time.Hour)},
-		legSpec{cat.RouteBA, now.Add(72 * time.Hour), now.Add(74 * time.Hour)})
+	b := bookingWithLeg(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 4,
+		legSpec{cat.RouteAB, now.Add(48 * time.Hour), now.Add(50 * time.Hour)})
 	mustExec(t, db, "UPDATE trip_seats SET status = 'booked' WHERE id IN (SELECT trip_seat_id FROM booking_items WHERE booking_id = ?)", b.ID)
 
 	r := repository.NewTripSeatRepository(db)
@@ -112,7 +120,7 @@ func TestCancelByBooking(t *testing.T) {
 	cat := testsupport.NewCatalogue(t, db)
 	u := newUser(t, db, "u@example.com")
 	now := time.Now().UTC()
-	b := bookingWithLegs(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 2,
+	b := bookingWithLeg(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 2,
 		legSpec{cat.RouteAB, now.Add(48 * time.Hour), now.Add(50 * time.Hour)})
 	_, items, _ := repository.NewBookingRepository(db).Details(ctx, b.ID)
 	var ts []models.Ticket
@@ -135,38 +143,31 @@ func TestCancelByBooking(t *testing.T) {
 	}
 }
 
-func TestMarkRefunded(t *testing.T) {
+func TestFindSucceededByOrderForUpdate(t *testing.T) {
 	db, ctx := setup(t)
 	u := newUser(t, db, "u@example.com")
 	b := persistedBooking(t, db, ctx, u.ID, "AAAAAA")
 	due := time.Now().UTC().Truncate(time.Microsecond)
-	p := newPayment(b.ID, u.ID, "k1", due)
+	p := newPayment(b.OrderID, u.ID, "k1", due)
 	r := repository.NewPaymentRepository(db)
 	if err := r.Create(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	resolved := due.Add(time.Minute)
-	if err := r.Resolve(ctx, p.ID, enums.PaymentStatusSucceeded, resolved); err != nil {
+	if _, err := r.FindSucceededByOrderForUpdate(ctx, b.OrderID); err != repository.ErrNotFound {
+		t.Fatalf("pending only = %v, want ErrNotFound", err)
+	}
+	if err := r.Resolve(ctx, p.ID, enums.PaymentStatusSucceeded, due.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	at := due.Add(time.Hour)
 	err := db.InTx(ctx, func(ctx context.Context) error {
-		got, err := r.FindSucceededByBookingForUpdate(ctx, b.ID)
+		got, err := r.FindSucceededByOrderForUpdate(ctx, b.OrderID)
 		if err != nil || got.ID != p.ID {
 			t.Fatalf("find = %+v, %v", got, err)
 		}
-		return r.MarkRefunded(ctx, p.ID, at)
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	got, err := r.FindByPublicID(ctx, p.PublicID)
-	if err != nil || got.Status != enums.PaymentStatusRefunded || got.ResolvedAt == nil ||
-		!got.ResolvedAt.Equal(resolved) || !got.UpdatedAt.Equal(at) {
-		t.Fatalf("after refund = %+v, %v", got, err)
-	}
-	if _, err := r.FindSucceededByBookingForUpdate(ctx, b.ID); err != repository.ErrNotFound {
-		t.Fatalf("no succeeded left = %v, want ErrNotFound", err)
 	}
 }
 
@@ -177,7 +178,7 @@ func TestCancellationRequests_OnePendingPerBooking(t *testing.T) {
 	admin := newUser(t, db, "a@example.com")
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	dep := now.Add(48 * time.Hour)
-	b := bookingWithLegs(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 1,
+	b := bookingWithLeg(t, db, cat, u.ID, "AAAAAA", enums.BookingStatusConfirmed, now.Add(time.Hour), time.Time{}, 1,
 		legSpec{cat.RouteAB, dep, dep.Add(2 * time.Hour)})
 	r := repository.NewCancellationRequestRepository(db)
 	newReq := func() *models.CancellationRequest {

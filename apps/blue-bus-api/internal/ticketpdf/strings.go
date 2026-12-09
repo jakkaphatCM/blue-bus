@@ -17,8 +17,6 @@ type labelKey string
 const (
 	keyTitle         labelKey = "title"
 	keyTicketOf      labelKey = "ticketOf" // ticket i/n
-	keyOutbound      labelKey = "outbound"
-	keyReturn        labelKey = "return"
 	keyReference     labelKey = "reference"
 	keyIssuedAt      labelKey = "issuedAt"
 	keySeat          labelKey = "seat"
@@ -42,7 +40,7 @@ const (
 )
 
 var allLabelKeys = []labelKey{
-	keyTitle, keyTicketOf, keyOutbound, keyReturn, keyReference, keyIssuedAt,
+	keyTitle, keyTicketOf, keyReference, keyIssuedAt,
 	keySeat, keyPassenger, keyStatusAtIssue, keyValid, keyUsed, keyCancelled,
 	keyExpired, keyScanHint, keyVoidHint, keyDeparture, keyArrival, keyBus,
 	keyBusLayout, keyStandard, keyVIP, keyNoteShow, keyNoteScan, keyPageOf,
@@ -52,8 +50,6 @@ var labels = map[Lang]map[labelKey]string{
 	LangTH: {
 		keyTitle:         "ตั๋วโดยสาร",
 		keyTicketOf:      "ตั๋ว %d/%d",
-		keyOutbound:      "ขาไป",
-		keyReturn:        "ขากลับ",
 		keyReference:     "รหัสการจอง",
 		keyIssuedAt:      "ออกเอกสารเมื่อ",
 		keySeat:          "ที่นั่ง",
@@ -78,8 +74,6 @@ var labels = map[Lang]map[labelKey]string{
 	LangEN: {
 		keyTitle:         "Bus ticket",
 		keyTicketOf:      "Ticket %d/%d",
-		keyOutbound:      "Outbound",
-		keyReturn:        "Return",
 		keyReference:     "Booking reference",
 		keyIssuedAt:      "Issued",
 		keySeat:          "Seat",
@@ -122,13 +116,6 @@ func statusLabel(lang Lang, s enums.TicketStatus) string {
 		return label(lang, keyExpired)
 	}
 	return string(s)
-}
-
-func legLabel(lang Lang, legIndex int) string {
-	if legIndex > 0 {
-		return label(lang, keyReturn)
-	}
-	return label(lang, keyOutbound)
 }
 
 // busLabel is "VIP ผัง 2-1" / "VIP layout 2-1", as on the booking page.

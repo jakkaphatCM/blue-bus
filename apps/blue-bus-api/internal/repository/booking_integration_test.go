@@ -21,35 +21,12 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
 
-// setStatus sets a fixture's status; a cancelled booking also needs the reason
-// the database CHECK demands.
-func setStatus(b *models.Booking, status enums.BookingStatus) {
-	b.Status = status
-	if status == enums.BookingStatusCancelled {
-		reason, at := enums.CancellationReasonReplaced, time.Now()
-		b.CancellationReason, b.CancelledAt = &reason, &at
-	}
-}
-
-// bookingFor builds a pending booking on a fresh converted hold (the hold is
-// inactive so a user can own several without tripping holds_one_active_per_user).
-func bookingFor(t *testing.T, db *repo.DB, userID uint, ref string, expiresAt time.Time) *models.Booking {
+// bookingFor builds (does not insert) a booking of the given status on a new
+// order of the matching status (see orderStatusFor), so each booking fixture
+// is its own one-booking order.
+func bookingFor(t *testing.T, db *repo.DB, userID uint, ref string, status enums.BookingStatus, expiresAt time.Time) *models.Booking {
 	t.Helper()
-	h, err := newHold(t, db, userID, enums.HoldStatusConverted)
-	if err != nil {
-		t.Fatalf("hold: %v", err)
-	}
-	return &models.Booking{
-		PublicID:     id.New(),
-		Reference:    ref,
-		UserID:       userID,
-		HoldID:       h.ID,
-		Status:       enums.BookingStatusPendingPayment,
-		ContactPhone: "0812345678",
-		ContactEmail: "a@example.com",
-		ExpiresAt:    expiresAt,
-		Total:        decimal.RequireFromString("650.00"),
-	}
+	return bookingOn(newOrder(t, db, userID, orderStatusFor(status), expiresAt), ref, status)
 }
 
 func fixedRef(refs ...string) func() string {
@@ -66,13 +43,12 @@ func TestBookingRepo_ReferenceCollisionRetries(t *testing.T) {
 	u := newUser(t, db, "a@example.com")
 	r := repository.NewBookingRepository(db)
 
-	first := bookingFor(t, db, u.ID, "AAAAAA", time.Now().Add(time.Hour))
-	setStatus(first, enums.BookingStatusCancelled)
+	first := bookingFor(t, db, u.ID, "AAAAAA", enums.BookingStatusCancelled, time.Now().Add(time.Hour))
 	if err := r.CreateWithReference(ctx, first, fixedRef("AAAAAA"), 3); err != nil {
 		t.Fatalf("first: %v", err)
 	}
 
-	second := bookingFor(t, db, u.ID, "", time.Now().Add(time.Hour))
+	second := bookingFor(t, db, u.ID, "", enums.BookingStatusPendingPayment, time.Now().Add(time.Hour))
 	if err := r.CreateWithReference(ctx, second, fixedRef("AAAAAA", "BBBBBB"), 3); err != nil {
 		t.Fatalf("second: %v", err)
 	}
@@ -80,8 +56,7 @@ func TestBookingRepo_ReferenceCollisionRetries(t *testing.T) {
 		t.Fatalf("second = ref %q id %d, want BBBBBB and an id", second.Reference, second.ID)
 	}
 
-	third := bookingFor(t, db, u.ID, "", time.Now().Add(time.Hour))
-	setStatus(third, enums.BookingStatusCancelled)
+	third := bookingFor(t, db, u.ID, "", enums.BookingStatusCancelled, time.Now().Add(time.Hour))
 	err := db.InTx(ctx, func(ctx context.Context) error {
 		if err := r.CreateWithReference(ctx, third, fixedRef("AAAAAA"), 3); !errors.Is(err, repository.ErrReferenceExhausted) {
 			t.Fatalf("exhausted: err = %v", err)
@@ -94,38 +69,12 @@ func TestBookingRepo_ReferenceCollisionRetries(t *testing.T) {
 	}
 }
 
-func TestBookingRepo_OnePendingPerUser(t *testing.T) {
-	db, ctx := setup(t)
-	u := newUser(t, db, "a@example.com")
-	r := repository.NewBookingRepository(db)
-	exp := time.Now().Add(time.Hour)
-
-	first := bookingFor(t, db, u.ID, "", exp)
-	if err := r.CreateWithReference(ctx, first, fixedRef("AAAAAA"), 3); err != nil {
-		t.Fatalf("first: %v", err)
-	}
-	second := bookingFor(t, db, u.ID, "", exp)
-	err := r.CreateWithReference(ctx, second, fixedRef("BBBBBB"), 3)
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" || pgErr.ConstraintName != "bookings_one_pending_per_user" {
-		t.Fatalf("second pending: err = %v, want 23505 bookings_one_pending_per_user", err)
-	}
-
-	if err := r.MarkCancelled(ctx, first.ID, enums.CancellationReasonReplaced, time.Now()); err != nil {
-		t.Fatalf("cancel: %v", err)
-	}
-	third := bookingFor(t, db, u.ID, "", exp)
-	if err := r.CreateWithReference(ctx, third, fixedRef("CCCCCC"), 3); err != nil {
-		t.Fatalf("pending after cancel: %v", err)
-	}
-}
-
 func TestBookingRepo_FindOwnedOtherUser(t *testing.T) {
 	db, ctx := setup(t)
 	owner := newUser(t, db, "a@example.com")
 	other := newUser(t, db, "b@example.com")
 	r := repository.NewBookingRepository(db)
-	b := bookingFor(t, db, owner.ID, "", time.Now().Add(time.Hour))
+	b := bookingFor(t, db, owner.ID, "", enums.BookingStatusPendingPayment, time.Now().Add(time.Hour))
 	if err := r.CreateWithReference(ctx, b, fixedRef("AAAAAA"), 3); err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -135,33 +84,6 @@ func TestBookingRepo_FindOwnedOtherUser(t *testing.T) {
 	}
 	if _, err := r.FindOwnedByPublicID(ctx, b.PublicID, other.ID); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("other user: err = %v, want ErrNotFound", err)
-	}
-}
-
-func TestBookingRepo_ListDueBoundary(t *testing.T) {
-	db, ctx := setup(t)
-	r := repository.NewBookingRepository(db)
-	now := time.Now().Truncate(time.Second)
-
-	mk := func(email, ref string, exp time.Time, status enums.BookingStatus) *models.Booking {
-		u := newUser(t, db, email)
-		b := bookingFor(t, db, u.ID, "", exp)
-		setStatus(b, status)
-		if err := r.CreateWithReference(ctx, b, fixedRef(ref), 3); err != nil {
-			t.Fatalf("create %s: %v", ref, err)
-		}
-		return b
-	}
-	atNow := mk("a@example.com", "AAAAAA", now, enums.BookingStatusPendingPayment)
-	mk("b@example.com", "BBBBBB", now.Add(time.Second), enums.BookingStatusPendingPayment)
-	mk("c@example.com", "CCCCCC", now.Add(-time.Minute), enums.BookingStatusCancelled)
-
-	got, err := r.ListDue(ctx, now, 10)
-	if err != nil {
-		t.Fatalf("ListDue: %v", err)
-	}
-	if len(got) != 1 || got[0].ID != atNow.ID {
-		t.Fatalf("due = %+v, want only the booking due at now", got)
 	}
 }
 
@@ -221,15 +143,23 @@ func legTrip(t *testing.T, db *repo.DB, route *models.Route, dep, arr time.Time)
 	return trip
 }
 
-// bookingWithLegs inserts a booking (own converted hold), one passenger per
-// seat and a booking_item per passenger and leg, on new trips with the given
-// times. Each leg gets its own catalogue bus.
-func bookingWithLegs(t *testing.T, db *repo.DB, cat *testsupport.Catalogue, userID uint, ref string,
-	status enums.BookingStatus, expiresAt time.Time, createdAt time.Time, seats int, legs ...legSpec) *models.Booking {
+// bookingWithLeg inserts a booking on a new order of the matching status (see
+// bookingFor), with one passenger per seat and a booking_item per passenger on
+// a new trip with the leg's times.
+func bookingWithLeg(t *testing.T, db *repo.DB, cat *testsupport.Catalogue, userID uint, ref string,
+	status enums.BookingStatus, expiresAt time.Time, createdAt time.Time, seats int, leg legSpec) *models.Booking {
+	t.Helper()
+	return bookingInOrder(t, db, cat, newOrder(t, db, userID, orderStatusFor(status), expiresAt), ref, status, createdAt, seats, leg)
+}
+
+// bookingInOrder inserts a booking of order o (a round trip is two of them),
+// one passenger per seat and a booking_item per passenger on a new trip with
+// the leg's times, on its own bus.
+func bookingInOrder(t *testing.T, db *repo.DB, _ *testsupport.Catalogue, o *models.Order, ref string,
+	status enums.BookingStatus, createdAt time.Time, seats int, leg legSpec) *models.Booking {
 	t.Helper()
 	ctx := t.Context()
-	b := bookingFor(t, db, userID, ref, expiresAt)
-	setStatus(b, status)
+	b := bookingOn(o, ref, status)
 	if !createdAt.IsZero() {
 		b.CreatedAt = createdAt
 	}
@@ -243,20 +173,17 @@ func bookingWithLegs(t *testing.T, db *repo.DB, cat *testsupport.Catalogue, user
 	if err := repository.NewBookingRepository(db).AddPassengers(ctx, ps); err != nil {
 		t.Fatalf("passengers: %v", err)
 	}
+	trip := legTrip(t, db, leg.route, leg.departure, leg.arrival)
+	var tseats []models.TripSeat
+	if err := db.Conn(ctx).Where("trip_id = ?", trip.ID).Order("id").Limit(seats).Find(&tseats).Error; err != nil {
+		t.Fatalf("trip seats: %v", err)
+	}
 	var items []models.BookingItem
-	for li, l := range legs {
-		arr := l.arrival
-		trip := legTrip(t, db, l.route, l.departure, arr)
-		var tseats []models.TripSeat
-		if err := db.Conn(ctx).Where("trip_id = ?", trip.ID).Order("id").Limit(seats).Find(&tseats).Error; err != nil {
-			t.Fatalf("trip seats: %v", err)
-		}
-		for i, p := range ps {
-			items = append(items, models.BookingItem{
-				BookingID: b.ID, PassengerID: p.ID, TripID: trip.ID, TripSeatID: tseats[i].ID,
-				SeatNo: tseats[i].SeatNo, LegIndex: li, Price: decimal.RequireFromString("650.00"),
-			})
-		}
+	for i, p := range ps {
+		items = append(items, models.BookingItem{
+			BookingID: b.ID, PassengerID: p.ID, TripID: trip.ID, TripSeatID: tseats[i].ID,
+			SeatNo: tseats[i].SeatNo, Price: decimal.RequireFromString("650.00"),
+		})
 	}
 	if err := repository.NewBookingRepository(db).AddItems(ctx, items); err != nil {
 		t.Fatalf("items: %v", err)
@@ -299,17 +226,17 @@ func TestBookingRepo_ListByUser_Tabs(t *testing.T) {
 	leg := func(arr time.Time) legSpec { return legSpec{cat.RouteAB, arr.Add(-2 * time.Hour), arr} }
 	far := now.Add(-48 * time.Hour)
 
-	pending := bookingWithLegs(t, db, cat, u.ID, "AAAAA1", enums.BookingStatusPendingPayment, now.Add(5*time.Minute), time.Time{}, 1, leg(dep))
-	expiredAtNow := bookingWithLegs(t, db, cat, u.ID, "AAAAA2", enums.BookingStatusExpired, now, time.Time{}, 1, leg(dep))
-	confirmedLive := bookingWithLegs(t, db, cat, u.ID, "AAAAA3", enums.BookingStatusConfirmed, far, time.Time{}, 1, leg(now.Add(time.Minute)))
-	confirmedAtNow := bookingWithLegs(t, db, cat, u.ID, "AAAAA4", enums.BookingStatusConfirmed, far, time.Time{}, 1, leg(now))
-	expired := bookingWithLegs(t, db, cat, u.ID, "AAAAA5", enums.BookingStatusExpired, far, time.Time{}, 1, leg(dep))
-	cancelled := bookingWithLegs(t, db, cat, u.ID, "AAAAA6", enums.BookingStatusCancelled, far, time.Time{}, 1, leg(dep))
-	completed := bookingWithLegs(t, db, cat, u.ID, "AAAAA7", enums.BookingStatusCompleted, far, time.Time{}, 1, leg(now.Add(-time.Hour)))
+	pending := bookingWithLeg(t, db, cat, u.ID, "AAAAA1", enums.BookingStatusPendingPayment, now.Add(5*time.Minute), time.Time{}, 1, leg(dep))
+	expiredAtNow := bookingWithLeg(t, db, cat, u.ID, "AAAAA2", enums.BookingStatusExpired, now, time.Time{}, 1, leg(dep))
+	confirmedLive := bookingWithLeg(t, db, cat, u.ID, "AAAAA3", enums.BookingStatusConfirmed, far, time.Time{}, 1, leg(now.Add(time.Minute)))
+	confirmedAtNow := bookingWithLeg(t, db, cat, u.ID, "AAAAA4", enums.BookingStatusConfirmed, far, time.Time{}, 1, leg(now))
+	expired := bookingWithLeg(t, db, cat, u.ID, "AAAAA5", enums.BookingStatusExpired, far, time.Time{}, 1, leg(dep))
+	cancelled := bookingWithLeg(t, db, cat, u.ID, "AAAAA6", enums.BookingStatusCancelled, far, time.Time{}, 1, leg(dep))
+	completed := bookingWithLeg(t, db, cat, u.ID, "AAAAA7", enums.BookingStatusCompleted, far, time.Time{}, 1, leg(now.Add(-time.Hour)))
 	// A pending_payment booking whose deadline is exactly now is history (the
 	// stored status is not rewritten yet). One pending per user, so another user.
 	u2 := newUser(t, db, "tabs2@example.com")
-	pendingDue := bookingWithLegs(t, db, cat, u2.ID, "AAAAA8", enums.BookingStatusPendingPayment, now, time.Time{}, 1, leg(dep))
+	pendingDue := bookingWithLeg(t, db, cat, u2.ID, "AAAAA8", enums.BookingStatusPendingPayment, now, time.Time{}, 1, leg(dep))
 	if got := listIDs(t, repo, u2.ID, enums.BookingTabHistory, now); !eqIDs(got, []uint{pendingDue.ID}) {
 		t.Errorf("pending at deadline: history = %v, want [%d]", got, pendingDue.ID)
 	}
@@ -348,6 +275,8 @@ func TestBookingRepo_ListByUser_Tabs(t *testing.T) {
 	}
 }
 
+// A round trip is two bookings under one order; mid-journey the travelled
+// outbound booking is history while the return booking is still upcoming.
 func TestBookingRepo_ListByUser_RoundTripMidJourney(t *testing.T) {
 	db, _ := setup(t)
 	cat := testsupport.NewCatalogue(t, db)
@@ -356,18 +285,19 @@ func TestBookingRepo_ListByUser_RoundTripMidJourney(t *testing.T) {
 	now := fixedNow
 	outDep, outArr := now.Add(-6*time.Hour), now.Add(-4*time.Hour)
 	retDep, retArr := now.Add(time.Hour), now.Add(3*time.Hour)
-	b := bookingWithLegs(t, db, cat, u.ID, "RTRIP1", enums.BookingStatusConfirmed, now.Add(-48*time.Hour), time.Time{}, 1,
-		legSpec{cat.RouteAB, outDep, outArr}, legSpec{cat.RouteBA, retDep, retArr})
+	o := newOrder(t, db, u.ID, enums.OrderStatusPaid, now.Add(-48*time.Hour))
+	out := bookingInOrder(t, db, cat, o, "RTRIP1", enums.BookingStatusConfirmed, time.Time{}, 1, legSpec{cat.RouteAB, outDep, outArr})
+	ret := bookingInOrder(t, db, cat, o, "RTRIP2", enums.BookingStatusConfirmed, time.Time{}, 1, legSpec{cat.RouteBA, retDep, retArr})
 
 	rows, err := repo.ListByUser(t.Context(), u.ID, enums.BookingTabUpcoming, now, 10, 0)
-	if err != nil || len(rows) != 1 || rows[0].ID != b.ID {
-		t.Fatalf("upcoming = %v, err %v", rows, err)
+	if err != nil || len(rows) != 1 || rows[0].ID != ret.ID {
+		t.Fatalf("upcoming = %v, err %v, want only the return booking", rows, err)
 	}
-	if !rows[0].FirstDepartureAt.Equal(outDep) || !rows[0].LastArrivalAt.Equal(retArr) {
-		t.Errorf("first dep %v last arr %v, want %v / %v", rows[0].FirstDepartureAt, rows[0].LastArrivalAt, outDep, retArr)
+	if !rows[0].FirstDepartureAt.Equal(retDep) || !rows[0].LastArrivalAt.Equal(retArr) || rows[0].PassengerCount != 1 {
+		t.Errorf("return row = dep %v arr %v pax %d, want %v / %v / 1", rows[0].FirstDepartureAt, rows[0].LastArrivalAt, rows[0].PassengerCount, retDep, retArr)
 	}
-	if rows[0].PassengerCount != 1 {
-		t.Errorf("passengers = %d, want 1 (distinct across legs)", rows[0].PassengerCount)
+	if got := listIDs(t, repo, u.ID, enums.BookingTabHistory, now); !eqIDs(got, []uint{out.ID}) {
+		t.Errorf("history = %v, want only the outbound booking %d", got, out.ID)
 	}
 }
 
@@ -379,18 +309,18 @@ func TestBookingRepo_ListByUser_Order(t *testing.T) {
 	now := fixedNow
 	leg := func(dep time.Time) legSpec { return legSpec{cat.RouteAB, dep, dep.Add(2 * time.Hour)} }
 
-	soon := bookingWithLegs(t, db, cat, u.ID, "ORD001", enums.BookingStatusConfirmed, now.Add(-time.Hour), time.Time{}, 1, leg(now.Add(2*time.Hour)))
-	later := bookingWithLegs(t, db, cat, u.ID, "ORD002", enums.BookingStatusConfirmed, now.Add(-time.Hour), time.Time{}, 1, leg(now.Add(30*time.Hour)))
-	pend := bookingWithLegs(t, db, cat, u.ID, "ORD003", enums.BookingStatusPendingPayment, now.Add(5*time.Minute), time.Time{}, 1, leg(now.Add(72*time.Hour)))
+	soon := bookingWithLeg(t, db, cat, u.ID, "ORD001", enums.BookingStatusConfirmed, now.Add(-time.Hour), time.Time{}, 1, leg(now.Add(2*time.Hour)))
+	later := bookingWithLeg(t, db, cat, u.ID, "ORD002", enums.BookingStatusConfirmed, now.Add(-time.Hour), time.Time{}, 1, leg(now.Add(30*time.Hour)))
+	pend := bookingWithLeg(t, db, cat, u.ID, "ORD003", enums.BookingStatusPendingPayment, now.Add(5*time.Minute), time.Time{}, 1, leg(now.Add(72*time.Hour)))
 	if got, want := listIDs(t, repo, u.ID, enums.BookingTabUpcoming, now), []uint{pend.ID, soon.ID, later.ID}; !eqIDs(got, want) {
 		t.Errorf("upcoming order = %v, want %v", got, want)
 	}
 
 	u2 := newUser(t, db, "order2@example.com")
 	past := leg(now.Add(-72 * time.Hour))
-	old := bookingWithLegs(t, db, cat, u2.ID, "ORD004", enums.BookingStatusCancelled, now, now.Add(-3*time.Hour), 1, past)
-	tieA := bookingWithLegs(t, db, cat, u2.ID, "ORD005", enums.BookingStatusCancelled, now, now.Add(-time.Hour), 1, past)
-	tieB := bookingWithLegs(t, db, cat, u2.ID, "ORD006", enums.BookingStatusCancelled, now, now.Add(-time.Hour), 1, past)
+	old := bookingWithLeg(t, db, cat, u2.ID, "ORD004", enums.BookingStatusCancelled, now, now.Add(-3*time.Hour), 1, past)
+	tieA := bookingWithLeg(t, db, cat, u2.ID, "ORD005", enums.BookingStatusCancelled, now, now.Add(-time.Hour), 1, past)
+	tieB := bookingWithLeg(t, db, cat, u2.ID, "ORD006", enums.BookingStatusCancelled, now, now.Add(-time.Hour), 1, past)
 	if got, want := listIDs(t, repo, u2.ID, enums.BookingTabHistory, now), []uint{tieB.ID, tieA.ID, old.ID}; !eqIDs(got, want) {
 		t.Errorf("history order = %v, want %v", got, want)
 	}
@@ -404,7 +334,7 @@ func TestBookingRepo_ListByUser_PagingAndCount(t *testing.T) {
 	now := fixedNow
 	past := legSpec{cat.RouteAB, now.Add(-72 * time.Hour), now.Add(-70 * time.Hour)}
 	for i, ref := range []string{"PAG001", "PAG002", "PAG003"} {
-		bookingWithLegs(t, db, cat, u.ID, ref, enums.BookingStatusCompleted, now, now.Add(-time.Duration(i)*time.Hour), 2, past)
+		bookingWithLeg(t, db, cat, u.ID, ref, enums.BookingStatusCompleted, now, now.Add(-time.Duration(i)*time.Hour), 2, past)
 	}
 	rows, err := repo.ListByUser(t.Context(), u.ID, enums.BookingTabHistory, now, 2, 0)
 	if err != nil || len(rows) != 2 {
@@ -430,8 +360,8 @@ func TestBookingRepo_ListByUser_OtherUser(t *testing.T) {
 	b := newUser(t, db, "b@example.com")
 	now := fixedNow
 	past := legSpec{cat.RouteAB, now.Add(-72 * time.Hour), now.Add(-70 * time.Hour)}
-	mine := bookingWithLegs(t, db, cat, a.ID, "OTH001", enums.BookingStatusCompleted, now, time.Time{}, 1, past)
-	bookingWithLegs(t, db, cat, b.ID, "OTH002", enums.BookingStatusCompleted, now, time.Time{}, 1, past)
+	mine := bookingWithLeg(t, db, cat, a.ID, "OTH001", enums.BookingStatusCompleted, now, time.Time{}, 1, past)
+	bookingWithLeg(t, db, cat, b.ID, "OTH002", enums.BookingStatusCompleted, now, time.Time{}, 1, past)
 	if got := listIDs(t, repo, a.ID, enums.BookingTabHistory, now); !eqIDs(got, []uint{mine.ID}) {
 		t.Errorf("A sees %v, want only %d", got, mine.ID)
 	}
@@ -446,21 +376,28 @@ func TestBookingRepo_ListLegs(t *testing.T) {
 	repo := repository.NewBookingRepository(db)
 	u := newUser(t, db, "legs@example.com")
 	now := fixedNow
-	b := bookingWithLegs(t, db, cat, u.ID, "LEG001", enums.BookingStatusConfirmed, now, time.Time{}, 2,
-		legSpec{cat.RouteAB, now.Add(time.Hour), now.Add(3 * time.Hour)},
+	o := newOrder(t, db, u.ID, enums.OrderStatusPaid, now)
+	out := bookingInOrder(t, db, cat, o, "LEG001", enums.BookingStatusConfirmed, time.Time{}, 2,
+		legSpec{cat.RouteAB, now.Add(time.Hour), now.Add(3 * time.Hour)})
+	ret := bookingInOrder(t, db, cat, o, "LEG002", enums.BookingStatusConfirmed, time.Time{}, 2,
 		legSpec{cat.RouteBA, now.Add(24 * time.Hour), now.Add(26 * time.Hour)})
-	other := bookingWithLegs(t, db, cat, u.ID, "LEG002", enums.BookingStatusConfirmed, now, time.Time{}, 1,
+	other := bookingWithLeg(t, db, cat, u.ID, "LEG003", enums.BookingStatusConfirmed, now, time.Time{}, 1,
 		legSpec{cat.RouteAB, now.Add(48 * time.Hour), now.Add(50 * time.Hour)})
 
-	legs, err := repo.ListLegs(t.Context(), []uint{other.ID, b.ID})
+	legs, err := repo.ListLegs(t.Context(), []uint{other.ID, ret.ID, out.ID})
 	if err != nil {
 		t.Fatalf("ListLegs: %v", err)
 	}
 	if len(legs) != 3 {
-		t.Fatalf("legs = %d, want 3 (one per booking and leg)", len(legs))
+		t.Fatalf("legs = %d, want 3 (one per booking, whatever its passengers)", len(legs))
 	}
-	if legs[0].BookingID != b.ID || legs[0].LegIndex != 0 || legs[1].BookingID != b.ID || legs[1].LegIndex != 1 || legs[2].BookingID != other.ID {
+	if legs[0].BookingID != out.ID || legs[1].BookingID != ret.ID || legs[2].BookingID != other.ID {
 		t.Errorf("order = %+v", legs)
+	}
+	for _, l := range legs {
+		if l.LegIndex != 0 {
+			t.Errorf("leg index = %d, want 0 (one trip per booking)", l.LegIndex)
+		}
 	}
 	l := legs[0]
 	if l.OriginProvince != "Chonburi" || l.DestinationProvince != "Chonburi" || l.OriginNameTH != "A" || l.DestinationNameTH != "B" {
@@ -477,7 +414,7 @@ func TestMigration000015_CancellationReasonMatchesStatus(t *testing.T) {
 	db, ctx := setup(t)
 	u := newUser(t, db, "a@example.com")
 	r := repository.NewBookingRepository(db)
-	b := bookingFor(t, db, u.ID, "", time.Now().Add(time.Hour))
+	b := bookingFor(t, db, u.ID, "", enums.BookingStatusPendingPayment, time.Now().Add(time.Hour))
 	if err := r.CreateWithReference(ctx, b, fixedRef("AAAAAA"), 3); err != nil {
 		t.Fatalf("create: %v", err)
 	}

@@ -20,7 +20,7 @@ import {
   firstDeparture,
   isDecidable,
   legSeats,
-  paidPayment,
+  paymentLine,
   previousRows,
   ticketSummary,
 } from "../utils/review";
@@ -157,18 +157,12 @@ function BookingCard({ review, locale }: { review: CancellationReview; locale: L
   const t = useTranslations("cancellations");
   const { booking } = review;
   const tickets = ticketSummary(booking.tickets);
-  const paid = paidPayment(booking.payments);
-  const payment = paid
-    ? t("detail.paymentLine", {
-        amount: formatCurrency(Number(paid.amount)),
-        status: t(`detail.paymentStatus.${paid.status}`),
-        // A refunded attempt shows the refund moment (the cancellation), not the payment time.
-        time: (() => {
-          const at = paid.status === "refunded" ? booking.cancelledAt : paid.resolvedAt;
-          return at ? formatDateTime(at, locale) : "";
-        })(),
-      }).trim()
-    : `${formatCurrency(Number(booking.total))} · ${t(`detail.paymentStatus.${booking.paymentStatus}`)}`;
+  const line = paymentLine(booking);
+  const payment = t("detail.paymentLine", {
+    amount: formatCurrency(Number(line.amount)),
+    status: t(`detail.paymentStatus.${line.status}`),
+    time: line.at ? formatDateTime(line.at, locale) : "",
+  }).trim();
   return (
     <Card testId="review-booking">
       <div className="flex items-center justify-between gap-2">
@@ -183,13 +177,8 @@ function BookingCard({ review, locale }: { review: CancellationReview; locale: L
         </span>
       </div>
       <ul className="flex flex-col gap-3">
-        {booking.legs.map((leg, index) => (
+        {booking.legs.map((leg) => (
           <li key={leg.trip.id} className="flex flex-col gap-0.5">
-            {booking.legs.length > 1 ? (
-              <span className="text-caption text-muted">
-                {index === 0 ? t("detail.outbound") : t("detail.return")}
-              </span>
-            ) : null}
             <span className="text-base leading-snug font-semibold lg:text-lg">
               {routeLabel(leg.trip.origin, leg.trip.destination, locale)}
             </span>

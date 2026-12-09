@@ -195,10 +195,10 @@ async function stationId(token: string, province: string, nameTh: string): Promi
   return station.id;
 }
 
-interface Booking {
+interface Order {
   id: string;
-  reference: string;
   status: string;
+  bookings: { id: string; reference: string }[];
 }
 
 export interface E2EPassenger {
@@ -209,7 +209,7 @@ export interface E2EPassenger {
 /**
  * Drives the API as `account` (a seeded customer): holds `seats` on `tripId`, books them for
  * `passengers` (one per seat, in order), pays with a simulated success and waits for the
- * callback to confirm the booking. Returns the booking's id and reference.
+ * callback to pay the order. Returns the booking's id and reference.
  */
 export async function createPaidBooking(
   account: Pick<Account, "email" | "password">,
@@ -226,7 +226,7 @@ export async function createPaidBooking(
     token,
     body: { legs: [{ tripId, seatNos: seats }] },
   });
-  const created = await api<Booking>("POST", "/api/v1/bookings", {
+  const created = await api<Order>("POST", "/api/v1/orders", {
     token,
     body: {
       holdId: hold.item.id,
@@ -239,19 +239,21 @@ export async function createPaidBooking(
       })),
     },
   });
-  const bookingPath = `/api/v1/bookings/${created.item.id}`;
+  const orderPath = `/api/v1/orders/${created.item.id}`;
 
-  await api("POST", `${bookingPath}/payments`, {
+  await api("POST", `${orderPath}/payments`, {
     token,
     body: { outcome: "success" },
     headers: { "Idempotency-Key": `e2e-bo-${created.item.id}` },
   });
-  // Only the simulator's signed callback confirms the booking.
+  // Only the simulator's signed callback pays the order.
   await expect(async () => {
-    const { item } = await api<Booking>("GET", bookingPath, { token });
-    expect(item.status).toBe("confirmed");
+    const { item } = await api<Order>("GET", orderPath, { token });
+    expect(item.status).toBe("paid");
   }).toPass({ timeout: 15_000 });
-  return { id: created.item.id, reference: created.item.reference };
+  const [booking] = created.item.bookings;
+  if (!booking) throw new Error("the order has no booking");
+  return { id: booking.id, reference: booking.reference };
 }
 
 /**

@@ -4,28 +4,29 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { buttonVariants } from "@/components/button";
+import { orderPayHref } from "@/lib/order-urls";
 import { cn } from "@/lib/utils";
-import { bookingHref } from "../utils/booking-href";
 import type { ReplaceBookingAsk } from "../utils/replace-ask";
 
 export interface ReplaceBookingSheetProps {
   /** The pick waiting for consent; null keeps the dialog closed. */
   ask: ReplaceBookingAsk | null;
-  /** The pending booking's seats per leg, when the client knows them. */
+  /** The pending order's seats per booking (departure order), when the client knows them. */
   bookingSeats: string[][] | null;
   /** The replacing hold call is running. */
   busy: boolean;
   onConfirm: () => void;
-  /** Esc or the backdrop: keep the booking and stay on the map. */
+  /** Esc or the backdrop: keep the order and stay on the map. */
   onClose: () => void;
 }
 
 /**
- * M5/D5 (B2, B6): holding new seats cancels the pending booking, so ask
- * first. A native modal `<dialog>`: a bottom sheet below lg, a centred modal
- * from lg. The danger button resends the hold with `replaceBookingId`; the
- * secondary one goes back to the booking and is focused first, so Enter
- * never cancels a booking by accident.
+ * M5/D5 (B2, B6): holding new seats cancels the pending order with every
+ * booking of it, so ask first, naming each booking's reference. A native
+ * modal `<dialog>`: a bottom sheet below lg, a centred modal from lg. The
+ * danger button resends the hold with `replaceOrderId`; the secondary one
+ * goes back to the order's pay page and is focused first, so Enter never
+ * cancels an order by accident.
  */
 export function ReplaceBookingSheet({
   ask,
@@ -107,6 +108,8 @@ export function ReplaceBookingSheet({
   };
   const newSeats = seatsText(ask?.picks.map((p) => p.seatNos) ?? []);
   const bookingSeatCount = bookingSeats?.flat().length ?? 0;
+  // Every booking of the order: "AAAAAA" or "AAAAAA, BBBBBB".
+  const refs = { references: ask?.references.join(", ") ?? "" };
 
   return (
     <dialog
@@ -133,16 +136,16 @@ export function ReplaceBookingSheet({
           </h2>
           <p id={bodyId} className="text-sm leading-relaxed">
             {ask.waitingPayment
-              ? tPay("body", { reference: ask.reference })
+              ? tPay("body", refs)
               : bookingSeats && bookingSeatCount > 0
                 ? t.rich("pendingBody", {
-                    reference: ask.reference,
+                    ...refs,
                     seats: seatsText(bookingSeats),
                     newSeats,
                     b,
                   })
                 : t.rich("pendingBodyNoSeats", {
-                    reference: ask.reference,
+                    ...refs,
                     newSeats,
                     b,
                   })}
@@ -151,14 +154,14 @@ export function ReplaceBookingSheet({
             <div className="flex flex-col gap-2.5 lg:mt-1 lg:flex-row-reverse lg:justify-start">
               <Link
                 ref={keepRef}
-                href={bookingHref(ask.bookingId)}
+                href={orderPayHref(ask.orderId)}
                 data-testid="replace-booking-cancel"
                 className={cn(
                   buttonVariants({ size: "lg" }),
                   "font-semibold lg:px-4.5 lg:whitespace-nowrap",
                 )}
               >
-                {tPay("toBooking", { reference: ask.reference })}
+                {tPay("toBooking", refs)}
               </Link>
               <button
                 type="button"
@@ -191,7 +194,7 @@ export function ReplaceBookingSheet({
               </button>
               <Link
                 ref={keepRef}
-                href={bookingHref(ask.bookingId)}
+                href={orderPayHref(ask.orderId)}
                 data-testid="replace-booking-cancel"
                 className={cn(
                   buttonVariants({ intent: "outline", size: "lg" }),

@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
-import { bookingDeadline, useCurrentBooking } from "@/hooks/use-current-booking";
 import { holdDeadline, useCurrentHold } from "@/hooks/use-current-hold";
+import { orderDeadline, useCurrentOrder } from "@/hooks/use-current-order";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
+import { orderReferences } from "@/lib/order-bookings";
+import { orderPayHref } from "@/lib/order-urls";
 import { useSignedIn } from "../hooks/use-signed-in";
-import { bookingHref } from "../utils/booking-href";
 import { resumeMessage } from "../utils/resume-message";
 import { ClockIcon } from "./clock-icon";
 
@@ -19,8 +20,8 @@ const LINK =
 /**
  * Full-width link under the site header (H11), shown only to a signed-in
  * user: back to `/hold` while their hold is running (from lg it also names
- * the route and departure time), or else to their pending booking while it
- * waits for payment.
+ * the route and departure time), or else to their pending order's pay page
+ * while it waits for payment.
  */
 export function HoldResumeBanner() {
   const t = useTranslations("hold");
@@ -28,14 +29,14 @@ export function HoldResumeBanner() {
   const locale = useTimeLocale();
   const { signedIn } = useSignedIn();
   const holdQuery = useCurrentHold({ enabled: signedIn });
-  const bookingQuery = useCurrentBooking({ enabled: signedIn });
+  const orderQuery = useCurrentOrder({ enabled: signedIn });
   const holdSnapshot = signedIn ? holdQuery.data : undefined;
-  const bookingSnapshot = signedIn ? bookingQuery.data : undefined;
+  const orderSnapshot = signedIn ? orderQuery.data : undefined;
   const holdCountdown = useCountdown(holdDeadline(holdSnapshot));
-  const bookingCountdown = useCountdown(bookingDeadline(bookingSnapshot));
+  const orderCountdown = useCountdown(orderDeadline(orderSnapshot));
   const hold = holdSnapshot?.hold;
   const first = hold?.legs[0];
-  const booking = bookingSnapshot?.booking;
+  const order = orderSnapshot?.order;
 
   if (hold && first && holdCountdown && holdCountdown.tone !== "expired") {
     const count = hold.legs.reduce((n, leg) => n + leg.seatNos.length, 0);
@@ -62,15 +63,15 @@ export function HoldResumeBanner() {
     );
   }
 
-  if (booking && bookingCountdown && bookingCountdown.tone !== "expired") {
+  if (order && orderCountdown && orderCountdown.tone !== "expired") {
     return (
       <div className={BAR}>
-        <Link href={bookingHref(booking.id)} data-testid="booking-resume-banner" className={LINK}>
+        <Link href={orderPayHref(order.id)} data-testid="booking-resume-banner" className={LINK}>
           <ClockIcon stopwatch className="flex-none" />
           <span className="flex-1 leading-snug">
             {tBooking.rich("resume", {
-              reference: booking.reference,
-              time: bookingCountdown.text,
+              references: orderReferences(order).join(", "),
+              time: orderCountdown.text,
               b: (chunks: ReactNode) => <strong className="tabular-nums">{chunks}</strong>,
             })}
           </span>

@@ -169,7 +169,6 @@ describe("cancelLines", () => {
     pending: 0,
     liveHolds: 1,
     pendingRequests: 0,
-    roundTrips: 0,
     emails: 3,
     overdue: false,
   };

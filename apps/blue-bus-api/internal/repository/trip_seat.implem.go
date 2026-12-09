@@ -39,7 +39,11 @@ func (r *tripSeatRepository) AdminSeatMap(ctx context.Context, tripID uint, now 
 				(SELECT b.reference FROM booking_items bi JOIN bookings b ON b.id = bi.booking_id
 				 WHERE bi.trip_seat_id = trip_seats.id AND b.status IN ('confirmed','completed') ORDER BY b.id LIMIT 1)
 			WHEN (?) = 'held' THEN
-				(SELECT b.reference FROM bookings b WHERE b.hold_id = trip_seats.hold_id LIMIT 1)
+				(SELECT b.reference FROM orders o
+				 JOIN bookings b ON b.order_id = o.id
+				 JOIN booking_items bi ON bi.booking_id = b.id
+				 WHERE o.hold_id = trip_seats.hold_id AND bi.trip_seat_id = trip_seats.id
+				 ORDER BY b.id LIMIT 1)
 			END AS booking_reference`, SeatStateSQL(now), SeatStateSQL(now), SeatStateSQL(now)).
 		Joins("LEFT JOIN holds ON holds.id = trip_seats.hold_id").
 		Where("trip_seats.trip_id = ?", tripID).

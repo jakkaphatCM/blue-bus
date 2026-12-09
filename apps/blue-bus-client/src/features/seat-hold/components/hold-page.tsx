@@ -8,20 +8,20 @@ import { Alert } from "@/components/alert";
 import { Button, buttonVariants } from "@/components/button";
 import { PageMain } from "@/components/page-main";
 import { useCountdown } from "@/hooks/use-countdown";
-import { bookingDeadline, useCurrentBooking } from "@/hooks/use-current-booking";
 import { holdDeadline, useCurrentHold } from "@/hooks/use-current-hold";
+import { orderDeadline, useCurrentOrder } from "@/hooks/use-current-order";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { parseApiError } from "@/lib/api-error";
 import { bangkokDateKey, dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { formatCurrency } from "@/lib/format-currency";
+import { orderPayHref } from "@/lib/order-urls";
 import { stationLabel } from "@/lib/station-name";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import type { Hold, HoldLeg } from "@/types/hold";
 import { useReleaseHold } from "../api/use-holds";
 import { useSignedIn } from "../hooks/use-signed-in";
-import { bookingHref } from "../utils/booking-href";
 import { homeHref } from "../utils/home-href";
 import { HoldTimer } from "./hold-timer";
 
@@ -295,8 +295,8 @@ function EmptyState() {
  * live hold), default (timer, summary, actions), expired (the alert and a
  * way back to the seat map instead of the actions). Success of the one
  * mutation, cancel, leaves the page for `/`. Continue goes to `/booking`.
- * Without a live hold, a live pending booking replaces this page (the hold
- * became that booking).
+ * Without a live hold, a live pending order replaces this page with its pay
+ * page (the hold became that order).
  */
 export function HoldPage() {
   const t = useTranslations("hold");
@@ -304,31 +304,29 @@ export function HoldPage() {
   const { formError } = useErrorText();
   const { known, signedIn } = useSignedIn();
   const query = useCurrentHold({ enabled: signedIn });
-  const bookingQuery = useCurrentBooking({ enabled: signedIn });
+  const orderQuery = useCurrentOrder({ enabled: signedIn });
   const countdown = useCountdown(holdDeadline(query.data));
-  const bookingCountdown = useCountdown(bookingDeadline(bookingQuery.data));
+  const orderCountdown = useCountdown(orderDeadline(orderQuery.data));
   const release = useReleaseHold();
   const hold = query.data?.hold;
-  const booking = bookingQuery.data?.booking;
+  const order = orderQuery.data?.order;
   const holdOver = !hold || countdown?.tone === "expired";
-  const pendingBookingId =
-    holdOver && booking && bookingCountdown && bookingCountdown.tone !== "expired"
-      ? booking.id
-      : null;
-  // No hold yet the booking has not answered: wait rather than flash empty.
-  const bookingUnknown = signedIn && !hold && bookingQuery.isPending;
+  const pendingOrderId =
+    holdOver && order && orderCountdown && orderCountdown.tone !== "expired" ? order.id : null;
+  // No hold yet the order has not answered: wait rather than flash empty.
+  const orderUnknown = signedIn && !hold && orderQuery.isPending;
 
   useEffect(() => {
-    if (pendingBookingId) router.replace(bookingHref(pendingBookingId));
-  }, [pendingBookingId, router]);
+    if (pendingOrderId) router.replace(orderPayHref(pendingOrderId));
+  }, [pendingOrderId, router]);
 
   let body: ReactNode;
   if (
     !known ||
     (signedIn && query.isPending) ||
     release.isSuccess ||
-    bookingUnknown ||
-    pendingBookingId
+    orderUnknown ||
+    pendingOrderId
   ) {
     body = <LoadingState />;
   } else if (query.isError && !query.data) {

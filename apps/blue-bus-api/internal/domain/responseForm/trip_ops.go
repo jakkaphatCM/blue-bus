@@ -89,15 +89,14 @@ type TripCancelPreviewResponse struct {
 	Pending         int  `json:"pending" description:"bookings awaiting payment, before their deadline"`
 	LiveHolds       int  `json:"liveHolds" description:"seat holds still being filled in"`
 	PendingRequests int  `json:"pendingRequests" description:"pending cancellation requests, approved by the cancel"`
-	RoundTrips      int  `json:"roundTrips" description:"round-trip bookings among paid and pending, cancelled whole"`
-	Emails          int  `json:"emails" description:"one email per paid or pending booking"`
+	Emails          int  `json:"emails" description:"one email per booking cancelled: each paid or pending booking, plus the other bookings of the pending orders (cancelled whole)"`
 	Overdue         bool `json:"overdue" description:"still scheduled at or after its departure time"`
 }
 
 func NewTripCancelPreviewResponse(p *usecase.CancelPreview) TripCancelPreviewResponse {
 	return TripCancelPreviewResponse{
 		Paid: p.Paid, Pending: p.Pending, LiveHolds: p.LiveHolds, PendingRequests: p.PendingRequests,
-		RoundTrips: p.RoundTrips, Emails: p.Emails, Overdue: p.Overdue,
+		Emails: p.Emails, Overdue: p.Overdue,
 	}
 }
 

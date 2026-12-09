@@ -128,7 +128,7 @@ function Fact({ label, value, dim }: { label: string; value: string; dim: boolea
 }
 
 /**
- * One e-ticket (M1–M4b, D1): seat, leg and passenger, the QR (or why there is
+ * One e-ticket (M1–M4b, D1): seat and passenger, the QR (or why there is
  * none), a perforation, then route and trip facts. Long names and station
  * labels wrap; nothing truncates (Review Focus 1).
  */
@@ -140,7 +140,6 @@ export function ETicketCard({ card, reference }: { card: TicketCardData; referen
   const { ticket, leg } = card;
   const { trip } = leg;
   const dim = ticketTone(ticket.status) === "off";
-  const returnLeg = card.legIndex > 0;
   const departs = `${formatTripDate(trip.departureAt, locale)} · ${formatClock(trip.departureAt, locale)}`;
   const arrives = `${formatTripDay(trip.arrivalAt, locale)} · ${formatClock(trip.arrivalAt, locale)}`;
 
@@ -165,21 +164,9 @@ export function ETicketCard({ card, reference }: { card: TicketCardData; referen
               {ticket.seatNo}
             </span>
           </div>
-          <div className="flex flex-none flex-col items-end gap-1.5">
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-[0.1875rem] text-caption font-semibold",
-                returnLeg
-                  ? "bg-return-subtle text-return-foreground"
-                  : "bg-brand-subtle text-brand-subtle-foreground",
-              )}
-            >
-              {returnLeg ? t("leg.return") : t("leg.outbound")}
-            </span>
-            <span className="text-caption text-muted">
-              {t("ticketOf", { index: card.index, count: card.count })}
-            </span>
-          </div>
+          <span className="flex-none text-caption text-muted">
+            {t("ticketOf", { index: card.index, count: card.count })}
+          </span>
         </div>
         <span
           data-testid="ticket-passenger"

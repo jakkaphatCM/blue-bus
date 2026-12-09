@@ -22,21 +22,21 @@ Rules: a seat has one state at a time. A hold past its deadline counts as Availa
 | (none) | Pending Payment | Customer confirms passenger details on a live hold |
 | Pending Payment | Confirmed | Payment success processed before the deadline |
 | Pending Payment | Expired | Deadline passes without successful payment |
-| Pending Payment | Cancelled | Customer cancels it at once (abandons or replaces it), or Admin cancels the trip |
+| Pending Payment | Cancelled | Customer cancels its order at once (abandons or replaces it), or Admin cancels a trip of its order |
 | Confirmed | Cancelled | Admin approves the customer's cancellation request, or Admin cancels, or Admin cancels the trip |
-| Confirmed | Completed | Trip (last leg for round trips) is marked Completed |
+| Confirmed | Completed | Its trip is marked Completed |
 
-Rules: Expired, Cancelled and Completed are final. A round-trip booking has one status covering both legs.
+Rules: Expired, Cancelled and Completed are final. A booking covers one trip; a round trip is two bookings bought in one order. Before payment the order's bookings share one status (they are confirmed, expire and are cancelled together); after payment each moves on its own.
 
 ## Cancellation request (a paid booking)
 
 | From | To | Trigger |
 | --- | --- | --- |
-| (none) | Pending | Customer requests, until 1 day before the first leg departs |
+| (none) | Pending | Customer requests, until 1 day before the booking's trip departs |
 | Pending | Approved | Admin approves; the booking becomes Cancelled and the payment Refunded (simulated) |
 | Pending | Rejected | Admin rejects with a note; final, no new request for that booking |
 | Pending | Withdrawn | Customer withdraws; may request again before the cutoff |
-| Pending | Lapsed | First leg departs undecided (derived from time); the booking stays Confirmed |
+| Pending | Lapsed | The booking's trip departs undecided (derived from time); the booking stays Confirmed |
 
 Rules: while a request is Pending, tickets and seats are unchanged. One pending request per booking.
 
@@ -44,15 +44,15 @@ Rules: while a request is Pending, tickets and seats are unchanged. One pending 
 
 | From | To | Trigger |
 | --- | --- | --- |
-| (none) | Pending | Booking created |
+| (none) | Pending | Customer pays the order (one payment covers all its bookings) |
 | Pending | Succeeded | Valid success callback before the deadline |
 | Pending | Failed | Failure callback |
 | Failed | Pending | Customer retries while the hold is alive |
 | Pending or Failed | Expired | Deadline passes |
 | Expired | Refund Required (simulated) | Success callback arrives after the deadline |
-| Succeeded | Refunded (simulated) | Booking or trip is cancelled |
+| Succeeded | Refunded (simulated) | Booking or trip is cancelled (that booking's own total is refunded; the order's other booking keeps its share) |
 
-Rules: Succeeded is reached at most once per booking. Repeated callbacks never change a final state.
+Rules: Succeeded is reached at most once per order. Repeated callbacks never change a final state. A success that cannot confirm every booking of the order confirms none and is refunded in full.
 
 ## Ticket
 
@@ -64,7 +64,7 @@ Rules: Succeeded is reached at most once per booking. Repeated callbacks never c
 | Valid | Expired | Trip completed without check-in |
 | Used | Valid | Check-in undone (P2 only) |
 
-Rules: only Valid tickets pass verification. Each ticket belongs to one passenger, one seat and one trip leg.
+Rules: only Valid tickets pass verification. Each ticket belongs to one passenger, one seat and one booking's trip.
 
 ## Check-in (per ticket)
 

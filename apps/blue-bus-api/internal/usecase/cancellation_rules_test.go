@@ -23,8 +23,9 @@ func TestCancellationEligibility(t *testing.T) {
 		reason   enums.CancellationBlock
 		deadline *time.Time
 	}{
-		{"unpaid allowed", CancellationFacts{Status: enums.BookingStatusPendingPayment, FirstDeparture: dep}, reqDeadline.Add(-time.Hour), enums.CancellationKindCancel, true, "", nil},
-		{"unpaid with pending payment", CancellationFacts{Status: enums.BookingStatusPendingPayment, FirstDeparture: dep, HasPendingPayment: true}, reqDeadline.Add(-time.Hour), enums.CancellationKindCancel, false, enums.CancellationBlockPaymentInProgress, nil},
+		// An unpaid booking is cancelled with its order, never on its own.
+		{"unpaid", CancellationFacts{Status: enums.BookingStatusPendingPayment, FirstDeparture: dep}, reqDeadline.Add(-time.Hour), "", false, enums.CancellationBlockNotCancellable, nil},
+		{"unpaid with pending payment", CancellationFacts{Status: enums.BookingStatusPendingPayment, FirstDeparture: dep, HasPendingPayment: true}, reqDeadline.Add(-time.Hour), "", false, enums.CancellationBlockNotCancellable, nil},
 		{"confirmed just before cutoff", confirmed, reqDeadline.Add(-time.Nanosecond), enums.CancellationKindRequest, true, "", &reqDeadline},
 		{"confirmed at cutoff", confirmed, reqDeadline, enums.CancellationKindRequest, false, enums.CancellationBlockPastCutoff, nil},
 		{"confirmed at departure", confirmed, dep, enums.CancellationKindRequest, false, enums.CancellationBlockDeparted, nil},
@@ -51,5 +52,14 @@ func TestCancellationEligibility(t *testing.T) {
 				t.Fatalf("RequestDeadline = %v, want %v", got.RequestDeadline, reqDeadline)
 			}
 		})
+	}
+}
+
+func TestUnpaidCancellation(t *testing.T) {
+	if got := unpaidCancellation(false); !got.Allowed || got.Reason != "" {
+		t.Errorf("no pending attempt: %+v, want an allowed cancel", got)
+	}
+	if got := unpaidCancellation(true); got.Allowed || got.Reason != enums.CancellationBlockPaymentInProgress {
+		t.Errorf("pending attempt: %+v, want payment_in_progress", got)
 	}
 }

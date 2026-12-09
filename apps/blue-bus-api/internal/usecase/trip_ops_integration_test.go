@@ -27,6 +27,7 @@ func (e *holdEnv) tripOpsDeps() TripOpsDeps {
 		Tx: e.db, Trips: repository.NewTripRepository(e.db), Routes: repository.NewRouteRepository(e.db),
 		Buses: repository.NewBusRepository(e.db),
 		Holds: repository.NewHoldRepository(e.db), Seats: repository.NewTripSeatRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Orders: repository.NewOrderRepository(e.db),
 		Access: repository.NewStaffAccessRepository(e.db), Clock: e.clk.Now,
 		Users: repository.NewUserRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 		Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db),
@@ -57,8 +58,8 @@ func TestTripOpsDetail_Counts(t *testing.T) {
 	if err := e.db.Exec(`UPDATE trip_seats SET status = 'booked' WHERE trip_id = ? AND seat_no IN ('1A','1B')`, trip.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	e.mustBook(t, users[0], e.mustHold(t, users[0], leg(trip, "2A"))) // converted hold: pending payment
-	e.mustHold(t, users[1], leg(trip, "3A"))                          // active hold
+	e.mustOrder(t, users[0], e.mustHold(t, users[0], leg(trip, "2A"))) // converted hold: pending payment
+	e.mustHold(t, users[1], leg(trip, "3A"))                           // active hold
 
 	v, err = uc.Detail(t.Context(), trip.PublicID)
 	if err != nil {
@@ -96,7 +97,7 @@ func TestTripOpsDetail_CancelledUnfinished(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
 	u := e.customer(t, "c@example.com")
-	e.mustBook(t, u, e.mustHold(t, u, leg(trip, "2A")))
+	e.mustOrder(t, u, e.mustHold(t, u, leg(trip, "2A")))
 	if err := e.db.Exec(`UPDATE trips SET status = 'cancelled' WHERE id = ?`, trip.ID).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +418,7 @@ func TestSetBookingOpen_ConcurrentHold(t *testing.T) {
 		t.Fatalf("close after commit: %v", err)
 	}
 	// ATR-05: the hold made before the close still books.
-	if v := e.mustBook(t, u, hold); v.Status != enums.BookingStatusPendingPayment {
+	if v := e.mustOrder(t, u, hold); v.Status != enums.OrderStatusPendingPayment {
 		t.Errorf("status = %s", v.Status)
 	}
 }
@@ -499,12 +500,15 @@ func (e *holdEnv) outbox(t *testing.T) []models.EmailOutbox {
 	return rows
 }
 
-// confirmBooking marks a pending booking paid the way BookByHold and Confirm
-// leave it, without going through the payment flow.
+// confirmBooking marks the pending one-way order of a booking paid the way
+// BookByHold, MarkPaid and ConfirmByOrder leave it, without going through the
+// payment flow.
 func (e *holdEnv) confirmBooking(t *testing.T, bookingPublicID string) {
 	t.Helper()
 	mustExecUC(t, e.db, `UPDATE trip_seats SET status = 'booked', hold_id = NULL, held_until = NULL
-		WHERE hold_id = (SELECT hold_id FROM bookings WHERE public_id = ?)`, bookingPublicID)
+		WHERE hold_id = (SELECT o.hold_id FROM orders o JOIN bookings b ON b.order_id = o.id WHERE b.public_id = ?)`, bookingPublicID)
+	mustExecUC(t, e.db, `UPDATE orders SET status = 'paid', paid_at = now()
+		WHERE id = (SELECT order_id FROM bookings WHERE public_id = ?)`, bookingPublicID)
 	mustExecUC(t, e.db, "UPDATE bookings SET status = 'confirmed', confirmed_at = now() WHERE public_id = ?", bookingPublicID)
 }
 
@@ -597,7 +601,7 @@ func TestEditTrip_HistoryOnlyBusLocked(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
 	u := e.customer(t, "a@example.com")
-	e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+	e.mustOrder(t, u, e.mustHold(t, u, leg(trip, "1A")))
 	e.clk.Advance(holdTTL + time.Second) // the pending booking is past its deadline: history only
 	uc := e.tripOps()
 
@@ -655,11 +659,11 @@ func TestEditTrip_LiveTimeChangeEmails(t *testing.T) {
 	users := e.customers(t, 3)
 	paid := map[uint]string{}
 	for i, seat := range []string{"1A", "2A"} {
-		b := e.mustBook(t, users[i], e.mustHold(t, users[i], leg(trip, seat)))
+		b := e.mustOrder(t, users[i], e.mustHold(t, users[i], leg(trip, seat))).Bookings[0]
 		e.confirmBooking(t, b.PublicID)
 		paid[e.bookingRow(t, b.PublicID).ID] = b.Reference
 	}
-	e.mustBook(t, users[2], e.mustHold(t, users[2], leg(trip, "3A")))
+	e.mustOrder(t, users[2], e.mustHold(t, users[2], leg(trip, "3A")))
 	e.clk.Advance(holdTTL + time.Second) // the third booking expires: no email for it
 	uc := e.tripOps()
 
@@ -734,7 +738,7 @@ func TestEditTrip_BeforeHoldDeadline(t *testing.T) {
 	// A pending booking's deadline counts the same way.
 	e.clk.Advance(time.Minute)
 	trip2 := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(5*time.Hour))
-	e.mustBook(t, users[1], e.mustHold(t, users[1], leg(trip2, "1A")))
+	e.mustOrder(t, users[1], e.mustHold(t, users[1], leg(trip2, "1A")))
 	in = e.editOf(t, trip2)
 	in.DepartureAt, in.ArrivalAt = rfc(holdNow.Add(time.Minute+holdTTL+4*time.Minute)), rfc(holdNow.Add(3*time.Hour))
 	_, err = uc.EditTrip(t.Context(), trip2.PublicID, in)
@@ -747,7 +751,7 @@ func TestEditTrip_ReturnOrder(t *testing.T) {
 	out := e.cat.Trip(t, e.cat.RouteAB, d)                  // d .. d+2h
 	ret := e.cat.Trip(t, e.cat.RouteBA, d.Add(4*time.Hour)) // d+4h .. d+6h
 	u := e.customer(t, "a@example.com")
-	e.mustBook(t, u, e.mustHold(t, u, leg(out, "1A"), leg(ret, "1A")))
+	e.mustOrder(t, u, e.mustHold(t, u, leg(out, "1A"), leg(ret, "1A")))
 	uc := e.tripOps()
 
 	for name, c := range map[string]struct {
@@ -772,6 +776,49 @@ func TestEditTrip_ReturnOrder(t *testing.T) {
 	in.DepartureAt, in.ArrivalAt = rfc(d.Add(2*time.Hour)), rfc(d.Add(4*time.Hour))
 	if _, err := uc.EditTrip(t.Context(), out.PublicID, in); err != nil {
 		t.Fatalf("still in order: %v", err)
+	}
+}
+
+// sameDayRoundTrip makes out 08:00-12:00 and ret 14:00-16:00 on one Bangkok
+// day (12 Dec) and returns the edit that moves ret to 11:00, before out
+// arrives.
+func (e *holdEnv) sameDayRoundTrip(t *testing.T) (out, ret *models.Trip, early EditTripInput) {
+	t.Helper()
+	d := holdNow.Add(48 * time.Hour)
+	out = e.cat.Trip(t, e.cat.RouteAB, d, func(tr *models.Trip) { tr.ArrivalAt = d.Add(4 * time.Hour) })
+	ret = e.cat.Trip(t, e.cat.RouteBA, d.Add(6*time.Hour))
+	early = e.editOf(t, ret)
+	early.DepartureAt, early.ArrivalAt = rfc(d.Add(3*time.Hour)), rfc(d.Add(5*time.Hour))
+	return out, ret, early
+}
+
+// The leg order holds while the round trip is still one unpaid order.
+func TestEditTrip_PendingRoundTripOrderKeepsLegOrder(t *testing.T) {
+	e := newHoldEnv(t)
+	out, ret, early := e.sameDayRoundTrip(t)
+	u := e.customer(t, "a@example.com")
+	e.mustOrder(t, u, e.mustHold(t, u, leg(out, "1A"), leg(ret, "1A")))
+
+	_, err := e.tripOps().EditTrip(t.Context(), ret.PublicID, early)
+	wantEditField(t, err, "departureAt", "RETURN_ORDER")
+	if got := e.tripRow(t, ret.ID); !got.DepartureAt.Equal(ret.DepartureAt) || got.ScheduleOverride {
+		t.Errorf("refused edit changed the trip: %+v", got)
+	}
+}
+
+// Once paid, the two bookings are independent: the return may move before
+// the outbound arrives.
+func TestEditTrip_PaidRoundTripNoLegOrderCheck(t *testing.T) {
+	e := newHoldEnv(t)
+	out, ret, early := e.sameDayRoundTrip(t)
+	u := e.customer(t, "a@example.com")
+	e.paidOn(t, u, leg(out, "1A"), leg(ret, "1A"))
+
+	if _, err := e.tripOps().EditTrip(t.Context(), ret.PublicID, early); err != nil {
+		t.Fatalf("paid round trip edit: %v", err)
+	}
+	if got := e.tripRow(t, ret.ID); !got.DepartureAt.Equal(holdNow.Add(51*time.Hour)) || !got.ScheduleOverride {
+		t.Errorf("trip = %+v, want departing 11:00, hand-edited", got)
 	}
 }
 
@@ -872,7 +919,7 @@ func (p *pausingBookings) LiveByTrip(ctx context.Context, tripID uint, now time.
 func (e *holdEnv) holdUCWith(trips repository.TripRepository) HoldUsecase {
 	return NewHoldUsecase(HoldDeps{
 		Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: trips, Seats: repository.NewTripSeatRepository(e.db),
-		Holds: repository.NewHoldRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
+		Holds: repository.NewHoldRepository(e.db), Orders: repository.NewOrderRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
 		Payments: repository.NewPaymentRepository(e.db), Clock: e.clk.Now, TTL: holdTTL,
 	})
 }
@@ -1040,7 +1087,7 @@ func TestEditTrip_RollbackSendsNothing(t *testing.T) {
 	e.cat.Trip(t, e.cat.RouteAB, d.Add(4*time.Hour), func(tr *models.Trip) { tr.BusID = bus0 })
 	users := e.customers(t, 2)
 	for i, seat := range []string{"1A", "2A"} {
-		e.confirmBooking(t, e.mustBook(t, users[i], e.mustHold(t, users[i], leg(trip, seat))).PublicID)
+		e.confirmBooking(t, e.mustOrder(t, users[i], e.mustHold(t, users[i], leg(trip, seat))).Bookings[0].PublicID)
 	}
 
 	t.Run("overlap backstop", func(t *testing.T) {
@@ -1154,7 +1201,7 @@ func TestDeleteTrip_ExpiredBookingRefused(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
 	u := e.customers(t, 1)[0]
-	e.mustBook(t, u, e.mustHold(t, u, leg(trip, "1A")))
+	e.mustOrder(t, u, e.mustHold(t, u, leg(trip, "1A")))
 	e.clk.Advance(time.Hour) // past the booking deadline
 	wantNotDeletable(t, e.tripOps().DeleteTrip(t.Context(), trip.PublicID), "has_bookings")
 	if !e.tripExists(t, trip.ID) {

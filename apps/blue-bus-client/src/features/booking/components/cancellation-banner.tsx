@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { useTimeLocale } from "@/hooks/use-time-locale";
+import { orderHref } from "@/lib/order-urls";
 import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
 import { bookingSeatNos } from "../utils/booking-display";
@@ -79,6 +81,21 @@ function Banner({
   );
 }
 
+/** "ดูคำสั่งซื้อ ›" inside a banner: the order this booking was cancelled with. */
+function OrderLink({ orderId }: { orderId: string }) {
+  const t = useTranslations("booking");
+  return (
+    <Link
+      href={orderHref(orderId)}
+      data-testid="cancelled-order-link"
+      className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-brand"
+    >
+      {t("viewOrder")}
+      <span aria-hidden="true">›</span>
+    </Link>
+  );
+}
+
 export interface CancellationBannerProps {
   booking: Booking;
   /** The cancellation card's model: the orange banner goes with its pending view only. */
@@ -90,7 +107,8 @@ export interface CancellationBannerProps {
  * The banner under the reference card (full width from lg): the orange
  * "awaiting review" one while a request is pending (C3/CD1), the grey one of
  * a cancelled booking by `cancellationReason` (C4 approved, C8 customer or
- * replaced, or by an Admin). Null otherwise.
+ * replaced, by an Admin, by a trip cancel: its own trip's, or the other
+ * booking's, which cancelled its pending order with it). Null otherwise.
  */
 export function CancellationBanner({ booking, card, className }: CancellationBannerProps) {
   const t = useTranslations("cancellation");
@@ -126,18 +144,27 @@ export function CancellationBanner({ booking, card, className }: CancellationBan
       />
     );
   }
-  if (notice === "operator") {
+  if (notice === "operator" || notice === "withOrder") {
     const refund = operatorRefund(booking);
-    const key = operatorNoticeKey(refund, operatorAttemptUndecided(booking.payments));
+    const key = operatorNoticeKey(refund, operatorAttemptUndecided(booking.latestPaymentStatus));
+    const money = t.rich(`cancelled.${key}`, {
+      amount: refund ?? "",
+      b: (chunks) => <b className="font-bold">{chunks}</b>,
+    });
     return (
       <Banner
         tone={refund === null ? "info" : "success"}
         icon={CROSS}
-        title={t("cancelled.operatorTitle")}
-        body={t.rich(`cancelled.${key}`, {
-          amount: refund ?? "",
-          b: (chunks) => <b className="font-bold">{chunks}</b>,
-        })}
+        title={t(`cancelled.${notice}Title`)}
+        body={
+          notice === "operator" ? (
+            money
+          ) : (
+            <>
+              {t("cancelled.withOrderBody")} {money} <OrderLink orderId={booking.orderId} />
+            </>
+          )
+        }
         testId="cancelled-banner"
         className={className}
       />

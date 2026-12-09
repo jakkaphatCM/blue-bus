@@ -20,7 +20,8 @@ type SeatStateRow struct {
 // AdminSeatRow is one seat of a trip as the admin seat map shows it. A held
 // seat is PendingPayment when its hold is converted (a booking awaits
 // payment). BookingReference is the booking that owns the seat: a booked
-// seat's non-cancelled booking, or a pending-payment seat's booking.
+// seat's non-cancelled booking, or for a pending-payment seat the booking of
+// the hold's order that has an item on that seat.
 type AdminSeatRow struct {
 	SeatNo           string
 	RowNo            int

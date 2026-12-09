@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseApiError,
   paymentInProgressFrom,
-  pendingBookingFrom,
+  pendingOrderFrom,
   unavailableSeatsByLeg,
   unavailableSeatsFrom,
   type ApiError,
@@ -139,33 +139,37 @@ describe("unavailableSeatsByLeg", () => {
   });
 });
 
-describe("pendingBookingFrom", () => {
+describe("pendingOrderFrom", () => {
   function pending(params?: Record<string, unknown>): ApiError {
     return {
       status: 409,
       code: "PENDING_BOOKING_EXISTS",
       fields: [
         params
-          ? { field: "replaceBookingId", code: "PENDING_BOOKING_EXISTS", params }
-          : { field: "replaceBookingId", code: "PENDING_BOOKING_EXISTS" },
+          ? { field: "replaceOrderId", code: "PENDING_BOOKING_EXISTS", params }
+          : { field: "replaceOrderId", code: "PENDING_BOOKING_EXISTS" },
       ],
     };
   }
 
-  it("returns the blocking booking's id and reference", () => {
-    expect(pendingBookingFrom(pending({ bookingId: "B1", reference: "BX7K2M" }))).toEqual({
-      bookingId: "B1",
-      reference: "BX7K2M",
+  it("returns the blocking order's id and its bookings' references", () => {
+    expect(pendingOrderFrom(pending({ orderId: "o1", references: ["AAAAAA", "BBBBBB"] }))).toEqual({
+      orderId: "o1",
+      references: ["AAAAAA", "BBBBBB"],
     });
   });
 
   it("returns null when the params are missing or malformed", () => {
-    expect(pendingBookingFrom(pending())).toBeNull();
-    expect(pendingBookingFrom(pending({ bookingId: "B1" }))).toBeNull();
-    expect(pendingBookingFrom(pending({ bookingId: 7, reference: "BX7K2M" }))).toBeNull();
-    expect(pendingBookingFrom(pending({ bookingId: "", reference: "BX7K2M" }))).toBeNull();
+    expect(pendingOrderFrom(pending())).toBeNull();
+    expect(pendingOrderFrom(pending({ orderId: "o1" }))).toBeNull();
+    expect(pendingOrderFrom(pending({ orderId: 7, references: ["AAAAAA"] }))).toBeNull();
+    expect(pendingOrderFrom(pending({ orderId: "", references: ["AAAAAA"] }))).toBeNull();
+    expect(pendingOrderFrom(pending({ orderId: "o1", references: [] }))).toBeNull();
+    expect(pendingOrderFrom(pending({ orderId: "o1", references: "AAAAAA" }))).toBeNull();
+    expect(pendingOrderFrom(pending({ orderId: "o1", references: ["AAAAAA", 7] }))).toBeNull();
+    expect(pendingOrderFrom(pending({ orderId: "o1", references: ["AAAAAA", ""] }))).toBeNull();
     expect(
-      pendingBookingFrom({ status: 409, code: "PENDING_BOOKING_EXISTS", fields: [] }),
+      pendingOrderFrom({ status: 409, code: "PENDING_BOOKING_EXISTS", fields: [] }),
     ).toBeNull();
   });
 
@@ -174,10 +178,10 @@ describe("pendingBookingFrom", () => {
       status: 409,
       code: "SEATS_UNAVAILABLE",
       fields: [
-        { field: "replaceBookingId", code: "X", params: { bookingId: "B1", reference: "R" } },
+        { field: "replaceOrderId", code: "X", params: { orderId: "o1", references: ["R"] } },
       ],
     };
-    expect(pendingBookingFrom(error)).toBeNull();
+    expect(pendingOrderFrom(error)).toBeNull();
   });
 });
 
@@ -188,25 +192,24 @@ describe("paymentInProgressFrom", () => {
       code: "PAYMENT_IN_PROGRESS",
       fields: [
         params
-          ? { field: "replaceBookingId", code: "PAYMENT_IN_PROGRESS", params }
-          : { field: "replaceBookingId", code: "PAYMENT_IN_PROGRESS" },
+          ? { field: "replaceOrderId", code: "PAYMENT_IN_PROGRESS", params }
+          : { field: "replaceOrderId", code: "PAYMENT_IN_PROGRESS" },
       ],
     };
   }
 
-  it("returns the booking whose payment is in flight", () => {
-    expect(paymentInProgressFrom(inProgress({ bookingId: "B1", reference: "BX7K2M" }))).toEqual({
-      bookingId: "B1",
-      reference: "BX7K2M",
-    });
+  it("returns the order whose payment is in flight", () => {
+    expect(
+      paymentInProgressFrom(inProgress({ orderId: "o1", references: ["AAAAAA", "BBBBBB"] })),
+    ).toEqual({ orderId: "o1", references: ["AAAAAA", "BBBBBB"] });
   });
 
   it("returns null for the /payments answer (no fields) and malformed params", () => {
     expect(
       paymentInProgressFrom({ status: 409, code: "PAYMENT_IN_PROGRESS", fields: [] }),
     ).toBeNull();
-    expect(paymentInProgressFrom(inProgress({ bookingId: "B1" }))).toBeNull();
-    expect(paymentInProgressFrom(inProgress({ bookingId: 7, reference: "R" }))).toBeNull();
+    expect(paymentInProgressFrom(inProgress({ orderId: "o1" }))).toBeNull();
+    expect(paymentInProgressFrom(inProgress({ orderId: 7, references: ["R"] }))).toBeNull();
   });
 
   it("returns null for any other error code", () => {
@@ -214,7 +217,7 @@ describe("paymentInProgressFrom", () => {
       paymentInProgressFrom({
         status: 409,
         code: "PENDING_BOOKING_EXISTS",
-        fields: [{ field: "x", code: "x", params: { bookingId: "B1", reference: "R" } }],
+        fields: [{ field: "x", code: "x", params: { orderId: "o1", references: ["R"] } }],
       }),
     ).toBeNull();
   });

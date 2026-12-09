@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"go.uber.org/zap"
 
@@ -34,7 +35,7 @@ func (u *tripOpsUsecase) CancelPreview(ctx context.Context, tripID string) (*Can
 		}
 		out = &CancelPreview{
 			Paid: c.Paid, Pending: c.Pending, LiveHolds: len(holds), PendingRequests: c.PendingRequests,
-			RoundTrips: c.RoundTrips, Emails: c.Paid + c.Pending, Overdue: Overdue(t.Status, t.DepartureAt, now),
+			Emails: c.Paid + c.Pending + c.PendingOrderOthers, Overdue: Overdue(t.Status, t.DepartureAt, now),
 		}
 		return nil
 	})
@@ -134,16 +135,29 @@ func (u *tripOpsUsecase) CancelTrip(ctx context.Context, adminID uint, tripID st
 }
 
 // cancelTripBooking cancels one booking of a cancelled trip in one
-// transaction, in the seat lock order: the customer's users row, the
-// booking's hold row, the booking row, its pending cancellation request,
-// then (confirmed) the succeeded payment and the booking's trip_seats on
-// every leg, or (pending) the hold's trip_seats. It judges the booking at a
-// now read after those locks and skips one that is no longer live, so a
-// re-run never cancels or emails a booking twice. The email is queued in the
-// same transaction, only when this transaction cancels the booking.
+// transaction, in the seat lock order: the customer's users row, the order's
+// hold row, the order row, the order's bookings (LockByOrder, ids ascending),
+// this booking's pending cancellation request, then the payments and
+// trip_seats rows. It judges at a now read after those locks:
+//
+//   - a confirmed booking is cancelled alone (cancelConfirmedLocked: the
+//     order's succeeded payment, then this booking's seats); it is refunded
+//     its own total and its still-pending request is approved. The order's
+//     other booking stays as it is.
+//   - a booking of a pending order cancels the whole order (before payment
+//     it is one unit): every booking of it, and the seats the order's hold
+//     holds on every trip. A late success of its attempt ends refunded
+//     (settleSuccess).
+//   - an order past its deadline that no sweep has written yet is expired
+//     here, as the sweeper would, without an email.
+//   - anything else (expired or cancelled since the list was read) is
+//     skipped, so a re-run never cancels or emails a booking twice.
+//
+// Every booking this transaction cancels gets one email queued in it.
 func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, bookingID uint, m tripCancelMail) error {
 	return u.d.Tx.InTx(ctx, func(ctx context.Context) error {
-		// user_id and hold_id never change: an unlocked read names the rows.
+		// user_id, order_id and the order's hold_id never change: unlocked
+		// reads name the rows.
 		ref, err := u.d.Bookings.FindByID(ctx, bookingID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
@@ -151,10 +165,29 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 		case err != nil:
 			return err
 		}
-		b, err := u.b.lockUserAndBooking(ctx, ref, true)
+		oref, err := u.d.Orders.FindByID(ctx, ref.OrderID)
 		if err != nil {
 			return err
 		}
+		if _, err := u.d.Users.FindByIDForUpdate(ctx, ref.UserID); err != nil {
+			return err
+		}
+		if _, err := u.d.Holds.FindByIDForUpdate(ctx, oref.HoldID); err != nil {
+			return err
+		}
+		o, err := u.d.Orders.FindByIDForUpdate(ctx, oref.ID)
+		if err != nil {
+			return err
+		}
+		bs, err := u.d.Bookings.LockByOrder(ctx, o.ID)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(bs, func(x models.Booking) bool { return x.ID == bookingID })
+		if i < 0 {
+			return nil
+		}
+		b := &bs[i]
 		req, err := u.d.CancellationRequests.FindPendingByBookingForUpdate(ctx, b.ID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
@@ -164,10 +197,12 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 		}
 		now := u.d.Clock()
 
-		d := mailer.TripCancelledData{Reference: b.Reference, Route: m.route, DepartureTH: m.departureTH, DepartureEN: m.departureEN}
-		switch b.StatusAt(now) {
-		case enums.BookingStatusConfirmed:
-			// Decided before the cancel: a request lapsed at the first
+		mail := func(bk *models.Booking) mailer.TripCancelledData {
+			return mailer.TripCancelledData{Reference: bk.Reference, Route: m.route, DepartureTH: m.departureTH, DepartureEN: m.departureEN}
+		}
+		switch {
+		case b.StatusAt(now) == enums.BookingStatusConfirmed:
+			// Decided before the cancel: a request lapsed at the booking's
 			// departure (an overdue trip) stays lapsed.
 			settle := false
 			if req != nil {
@@ -177,10 +212,6 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 				}
 				settle = req.ShownStatus(f.FirstDeparture, now) == enums.CancellationRequestStatusPending
 			}
-			p, err := u.d.Payments.FindSucceededByBookingForUpdate(ctx, b.ID)
-			if err != nil {
-				return err
-			}
 			if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonTripCancelled); err != nil {
 				return err
 			}
@@ -189,34 +220,65 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 					return err
 				}
 			}
-			d.Paid, d.Refund = true, mailer.FormatBaht(p.Amount)
-		case enums.BookingStatusPendingPayment:
+			d := mail(b)
+			d.Paid, d.Refund = true, mailer.FormatBaht(b.Total)
+			return u.d.Emails.TripCancelled(ctx, b.ID, b.PublicID, b.ContactEmail, d)
+
+		case b.Status == enums.BookingStatusPendingPayment && o.StatusAt(now) == enums.OrderStatusPendingPayment:
 			// A pending attempt's late success ends refunded (see
 			// settleSuccess); one that already landed between the trip mark
 			// and this pass is refunded too. Either way the customer may
 			// have been charged and gets it back.
-			ps, err := u.d.Payments.ListByBooking(ctx, b.ID)
+			ps, err := u.d.Payments.ListByOrder(ctx, o.ID)
 			if err != nil {
 				return err
 			}
+			pending := false
 			for _, p := range ps {
 				if p.Status == enums.PaymentStatusPending || p.Status == enums.PaymentStatusRefunded {
-					d.PaymentPending = true
+					pending = true
 				}
 			}
-			if _, err := u.d.Seats.LockByHold(ctx, b.HoldID); err != nil {
+			if _, err := u.d.Seats.LockByHold(ctx, o.HoldID); err != nil {
 				return err
 			}
-			if _, err := u.d.Seats.ReleaseByHold(ctx, b.HoldID); err != nil {
+			if _, err := u.d.Seats.ReleaseByHold(ctx, o.HoldID); err != nil {
 				return err
 			}
-			if err := u.d.Bookings.MarkCancelled(ctx, b.ID, enums.CancellationReasonTripCancelled, now); err != nil {
+			if err := u.d.Orders.MarkCancelled(ctx, o.ID, enums.CancellationReasonTripCancelled, now); err != nil {
 				return err
 			}
+			if err := u.d.Bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonTripCancelled, now); err != nil {
+				return err
+			}
+			// One email per cancelled booking: the one on the trip names the
+			// others; each other one names the booking whose trip was
+			// cancelled.
+			var others []string
+			for j := range bs {
+				if j == i {
+					continue
+				}
+				others = append(others, bs[j].Reference)
+				d := mail(&bs[j])
+				d.PaymentPending, d.CancelledWith = pending, b.Reference
+				if err := u.d.Emails.TripCancelled(ctx, bs[j].ID, bs[j].PublicID, bs[j].ContactEmail, d); err != nil {
+					return err
+				}
+			}
+			d := mail(b)
+			d.PaymentPending, d.AlsoCancelled = pending, others
+			return u.d.Emails.TripCancelled(ctx, b.ID, b.PublicID, b.ContactEmail, d)
+
+		case o.Status == enums.OrderStatusPendingPayment:
+			// Past its deadline (StatusAt expired) and not swept yet: expire
+			// it exactly as the sweeper would. No email: the trip cancel did
+			// not cancel it.
+			return expireLockedOrder(ctx, u.d.Seats, u.d.Orders, u.d.Bookings, o.HoldID, o.ID)
+
 		default:
 			return nil // expired or cancelled since the list was read
 		}
-		return u.d.Emails.TripCancelled(ctx, b.ID, b.PublicID, b.ContactEmail, d)
 	})
 }
 

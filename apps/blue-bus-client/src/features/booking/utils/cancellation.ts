@@ -17,12 +17,18 @@ import type {
   CancellationReason,
   CancellationRequest,
   CancellationRequestReason,
+  PaymentStatus,
 } from "@/types/booking";
+import type { Order } from "@/types/order";
 import { seatsHrefForLegs } from "@/lib/trip-urls";
 
-/** The API's now: the booking's `serverTime` plus the time since it arrived (device clock). */
-export function serverNowMs(booking: Booking, receivedAt: number, nowMs = Date.now()): number {
-  return nowMs + clockOffsetMs(booking.serverTime, receivedAt);
+/** The API's now: a booking's or order's `serverTime` plus the time since it arrived (device clock). */
+export function serverNowMs(
+  read: Pick<Booking, "serverTime">,
+  receivedAt: number,
+  nowMs = Date.now(),
+): number {
+  return nowMs + clockOffsetMs(read.serverTime, receivedAt);
 }
 
 /** The longest delay `setTimeout` keeps (2^31 - 1 ms, about 24.8 days); longer ones fire at once. */
@@ -82,17 +88,18 @@ export type CancellationCard =
   | {
       view: "blocked";
       reason: "past_cutoff" | "past_cutoff_at_booking" | "departed" | "checked_in" | "lapsed";
-    }
-  | { view: "unpaid"; awaiting: boolean };
+    };
 
 const HIDDEN: CancellationCard = { view: "hidden" };
 
-/** What the booking page's cancellation card shows, judged against the server's clock. */
+/**
+ * What the booking page's cancellation card shows, judged against the server's
+ * clock. An unpaid booking has no card: it is cancelled with its whole order,
+ * on the order's pay page.
+ */
 export function cancellationCard(booking: Booking, serverNow: number): CancellationCard {
   const c = booking.cancellation;
-  if (booking.status !== "pending_payment" && booking.status !== "confirmed") return HIDDEN;
-  if (c.kind === null) return HIDDEN;
-  if (c.kind === "cancel") return { view: "unpaid", awaiting: c.reason === "payment_in_progress" };
+  if (booking.status !== "confirmed" || c.kind === null) return HIDDEN;
 
   // A withdrawn request is as good as none.
   const request = c.request?.status === "withdrawn" ? null : c.request;
@@ -117,36 +124,53 @@ export function cancellationCard(booking: Booking, serverNow: number): Cancellat
   return HIDDEN;
 }
 
-export type CancelledNotice = "approved" | "customer" | "replaced" | "admin" | "operator";
+export type CancelledNotice =
+  "approved" | "customer" | "replaced" | "admin" | "operator" | "withOrder";
 
-const NOTICE: Record<CancellationReason, CancelledNotice> = {
+const NOTICE: Record<Exclude<CancellationReason, "trip_cancelled">, CancelledNotice> = {
   request_approved: "approved",
   customer: "customer",
   replaced: "replaced",
   admin: "admin",
-  trip_cancelled: "operator",
 };
 
-/** Which banner a cancelled booking shows. */
+/**
+ * Which banner a cancelled booking shows (also the badge and the next step).
+ * A trip cancel is the operator's only on the booking whose own trip was
+ * cancelled; the other booking of its pending order was cancelled with the
+ * order (`withOrder`) and its trip still runs.
+ */
 export function cancelledNotice(
-  booking: Pick<Booking, "cancellationReason">,
+  booking: Pick<Booking, "cancellationReason" | "tripCancelled">,
 ): CancelledNotice | null {
-  return booking.cancellationReason === null ? null : NOTICE[booking.cancellationReason];
+  const reason = booking.cancellationReason;
+  if (reason === null) return null;
+  if (reason === "trip_cancelled") return booking.tripCancelled ? "operator" : "withOrder";
+  return NOTICE[reason];
+}
+
+/** A trip cancel ended the booking: its own trip's (`operator`) or its order's (`withOrder`). */
+export function byTripCancel(notice: CancelledNotice | null): boolean {
+  return notice === "operator" || notice === "withOrder";
 }
 
 /**
- * What an operator-cancelled booking got back: the refunded payment's amount
- * as money, or null when it was never charged (no refunded payment).
+ * What a booking ended by a trip cancel got back, as money: its own refund, or
+ * its total when the whole attempt was refunded at callback (`refunded`
+ * without a refund row); null when it was never charged.
  */
-export function operatorRefund(booking: Booking): string | null {
-  const refunded = booking.payments.find((p) => p.status === "refunded");
-  return refunded ? formatCurrency(Number(refunded.amount)) : null;
+export function operatorRefund(
+  booking: Pick<Booking, "refund" | "paymentStatus" | "total">,
+): string | null {
+  const amount =
+    booking.refund?.amount ?? (booking.paymentStatus === "refunded" ? booking.total : null);
+  return amount === null ? null : formatCurrency(Number(amount));
 }
 
 export type OperatorNoticeKey = "operatorRefundBody" | "operatorPendingBody" | "operatorUnpaidBody";
 
 /**
- * Which body line an operator-cancelled booking shows (one choice for the
+ * Which money line a booking ended by a trip cancel shows (one choice for the
  * list card and the detail banner): the refund once money came back; a hedge
  * while a payment attempt has not settled (the email promises a refund "if you
  * were charged"); otherwise that nothing was charged.
@@ -160,14 +184,13 @@ export function operatorNoticeKey(
 }
 
 /**
- * A payment attempt that has not settled. The API reads a pending attempt on a
- * dead (cancelled) booking as `expired` (it never writes that status), so on a
- * cancelled booking `expired` means the callback has not landed yet.
+ * The order's newest payment attempt has not settled (`latestPaymentStatus`,
+ * null when there is none). The API reads a pending attempt on a dead
+ * (cancelled) order as `expired` (it never writes that status), so there
+ * `expired` means the callback has not landed yet.
  */
-export function operatorAttemptUndecided(
-  payments: Pick<Booking["payments"][number], "status">[],
-): boolean {
-  return payments.some((p) => p.status === "pending" || p.status === "expired");
+export function operatorAttemptUndecided(latestPaymentStatus: PaymentStatus | null): boolean {
+  return latestPaymentStatus === "pending" || latestPaymentStatus === "expired";
 }
 
 export interface ReselectTarget {
@@ -179,24 +202,32 @@ export interface ReselectTarget {
  * The call to action of a cancelled booking. An operator cancel never links to
  * the cancelled trip (its seat page is gone): it goes to the search with the
  * route and day prefilled (a past day is left out). Otherwise an unpaid
- * booking offers its trip's seats again; a paid one offers nothing.
+ * booking offers its trip's seats again (a booking cancelled with its order
+ * included: its own trip still runs); a paid one offers nothing. A booking has
+ * one trip: the other booking of its order is never offered here.
  */
 export function reselectTarget(booking: Booking, today: string): ReselectTarget | null {
   const trip = booking.legs[0]?.trip;
   if (!trip) return null;
   if (cancelledNotice(booking) === "operator") {
-    return { labelKey: "searchOther", href: homeHref(trip, today, booking.legs[1]?.trip) };
+    return { labelKey: "searchOther", href: homeHref(trip, today) };
   }
   return booking.confirmedAt === null
-    ? { labelKey: "pickNewSeats", href: seatsHrefForLegs(booking.legs.map((l) => l.trip.id)) }
+    ? { labelKey: "pickNewSeats", href: seatsHrefForLegs([trip.id]) }
     : null;
 }
 
-/** C11: an unpaid booking whose request cut-off has passed cannot be cancelled once paid. */
-export function showsPayWarning(booking: Booking, serverNow: number): boolean {
+/**
+ * C11: before paying, warn that a booking of the order cannot be cancelled
+ * once paid: its own request cut-off (24 hours before its departure) has passed.
+ */
+export function showsPayWarning(
+  order: Pick<Order, "status" | "bookings">,
+  serverNow: number,
+): boolean {
   return (
-    booking.status === "pending_payment" &&
-    serverNow >= Date.parse(booking.cancellation.requestDeadline)
+    order.status === "pending_payment" &&
+    order.bookings.some((b) => serverNow >= Date.parse(b.requestDeadline))
   );
 }
 

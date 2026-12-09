@@ -8,12 +8,12 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
-// Payment is one simulated payment attempt on a booking. The callback_*
+// Payment is one simulated payment attempt on an order. The callback_*
 // columns drive the worker that delivers the simulated gateway callback.
 type Payment struct {
 	ID                  uint   `gorm:"primaryKey" json:"-"`
 	PublicID            string `gorm:"column:public_id"`
-	BookingID           uint   `gorm:"column:booking_id"`
+	OrderID             uint   `gorm:"column:order_id"`
 	UserID              uint   `gorm:"column:user_id"`
 	IdempotencyKey      string `gorm:"column:idempotency_key"`
 	Amount              decimal.Decimal
@@ -33,19 +33,24 @@ type Payment struct {
 
 func (Payment) TableName() string { return "payments" }
 
-// ShownStatus is the attempt's shown status, and the only Go definition of it:
-// the written status, except a pending attempt whose booking is no longer
-// payable (deadline passed or cancelled) reads expired.
-func (p Payment) ShownStatus(b Booking, now time.Time) enums.PaymentStatus {
-	if p.Status == enums.PaymentStatusPending && b.StatusAt(now) != enums.BookingStatusPendingPayment {
+// ShownStatusOn is the attempt's shown status, and the only Go definition of
+// it: the written status, except a pending attempt whose order is no longer
+// payable (deadline passed, expired or cancelled) reads expired.
+func (p Payment) ShownStatusOn(o Order, now time.Time) enums.PaymentStatus {
+	if p.Status == enums.PaymentStatusPending && o.StatusAt(now) != enums.OrderStatusPendingPayment {
 		return enums.PaymentStatusExpired
 	}
 	return p.Status
 }
 
-// PaymentSummary is the booking-level payment status, and the only Go
-// definition of it. ps is the booking's attempts, newest first.
-func PaymentSummary(b Booking, ps []Payment, now time.Time) enums.PaymentStatus {
+// ShownPaymentStatus is the payment status of an order or of one of its
+// bookings, and the only Go definition of it. ps is the order's attempts,
+// newest first. bookingRefunded is true when the booking has a booking_refunds
+// row; the order-level summary passes false.
+func ShownPaymentStatus(o Order, ps []Payment, bookingRefunded bool, now time.Time) enums.PaymentStatus {
+	if bookingRefunded {
+		return enums.PaymentStatusRefunded
+	}
 	refund, refunded := false, false
 	for _, p := range ps {
 		switch p.Status {
@@ -63,8 +68,8 @@ func PaymentSummary(b Booking, ps []Payment, now time.Time) enums.PaymentStatus 
 	if refund {
 		return enums.PaymentStatusRefundRequired
 	}
-	switch b.StatusAt(now) {
-	case enums.BookingStatusExpired, enums.BookingStatusCancelled:
+	switch o.StatusAt(now) {
+	case enums.OrderStatusExpired, enums.OrderStatusCancelled:
 		return enums.PaymentStatusExpired
 	}
 	if len(ps) > 0 && ps[0].Status == enums.PaymentStatusFailed {

@@ -4,7 +4,6 @@ package routers_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,18 +13,11 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/ticketqr"
 )
 
-// confirmedBooking books for tok, pays through the signed callback and returns
-// the confirmed booking's public ID.
+// confirmedBooking orders a one-way trip for tok, pays through the signed
+// callback and returns the confirmed booking's public ID.
 func confirmedBooking(t *testing.T, h *holdHarness, tok string) string {
 	t.Helper()
-	bookingID := h.bookedFor(tok)
-	r := h.pay(tok, bookingID, "key-12345678", map[string]any{"outcome": "success"})
-	paymentID, _ := r.Body.Data.Item["id"].(string)
-	raw, _ := json.Marshal(map[string]any{"paymentId": paymentID, "outcome": "success"})
-	r = h.callback(raw, signedHeaders(raw))
-	if r.Status != http.StatusOK || r.Body.Data.Item["status"] != "succeeded" {
-		t.Fatalf("callback = %d %s", r.Status, r.Raw)
-	}
+	_, bookingID := h.paidOrder(tok)
 	return bookingID
 }
 
@@ -136,7 +128,7 @@ func TestTicketsPDF_Access(t *testing.T) {
 		t.Errorf("lang=fr = %d %s", w.Code, w.Body.String())
 	}
 
-	pending := h.bookedFor(h.token("p@example.com", enums.RoleCustomer))
+	_, pending := h.order(h.token("p@example.com", enums.RoleCustomer))
 	if w := h.pdf(admin, pending, ""); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "TICKETS_NOT_AVAILABLE") {
 		t.Errorf("pending = %d %s", w.Code, w.Body.String())
 	}

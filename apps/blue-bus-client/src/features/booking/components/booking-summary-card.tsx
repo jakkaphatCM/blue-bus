@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { buttonVariants } from "@/components/button";
-import { LegChip } from "@/components/leg-chip";
 import { useCountdown } from "@/hooks/use-countdown";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import {
@@ -13,8 +12,6 @@ import {
   formatClock,
   formatDate,
   formatDateTile,
-  formatTripDate,
-  formatTripDay,
 } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
@@ -26,6 +23,7 @@ import {
   type SummaryAction,
 } from "../utils/booking-list";
 import { BOOKING_BADGE, joinFilled, OPERATOR_BADGE } from "../utils/booking-display";
+import { CLOCK, LineIcon, PIN, USERS } from "./line-icon";
 import { money } from "./price-lines";
 
 export interface BookingSummaryCardProps {
@@ -57,38 +55,6 @@ function TimerIcon() {
   );
 }
 
-/** A 16px line icon drawn from its path strings. */
-function LineIcon({ paths, className }: { paths: string[]; className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={cn("size-4 flex-none", className)}
-    >
-      {paths.map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
-  );
-}
-
-const CLOCK = ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2"];
-const PIN = [
-  "M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z",
-  "M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
-];
-const USERS = [
-  "M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
-  "M2.5 20a6.5 6.5 0 0 1 13 0",
-  "M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6",
-];
-const SWAP = ["M4 8h14M14 4l4 4-4 4", "M20 16H6M10 12l-4 4 4 4"];
-const ONE_WAY = ["M4 12h15M14 7l5 5-5 5"];
 const TICKET = [
   "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z",
   "M14 5v2M14 11v2M14 17v2",
@@ -97,14 +63,23 @@ const TICKET = [
 // Buttons sit above the reference's stretched link (no <a> inside <a>).
 const ACTION = "relative z-1 ml-auto text-lead lg:ml-0 lg:self-stretch";
 
-function SummaryActionLink({ action, bookingId }: { action: SummaryAction; bookingId: string }) {
+function SummaryActionLink({
+  action,
+  payHref,
+  bookingId,
+}: {
+  action: SummaryAction;
+  /** The order's pay page, for "pay" and "awaiting". */
+  payHref: string | null;
+  bookingId: string;
+}) {
   const t = useTranslations("myBookings");
   const tPay = useTranslations("payment");
   const id = encodeURIComponent(bookingId);
-  if (action === "pay") {
+  if (action === "pay" && payHref) {
     return (
       <Link
-        href={`/bookings/${id}/pay`}
+        href={payHref}
         data-testid="booking-summary-pay"
         className={cn(buttonVariants({ intent: "primary" }), ACTION)}
       >
@@ -112,10 +87,10 @@ function SummaryActionLink({ action, bookingId }: { action: SummaryAction; booki
       </Link>
     );
   }
-  if (action === "awaiting") {
+  if (action === "awaiting" && payHref) {
     return (
       <Link
-        href={`/bookings/${id}/pay`}
+        href={payHref}
         data-testid="booking-summary-pay"
         className={cn(buttonVariants({ intent: "outline" }), "border-divider text-muted", ACTION)}
       >
@@ -143,9 +118,10 @@ function SummaryActionLink({ action, bookingId }: { action: SummaryAction; booki
 }
 
 /**
- * One booking in the my-bookings list (M1–M3, D1–D2): stacked on mobile,
- * details left and money and action right from lg. The whole card links to
- * the booking through the reference's stretched link.
+ * One booking in the my-bookings list (M1–M3, D1–D2, O11): one trip, stacked
+ * on mobile, details left and money and action right from lg. The whole card
+ * links to the booking through the reference's stretched link. While its
+ * order awaits payment it names the other bookings paid together with it.
  */
 export function BookingSummaryCard({
   summary,
@@ -156,7 +132,6 @@ export function BookingSummaryCard({
   const t = useTranslations("myBookings");
   const tBooking = useTranslations("booking");
   const tCxl = useTranslations("cancellation");
-  const tTicket = useTranslations("ticket");
   const locale = useTimeLocale();
 
   const storedPending = summary.status === "pending_payment";
@@ -185,11 +160,17 @@ export function BookingSummaryCard({
   }, [expiredHere, responseKey, onExpired]);
 
   const id = encodeURIComponent(summary.id);
-  const legs = [...summary.legs].sort((a, b) => a.legIndex - b.legIndex);
-  const round = legs.length > 1;
-  const tile = formatDateTile(legs[0]?.trip.departureAt ?? summary.firstDepartureAt, locale);
+  const trip = summary.legs[0]?.trip;
+  const tile = formatDateTile(trip?.departureAt ?? summary.firstDepartureAt, locale);
   const passengers = t("passengers", { count: summary.passengerCount });
   const createdAt = `${formatDate(bangkokDateKey(new Date(summary.createdAt)), locale)} ${formatClock(summary.createdAt, locale)}`;
+
+  // Before payment the card may name the bookings bought with it (O11).
+  const others = model.showCountdown ? (summary.pendingOrder?.others ?? []) : [];
+  const payTogether =
+    others.length > 0
+      ? t("payTogether", { references: others.map((o) => o.reference).join(", ") })
+      : null;
 
   let note: string | null = null;
   if (expiredHere) {
@@ -200,6 +181,7 @@ export function BookingSummaryCard({
     note = t("bookedAt", { time: createdAt });
   }
 
+  const days = trip ? dayOffset(trip.departureAt, trip.arrivalAt) : 0;
   const hasFoot = model.showTotal || model.action !== null;
 
   return (
@@ -233,13 +215,6 @@ export function BookingSummaryCard({
               ? tBooking("status.cancelledOperator")
               : tBooking(`status.${model.status}`)}
           </span>
-          <span
-            data-testid="booking-summary-trip-type"
-            className="inline-flex items-center gap-1 rounded-full bg-neutral-subtle px-2.5 py-1 text-caption font-semibold whitespace-nowrap text-neutral-foreground max-lg:hidden"
-          >
-            <LineIcon paths={round ? SWAP : ONE_WAY} className="size-3.5" />
-            {tTicket(round ? "tripType.roundTrip" : "tripType.oneWay")}
-          </span>
         </div>
         <div className="flex items-start gap-3.5">
           <div
@@ -253,60 +228,29 @@ export function BookingSummaryCard({
             <span className="text-[1.625rem] font-bold tabular-nums">{tile.day}</span>
             <span className="text-xs font-semibold whitespace-nowrap">{tile.monthYear}</span>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col">
-            {legs.map((leg, i) => {
-              const { departureAt, arrivalAt } = leg.trip;
-              const days = dayOffset(departureAt, arrivalAt);
-              // The tile shows the first departure; a round trip dates each leg,
-              // with the year only when it differs from the tile's.
-              const legDate = round
-                ? formatDateTile(departureAt, locale).year === tile.year
-                  ? formatTripDay(departureAt, locale)
-                  : formatTripDate(departureAt, locale)
-                : null;
-              return (
-                <div
-                  key={leg.trip.id}
-                  data-testid="booking-summary-leg"
-                  className={cn(
-                    "flex flex-col gap-1",
-                    round && i > 0 && "mt-2 border-t border-dashed border-divider pt-2",
-                  )}
-                >
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted tabular-nums">
-                    {round ? (
-                      <LegChip tone={leg.legIndex === 0 ? "outbound" : "return"}>
-                        {tTicket(leg.legIndex === 0 ? "leg.outbound" : "leg.return")}
-                      </LegChip>
-                    ) : null}
-                    {legDate !== null ? <span>{legDate}</span> : null}
-                    <span className="inline-flex items-center gap-1.5">
-                      <LineIcon paths={CLOCK} />
-                      <b
-                        className={cn("text-base font-bold text-ink", model.muted && "text-faint")}
-                      >
-                        {formatClock(departureAt, locale)}
-                      </b>
-                      → {formatClock(arrivalAt, locale)}
-                      {days > 0 ? ` (+${String(days)})` : null}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "flex items-start gap-1.5 text-sm leading-[1.45] text-ink wrap-break-word",
-                      model.muted && "text-faint",
-                    )}
-                  >
-                    <LineIcon paths={PIN} className="mt-0.5 text-muted" />
-                    <span>
-                      {stationLabel(leg.trip.origin, locale)} →{" "}
-                      {stationLabel(leg.trip.destination, locale)}
-                    </span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+          {trip ? (
+            <div data-testid="booking-summary-leg" className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted tabular-nums">
+                <LineIcon paths={CLOCK} />
+                <b className={cn("text-base font-bold text-ink", model.muted && "text-faint")}>
+                  {formatClock(trip.departureAt, locale)}
+                </b>
+                → {formatClock(trip.arrivalAt, locale)}
+                {days > 0 ? ` (+${String(days)})` : null}
+              </span>
+              <span
+                className={cn(
+                  "flex items-start gap-1.5 text-sm leading-[1.45] text-ink wrap-break-word",
+                  model.muted && "text-faint",
+                )}
+              >
+                <LineIcon paths={PIN} className="mt-0.5 text-muted" />
+                <span>
+                  {stationLabel(trip.origin, locale)} → {stationLabel(trip.destination, locale)}
+                </span>
+              </span>
+            </div>
+          ) : null}
         </div>
         {model.showCountdown && countdown ? (
           <div className="flex items-center gap-2 rounded-field border border-warn-border bg-warn-subtle px-3 py-2.5 text-sm text-warn-foreground lg:min-w-60 lg:self-start">
@@ -330,7 +274,7 @@ export function BookingSummaryCard({
             {tCxl("requestPendingBadge")}
           </span>
         ) : null}
-        {model.operatorKey !== null ? (
+        {model.noticeTitleKey !== null && model.operatorKey !== null ? (
           <p
             data-testid="booking-summary-operator-notice"
             className={cn(
@@ -340,7 +284,7 @@ export function BookingSummaryCard({
                 : "bg-success-subtle text-success-foreground",
             )}
           >
-            <b className="font-semibold">{tCxl("cancelled.operatorTitle")}</b>{" "}
+            <b className="font-semibold">{tCxl(`cancelled.${model.noticeTitleKey}`)}</b>{" "}
             {tCxl.rich(`cancelled.${model.operatorKey}`, {
               amount: model.operatorRefund ?? "",
               b: (chunks) => <b className="font-bold">{chunks}</b>,
@@ -365,7 +309,11 @@ export function BookingSummaryCard({
                 </b>
               </span>
             ) : null}
-            <SummaryActionLink action={model.action} bookingId={summary.id} />
+            <SummaryActionLink
+              action={model.action}
+              payHref={model.payHref}
+              bookingId={summary.id}
+            />
             {model.refundTag ? (
               <span
                 data-testid="booking-summary-refunded"
@@ -375,6 +323,14 @@ export function BookingSummaryCard({
               </span>
             ) : null}
           </div>
+        ) : null}
+        {payTogether !== null && note === null ? (
+          <span
+            data-testid="booking-summary-pay-together"
+            className="text-xs leading-normal text-faint"
+          >
+            {payTogether}
+          </span>
         ) : null}
         {note !== null ? (
           <span className="text-caption text-faint tabular-nums">{note}</span>

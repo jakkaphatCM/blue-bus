@@ -21,7 +21,7 @@ type CancellationFacts struct {
 
 // CancellationEligibility is the verdict for a booking at one moment.
 type CancellationEligibility struct {
-	Kind            enums.CancellationKind // "" when not_cancellable
+	Kind            enums.CancellationKind // "" when not_cancellable (an unpaid booking included)
 	Allowed         bool
 	Reason          enums.CancellationBlock // "" when allowed
 	Deadline        *time.Time              // requestDeadline while a request can still be sent
@@ -36,13 +36,9 @@ func cancellationEligibility(f CancellationFacts, now time.Time) CancellationEli
 		e.Kind, e.Reason = kind, r
 		return e
 	}
+	// An unpaid booking has no action of its own: it is cancelled with its
+	// whole order (unpaidCancellation), so it falls through to not_cancellable.
 	switch f.Status {
-	case enums.BookingStatusPendingPayment:
-		if f.HasPendingPayment {
-			return block(enums.CancellationKindCancel, enums.CancellationBlockPaymentInProgress)
-		}
-		e.Kind, e.Allowed = enums.CancellationKindCancel, true
-		return e
 	case enums.BookingStatusConfirmed:
 		switch {
 		case f.AnyTicketUsed:
@@ -61,4 +57,15 @@ func cancellationEligibility(f CancellationFacts, now time.Time) CancellationEli
 		return e
 	}
 	return block("", enums.CancellationBlockNotCancellable)
+}
+
+// unpaidCancellation is the only rule for cancelling an unpaid order (with
+// every booking of it): allowed at once unless a payment attempt is still
+// pending, whose result is on its way. It leaves Kind and RequestDeadline
+// unset.
+func unpaidCancellation(hasPendingPayment bool) CancellationEligibility {
+	if hasPendingPayment {
+		return CancellationEligibility{Reason: enums.CancellationBlockPaymentInProgress}
+	}
+	return CancellationEligibility{Allowed: true}
 }

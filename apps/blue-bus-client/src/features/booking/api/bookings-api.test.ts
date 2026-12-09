@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Booking } from "@/types/booking";
 import {
-  cancelBooking,
-  createBooking,
   downloadTicketsPdf,
   fetchBooking,
   listBookings,
@@ -19,7 +17,6 @@ vi.mock("@/service/api", () => ({ api: { post, get, delete: del } }));
 
 const booking = { id: "B1", reference: "ZVE4MJ" } as Booking;
 const envelope = { data: { apiVersion: "1.0.0", data: { kind: "booking", item: booking } } };
-const body = { holdId: "H1", contact: { phone: "0812345678", email: "a@b.co" }, passengers: [] };
 
 beforeEach(() => {
   post.mockReset();
@@ -28,17 +25,6 @@ beforeEach(() => {
 });
 
 describe("bookings api", () => {
-  it("reports a 201 as created", async () => {
-    post.mockResolvedValue({ status: 201, ...envelope });
-    await expect(createBooking(body)).resolves.toEqual({ booking, created: true });
-    expect(post).toHaveBeenCalledWith("/api/v1/bookings", body);
-  });
-
-  it("reports a 200 as the existing booking", async () => {
-    post.mockResolvedValue({ status: 200, ...envelope });
-    await expect(createBooking(body)).resolves.toEqual({ booking, created: false });
-  });
-
   it("fetches a booking by id", async () => {
     get.mockResolvedValue(envelope);
     await expect(fetchBooking("B 1")).resolves.toEqual(booking);
@@ -80,12 +66,6 @@ describe("bookings api", () => {
 });
 
 describe("cancellation api", () => {
-  it("cancels an unpaid booking", async () => {
-    post.mockResolvedValue(envelope);
-    await expect(cancelBooking("B 1")).resolves.toEqual(booking);
-    expect(post).toHaveBeenCalledWith("/api/v1/bookings/B%201/cancel");
-  });
-
   it("sends a cancellation request", async () => {
     post.mockResolvedValue(envelope);
     const body = { reason: "other" as const, note: "why" };

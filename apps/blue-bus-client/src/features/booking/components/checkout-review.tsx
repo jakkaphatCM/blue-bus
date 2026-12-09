@@ -111,7 +111,12 @@ export function CheckoutReview({
         <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 lg:contents">
           <section className="flex flex-col gap-3 lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-5">
             {hold.legs.map((leg, i) => (
-              <TripCard key={leg.trip.id} trip={leg.trip} legIndex={i} showBusOnMobile />
+              <TripCard
+                key={leg.trip.id}
+                trip={leg.trip}
+                legLabel={i === 0 ? t("outbound") : t("return")}
+                showBusOnMobile
+              />
             ))}
           </section>
           <div className="h-px bg-line lg:hidden" />

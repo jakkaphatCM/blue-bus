@@ -2,43 +2,32 @@ import { formatClock, type TimeLocale } from "@/lib/bangkok-time";
 import { parseApiError, type ApiError } from "@/lib/api-error";
 import { isAxiosError } from "@/service/api";
 import type { BookingLeg, Booking, Ticket, TicketStatus } from "@/types/booking";
-import { ticketGroups } from "./booking-display";
+import { ticketRows } from "./booking-display";
 
 export interface TicketCardData {
   ticket: Ticket;
   /** 1-based position among all the booking's tickets. */
   index: number;
   count: number;
+  /** The booking's one trip. */
   leg: BookingLeg;
-  legIndex: number;
   passengerName: string;
 }
 
 export type TicketTone = "live" | "used" | "off";
 
-/** Tickets in the booking page's order: by leg, then passenger position. */
+/** Tickets in the booking page's order: by passenger position, all on the booking's one trip. */
 export function ticketCards(booking: Booking): TicketCardData[] {
-  const rows = ticketGroups(booking).flatMap(({ legIndex, tickets }) =>
-    tickets.flatMap(({ ticket, name }) => {
-      const leg = booking.legs[legIndex];
-      return leg ? [{ ticket, legIndex, leg, passengerName: name }] : [];
-    }),
-  );
-  return rows.map((row, i) => ({ ...row, index: i + 1, count: rows.length }));
-}
-
-/** 0-based card to open on: the first card of the earliest leg not yet departed, else 0. */
-export function initialTicketIndex(cards: TicketCardData[], now: Date): number {
-  let best = -1;
-  let bestAt = Infinity;
-  cards.forEach((card, i) => {
-    const at = Date.parse(card.leg.trip.departureAt);
-    if (at > now.getTime() && at < bestAt) {
-      best = i;
-      bestAt = at;
-    }
-  });
-  return best === -1 ? 0 : best;
+  const leg = booking.legs[0];
+  if (!leg) return [];
+  const rows = ticketRows(booking);
+  return rows.map(({ ticket, name }, i) => ({
+    ticket,
+    index: i + 1,
+    count: rows.length,
+    leg,
+    passengerName: name,
+  }));
 }
 
 export function ticketTone(status: TicketStatus): TicketTone {

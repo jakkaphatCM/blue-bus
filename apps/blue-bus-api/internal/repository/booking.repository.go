@@ -31,6 +31,8 @@ type BookingListLegRow struct {
 	DestinationNameTH   string    `gorm:"column:destination_name_th"`
 	DestinationNameEN   *string   `gorm:"column:destination_name_en"`
 	DestinationProvince string    `gorm:"column:destination_province"`
+	// TripStatus is the leg's trip's stored status.
+	TripStatus enums.TripStatus `gorm:"column:trip_status"`
 }
 
 // BookingCancellationFacts is what a cancellation decision reads about a
@@ -57,14 +59,8 @@ type BookingRepository interface {
 	// AddPassengers inserts the passengers and fills in their IDs.
 	AddPassengers(ctx context.Context, ps []*models.BookingPassenger) error
 	AddItems(ctx context.Context, items []models.BookingItem) error
-	FindByHoldID(ctx context.Context, holdID uint) (*models.Booking, error)
 	// FindOwnedByPublicID does not lock. Another user's booking is ErrNotFound.
 	FindOwnedByPublicID(ctx context.Context, publicID string, userID uint) (*models.Booking, error)
-	// FindPendingByUser finds the user's pending_payment booking whatever its
-	// deadline. No lock: callers hold the user row lock.
-	FindPendingByUser(ctx context.Context, userID uint) (*models.Booking, error)
-	// FindLivePendingByUser is FindPendingByUser limited to expires_at > now.
-	FindLivePendingByUser(ctx context.Context, userID uint, now time.Time) (*models.Booking, error)
 	// FindByPublicID does not lock and does not filter by owner: callers
 	// decide who may read it (admin).
 	FindByPublicID(ctx context.Context, publicID string) (*models.Booking, error)
@@ -73,24 +69,35 @@ type BookingRepository interface {
 	// lookup). reference must already be normalized (upper case, trimmed).
 	FindByReferenceOnTrip(ctx context.Context, reference string, tripID uint) (*models.Booking, error)
 	// FindByID does not lock: use it only for columns that never change
-	// (user_id, hold_id) before taking the seat lock order.
+	// (user_id, order_id) before taking the seat lock order.
 	FindByID(ctx context.Context, id uint) (*models.Booking, error)
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Booking, error)
-	// ListDue lists pending_payment bookings with expires_at <= now, ordered by
-	// expires_at then id, at most limit. No lock.
-	ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error)
-	SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error
+	// ListByOrder lists the order's bookings by id. No lock.
+	ListByOrder(ctx context.Context, orderID uint) ([]models.Booking, error)
+	// ListByOrders lists the bookings of several orders in one query, ordered
+	// by order_id, then id (each order's ListByOrder order). No lock.
+	ListByOrders(ctx context.Context, orderIDs []uint) ([]models.Booking, error)
+	// LockByOrder locks the order's bookings (FOR UPDATE ORDER BY id) and
+	// returns them. Call it with a ctx from InTx, after the order row and
+	// before cancellation_requests, payments and trip_seats.
+	LockByOrder(ctx context.Context, orderID uint) ([]models.Booking, error)
+	// SetStatusByOrder sets every booking of the order to s. It cannot set
+	// cancelled (use MarkCancelledByOrder). Call it under LockByOrder.
+	SetStatusByOrder(ctx context.Context, orderID uint, s enums.BookingStatus) error
+	// MarkCancelledByOrder cancels every booking of the order with its reason
+	// and time. Call it under LockByOrder.
+	MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, at time.Time) error
+	// ConfirmByOrder sets every booking of the order confirmed with
+	// confirmed_at. Call it under LockByOrder.
+	ConfirmByOrder(ctx context.Context, orderID uint, at time.Time) error
 	// MarkCancelled sets status cancelled with its reason and time. Call it
-	// under the booking row lock. SetStatus cannot set cancelled: a database
-	// CHECK requires the reason.
+	// under the booking row lock. A database CHECK requires the reason with
+	// the cancelled status.
 	MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error
 	// CancellationFacts reads the booking's first departure and whether any
 	// leg departed or any ticket was used. No lock. A booking without items is
 	// ErrNotFound.
 	CancellationFacts(ctx context.Context, bookingID uint) (BookingCancellationFacts, error)
-	// Confirm sets status confirmed and confirmed_at. Call it under the
-	// booking row lock.
-	Confirm(ctx context.Context, id uint, at time.Time) error
 	// Details returns the booking's passengers by position and its items by
 	// leg, then bus order (row, then column, like a hold's seats), so 2A comes
 	// before 10A.
@@ -113,27 +120,32 @@ type BookingRepository interface {
 	HasAnyByTrip(ctx context.Context, tripID uint) (bool, error)
 	// LiveByTrip lists the bookings with a leg on the trip that are live at
 	// now (confirmed, or pending_payment with expires_at > now: the StatusAt
-	// rule), ordered by id, each with the trips of its other legs ordered by
-	// departure. No lock.
+	// rule), ordered by id, each with PendingOrderTrips. No lock.
 	LiveByTrip(ctx context.Context, tripID uint, now time.Time) ([]LiveTripBooking, error)
 	// LiveIDsByTrip lists the ids of the bookings LiveByTrip returns, ordered
 	// by id. No lock: the trip cancel re-judges each booking under its locks.
 	LiveIDsByTrip(ctx context.Context, tripID uint, now time.Time) ([]uint, error)
 	// CancelPreviewCounts counts what cancelling the trip would touch at now:
-	// its live bookings (as LiveByTrip), the round trips among them, and their
-	// cancellation requests still pending at now (the ShownStatus rule: stored
-	// pending and the booking's first departure after now). No lock.
+	// its live bookings (as LiveByTrip), the other bookings of the pending
+	// orders among them (cancelled with them), and their cancellation
+	// requests still pending at now (the ShownStatus rule: stored pending and
+	// the booking's first departure after now). No lock.
 	CancelPreviewCounts(ctx context.Context, tripID uint, now time.Time) (TripCancelCounts, error)
 }
 
 // TripCancelCounts is what a trip cancel would touch, by CancelPreviewCounts.
+// PendingOrderOthers counts the other bookings of the Pending bookings'
+// orders: a trip cancel cancels a pending order whole.
 type TripCancelCounts struct {
-	Paid, Pending, RoundTrips, PendingRequests int
+	Paid, Pending, PendingOrderOthers, PendingRequests int
 }
 
-// LiveTripBooking is a live booking on a trip and the trips of its other
-// legs (empty for a one-way booking).
+// LiveTripBooking is a live booking on a trip. PendingOrderTrips are the
+// trips of the other bookings of its order, ordered by departure, only while
+// that order is pending_payment with expires_at > now (the Order.StatusAt
+// rule); empty for a one-way order and once the order is paid, when its
+// bookings are independent.
 type LiveTripBooking struct {
-	Booking   models.Booking
-	OtherLegs []models.Trip
+	Booking           models.Booking
+	PendingOrderTrips []models.Trip
 }
