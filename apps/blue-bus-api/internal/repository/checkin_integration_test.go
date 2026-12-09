@@ -24,8 +24,7 @@ func checkInBooking(t *testing.T, db *repo.DB, trip *models.Trip, userID uint, r
 	status enums.BookingStatus, tickets bool, seatNos ...string) (*models.Booking, []models.BookingItem, []models.Ticket) {
 	t.Helper()
 	ctx := t.Context()
-	b := bookingFor(t, db, userID, ref, time.Now().Add(time.Hour))
-	setStatus(b, status)
+	b := bookingFor(t, db, userID, ref, status, time.Now().Add(time.Hour))
 	if err := repository.NewBookingRepository(db).CreateWithReference(ctx, b, fixedRef(ref), 1); err != nil {
 		t.Fatalf("create booking: %v", err)
 	}

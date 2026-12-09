@@ -117,11 +117,49 @@ func (r *bookingRepository) SetStatus(ctx context.Context, id uint, s enums.Book
 
 func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
-		Updates(map[string]any{
-			"status":              enums.BookingStatusCancelled,
-			"cancellation_reason": reason,
-			"cancelled_at":        at,
-		}).Error)
+		Updates(cancelledColumns(reason, at)).Error)
+}
+
+func cancelledColumns(reason enums.CancellationReason, at time.Time) map[string]any {
+	return map[string]any{
+		"status":              enums.BookingStatusCancelled,
+		"cancellation_reason": reason,
+		"cancelled_at":        at,
+	}
+}
+
+func (r *bookingRepository) listByOrder(ctx context.Context, orderID uint, lock bool) ([]models.Booking, error) {
+	q := r.db.Conn(ctx)
+	if lock {
+		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+	var out []models.Booking
+	if err := q.Where("order_id = ?", orderID).Order("id").Find(&out).Error; err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
+func (r *bookingRepository) ListByOrder(ctx context.Context, orderID uint) ([]models.Booking, error) {
+	return r.listByOrder(ctx, orderID, false)
+}
+
+func (r *bookingRepository) LockByOrder(ctx context.Context, orderID uint) ([]models.Booking, error) {
+	return r.listByOrder(ctx, orderID, true)
+}
+
+func (r *bookingRepository) SetStatusByOrder(ctx context.Context, orderID uint, s enums.BookingStatus) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).Update("status", s).Error)
+}
+
+func (r *bookingRepository) MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).
+		Updates(cancelledColumns(reason, at)).Error)
+}
+
+func (r *bookingRepository) ConfirmByOrder(ctx context.Context, orderID uint, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).
+		Updates(map[string]any{"status": enums.BookingStatusConfirmed, "confirmed_at": at}).Error)
 }
 
 func (r *bookingRepository) CancellationFacts(ctx context.Context, bookingID uint) (BookingCancellationFacts, error) {

@@ -7,7 +7,11 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
-func TestPaymentShownStatus(t *testing.T) {
+// The tests below cover the deprecated booking-keyed wrappers (ShownStatus,
+// PaymentSummary) over ShownStatusOn and ShownPaymentStatus; Task 9 deletes
+// them with the wrappers. The rules themselves are tested in order_test.go.
+
+func TestPaymentShownStatus_BookingWrapper(t *testing.T) {
 	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
 	live := Booking{Status: enums.BookingStatusPendingPayment, ExpiresAt: now.Add(time.Minute)}
 	past := Booking{Status: enums.BookingStatusPendingPayment, ExpiresAt: now}
@@ -34,7 +38,7 @@ func TestPaymentShownStatus(t *testing.T) {
 	}
 }
 
-func TestPaymentSummary(t *testing.T) {
+func TestPaymentSummary_BookingWrapper(t *testing.T) {
 	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
 	live := Booking{Status: enums.BookingStatusPendingPayment, ExpiresAt: now.Add(time.Minute)}
 	expired := Booking{Status: enums.BookingStatusPendingPayment, ExpiresAt: now}
@@ -65,7 +69,7 @@ func TestPaymentSummary(t *testing.T) {
 	}
 }
 
-func TestPaymentSummary_Refunded(t *testing.T) {
+func TestPaymentSummary_BookingWrapperRefunded(t *testing.T) {
 	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
 	cancelled := Booking{Status: enums.BookingStatusCancelled, ExpiresAt: now.Add(-time.Hour)}
 	p := func(s enums.PaymentStatus) Payment { return Payment{Status: s} }

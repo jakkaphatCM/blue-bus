@@ -80,6 +80,21 @@ type BookingRepository interface {
 	// expires_at then id, at most limit. No lock.
 	ListDue(ctx context.Context, now time.Time, limit int) ([]models.Booking, error)
 	SetStatus(ctx context.Context, id uint, s enums.BookingStatus) error
+	// ListByOrder lists the order's bookings by id. No lock.
+	ListByOrder(ctx context.Context, orderID uint) ([]models.Booking, error)
+	// LockByOrder locks the order's bookings (FOR UPDATE ORDER BY id) and
+	// returns them. Call it with a ctx from InTx, after the order row and
+	// before cancellation_requests, payments and trip_seats.
+	LockByOrder(ctx context.Context, orderID uint) ([]models.Booking, error)
+	// SetStatusByOrder sets every booking of the order to s. It cannot set
+	// cancelled (use MarkCancelledByOrder). Call it under LockByOrder.
+	SetStatusByOrder(ctx context.Context, orderID uint, s enums.BookingStatus) error
+	// MarkCancelledByOrder cancels every booking of the order with its reason
+	// and time. Call it under LockByOrder.
+	MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, at time.Time) error
+	// ConfirmByOrder sets every booking of the order confirmed with
+	// confirmed_at. Call it under LockByOrder.
+	ConfirmByOrder(ctx context.Context, orderID uint, at time.Time) error
 	// MarkCancelled sets status cancelled with its reason and time. Call it
 	// under the booking row lock. SetStatus cannot set cancelled: a database
 	// CHECK requires the reason.

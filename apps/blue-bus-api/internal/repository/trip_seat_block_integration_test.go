@@ -22,15 +22,15 @@ func seatID(t *testing.T, db *repo.DB, tripID uint, seatNo string) uint {
 	return s.ID
 }
 
-// bookSeat puts a one-seat booking of the given status on seatNo. A pending
-// booking keeps the seat claimed by its converted hold; a confirmed one marks
-// it booked.
+// bookSeat puts a one-seat booking of the given status on seatNo, on its own
+// order. A pending booking keeps the seat claimed by its order's converted
+// hold; a confirmed one marks it booked.
 func bookSeat(t *testing.T, db *repo.DB, trip *models.Trip, seatNo, ref, email string, status enums.BookingStatus) {
 	t.Helper()
 	ctx := t.Context()
 	u := newUser(t, db, email)
-	b := bookingFor(t, db, u.ID, ref, time.Now().Add(time.Hour))
-	setStatus(b, status)
+	o := newOrder(t, db, u.ID, orderStatusFor(status), time.Now().Add(time.Hour))
+	b := bookingOn(o, ref, status)
 	bookings := repository.NewBookingRepository(db)
 	if err := bookings.CreateWithReference(ctx, b, fixedRef(ref), 1); err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func bookSeat(t *testing.T, db *repo.DB, trip *models.Trip, seatNo, ref, email s
 			t.Fatal(err)
 		}
 	case enums.BookingStatusPendingPayment:
-		if err := repository.NewTripSeatRepository(db).Claim(ctx, []uint{sid}, b.HoldID, b.ExpiresAt); err != nil {
+		if err := repository.NewTripSeatRepository(db).Claim(ctx, []uint{sid}, o.HoldID, o.ExpiresAt); err != nil {
 			t.Fatal(err)
 		}
 	}

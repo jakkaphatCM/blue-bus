@@ -20,10 +20,10 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
 
-func newPayment(bookingID, userID uint, key string, due time.Time) *models.Payment {
+func newPayment(orderID, userID uint, key string, due time.Time) *models.Payment {
 	return &models.Payment{
 		PublicID:       id.New(),
-		BookingID:      bookingID,
+		OrderID:        orderID,
 		UserID:         userID,
 		IdempotencyKey: key,
 		Amount:         decimal.RequireFromString("650.00"),
@@ -34,15 +34,15 @@ func newPayment(bookingID, userID uint, key string, due time.Time) *models.Payme
 	}
 }
 
+// persistedBooking inserts a cancelled booking on its own cancelled order.
+// Cancelled keeps the one-pending-order-per-user index free for the next
+// fixture; payment rows do not depend on the order's status.
 func persistedBooking(t *testing.T, db *repo.DB, ctx context.Context, userID uint, ref string) *models.Booking {
 	t.Helper()
-	b := bookingFor(t, db, userID, "", time.Now().Add(time.Hour))
+	b := bookingFor(t, db, userID, "", enums.BookingStatusCancelled, time.Now().Add(time.Hour))
 	if err := repository.NewBookingRepository(db).CreateWithReference(ctx, b, fixedRef(ref), 3); err != nil {
 		t.Fatalf("booking: %v", err)
 	}
-	// Cancelled keeps the one-pending-booking-per-user index free for the
-	// next fixture; payment rows do not depend on the booking's status.
-	mustExec(t, db, "UPDATE bookings SET status = 'cancelled', cancellation_reason = 'replaced', cancelled_at = now() WHERE id = ?", b.ID)
 	return b
 }
 
@@ -63,67 +63,22 @@ func TestPaymentRepo_IdempotencyUnique(t *testing.T) {
 	r := repository.NewPaymentRepository(db)
 	now := time.Now()
 
-	if err := r.Create(ctx, newPayment(b1.ID, u1.ID, "key-12345678", now)); err != nil {
+	if err := r.Create(ctx, newPayment(b1.OrderID, u1.ID, "key-12345678", now)); err != nil {
 		t.Fatalf("first: %v", err)
 	}
 	// Same user and key on another booking: the key constraint fires.
 	b3 := persistedBooking(t, db, ctx, u1.ID, "CCCCCC")
-	err := r.Create(ctx, newPayment(b3.ID, u1.ID, "key-12345678", now))
+	err := r.Create(ctx, newPayment(b3.OrderID, u1.ID, "key-12345678", now))
 	uniqueViolation(t, err, "payments_user_idempotency_key")
-	if err := r.Create(ctx, newPayment(b2.ID, u2.ID, "key-12345678", now)); err != nil {
+	if err := r.Create(ctx, newPayment(b2.OrderID, u2.ID, "key-12345678", now)); err != nil {
 		t.Fatalf("other user, same key: %v", err)
 	}
 	got, err := r.FindByIdempotencyKey(ctx, u1.ID, "key-12345678")
-	if err != nil || got.BookingID != b1.ID {
+	if err != nil || got.OrderID != b1.OrderID {
 		t.Fatalf("find = %+v, %v", got, err)
 	}
 	if _, err := r.FindByIdempotencyKey(ctx, u1.ID, "nope-12345678"); !errors.Is(err, repository.ErrNotFound) {
 		t.Fatalf("missing key: err = %v", err)
-	}
-}
-
-func TestPaymentRepo_OnePendingPerBooking(t *testing.T) {
-	db, ctx := setup(t)
-	u := newUser(t, db, "a@example.com")
-	b := persistedBooking(t, db, ctx, u.ID, "AAAAAA")
-	r := repository.NewPaymentRepository(db)
-	now := time.Now()
-
-	first := newPayment(b.ID, u.ID, "key-00000001", now)
-	if err := r.Create(ctx, first); err != nil {
-		t.Fatalf("first: %v", err)
-	}
-	uniqueViolation(t, r.Create(ctx, newPayment(b.ID, u.ID, "key-00000002", now)), "payments_one_pending_per_booking")
-
-	if p, err := r.FindPendingByBooking(ctx, b.ID); err != nil || p.ID != first.ID {
-		t.Fatalf("pending = %+v, %v", p, err)
-	}
-	if err := r.Resolve(ctx, first.ID, enums.PaymentStatusFailed, now); err != nil {
-		t.Fatalf("resolve: %v", err)
-	}
-	if _, err := r.FindPendingByBooking(ctx, b.ID); !errors.Is(err, repository.ErrNotFound) {
-		t.Fatalf("pending after resolve: err = %v", err)
-	}
-	second := newPayment(b.ID, u.ID, "key-00000002", now)
-	if err := r.Create(ctx, second); err != nil {
-		t.Fatalf("second after resolve: %v", err)
-	}
-	list, err := r.ListByBooking(ctx, b.ID)
-	if err != nil || len(list) != 2 || list[0].ID != second.ID || list[1].Status != enums.PaymentStatusFailed || list[1].ResolvedAt == nil {
-		t.Fatalf("list = %+v, %v", list, err)
-	}
-	if p, err := r.FindByPublicID(ctx, second.PublicID); err != nil || p.ID != second.ID {
-		t.Fatalf("by public id = %+v, %v", p, err)
-	}
-	err = db.InTx(ctx, func(ctx context.Context) error {
-		p, err := r.FindByIDForUpdate(ctx, second.ID)
-		if err != nil || p.ID != second.ID {
-			t.Fatalf("for update = %+v, %v", p, err)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -136,7 +91,7 @@ func TestPaymentRepo_ClaimDue(t *testing.T) {
 
 	mk := func(ref, key string, next time.Time, mut func(*models.Payment)) *models.Payment {
 		b := persistedBooking(t, db, ctx, u.ID, ref)
-		p := newPayment(b.ID, u.ID, key, next)
+		p := newPayment(b.OrderID, u.ID, key, next)
 		if mut != nil {
 			mut(p)
 		}
@@ -178,7 +133,7 @@ func TestPaymentRepo_ClaimSkipLocked(t *testing.T) {
 	b := persistedBooking(t, db, ctx, u.ID, "AAAAAA")
 	r := repository.NewPaymentRepository(db)
 	now := time.Now().Truncate(time.Millisecond)
-	if err := r.Create(ctx, newPayment(b.ID, u.ID, "key-skip-0001", now)); err != nil {
+	if err := r.Create(ctx, newPayment(b.OrderID, u.ID, "key-skip-0001", now)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -236,18 +191,16 @@ func TestTripSeatRepo_BookByHold(t *testing.T) {
 	}
 }
 
-func TestPaymentRepo_ListByBookings(t *testing.T) {
+func TestPaymentRepo_ListByOrders(t *testing.T) {
 	db, _ := setup(t)
-	cat := testsupport.NewCatalogue(t, db)
 	u := newUser(t, db, "pay-many@example.com")
 	now := fixedNow
-	leg := legSpec{cat.RouteAB, now.Add(time.Hour), now.Add(3 * time.Hour)}
-	b1 := bookingWithLegs(t, db, cat, u.ID, "PAYM01", enums.BookingStatusConfirmed, now, time.Time{}, 1, leg)
-	b2 := bookingWithLegs(t, db, cat, u.ID, "PAYM02", enums.BookingStatusConfirmed, now, time.Time{}, 1, leg)
-	var want []uint
-	mk := func(b *models.Booking, key string, age time.Duration) uint {
+	o1 := newOrder(t, db, u.ID, enums.OrderStatusExpired, now)
+	o2 := newOrder(t, db, u.ID, enums.OrderStatusExpired, now)
+	o3 := newOrder(t, db, u.ID, enums.OrderStatusExpired, now)
+	mk := func(o *models.Order, key string, age time.Duration) uint {
 		p := &models.Payment{
-			PublicID: id.New(), BookingID: b.ID, UserID: u.ID, IdempotencyKey: key,
+			PublicID: id.New(), OrderID: o.ID, UserID: u.ID, IdempotencyKey: key,
 			Amount: decimal.RequireFromString("650.00"), Status: enums.PaymentStatusFailed, Outcome: enums.PaymentOutcomeFailure,
 			CallbackDueAt: now, CallbackNextAt: now, CreatedAt: now.Add(-age), UpdatedAt: now,
 		}
@@ -256,19 +209,23 @@ func TestPaymentRepo_ListByBookings(t *testing.T) {
 		}
 		return p.ID
 	}
-	old1, new1 := mk(b1, "k1", 2*time.Hour), mk(b1, "k2", time.Hour)
-	old2, new2 := mk(b2, "k3", 2*time.Hour), mk(b2, "k4", time.Hour)
-	want = []uint{new1, old1, new2, old2}
+	old1, new1 := mk(o1, "k1", 2*time.Hour), mk(o1, "k2", time.Hour)
+	old2, new2 := mk(o2, "k3", 2*time.Hour), mk(o2, "k4", time.Hour)
+	mk(o3, "k5", time.Hour)
+	want := []uint{new1, old1, new2, old2}
 
-	got, err := repository.NewPaymentRepository(db).ListByBookings(t.Context(), []uint{b2.ID, b1.ID})
+	got, err := repository.NewPaymentRepository(db).ListByOrders(t.Context(), []uint{o2.ID, o1.ID})
 	if err != nil || len(got) != 4 {
-		t.Fatalf("ListByBookings = %d rows, err %v", len(got), err)
+		t.Fatalf("ListByOrders = %d rows, err %v", len(got), err)
 	}
 	ids := make([]uint, len(got))
 	for i, p := range got {
 		ids[i] = p.ID
 	}
 	if !eqIDs(ids, want) {
-		t.Errorf("order = %v, want %v (by booking, newest first)", ids, want)
+		t.Errorf("order = %v, want %v (by order, newest first)", ids, want)
+	}
+	if got, err := repository.NewPaymentRepository(db).ListByOrders(t.Context(), nil); err != nil || len(got) != 0 {
+		t.Errorf("empty input = %v, %v", got, err)
 	}
 }
