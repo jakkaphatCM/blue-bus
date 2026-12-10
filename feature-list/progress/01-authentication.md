@@ -88,7 +88,7 @@ Phase C (backoffice), 2026-12-02:
 - [ ] L10N: language switcher and persistence.
 - [ ] Neither app validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401. In the backoffice, role and ability come from the JWT copy of `user`, which only updates on refresh (up to 24 h).
 - [ ] Backoffice `AppNav` marks the active item with `startsWith`; Home needs an exact match once child module pages exist.
-- [x] Transient refresh failures no longer sign the user out (both apps, PR #__PR__).
+- [x] Transient refresh failures no longer sign the user out (both apps, PR #35).
   - (1) Browser path: `nextToken` marks the JWT `refreshPending: true` when a refresh fails transiently **and** the access token has expired (`accessTokenExpired`, no leeway). The session callback copies it to the browser, and the axios 401 handler (`unauthorizedAction`) then fails that request instead of signing out; the next request refreshes again. A session revoked elsewhere still has a valid token, is never marked, and signs out on the refused retry.
   - (2) Server path: the refresh single-flight reuses a transient rejection for 5 s (`REFRESH_FAILURE_REUSE_MS`), so a server component's `auth()` in the same request no longer rotates the refresh token where it cannot write the cookie.
   - A request failed this way carries no response (`pendingRefreshError`), so it reads "ระบบขัดข้อง ลองใหม่อีกครั้ง" instead of "เข้าสู่ระบบก่อน" (the user is still signed in; `/login` would bounce them back).
