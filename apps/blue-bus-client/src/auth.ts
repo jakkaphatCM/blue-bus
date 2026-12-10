@@ -4,6 +4,7 @@ import Google from "next-auth/providers/google";
 import {
   createKeyedSingleFlight,
   googleRequest,
+  isTransientRefreshError,
   loginRequest,
   logoutRequest,
   nextToken,
@@ -39,6 +40,13 @@ class ApiSignInError extends CredentialsSignin {
  * The map hangs off globalThis so every copy of this module in the process
  * (Next can bundle it into more than one server layer) shares it.
  *
+ * A transient failure (5xx, 408, 429, no response) is reused for
+ * REFRESH_FAILURE_REUSE_MS too. The proxy refreshes first and can write the
+ * rotated cookie; a server component running auth() in the same request
+ * cannot. Without the reuse it would retry, rotate the refresh token if the
+ * API had just recovered, lose the new cookie, and the next request would
+ * present a rotated-out token and sign the user out.
+ *
  * LIMITATION: this only covers one server process. With several instances,
  * two requests of one session routed to different instances can still race,
  * and the loser ends up RefreshFailed (the user signs in again). Fixing that
@@ -46,6 +54,7 @@ class ApiSignInError extends CredentialsSignin {
  * refresh token in the API (D19 chose neither).
  */
 const REFRESH_REUSE_MS = 10_000;
+const REFRESH_FAILURE_REUSE_MS = 5_000;
 const refreshStoreKey = Symbol.for("blue-bus.auth.refresh-single-flight");
 const globalStore = globalThis as typeof globalThis & {
   [refreshStoreKey]?: Map<string, SingleFlightEntry<BackendSession>>;
@@ -53,6 +62,8 @@ const globalStore = globalThis as typeof globalThis & {
 const refreshOnce = createKeyedSingleFlight(refreshRequest, {
   ttlMs: REFRESH_REUSE_MS,
   store: (globalStore[refreshStoreKey] ??= new Map()),
+  cacheRejection: isTransientRefreshError,
+  rejectionTtlMs: REFRESH_FAILURE_REUSE_MS,
 });
 
 function asString(value: unknown): string {
@@ -128,6 +139,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session({ session, token }) {
       session.accessToken = token.accessToken;
       session.error = token.error;
+      session.refreshPending = token.refreshPending;
       if (token.user) {
         const { id, name, email, role } = token.user;
         session.user = { ...session.user, id, name, email, role };
