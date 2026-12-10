@@ -1,7 +1,7 @@
 import axios from "axios";
 import { apiBaseURL } from "@/lib/api-base";
 import { getAccessToken, setAccessToken } from "./token-store";
-import { unauthorizedAction } from "./unauthorized-action";
+import { pendingRefreshError, unauthorizedAction } from "./unauthorized-action";
 
 // Relative base ("/", the default): the browser calls its own origin and Next
 // rewrites /api/v1 to the API; the server side uses the absolute proxy target.
@@ -127,7 +127,7 @@ api.interceptors.response.use(
         await endSession();
         throw error;
       case "fail":
-        throw error;
+        throw pendingRefreshError(error);
       case "retry":
         config._retry = true;
         return api(config);

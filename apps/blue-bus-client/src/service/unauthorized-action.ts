@@ -1,3 +1,5 @@
+import { AxiosError } from "axios";
+
 export interface UnauthorizedInput {
   /** The request already went out once more with a refreshed token. */
   retried: boolean;
@@ -25,4 +27,19 @@ export function unauthorizedAction({
   if (pending) return "fail";
   if (!token) return "signOut";
   return "retry";
+}
+
+/**
+ * What a request fails with while a refresh is pending: the 401 without its
+ * response, so it reads as an outage ("try again", INTERNAL_SERVER_ERROR in
+ * parseApiError) rather than UNAUTHORIZED ("sign in"), which would send a
+ * user who is still signed in to a login page that bounces them back.
+ */
+export function pendingRefreshError(error: AxiosError): AxiosError {
+  return new AxiosError(
+    "Session refresh pending",
+    AxiosError.ERR_NETWORK,
+    error.config,
+    error.request,
+  );
 }

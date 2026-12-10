@@ -1,7 +1,7 @@
 import axios from "axios";
 import { clearCheckoutDraft } from "@/lib/checkout-draft-key";
 import { getAccessToken, setAccessToken } from "./token-store";
-import { unauthorizedAction } from "./unauthorized-action";
+import { pendingRefreshError, unauthorizedAction } from "./unauthorized-action";
 
 // Trailing slash trimmed so `${baseURL}/path` never produces a double slash.
 export const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api").replace(/\/+$/, "");
@@ -122,7 +122,7 @@ api.interceptors.response.use(
         await endSession();
         throw error;
       case "fail":
-        throw error;
+        throw pendingRefreshError(error);
       case "retry":
         config._retry = true;
         return api(config);
