@@ -20,6 +20,7 @@ import {
   operatorRefund,
   refundAmount,
   reselectTarget,
+  withOrderActions,
   serverNowMs,
   showsPayWarning,
 } from "./cancellation";
@@ -453,6 +454,59 @@ describe("operatorAttemptUndecided", () => {
     for (const status of ["failed", "succeeded", "refund_required", "refunded"] as const) {
       expect(operatorAttemptUndecided(status)).toBe(false);
     }
+  });
+});
+
+describe("withOrderActions", () => {
+  const station = (id: string) => ({ id, nameTh: id, nameEn: null, province: id });
+  const cancelledTrip = (id: string, departureAt: string, from: string, to: string) => ({
+    id,
+    departureAt,
+    arrivalAt: departureAt,
+    origin: station(from),
+    destination: station(to),
+  });
+  const withOrder = (cancelledWith: Booking["cancelledWith"]): Booking => ({
+    ...bookingFixture(),
+    status: "cancelled",
+    cancellationReason: "trip_cancelled",
+    tripCancelled: false,
+    cancelledWith,
+  });
+  // The fixture's own trip T1 runs S1 -> S2 on 2026-12-03 (Bangkok).
+  const laterReturn = withOrder({
+    id: "B2",
+    reference: "RJ33ZR",
+    trip: cancelledTrip("T2", "2026-12-04T01:00:00Z", "S2", "S1"),
+  });
+
+  it("searches the round trip again, earlier trip first, and rebooks its own trip", () => {
+    expect(withOrderActions(laterReturn, "2026-12-02")).toEqual({
+      searchHref: "/?from=S1&to=S2&date=2026-12-03&return=2026-12-04",
+      rebookHref: "/trips/T1/seats",
+    });
+  });
+  it("puts the cancelled trip first when it departs earlier", () => {
+    const b = withOrder({
+      id: "B0",
+      reference: "Q7W3PZ",
+      trip: cancelledTrip("T0", "2026-12-02T01:00:00Z", "S2", "S1"),
+    });
+    expect(withOrderActions(b, "2026-12-02")?.searchHref).toBe(
+      "/?from=S2&to=S1&date=2026-12-02&return=2026-12-03",
+    );
+  });
+  it("drops a past day from the search", () => {
+    expect(withOrderActions(laterReturn, "2026-12-04")?.searchHref).toBe(
+      "/?from=S1&to=S2&return=2026-12-04",
+    );
+  });
+  it("is null unless the booking was cancelled with its order and names the other one", () => {
+    expect(withOrderActions({ ...laterReturn, tripCancelled: true }, "2026-12-02")).toBeNull();
+    expect(
+      withOrderActions({ ...laterReturn, cancellationReason: "customer" }, "2026-12-02"),
+    ).toBeNull();
+    expect(withOrderActions(withOrder(null), "2026-12-02")).toBeNull();
   });
 });
 

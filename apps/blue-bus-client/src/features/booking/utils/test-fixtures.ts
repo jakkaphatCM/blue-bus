@@ -92,6 +92,7 @@ export function bookingFixture(): Booking {
       request: null,
     },
     tripCancelled: false,
+    cancelledWith: null,
   };
 }
 
@@ -171,6 +172,7 @@ export function summaryFixture(overrides: Partial<BookingSummary> = {}): Booking
     cancellationRequestPending: false,
     cancellationReason: null,
     tripCancelled: false,
+    cancelledWith: null,
     legs: [
       {
         legIndex: 0,

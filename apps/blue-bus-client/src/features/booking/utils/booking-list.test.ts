@@ -142,6 +142,7 @@ describe("summaryCardModel", () => {
       operatorRefund: null,
       operatorKey: null,
       noticeTitleKey: null,
+      cancelledWithReference: null,
       refundTag: false,
     });
   });
@@ -169,6 +170,7 @@ describe("summaryCardModel", () => {
       operatorRefund: null,
       operatorKey: null,
       noticeTitleKey: null,
+      cancelledWithReference: null,
       refundTag: false,
     });
   });
@@ -186,6 +188,7 @@ describe("summaryCardModel", () => {
       operatorRefund: null,
       operatorKey: null,
       noticeTitleKey: null,
+      cancelledWithReference: null,
       refundTag: false,
     });
   });
@@ -208,6 +211,7 @@ describe("summaryCardModel", () => {
       operatorRefund: null,
       operatorKey: null,
       noticeTitleKey: null,
+      cancelledWithReference: null,
       refundTag: false,
     });
   });
@@ -239,6 +243,7 @@ describe("summaryCardModel", () => {
       operatorRefund: null,
       operatorKey: null,
       noticeTitleKey: null,
+      cancelledWithReference: null,
       refundTag: false,
     });
   });
@@ -258,6 +263,7 @@ describe("summaryCardModel", () => {
         operatorRefund: null,
         operatorKey: null,
         noticeTitleKey: null,
+        cancelledWithReference: null,
         refundTag: false,
       });
     }
@@ -355,6 +361,21 @@ describe("summaryCardModel operator cancel", () => {
     expect(m.noticeTitleKey).toBe("withOrderTitle");
     expect(m.operatorKey).toBe("operatorUnpaidBody");
     expect(m.refundTag).toBe(false);
+    expect(m.cancelledWithReference).toBeNull();
+  });
+  it("names the booking whose trip cancel cancelled it with its order", () => {
+    const leg = summaryFixture().legs[0];
+    if (!leg) throw new Error("fixture has no leg");
+    const withOrder = summaryFixture({
+      status: "cancelled",
+      cancellationReason: "trip_cancelled",
+      tripCancelled: false,
+      paymentStatus: "expired",
+      cancelledWith: { id: "B2", reference: "RJ33ZR", trip: leg.trip },
+    });
+    expect(summaryCardModel(withOrder, "history", false).cancelledWithReference).toBe("RJ33ZR");
+    const operator = { ...withOrder, tripCancelled: true };
+    expect(summaryCardModel(operator, "history", false).cancelledWithReference).toBeNull();
   });
 });
 
