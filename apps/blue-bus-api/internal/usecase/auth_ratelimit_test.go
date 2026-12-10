@@ -76,3 +76,37 @@ func TestLogin_UnknownEmailRateLimited(t *testing.T) {
 	_, err := login(e, "nobody@example.com", "wrong-password", enums.AppClient)
 	requireErrIs(t, err, apperror.ErrRateLimited)
 }
+
+// requestResets makes n reset requests for email, each answered nil.
+func requestResets(t *testing.T, e *authEnv, email string, n int) {
+	t.Helper()
+	for i := range n {
+		if err := e.uc.RequestPasswordReset(t.Context(), email); err != nil {
+			t.Fatalf("request %d: %v, want nil", i+1, err)
+		}
+		e.waitAsync()
+	}
+}
+
+func requireResetRateLimited(t *testing.T, e *authEnv, email string) {
+	t.Helper()
+	err := e.uc.RequestPasswordReset(t.Context(), email)
+	var ae *apperror.AppError
+	if !errors.As(err, &ae) || !errors.Is(err, apperror.ErrRateLimited) ||
+		ae.RetryAfter <= 0 || ae.RetryAfter > PasswordResetRequestWindow {
+		t.Fatalf("err = %v, want RATE_LIMITED with 0 < retry <= %v", err, PasswordResetRequestWindow)
+	}
+}
+
+func TestRequestPasswordReset_RateLimited(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	requestResets(t, e, "c@example.com", PasswordResetRequestLimit)
+	requireResetRateLimited(t, e, "c@example.com")
+}
+
+func TestRequestPasswordReset_UnknownEmailRateLimited(t *testing.T) {
+	e := newAuthEnv(t)
+	requestResets(t, e, "nobody@example.com", PasswordResetRequestLimit)
+	requireResetRateLimited(t, e, "nobody@example.com")
+}

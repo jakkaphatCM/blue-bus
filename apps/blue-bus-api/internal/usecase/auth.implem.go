@@ -533,11 +533,19 @@ func (uc *authUsecase) Authenticate(ctx context.Context, sessionPublicID string)
 // (D16); otherwise older tokens are invalidated and a new one is stored in
 // one transaction that holds the user's row lock, so concurrent requests
 // cannot both pass the cooldown. The mail goes out after the commit.
+//
+// Before any of that, every request counts against the email (SEC-08):
+// beyond PasswordResetRequestLimit within PasswordResetRequestWindow it is
+// RATE_LIMITED, for an unknown email exactly as for a real one.
 func (uc *authUsecase) RequestPasswordReset(ctx context.Context, email string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	user, err := uc.users.FindByEmail(ctx, normalizeEmail(email))
+	key := normalizeEmail(email)
+	if wait, ok := uc.resetLimit.Allow(key, uc.now()); !ok {
+		return apperror.RateLimited(wait)
+	}
+	user, err := uc.users.FindByEmail(ctx, key)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil
 	}
