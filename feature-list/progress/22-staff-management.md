@@ -7,9 +7,9 @@ Last updated: 2026-12-10
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, merged (PR #17); account routes in PR #TBD | Presets, home stations, per-trip assignment, minimal staff list, `StaffTripScope` / `CanAccessTrip`, `--preset` on `user:create`. |
+| API | done, merged (PR #17); account routes in PR #38 | Presets, home stations, per-trip assignment, minimal staff list, `StaffTripScope` / `CanAccessTrip`, `--preset` on `user:create`. |
 | Client | n/a | |
-| Backoffice | done, merged (PR #18); account management in PR #TBD | Staff list `/admin/staff`, staff page `/admin/staff/[staffId]` (preset, home stations, trips). Browser checks done at 1280 and 390 against S1-S10. Two E2E specs (`e2e/staff-assignment.spec.ts`, `e2e/staff-accounts.spec.ts`). |
+| Backoffice | done, merged (PR #18); account management in PR #38 | Staff list `/admin/staff`, staff page `/admin/staff/[staffId]` (preset, home stations, trips). Browser checks done at 1280 and 390 against S1-S10. Two E2E specs (`e2e/staff-assignment.spec.ts`, `e2e/staff-accounts.spec.ts`). |
 
 ## Decisions
 
