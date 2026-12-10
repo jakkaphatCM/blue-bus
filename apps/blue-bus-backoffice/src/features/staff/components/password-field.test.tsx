@@ -34,6 +34,12 @@ describe("PasswordField", () => {
     expect(html).toMatch(/data-testid="pw-regenerate"[^>]*>สุ่มใหม่</);
   });
 
+  it("labels the toggle by its text alone and ties it to the input", () => {
+    const toggle = tagOf(render("Kp7m-Qw4z-Tx9d"), "pw-toggle");
+    expect(toggle).toContain('aria-controls="pw"');
+    expect(toggle).not.toContain("aria-pressed");
+  });
+
   it("shows the error instead of the hint", () => {
     const html = render("abc", "อย่างน้อย 8 ตัวอักษร");
     expect(html).toMatch(/data-testid="field-error-password"[^>]*>อย่างน้อย 8 ตัวอักษร</);

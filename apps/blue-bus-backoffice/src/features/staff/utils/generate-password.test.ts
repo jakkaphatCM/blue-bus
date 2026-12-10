@@ -46,15 +46,21 @@ describe("generateStaffPassword", () => {
     expect(spy).toHaveBeenCalled();
   });
 
-  it("rejects values from the biased tail", () => {
-    // 0xFFFFFFFF is above the largest multiple of any alphabet size; the next value is used.
-    const values = [0xffffffff, 7];
-    let i = 0;
+  it("rejects values from the biased tail and draws again", () => {
+    // The first draw picks the group's upper-case letter (24 letters). 0xFFFFFFFF
+    // is past the largest multiple of 24, so it must be thrown away: taken
+    // modulo 24 it would give "R" (index 15) instead of the "A" the next value
+    // (0) gives. Every later draw is 0, which leaves each group "a2AA" after the
+    // shuffle.
+    let calls = 0;
     const random = (n: number) => {
       const out = new Uint32Array(n);
-      for (let k = 0; k < n; k++) out[k] = values[i++ % values.length] ?? 0;
+      for (let k = 0; k < n; k++) out[k] = calls === 0 && k === 0 ? 0xffffffff : 0;
+      calls++;
       return out;
     };
-    expect(generateStaffPassword(random)).toMatch(SHAPE);
+    expect(generateStaffPassword(random)).toBe("a2AA-a2AA-a2AA");
+    // 3 groups x (4 picks + 3 shuffle draws) = 21, plus the one rejected draw.
+    expect(calls).toBe(22);
   });
 });

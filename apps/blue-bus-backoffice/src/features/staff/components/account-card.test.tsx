@@ -47,6 +47,21 @@ describe("AccountCard", () => {
     expect(html).not.toContain("ปิดบัญชี");
     expect(html).not.toContain('data-testid="account-deactivate"');
   });
+  it("A1: the name in regular weight with a bordered edit button, like the reset button", () => {
+    const html = render(member);
+    const name = /<span[^>]*data-testid="account-name"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(name).not.toMatch(/font-(semibold|bold)/);
+    const edit = /<button[^>]*data-testid="account-name-edit"[^>]*>/.exec(html)?.[0] ?? "";
+    const reset = /<button[^>]*data-testid="account-reset-password"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(edit).toContain("border-line-strong");
+    expect(reset).toContain("border-line-strong");
+  });
+  it("A1m: below md the email row and the password label and hint are hidden", () => {
+    const html = render(member);
+    expect(html).toMatch(/<div class="[^"]*max-md:hidden[^"]*"><span[^>]*>อีเมล<\/span>/);
+    expect(html).toMatch(/<span class="[^"]*max-md:hidden[^"]*">รหัสผ่าน<\/span>/);
+    expect(html).toMatch(/<span class="[^"]*max-md:hidden[^"]*">ตั้งใหม่ได้ถ้าพนักงานลืม<\/span>/);
+  });
   it("shows no dialog or password panel on first render", () => {
     const html = render(member);
     expect(html).not.toContain("<dialog");

@@ -65,6 +65,10 @@ func TestStaffAdminRoutes_Roles(t *testing.T) {
 		{http.MethodPut, staffBase + "/" + s + "/trips/" + tr},
 		{http.MethodDelete, staffBase + "/" + s + "/trips/" + tr},
 		{http.MethodGet, "/api/v1/admin/trips?date=2026-12-03"},
+		{http.MethodPost, staffBase},
+		{http.MethodPost, staffBase + "/" + s + "/deactivate"},
+		{http.MethodPost, staffBase + "/" + s + "/activate"},
+		{http.MethodPost, staffBase + "/" + s + "/password"},
 	}
 	for _, rt := range routes {
 		if r := h.do(rt.method, rt.path, "", map[string]any{"preset": "checker"}); r.Status != http.StatusUnauthorized {
