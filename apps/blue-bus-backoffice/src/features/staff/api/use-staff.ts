@@ -117,7 +117,11 @@ function invalidateStaff(queryClient: QueryClient, id: string): Promise<unknown>
   ]);
 }
 
-/** Only the returned member goes into the cache; request bodies (a password) never do. */
+/**
+ * Only the returned member goes into the query cache. A mutation's variables do
+ * land in the MutationCache, so the two calls that carry a password set
+ * `gcTime: 0`: the mutation is dropped as soon as its observer unmounts.
+ */
 function putMember(queryClient: QueryClient, member: StaffMember): void {
   queryClient.setQueryData(staffKeys.member(member.id), member);
 }
@@ -131,15 +135,20 @@ export function useUpdatePreset(staffId: string) {
   });
 }
 
-export function useCreateStaff() {
-  const queryClient = useQueryClient();
-  return useMutation({
+export function createStaffMutationOptions(queryClient: QueryClient) {
+  return {
     mutationFn: (input: CreateStaffInput) => createStaff(input),
-    onSuccess: (member) => {
+    gcTime: 0,
+    onSuccess: (member: StaffMember) => {
       putMember(queryClient, member);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: staffKeys.lists() }),
-  });
+  };
+}
+
+export function useCreateStaff() {
+  const queryClient = useQueryClient();
+  return useMutation(createStaffMutationOptions(queryClient));
 }
 
 export function useUpdateStaff(staffId: string) {
@@ -176,15 +185,20 @@ export function useActivateStaff(staffId: string) {
   });
 }
 
-export function useSetStaffPassword(staffId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
+export function setPasswordMutationOptions(queryClient: QueryClient, staffId: string) {
+  return {
     mutationFn: (password: string) => setStaffPassword(staffId, password),
-    onSuccess: (member) => {
+    gcTime: 0,
+    onSuccess: (member: StaffMember) => {
       putMember(queryClient, member);
     },
     onSettled: () => invalidateStaff(queryClient, staffId),
-  });
+  };
+}
+
+export function useSetStaffPassword(staffId: string) {
+  const queryClient = useQueryClient();
+  return useMutation(setPasswordMutationOptions(queryClient, staffId));
 }
 
 export function useAddHomeStation(staffId: string) {
