@@ -51,7 +51,7 @@ test.describe("cancellation", () => {
     await page.getByTestId("pay-submit").click();
     await expect(page).toHaveURL(/\/orders\/[^/]+$/, { timeout: 15_000 });
     await expect(page.getByTestId("order-paid-alert")).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId("order-booking").getByRole("link").click();
+    await page.getByTestId("order-booking").getByTestId("order-booking-view").click();
     await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
     const bookingUrl = page.url();
     await expect(page.getByTestId("booking-status")).toHaveText("ยืนยันแล้ว");

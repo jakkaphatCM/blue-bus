@@ -95,6 +95,12 @@ export const ACCOUNTS = {
     password: "roundtrip-pass-123",
     role: "customer",
   },
+  roundTripCancelCustomer: {
+    name: "Ratchanee Roundcancel",
+    email: "roundtrip-cancel@e2e.bluebus.local",
+    password: "roundtrip-cancel-pass-123",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -110,6 +116,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.cancelCustomer,
   ACCOUNTS.requestCustomer,
   ACCOUNTS.roundTripCustomer,
+  ACCOUNTS.roundTripCancelCustomer,
 ];
 
 /** A password no E2E account has. */
