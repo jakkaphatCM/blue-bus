@@ -746,3 +746,82 @@ func (uc *authUsecase) ResetPassword(ctx context.Context, token, newPassword str
 	uc.loginLimit.Reset(normalizeEmail(email))
 	return nil
 }
+
+// SetPasswordByAdmin sets a password on behalf of an Admin. Like
+// ResetPassword it hashes outside the transaction, locks the user row first,
+// invalidates unused reset tokens (so an old reset link cannot override the
+// Admin's choice) and revokes every session; the login block is cleared
+// after the commit.
+func (uc *authUsecase) SetPasswordByAdmin(ctx context.Context, userID uint, newPassword string) error {
+	if fields := validatePassword(newPassword); len(fields) > 0 {
+		return apperror.Validation(fields...)
+	}
+	hash, err := password.Hash(newPassword)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+
+	var email string
+	err = uc.tx.InTx(ctx, func(ctx context.Context) error {
+		user, err := uc.users.FindByIDForUpdate(ctx, userID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrStaffNotFound
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		now := uc.now() // after the lock wait
+		if err := uc.users.SetPasswordHash(ctx, user.ID, &hash); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := uc.resets.InvalidateUnused(ctx, user.ID, now); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := uc.sessions.RevokeAllForUser(ctx, user.ID, now); err != nil {
+			return apperror.Internal(err)
+		}
+		email = user.Email
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	uc.loginLimit.Reset(normalizeEmail(email))
+	return nil
+}
+
+// SetActive activates or deactivates an account. The user row is locked
+// first; deactivating writes the status and revokes every session in the
+// same transaction. Doing either again is a no-op. Activating restores
+// nothing: revoked sessions stay revoked and the password is unchanged.
+func (uc *authUsecase) SetActive(ctx context.Context, userID uint, active bool) error {
+	return uc.tx.InTx(ctx, func(ctx context.Context) error {
+		user, err := uc.users.FindByIDForUpdate(ctx, userID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrStaffNotFound
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if active {
+			if user.Status == enums.UserStatusActive {
+				return nil
+			}
+			if err := uc.users.SetStatus(ctx, user.ID, enums.UserStatusActive); err != nil {
+				return apperror.Internal(err)
+			}
+			return nil
+		}
+		if user.Status == enums.UserStatusInactive {
+			return nil
+		}
+		now := uc.now()
+		if err := uc.users.SetStatus(ctx, user.ID, enums.UserStatusInactive); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := uc.sessions.RevokeAllForUser(ctx, user.ID, now); err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
+}

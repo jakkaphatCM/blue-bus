@@ -63,6 +63,14 @@ func (r *userRepository) SetPasswordHash(ctx context.Context, userID uint, hash 
 	return r.update(ctx, userID, map[string]any{"password_hash": hash})
 }
 
+func (r *userRepository) SetStatus(ctx context.Context, userID uint, status enums.UserStatus) error {
+	return r.update(ctx, userID, map[string]any{"status": status})
+}
+
+func (r *userRepository) SetName(ctx context.Context, userID uint, name string) error {
+	return r.update(ctx, userID, map[string]any{"name": name})
+}
+
 // LinkGoogle checks the guard in the UPDATE itself, so a deactivation, role
 // change or other link that commits after the caller's lookup is still seen.
 // The UPDATE also takes the row lock, which serializes it with
