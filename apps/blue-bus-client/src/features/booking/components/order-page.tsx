@@ -242,6 +242,7 @@ function OrderBookingCard({ booking, serverTime }: { booking: OrderBooking; serv
         </span>
         <Link
           href={`/bookings/${encodeURIComponent(booking.id)}`}
+          data-testid="order-booking-view"
           className={cn(buttonVariants({ intent: "outline" }), "font-semibold")}
         >
           {t("viewBooking")}
@@ -434,13 +435,18 @@ export function OrderDetails({ order }: { order: Order }) {
 
 /**
  * `/orders/[orderId]`: the receipt. It keeps polling while the payment
- * result is awaited and, after the deadline, while a late success may still
- * turn the expired order into a refund (`LATE_RESULT_WINDOW_MS`).
+ * result is awaited, refetches a pending order at its deadline and, after the
+ * deadline, polls while a late success may still turn the expired order into
+ * a refund (`LATE_RESULT_WINDOW_MS`).
  */
 export function OrderPage({ orderId }: { orderId: string }) {
   const t = useTranslations("order");
   const tList = useTranslations("myBookings");
-  const query = useOrder(orderId, { pollWhileAwaiting: true, pollWhileLateResult: true });
+  const query = useOrder(orderId, {
+    pollWhileAwaiting: true,
+    pollWhileLateResult: true,
+    refetchAtDeadline: true,
+  });
 
   let body;
   if (query.data) {

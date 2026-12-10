@@ -18,12 +18,19 @@ function retryable(error: unknown): boolean {
 }
 
 const AWAITING_POLL_MS = 1000;
+/** How long after a pending order's deadline the refetch runs (clock skew, request time). */
+const DEADLINE_REFETCH_MARGIN_MS = 500;
 
 export interface OrderPollOptions {
   /** Poll while the latest attempt awaits its result. */
   awaiting?: boolean;
   /** Also poll while a late callback may still turn an expired order into a refund. */
   lateResult?: boolean;
+  /**
+   * Refetch a pending order just after its deadline, so the page reads it
+   * expired then (the API judges by `expires_at`, not by the sweeper).
+   */
+  deadline?: boolean;
 }
 
 /**
@@ -35,12 +42,15 @@ export function orderRefetchInterval(
   opts: OrderPollOptions,
   receivedAt: number,
   nowMs: number,
-): typeof AWAITING_POLL_MS | false {
+): number | false {
   if (!data) return false;
   if (opts.awaiting && isAwaitingResult(data)) return AWAITING_POLL_MS;
-  if (opts.lateResult) {
-    const serverNow = nowMs + clockOffsetMs(data.serverTime, receivedAt);
-    if (shouldPollForLateResult(data, serverNow)) return AWAITING_POLL_MS;
+  const serverNow = nowMs + clockOffsetMs(data.serverTime, receivedAt);
+  if (opts.lateResult && shouldPollForLateResult(data, serverNow)) return AWAITING_POLL_MS;
+  if (opts.deadline && data.status === "pending_payment") {
+    const untilDeadline = Date.parse(data.expiresAt) - serverNow;
+    // Past it by this clock but still pending: poll until the API agrees.
+    return untilDeadline > 0 ? untilDeadline + DEADLINE_REFETCH_MARGIN_MS : AWAITING_POLL_MS;
   }
   return false;
 }
@@ -133,19 +143,24 @@ export async function syncOrderBookings(queryClient: QueryClient, fetched: Order
 }
 
 /**
- * One order. `pollWhileAwaiting` / `pollWhileLateResult`: refetch per
- * `orderRefetchInterval`. Every fetch also brings the cached current order
+ * One order. `pollWhileAwaiting` / `pollWhileLateResult` / `refetchAtDeadline`:
+ * refetch per `orderRefetchInterval`. Every fetch also brings the cached current order
  * (`syncCurrentOrder`) and, once the order leaves `pending_payment`, every
  * booking (`syncOrderBookings`) up to date.
  */
 export function useOrder(
   id: string,
-  opts?: { pollWhileAwaiting?: boolean; pollWhileLateResult?: boolean },
+  opts?: {
+    pollWhileAwaiting?: boolean;
+    pollWhileLateResult?: boolean;
+    refetchAtDeadline?: boolean;
+  },
 ) {
   const queryClient = useQueryClient();
   const poll: OrderPollOptions = {
     awaiting: opts?.pollWhileAwaiting === true,
     lateResult: opts?.pollWhileLateResult === true,
+    deadline: opts?.refetchAtDeadline === true,
   };
   const polling = Object.values(poll).includes(true);
   return useQuery({

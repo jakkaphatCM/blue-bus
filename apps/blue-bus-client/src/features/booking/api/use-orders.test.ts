@@ -13,6 +13,7 @@ import {
   currentOrderSync,
   currentOrderSyncFromBooking,
   orderRefetchInterval,
+  type OrderPollOptions,
   syncCurrentOrder,
   syncOrderBookings,
 } from "./use-orders";
@@ -58,7 +59,7 @@ describe("applyCreatedOrder", () => {
 describe("orderRefetchInterval", () => {
   const expiredLate = orderFixture({ status: "expired", payments: [paymentFixture("expired")] });
   // serverTime 18:30:00Z received at device time 1000: server now = 18:30:00Z + (now - 1000).
-  const at = (data: Order, opts: { awaiting?: boolean; lateResult?: boolean }, nowMs: number) =>
+  const at = (data: Order, opts: OrderPollOptions, nowMs: number) =>
     orderRefetchInterval(data, opts, 1000, nowMs);
 
   it("polls every second while the latest attempt is pending, when asked", () => {
@@ -76,6 +77,16 @@ describe("orderRefetchInterval", () => {
   it("polls an expired order with a dead pending attempt inside the late window", () => {
     expect(at(expiredLate, { lateResult: true }, 1000)).toBe(1000);
     expect(at(expiredLate, {}, 1000)).toBe(false);
+  });
+
+  it("refetches a pending order just after its deadline, when asked", () => {
+    // Deadline 18:40:00Z is 600 s after serverTime; 100 s have passed.
+    const pending = orderFixture();
+    expect(at(pending, { deadline: true }, 1000 + 100_000)).toBe(500_000 + 500);
+    expect(at(pending, {}, 1000 + 100_000)).toBe(false);
+    // Past the deadline by this clock but still pending: poll until the API agrees.
+    expect(at(pending, { deadline: true }, 1000 + 601_000)).toBe(1000);
+    expect(at(orderFixture({ status: "paid" }), { deadline: true }, 1000)).toBe(false);
   });
 
   it("stops 30 s after expiresAt", () => {
