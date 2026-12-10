@@ -337,6 +337,44 @@ func TestCancelTrip_PendingOrderCancelledWhole(t *testing.T) {
 	}
 }
 
+// A round-trip order the customer cancelled before paying is not "cancelled
+// with its order", even once the other booking's trip is cancelled later:
+// its reason stays customer, so neither read names the other booking.
+func TestCancelTrip_CustomerCancelledOrderNamesNoOther(t *testing.T) {
+	e := newPayEnv(t)
+	admin := e.admin(t, "Admin", "admin@example.com")
+	out, ret := e.bk1, e.retBooking()
+
+	if _, err := e.ord.CancelOrder(t.Context(), e.user.ID, e.order.PublicID); err != nil {
+		t.Fatalf("CancelOrder: %v", err)
+	}
+	e.clk.Advance(time.Minute)
+	if _, err := e.tripOps().CancelTrip(t.Context(), admin.ID, e.out.PublicID); err != nil {
+		t.Fatalf("CancelTrip: %v", err)
+	}
+
+	for _, b := range e.orderBookings(t, e.order.PublicID) {
+		if b.CancellationReason == nil || *b.CancellationReason != enums.CancellationReasonCustomer {
+			t.Errorf("booking %s reason = %v, want customer", b.Reference, b.CancellationReason)
+		}
+	}
+	// The other booking's trip really is cancelled now, so only the reason
+	// keeps cancelledWith nil.
+	if v := e.getBooking(t, out.PublicID); !v.TripCancelled {
+		t.Fatalf("booking %s TripCancelled = false, want true", v.Reference)
+	}
+	listed := 0
+	for _, it := range e.list(t, enums.BookingTabHistory) {
+		if it.PublicID == out.PublicID || it.PublicID == ret.PublicID {
+			listed++
+		}
+	}
+	if listed != 2 {
+		t.Fatalf("history lists %d of the 2 bookings", listed)
+	}
+	requireCancelledWith(t, e, map[string]*CancelledWithView{out.PublicID: nil, ret.PublicID: nil}, e.out.PublicID)
+}
+
 // requireCancelledWith checks CancelledWith on the booking read and the
 // history list item: nil where want is nil, else want's id and reference
 // with a cancelled leg on tripID.
