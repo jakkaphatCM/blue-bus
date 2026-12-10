@@ -27,4 +27,5 @@ export interface SessionJwtFields {
   refreshTokenExpiresAt: string;
   user: AuthUser;
   error: undefined;
+  refreshPending: undefined;
 }

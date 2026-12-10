@@ -1,7 +1,7 @@
 import type { JWT } from "next-auth/jwt";
 import { describe, expect, it, vi } from "vitest";
 import type { BackendSession } from "../types";
-import { nextToken, shouldEndSession } from "./next-token";
+import { isTransientRefreshError, nextToken, shouldEndSession } from "./next-token";
 
 const USER: BackendSession["user"] = {
   id: "01JDX3M8Q5Z7K2V9W4Y6T1R0PA",
@@ -123,24 +123,87 @@ describe("nextToken", () => {
     },
   );
 
-  it.each([500, 503, 429])("keeps the token when the refresh fails with %i", async (status) => {
-    const refresh = vi.fn().mockRejectedValue(httpError(status));
-    const token = signedInToken(EXPIRED);
+  // An expired token whose refresh failed transiently is kept and flagged,
+  // so the browser does not sign out on the 401 that follows.
+  it.each([500, 503, 429])(
+    "keeps and flags the token when the refresh fails with %i",
+    async (status) => {
+      const refresh = vi.fn().mockRejectedValue(httpError(status));
+      const token = signedInToken(EXPIRED);
 
-    await expect(nextToken(token, { now: NOW, refresh })).resolves.toBe(token);
-  });
+      await expect(nextToken(token, { now: NOW, refresh })).resolves.toEqual({
+        ...token,
+        refreshPending: true,
+      });
+    },
+  );
 
-  it("keeps the token when the API cannot be reached", async () => {
+  it("keeps and flags the token when the API cannot be reached", async () => {
     const refresh = vi.fn().mockRejectedValue(httpError());
     const token = signedInToken(EXPIRED);
 
-    await expect(nextToken(token, { now: NOW, refresh })).resolves.toBe(token);
+    await expect(nextToken(token, { now: NOW, refresh })).resolves.toEqual({
+      ...token,
+      refreshPending: true,
+    });
   });
 
-  it("keeps the token on an error that is not an HTTP response", async () => {
+  it("keeps and flags the token on an error that is not an HTTP response", async () => {
     const refresh = vi.fn().mockRejectedValue(new TypeError("boom"));
     const token = signedInToken(EXPIRED);
 
-    await expect(nextToken(token, { now: NOW, refresh })).resolves.toBe(token);
+    await expect(nextToken(token, { now: NOW, refresh })).resolves.toEqual({
+      ...token,
+      refreshPending: true,
+    });
+  });
+
+  it("does not flag a token inside the leeway whose refresh failed transiently", async () => {
+    const refresh = vi.fn().mockRejectedValue(httpError());
+    const token = signedInToken("2026-12-01T09:00:30Z");
+
+    const next = await nextToken(token, { now: NOW, refresh });
+
+    expect(refresh).toHaveBeenCalled();
+    expect(next).toBe(token);
+    expect(next.refreshPending).toBeUndefined();
+  });
+
+  it("clears the flag when the refresh succeeds", async () => {
+    const refresh = vi.fn().mockResolvedValue(FRESH);
+
+    const token = await nextToken(
+      { ...signedInToken(EXPIRED), refreshPending: true },
+      { now: NOW, refresh },
+    );
+
+    expect(token.accessToken).toBe("access-new");
+    expect(token.refreshPending).toBeUndefined();
+  });
+
+  it("clears the flag when the refresh is refused", async () => {
+    const refresh = vi.fn().mockRejectedValue(httpError(401));
+
+    const token = await nextToken(
+      { ...signedInToken(EXPIRED), refreshPending: true },
+      { now: NOW, refresh },
+    );
+
+    expect(token.error).toBe("RefreshFailed");
+    expect(token.refreshPending).toBeUndefined();
+  });
+});
+
+describe("isTransientRefreshError", () => {
+  it.each([
+    ["a 503", httpError(503)],
+    ["no response", httpError()],
+    ["a non-HTTP error", new Error("x")],
+  ])("is true for %s", (_name, error) => {
+    expect(isTransientRefreshError(error)).toBe(true);
+  });
+
+  it.each([401, 403])("is false for a %i", (status) => {
+    expect(isTransientRefreshError(httpError(status))).toBe(false);
   });
 });
