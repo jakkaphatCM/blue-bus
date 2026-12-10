@@ -169,3 +169,13 @@ func TestTripOpsErrors(t *testing.T) {
 		t.Errorf("%+v", f)
 	}
 }
+
+func TestRateLimited(t *testing.T) {
+	e := apperror.RateLimited(90 * time.Second)
+	if e.Status != 429 || e.Code != "RATE_LIMITED" || e.RetryAfter != 90*time.Second || !errors.Is(e, apperror.ErrRateLimited) {
+		t.Fatalf("%+v", e)
+	}
+	if apperror.ErrRateLimited.RetryAfter != 0 {
+		t.Fatal("RateLimited mutated the sentinel")
+	}
+}

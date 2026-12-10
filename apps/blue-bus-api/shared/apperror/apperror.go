@@ -24,6 +24,9 @@ type AppError struct {
 	Message string
 	Fields  []FieldError
 	Err     error
+	// RetryAfter, when positive, is how long the caller should wait
+	// (written as the Retry-After header).
+	RetryAfter time.Duration
 }
 
 func (e *AppError) Error() string {
@@ -54,6 +57,14 @@ func Validation(fields ...FieldError) *AppError {
 	return &AppError{Status: http.StatusBadRequest, Code: "VALIDATION_FAILED", Fields: fields}
 }
 
+// RateLimited is a copy of ErrRateLimited that asks the caller to wait
+// retryAfter (SEC-08).
+func RateLimited(retryAfter time.Duration) *AppError {
+	e := *ErrRateLimited
+	e.RetryAfter = retryAfter
+	return &e
+}
+
 // Internal wraps an unexpected error as a 500. err is kept for logging only.
 func Internal(err error) *AppError {
 	return &AppError{Status: http.StatusInternalServerError, Code: "INTERNAL_SERVER_ERROR", Err: err}
@@ -63,6 +74,7 @@ func Internal(err error) *AppError {
 var (
 	ErrEmailTaken              = New(http.StatusConflict, "EMAIL_TAKEN")
 	ErrInvalidCredentials      = New(http.StatusUnauthorized, "INVALID_CREDENTIALS")
+	ErrRateLimited             = New(http.StatusTooManyRequests, "RATE_LIMITED")
 	ErrAccountDisabled         = New(http.StatusForbidden, "ACCOUNT_DISABLED")
 	ErrGoogleTokenInvalid      = New(http.StatusUnauthorized, "GOOGLE_TOKEN_INVALID")
 	ErrGoogleNotAllowedForRole = New(http.StatusForbidden, "GOOGLE_NOT_ALLOWED_FOR_ROLE")

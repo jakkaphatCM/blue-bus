@@ -40,7 +40,7 @@ Agreed 2026-11-30:
 - D13: App-role enforcement is in the API; a role/app mismatch at login returns `INVALID_CREDENTIALS`, same as a wrong password — no role enumeration.
 - D14: Backoffice `/` redirects by role; CASL role-only rules; two guard layers (`proxy.ts`, server layout). Client: home `/`, protected `/account`.
 - D15: argon2id PHC passwords, 8–128 runes, no composition rules; a dummy hash verify runs for missing or passwordless users — timing equality.
-- D16: No rate limiter (SEC-08 open). Reset mail is not re-sent if an unused token is under 60s old; the response is unchanged.
+- D16: Reset requests are rate limited per email (SEC-08, 2026-12-10, see CLAUDE.md "Rate limiting"). Reset mail is not re-sent if an unused token is under 60s old; the response is unchanged.
 - D17: Tests are API unit (fakes) and integration (`bluebus_test`), frontend unit, Playwright per app. Google is tested manually.
 - D18: After register: auto sign-in, then `callbackUrl` or `/`. After reset: `/login` with a notice.
 - D19: No refresh-token reuse detection; a rotated-out token returns `REFRESH_TOKEN_INVALID`.
@@ -80,7 +80,12 @@ Phase C (backoffice), 2026-12-02:
 
 ## Open items / next steps
 
-- [ ] SEC-08 rate limiting (login, register, reset request).
+- [x] SEC-08 rate limiting (PR #36): login 5 failures per email in 15 min, reset requests 5 per email per hour, keyed by the normalized email as typed (unknown emails alike, so a 429 reveals no account). Per email, not per IP, because login reaches the API from the Next server's IP. Both apps show `errors.RATE_LIMITED`. Register and Google sign-in are not limited (not in the spec).
+- [ ] SEC-08 follow-ups (minor, from the final review):
+  - A successful password reset does not clear the login block: a user who was blocked, then reset, still waits up to 15 minutes. Fix: `loginLimit.Reset(normalizeEmail(email))` after the reset commits.
+  - One login key serves both apps, and a correct password in the wrong app counts as a failure (D13), so five tries in the wrong app lock the right one for 15 minutes.
+  - **Decide before deploy:** targeted lockout. Anyone who knows a staff/admin email can keep it locked with 5 requests per 15 minutes and block its reset with 5 per hour (staff have no Google fallback). Options: let a correct password through but still count it, a growing delay instead of a hard block, or key on (email, client IP) once trusted proxies exist.
+- [ ] Per-IP rate limits (SEC-08 follow-up) need trusted proxies (below) and the Next server forwarding the client IP; the in-memory limiter is per process.
 - [ ] Clean up old session and password-reset rows.
 - [ ] Set gin trusted proxies before deploy; `ClientIP` is spoofable until then.
 - [ ] An in-flight reset mail is lost on shutdown (async send).

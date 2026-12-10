@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
@@ -46,6 +48,11 @@ func WriteError(c *engine.Context, err error) {
 		for i, f := range ae.Fields {
 			fields[i] = engine.FieldError{Field: f.Field, Code: f.Code, Params: f.Params}
 		}
+	}
+	if ae.RetryAfter > 0 {
+		// Whole seconds, rounded up, so a client never retries too early.
+		secs := int64((ae.RetryAfter + time.Second - 1) / time.Second)
+		c.Header("Retry-After", strconv.FormatInt(secs, 10))
 	}
 	c.FailFields(ae.Status, ae.Code, ae.Message, fields)
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/ratelimit"
 )
 
 // HoldLegInput is one leg of a hold request: a trip public ID and the seat
@@ -100,6 +101,8 @@ type holdUsecase struct {
 	payments repository.PaymentRepository
 	now      clock.Clock
 	ttl      time.Duration
+	// createLimit counts hold requests per user (SEC-08, ratelimits.go).
+	createLimit *ratelimit.Limiter
 }
 
 // NewHoldUsecase builds the HoldUsecase.
@@ -107,5 +110,6 @@ func NewHoldUsecase(d HoldDeps) HoldUsecase {
 	return &holdUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds, orders: d.Orders, bookings: d.Bookings,
 		payments: d.Payments, now: d.Clock, ttl: d.TTL,
+		createLimit: ratelimit.New(HoldCreateLimit, HoldCreateWindow),
 	}
 }

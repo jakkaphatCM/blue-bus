@@ -397,6 +397,7 @@ func TestCreateHold_CrossSwapNoDeadlock(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(2*time.Hour))
 	a, b := e.customer(t, "a@example.com"), e.customer(t, "b@example.com")
+	e.liftHoldRateLimit() // 60 holds per user: this test is about lock order
 
 	for iter := range 30 {
 		mustExecUC(t, e.db, "UPDATE holds SET status = 'released' WHERE status = 'active'")

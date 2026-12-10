@@ -79,6 +79,7 @@
   "errors": {
     "VALIDATION_FAILED": "Some fields are not valid. Check them and try again",
     "INVALID_CREDENTIALS": "Incorrect email or password",
+    "RATE_LIMITED": "Too many attempts. Please wait a moment and try again",
     "ACCOUNT_DISABLED": "This account has been disabled. Contact an administrator",
     "REFRESH_TOKEN_INVALID": "Your session expired. Sign in again",
     "RESET_TOKEN_INVALID": "This link no longer works. It may have expired or been used. Request a new one",

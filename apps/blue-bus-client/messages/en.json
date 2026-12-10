@@ -86,6 +86,7 @@
     "VALIDATION_FAILED": "Some fields need fixing. Check them and try again.",
     "EMAIL_TAKEN": "An account with this email already exists.",
     "INVALID_CREDENTIALS": "Incorrect email or password.",
+    "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
     "ACCOUNT_DISABLED": "This account has been disabled. Contact us if you need help.",
     "GOOGLE_TOKEN_INVALID": "Couldn't sign in with Google. Please try again.",
     "GOOGLE_NOT_ALLOWED_FOR_ROLE": "Staff accounts must sign in with email and password.",

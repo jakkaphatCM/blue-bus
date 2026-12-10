@@ -28,13 +28,14 @@ func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlew
 	)
 	g.POST("/login", h.Login).Doc(
 		engine.Summary("Sign in with email and password"),
-		engine.Description("A wrong password, an unknown email and a role that may not use the given app are all INVALID_CREDENTIALS. A deactivated account is ACCOUNT_DISABLED."),
+		engine.Description("A wrong password, an unknown email and a role that may not use the given app are all INVALID_CREDENTIALS. A deactivated account is ACCOUNT_DISABLED. After 5 INVALID_CREDENTIALS for one email within 15 minutes that email is RATE_LIMITED (429, Retry-After) until the oldest expires, a correct password too."),
 		tags,
 		engine.In[requestForm.LoginRequest](),
 		engine.Out[responseForm.AuthSessionEnvelope](http.StatusOK),
 		errorOut(http.StatusBadRequest),
 		errorOut(http.StatusUnauthorized),
 		errorOut(http.StatusForbidden),
+		errorOut(http.StatusTooManyRequests),
 	)
 	g.POST("/google", h.Google).Doc(
 		engine.Summary("Sign in with a Google ID token"),
@@ -66,11 +67,12 @@ func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlew
 	)
 	g.POST("/forgot-password", h.ForgotPassword).Doc(
 		engine.Summary("Request a password reset mail"),
-		engine.Description("Always 202 with the same body, whether or not the email has an account."),
+		engine.Description("Always 202 with the same body, whether or not the email has an account. More than 5 requests for one email within an hour are RATE_LIMITED (429, Retry-After), whether or not it has an account."),
 		tags,
 		engine.In[requestForm.ForgotPasswordRequest](),
 		engine.Out[responseForm.KindEnvelope](http.StatusAccepted),
 		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusTooManyRequests),
 	)
 	g.POST("/reset-password", h.ResetPassword).Doc(
 		engine.Summary("Set a new password with a reset token"),
