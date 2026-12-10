@@ -1,0 +1,78 @@
+package usecase
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+)
+
+// failLogins makes n wrong-password logins for email, each INVALID_CREDENTIALS.
+func failLogins(t *testing.T, e *authEnv, email string, n int) {
+	t.Helper()
+	for i := range n {
+		_, err := login(e, email, "wrong-password", enums.AppClient)
+		if !errors.Is(err, apperror.ErrInvalidCredentials) {
+			t.Fatalf("failure %d: err = %v, want INVALID_CREDENTIALS", i+1, err)
+		}
+	}
+}
+
+func TestLogin_RateLimitedAfterFiveFailures(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	failLogins(t, e, "c@example.com", LoginFailureLimit)
+
+	_, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+	var ae *apperror.AppError
+	if !errors.As(err, &ae) || !errors.Is(err, apperror.ErrRateLimited) || ae.RetryAfter != LoginFailureWindow {
+		t.Fatalf("correct password while blocked: err = %v, want RATE_LIMITED retry %v", err, LoginFailureWindow)
+	}
+	if len(e.sessions.all()) != 0 {
+		t.Fatal("a blocked login created a session")
+	}
+
+	e.now = e.now.Add(LoginFailureWindow)
+	if _, err := login(e, "c@example.com", goodPassword, enums.AppClient); err != nil {
+		t.Fatalf("after the window: %v", err)
+	}
+}
+
+func TestLogin_SuccessResetsFailures(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	failLogins(t, e, "c@example.com", LoginFailureLimit-1)
+	if _, err := login(e, "c@example.com", goodPassword, enums.AppClient); err != nil {
+		t.Fatalf("success: %v", err)
+	}
+	failLogins(t, e, "c@example.com", LoginFailureLimit-1)
+}
+
+func TestLogin_DisabledAccountDoesNotCount(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusInactive, "")
+	for i := range LoginFailureLimit + 1 {
+		_, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+		if !errors.Is(err, apperror.ErrAccountDisabled) {
+			t.Fatalf("attempt %d: err = %v, want ACCOUNT_DISABLED", i+1, err)
+		}
+	}
+}
+
+func TestLogin_RateLimitKeyIsNormalizedEmail(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "user@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	failLogins(t, e, " User@Example.com ", LoginFailureLimit)
+
+	_, err := login(e, "user@example.com", goodPassword, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrRateLimited)
+}
+
+func TestLogin_UnknownEmailRateLimited(t *testing.T) {
+	e := newAuthEnv(t)
+	failLogins(t, e, "nobody@example.com", LoginFailureLimit)
+
+	_, err := login(e, "nobody@example.com", "wrong-password", enums.AppClient)
+	requireErrIs(t, err, apperror.ErrRateLimited)
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/password"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/ratelimit"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/securetoken"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/google"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
@@ -57,6 +58,10 @@ type authUsecase struct {
 	// goAsync runs fn in the background. Tests replace it to wait for the
 	// work to finish.
 	goAsync func(fn func())
+	// loginLimit counts INVALID_CREDENTIALS answers and resetLimit reset
+	// requests, both per normalized email (SEC-08, ratelimits.go).
+	loginLimit *ratelimit.Limiter
+	resetLimit *ratelimit.Limiter
 }
 
 // resetMailTimeout bounds one reset mail send, which runs after the request
@@ -77,6 +82,9 @@ func NewAuthUsecase(p AuthDeps) AuthUsecase {
 		cfg:      p.Config,
 		log:      p.Log,
 		goAsync:  func(fn func()) { go fn() },
+
+		loginLimit: ratelimit.New(LoginFailureLimit, LoginFailureWindow),
+		resetLimit: ratelimit.New(PasswordResetRequestLimit, PasswordResetRequestWindow),
 	}
 }
 
@@ -171,10 +179,31 @@ func (uc *authUsecase) insertUser(ctx context.Context, user *models.User) error 
 // password, wrong password and a role the app does not serve all return
 // INVALID_CREDENTIALS (D13); the role check comes before the status check so a disabled account is only
 // revealed to someone who has the password and the right app (D23).
+//
+// Every INVALID_CREDENTIALS counts against the email (SEC-08): after
+// LoginFailureLimit of them within LoginFailureWindow the email is refused
+// with RATE_LIMITED, before any lookup and even with the right password. A
+// successful login clears the count; ACCOUNT_DISABLED does not count.
 func (uc *authUsecase) Login(ctx context.Context, in LoginInput) (*AuthResult, error) {
 	if !in.App.Valid() {
 		return nil, apperror.Validation(apperror.InvalidValue("app"))
 	}
+	key := normalizeEmail(in.Email)
+	if wait, blocked := uc.loginLimit.Blocked(key, uc.now()); blocked {
+		return nil, apperror.RateLimited(wait)
+	}
+	res, err := uc.passwordLogin(ctx, in)
+	switch {
+	case err == nil:
+		uc.loginLimit.Reset(key)
+	case errors.Is(err, apperror.ErrInvalidCredentials):
+		uc.loginLimit.Hit(key, uc.now())
+	}
+	return res, err
+}
+
+// passwordLogin is Login without the rate limit.
+func (uc *authUsecase) passwordLogin(ctx context.Context, in LoginInput) (*AuthResult, error) {
 	if utf8.RuneCountInString(in.Password) > passwordMaxRunes {
 		// No stored password can be this long (D15), so skip the lookup;
 		// the dummy verify keeps the timing of a normal miss.
