@@ -32,8 +32,13 @@ describe("homeHref", () => {
     );
   });
 
-  it("leaves a past return day out", () => {
+  it("keeps a future return day when only the departure day is past", () => {
     const back = { departureAt: "2026-12-07T01:00:00Z" };
-    expect(homeHref(trip, "2026-12-08", back)).toBe("/?from=S1&to=S2");
+    expect(homeHref(trip, "2026-12-06", back)).toBe("/?from=S1&to=S2&return=2026-12-07");
+  });
+
+  it("stays a round trip when both days are past: the return is the day after today", () => {
+    const back = { departureAt: "2026-12-07T01:00:00Z" };
+    expect(homeHref(trip, "2026-12-08", back)).toBe("/?from=S1&to=S2&return=2026-12-09");
   });
 });

@@ -1,4 +1,4 @@
-import { bangkokDateKey } from "@/lib/bangkok-time";
+import { addDays, bangkokDateKey } from "@/lib/bangkok-time";
 
 interface HomeHrefTrip {
   departureAt: string;
@@ -8,8 +8,10 @@ interface HomeHrefTrip {
 
 /**
  * The home page with the search form prefilled from a trip: where a cancelled
- * hold goes back to. A round trip adds the return day (same past-day rule). A departure day already past in Bangkok is left out, so
- * the form falls back to today.
+ * hold goes back to. A departure day already past in Bangkok is left out, so
+ * the form falls back to today. A round trip adds the return day; a past one
+ * becomes the day after the form's departure (as the form prefills it), so
+ * the link stays a round trip: without `return` the form opens one-way.
  */
 export function homeHref(
   trip: HomeHrefTrip | undefined,
@@ -22,7 +24,7 @@ export function homeHref(
   if (date >= today) params.set("date", date);
   if (returnTrip) {
     const back = bangkokDateKey(new Date(returnTrip.departureAt));
-    if (back >= today) params.set("return", back);
+    params.set("return", back >= today ? back : addDays(params.get("date") ?? today, 1));
   }
   return `/?${params.toString()}`;
 }
