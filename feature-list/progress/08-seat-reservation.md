@@ -24,7 +24,7 @@ Last updated: 2026-12-10
 - 2026-12-03: passenger count moved to seat selection (user decision); H11 pax param dropped. "เปลี่ยนที่นั่ง" and the expired "เลือกที่นั่งใหม่" link to `/trips/{tripId}/seats` with no `pax`. The API already rejects more than 6 seats per leg (`TOO_LONG` on `legs[i].seatNos`, `maxSeatsPerLeg`), so the API did not change.
 - 2026-12-03: after create/release the client cancels in-flight `holds/current` fetches before `setQueryData`, so a stale refetch cannot overwrite it.
 
-- 2026-12-10 (SEC-08, PR #__PR__): `POST /holds` is limited to 20 requests per user per 10 minutes (`HoldCreateLimit`), checked after validation and before any lock, so a refused request leaves the current hold as it is. 429 `RATE_LIMITED` shows in the existing hold error alert.
+- 2026-12-10 (SEC-08, PR #36): `POST /holds` is limited to 20 requests per user per 10 minutes (`HoldCreateLimit`), checked after validation and before any lock, so a refused request leaves the current hold as it is. 429 `RATE_LIMITED` shows in the existing hold error alert.
 
 ## Open items / next steps
 
