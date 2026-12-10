@@ -96,17 +96,59 @@ func (h *StaffAdminHandler) Get(c *engine.Context) {
 	h.member(c, v, err)
 }
 
-// SetPreset answers PATCH /api/v1/admin/staff/:staffId.
-func (h *StaffAdminHandler) SetPreset(c *engine.Context) {
+// Create answers POST /api/v1/admin/staff.
+func (h *StaffAdminHandler) Create(c *engine.Context) {
+	var req requestForm.CreateStaffRequest
+	if !bind(c, &req) {
+		return
+	}
+	in := usecase.CreateStaffInput{Name: req.Name, Email: req.Email, Password: req.Password}
+	if req.Preset != "" {
+		p := enums.StaffPreset(req.Preset)
+		in.Preset = &p
+	}
+	v, err := h.uc.Create(c.Request.Context(), in)
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.Created(engine.Data{Kind: KindStaffMember, Item: responseForm.NewStaffResponse(v)})
+}
+
+// Update answers PATCH /api/v1/admin/staff/:staffId.
+func (h *StaffAdminHandler) Update(c *engine.Context) {
 	var req requestForm.UpdateStaffRequest
 	if !bind(c, &req) {
 		return
 	}
-	if req.Preset == "" {
-		response.WriteError(c, apperror.Validation(apperror.Required("preset")))
+	var preset *enums.StaffPreset
+	if req.Preset != nil {
+		p := enums.StaffPreset(*req.Preset)
+		preset = &p
+	}
+	v, err := h.uc.Update(c.Request.Context(), c.Param("staffId"), req.Name, preset)
+	h.member(c, v, err)
+}
+
+// Deactivate answers POST /api/v1/admin/staff/:staffId/deactivate.
+func (h *StaffAdminHandler) Deactivate(c *engine.Context) {
+	v, err := h.uc.SetActive(c.Request.Context(), c.Param("staffId"), false)
+	h.member(c, v, err)
+}
+
+// Activate answers POST /api/v1/admin/staff/:staffId/activate.
+func (h *StaffAdminHandler) Activate(c *engine.Context) {
+	v, err := h.uc.SetActive(c.Request.Context(), c.Param("staffId"), true)
+	h.member(c, v, err)
+}
+
+// SetPassword answers POST /api/v1/admin/staff/:staffId/password.
+func (h *StaffAdminHandler) SetPassword(c *engine.Context) {
+	var req requestForm.SetStaffPasswordRequest
+	if !bind(c, &req) {
 		return
 	}
-	v, err := h.uc.SetPreset(c.Request.Context(), c.Param("staffId"), enums.StaffPreset(req.Preset))
+	v, err := h.uc.SetPassword(c.Request.Context(), c.Param("staffId"), req.Password)
 	h.member(c, v, err)
 }
 

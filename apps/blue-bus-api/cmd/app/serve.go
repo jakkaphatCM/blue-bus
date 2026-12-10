@@ -211,8 +211,8 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 
 // newStaffAdminDeps builds the staff admin usecase's dependencies.
 func newStaffAdminDeps(tx usecase.TxRunner, users repository.UserRepository, access repository.StaffAccessRepository,
-	stations repository.StationRepository, trips repository.TripRepository, c clock.Clock) usecase.StaffAdminDeps {
-	return usecase.StaffAdminDeps{Tx: tx, Users: users, Access: access, Stations: stations, Trips: trips, Clock: c}
+	stations repository.StationRepository, trips repository.TripRepository, c clock.Clock, auth usecase.AuthUsecase) usecase.StaffAdminDeps {
+	return usecase.StaffAdminDeps{Tx: tx, Users: users, Access: access, Stations: stations, Trips: trips, Clock: c, Auth: auth}
 }
 
 // newTripScheduleDeps builds the trip schedule usecase's dependencies.

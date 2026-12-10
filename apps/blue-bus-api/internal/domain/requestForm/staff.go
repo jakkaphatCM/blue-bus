@@ -13,12 +13,29 @@ type StaffPath struct {
 	StaffID string `path:"staffId" description:"Staff user public ID"`
 }
 
-// UpdateStaffRequest sets a staff member's preset. Shape only: the usecase
-// validates the value.
+// CreateStaffRequest creates a staff account. Shape only: the usecase
+// validates every value, so all bad fields come back at once.
+type CreateStaffRequest struct {
+	Name     string `json:"name" example:"Somchai Jaidee"`
+	Email    string `json:"email" example:"somchai@bluebus.local"`
+	Preset   string `json:"preset" example:"checker" enums:"checker,supervisor"`
+	Password string `json:"password" description:"8 to 128 characters; never returned"`
+}
+
+// UpdateStaffRequest changes a staff member's name and/or preset. Send at
+// least one. Shape only: the usecase validates the values.
 type UpdateStaffRequest struct {
 	StaffID string `json:"-" path:"staffId" description:"Staff user public ID"`
 
-	Preset string `json:"preset" example:"supervisor" enums:"checker,supervisor"`
+	Name   *string `json:"name,omitempty" example:"Somchai Jaidee"`
+	Preset *string `json:"preset,omitempty" example:"supervisor" enums:"checker,supervisor"`
+}
+
+// SetStaffPasswordRequest sets a staff member's password.
+type SetStaffPasswordRequest struct {
+	StaffID string `json:"-" path:"staffId" description:"Staff user public ID"`
+
+	Password string `json:"password" description:"8 to 128 characters; never returned"`
 }
 
 // StaffStationPath is a staff member's home station in a path.

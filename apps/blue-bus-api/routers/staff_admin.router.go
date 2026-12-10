@@ -40,12 +40,60 @@ func RegisterStaffAdminRoutes(e *engine.Engine, h *handler.StaffAdminHandler, au
 		errorOut(http.StatusForbidden),
 		errorOut(http.StatusNotFound),
 	)
-	g.PATCH("/staff/:staffId", h.SetPreset).Doc(
-		engine.Summary("Set a staff member's preset"),
-		engine.Description("preset is checker (sees trips from their home stations and assigned trips) or supervisor (sees every trip). "+
-			"Missing is REQUIRED and any other value INVALID_VALUE, both VALIDATION_FAILED with fields[]. An unknown staff member is STAFF_NOT_FOUND."),
+	g.POST("/staff", h.Create).Doc(
+		engine.Summary("Create a staff account"),
+		engine.Description("Creates an active staff account with the given preset (checker or supervisor) and password. "+
+			"name, email, preset and password are all checked together: any bad ones are VALIDATION_FAILED with one fields[] entry each (REQUIRED, INVALID_EMAIL, TOO_LONG, TOO_SHORT, INVALID_VALUE on preset). "+
+			"An email already in use is EMAIL_TAKEN (409). The password is never returned."),
+		tags,
+		engine.In[requestForm.CreateStaffRequest](),
+		engine.Out[responseForm.StaffEnvelope](http.StatusCreated),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusConflict),
+	)
+	g.PATCH("/staff/:staffId", h.Update).Doc(
+		engine.Summary("Edit a staff member"),
+		engine.Description("Changes name and/or preset in one transaction. preset is checker (sees trips from their home stations and assigned trips) or supervisor (sees every trip). "+
+			"Sending neither is VALIDATION_FAILED (REQUIRED on name); an empty name is REQUIRED, a name over 100 characters TOO_LONG, any other preset INVALID_VALUE. "+
+			"An unknown ID or a user who is not staff is STAFF_NOT_FOUND."),
 		tags,
 		engine.In[requestForm.UpdateStaffRequest](),
+		engine.Out[responseForm.StaffEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.POST("/staff/:staffId/deactivate", h.Deactivate).Doc(
+		engine.Summary("Deactivate a staff account"),
+		engine.Description("Sets the account inactive and revokes every session in one transaction, so an open session is refused on its next request and its refresh token stops working. "+
+			"Idempotent. An unknown ID or a user who is not staff is STAFF_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.StaffPath](),
+		engine.Out[responseForm.StaffEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.POST("/staff/:staffId/activate", h.Activate).Doc(
+		engine.Summary("Activate a staff account"),
+		engine.Description("Sets the account active so the member can sign in again. Idempotent. An unknown ID or a user who is not staff is STAFF_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.StaffPath](),
+		engine.Out[responseForm.StaffEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.POST("/staff/:staffId/password", h.SetPassword).Doc(
+		engine.Summary("Set a staff member's password"),
+		engine.Description("Sets the password, invalidates unused reset links, revokes every session and clears the sign-in block. "+
+			"A password outside 8 to 128 characters is VALIDATION_FAILED on password (REQUIRED, TOO_SHORT, TOO_LONG). "+
+			"An unknown ID or a user who is not staff is STAFF_NOT_FOUND. The password is never returned."),
+		tags,
+		engine.In[requestForm.SetStaffPasswordRequest](),
 		engine.Out[responseForm.StaffEnvelope](http.StatusOK),
 		errorOut(http.StatusBadRequest),
 		errorOut(http.StatusUnauthorized),
