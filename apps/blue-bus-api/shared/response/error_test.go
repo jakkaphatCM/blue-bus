@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
@@ -118,5 +119,19 @@ func TestWriteError_5xxAppErrorHidesCause(t *testing.T) {
 				t.Fatalf("leaked detail: %s", body)
 			}
 		})
+	}
+}
+
+func TestWriteError_RetryAfter(t *testing.T) {
+	w := serveErr(t, apperror.RateLimited(90200*time.Millisecond))
+	if w.Code != 429 || w.Header().Get("Retry-After") != "91" ||
+		!strings.Contains(w.Body.String(), `"code":"RATE_LIMITED"`) {
+		t.Fatalf("%d %q %s", w.Code, w.Header().Get("Retry-After"), w.Body)
+	}
+	if got := serveErr(t, apperror.RateLimited(100*time.Millisecond)).Header().Get("Retry-After"); got != "1" {
+		t.Fatalf("sub-second Retry-After = %q, want 1", got)
+	}
+	if got := serveErr(t, apperror.ErrInvalidCredentials).Header().Get("Retry-After"); got != "" {
+		t.Fatalf("Retry-After on a 401 = %q, want none", got)
 	}
 }
