@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -30,6 +31,10 @@ func (u *holdUsecase) CreateHold(ctx context.Context, in CreateHoldInput) (*Hold
 		return nil, apperror.Validation(fields...)
 	}
 	now := u.now()
+	// SEC-08: refused before any lock, so the current hold stays as it is.
+	if wait, ok := u.createLimit.Allow(strconv.FormatUint(uint64(in.UserID), 10), now); !ok {
+		return nil, apperror.RateLimited(wait)
+	}
 
 	var view *HoldView
 	err := u.tx.InTx(ctx, func(ctx context.Context) error {
