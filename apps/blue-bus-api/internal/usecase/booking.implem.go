@@ -182,7 +182,37 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 		v.TripCancelled = v.TripCancelled || ownTripCancelled(t.TripStatus)
 	}
 	v.Cancellation = cancellationView(cancellationEligibility(facts, now), latest, facts.FirstDeparture, now)
+	if cancelledWithOrder(b, v.TripCancelled) {
+		sibs, legs, err := u.orderSiblings(ctx, []uint{b.OrderID})
+		if err != nil {
+			return nil, err
+		}
+		v.CancelledWith = cancelledWithView(b, v.TripCancelled, sibs, legs)
+	}
 	return v, nil
+}
+
+// orderSiblings lists every booking of the given orders and their legs (keyed
+// by booking id), one query each, for cancelledWithView.
+func (u *bookingUsecase) orderSiblings(ctx context.Context, orderIDs []uint) (
+	[]models.Booking, map[uint][]BookingListLegView, error) {
+	bs, err := u.bookings.ListByOrders(ctx, orderIDs)
+	if err != nil {
+		return nil, nil, apperror.Internal(err)
+	}
+	ids := make([]uint, len(bs))
+	for i := range bs {
+		ids[i] = bs[i].ID
+	}
+	rows, err := u.bookings.ListLegs(ctx, ids)
+	if err != nil {
+		return nil, nil, apperror.Internal(err)
+	}
+	legs := make(map[uint][]BookingListLegView, len(bs))
+	for _, l := range rows {
+		legs[l.BookingID] = append(legs[l.BookingID], bookingListLegView(l))
+	}
+	return bs, legs, nil
 }
 
 // cancellationFacts reads what cancellationEligibility needs, plus the
@@ -393,7 +423,7 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 			}
 			res.Items = append(res.Items, item)
 		}
-		return nil
+		return u.addCancelledWith(ctx, rows, res.Items)
 	})
 	if err != nil {
 		var ae *apperror.AppError
@@ -403,6 +433,29 @@ func (u *bookingUsecase) ListBookings(ctx context.Context, in BookingListInput) 
 		return nil, apperror.Internal(err)
 	}
 	return res, nil
+}
+
+// addCancelledWith sets CancelledWith on the items (rows in the same order)
+// cancelled with their order, with one orderSiblings call for the page.
+func (u *bookingUsecase) addCancelledWith(ctx context.Context, rows []repository.BookingListRow,
+	items []BookingListItemView) error {
+	var orderIDs []uint
+	for i := range rows {
+		if cancelledWithOrder(&rows[i].Booking, items[i].TripCancelled) && !slices.Contains(orderIDs, rows[i].OrderID) {
+			orderIDs = append(orderIDs, rows[i].OrderID)
+		}
+	}
+	if len(orderIDs) == 0 {
+		return nil
+	}
+	sibs, legs, err := u.orderSiblings(ctx, orderIDs)
+	if err != nil {
+		return err
+	}
+	for i := range rows {
+		items[i].CancelledWith = cancelledWithView(&rows[i].Booking, items[i].TripCancelled, sibs, legs)
+	}
+	return nil
 }
 
 // listPage is the payment side of one list page, keyed by id: the page's
@@ -462,6 +515,36 @@ func (u *bookingUsecase) listPayments(ctx context.Context, bookingIDs, orderIDs 
 // only for reason trip_cancelled with it set, otherwise "cancelled with its
 // order".
 func ownTripCancelled(s enums.TripStatus) bool { return s == enums.TripStatusCancelled }
+
+// cancelledWithOrder reports whether b may have been cancelled with its order
+// by the other booking's trip cancel: cancelled, reason trip_cancelled, and
+// its own trip still not cancelled.
+func cancelledWithOrder(b *models.Booking, tripCancelled bool) bool {
+	return b.Status == enums.BookingStatusCancelled && !tripCancelled && isTripCancelReason(b.CancellationReason)
+}
+
+// cancelledWithView is the only definition of a booking's cancelledWith: for
+// a booking cancelled with its order (cancelledWithOrder), the first other
+// booking of the same order in siblings with a cancelled leg; nil otherwise.
+// legs are keyed by booking id.
+func cancelledWithView(b *models.Booking, tripCancelled bool, siblings []models.Booking,
+	legs map[uint][]BookingListLegView) *CancelledWithView {
+	if !cancelledWithOrder(b, tripCancelled) {
+		return nil
+	}
+	for i := range siblings {
+		s := &siblings[i]
+		if s.ID == b.ID || s.OrderID != b.OrderID {
+			continue
+		}
+		for _, l := range legs[s.ID] {
+			if l.TripCancelled {
+				return &CancelledWithView{PublicID: s.PublicID, Reference: s.Reference, Leg: l}
+			}
+		}
+	}
+	return nil
+}
 
 func bookingListLegView(l repository.BookingListLegRow) BookingListLegView {
 	return BookingListLegView{

@@ -128,3 +128,30 @@ func TestTripCancelledOnBookingReads(t *testing.T) {
 		}
 	}
 }
+
+// cancelledWith is null unless the booking was cancelled with its order; then
+// both reads name the other booking and its cancelled trip, in one shape.
+func TestCancelledWithOnBookingReads(t *testing.T) {
+	now := time.Date(2026, 12, 7, 1, 0, 0, 0, time.UTC)
+	if m := toJSON(t, NewBookingResponse(&usecase.BookingView{})); m["cancelledWith"] != nil {
+		t.Errorf("booking cancelledWith = %v, want null", m["cancelledWith"])
+	}
+	if m := toJSON(t, NewBookingSummaryResponse(usecase.BookingListItemView{}, now)); m["cancelledWith"] != nil {
+		t.Errorf("summary cancelledWith = %v, want null", m["cancelledWith"])
+	}
+	cw := &usecase.CancelledWithView{PublicID: "B2", Reference: "RJ33ZR", Leg: usecase.BookingListLegView{
+		TripPublicID: "T2", DepartureAt: time.Date(2026, 12, 12, 14, 0, 0, 0, time.UTC),
+		ArrivalAt: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC), TripCancelled: true,
+	}}
+	for name, m := range map[string]map[string]any{
+		"booking": toJSON(t, NewBookingResponse(&usecase.BookingView{CancelledWith: cw})),
+		"summary": toJSON(t, NewBookingSummaryResponse(usecase.BookingListItemView{CancelledWith: cw}, now)),
+	} {
+		got, _ := m["cancelledWith"].(map[string]any)
+		trip, _ := got["trip"].(map[string]any)
+		if got["id"] != "B2" || got["reference"] != "RJ33ZR" || trip["id"] != "T2" ||
+			trip["departureAt"] != "2026-12-12T14:00:00Z" {
+			t.Errorf("%s cancelledWith = %v", name, m["cancelledWith"])
+		}
+	}
+}

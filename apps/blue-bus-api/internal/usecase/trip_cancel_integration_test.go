@@ -307,6 +307,9 @@ func TestCancelTrip_PendingOrderCancelledWhole(t *testing.T) {
 	// Both bookings read trip_cancelled, but only the outbound's own trip was
 	// cancelled: every read says which (booking, list item, order booking).
 	requireTripCancelledFact(t, e, map[string]bool{out.PublicID: true, ret.PublicID: false})
+	// Only the return names the booking whose trip was cancelled (read and list).
+	requireCancelledWith(t, e, map[string]*CancelledWithView{out.PublicID: nil,
+		ret.PublicID: {PublicID: out.PublicID, Reference: out.Reference}}, e.out.PublicID)
 
 	if n := len(e.outbox(t)); n != 2 {
 		t.Fatalf("outbox = %d rows, want 2 (one per booking)", n)
@@ -331,6 +334,35 @@ func TestCancelTrip_PendingOrderCancelledWhole(t *testing.T) {
 	e.requireOrderTripCancelled(t, e.order.PublicID)
 	if n := len(e.outbox(t)); n != 2 {
 		t.Errorf("outbox after the callback = %d, want 2", n)
+	}
+}
+
+// requireCancelledWith checks CancelledWith on the booking read and the
+// history list item: nil where want is nil, else want's id and reference
+// with a cancelled leg on tripID.
+func requireCancelledWith(t *testing.T, e *payEnv, want map[string]*CancelledWithView, tripID string) {
+	t.Helper()
+	check := func(where string, got *CancelledWithView, w *CancelledWithView) {
+		t.Helper()
+		switch {
+		case w == nil && got != nil:
+			t.Errorf("%s CancelledWith = %+v, want nil", where, got)
+		case w != nil && (got == nil || got.PublicID != w.PublicID || got.Reference != w.Reference ||
+			got.Leg.TripPublicID != tripID || !got.Leg.TripCancelled):
+			t.Errorf("%s CancelledWith = %+v, want %s on trip %s", where, got, w.Reference, tripID)
+		}
+	}
+	for id, w := range want {
+		v, err := e.bk.GetBooking(t.Context(), e.user.ID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check("booking "+v.Reference, v.CancelledWith, w)
+	}
+	for _, it := range e.list(t, enums.BookingTabHistory) {
+		if w, ok := want[it.PublicID]; ok {
+			check("list item "+it.Reference, it.CancelledWith, w)
+		}
 	}
 }
 
