@@ -48,7 +48,7 @@ Last updated: 2026-12-10
 ## Open items / next steps
 
 - [x] Round-trip order cancel (O3, cancel on the pay page) has an E2E: `e2e/round-trip.spec.ts`, own account `roundTripCancelCustomer`; the file runs serially because both tests take seats from the back of the same two trips (PR #31).
-- [ ] A booking cancelled with its order (its sibling's trip was cancelled before payment) has no mockup frame; built from a controller ruling ("ยกเลิกพร้อมคำสั่งซื้อ" with a link to the order) and shown in the PR screenshots.
+- [x] A booking cancelled with its order (its sibling's trip was cancelled before payment) got its mockup (`.context/mockups/cancelled-with-order/frames.html`; user picked W1A + W2 + W3, two buttons, 2026-12-10): the banner and the My Bookings notice name the other booking and its trip (`cancelledWith`), and the booking page offers "ค้นหาเที่ยวไป-กลับใหม่" plus "จองเฉพาะเที่ยวนี้ใหม่" (PR #__PR__).
 
 - [ ] Minor, deferred from reviews:
   - If a user who already holds seats empties the outbound, the return still accepts up to that many picks. Continue stays disabled, so no wrong hold can be sent.

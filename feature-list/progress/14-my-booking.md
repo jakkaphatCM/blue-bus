@@ -30,6 +30,8 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 - 2026-12-09 (design `.context/plans/2026-12-08-04-round-trip-as-two-bookings-design.md`, plan `.context/plans/2026-12-08-05-round-trip-as-two-bookings.md` (Decisions 1–10), frames `.context/mockups/round-trip-two-bookings/frames.html` O1–O11): a round trip is two bookings, so My Bookings lists one card per booking with no trip-type tag (design decision 5); the per-leg list from `feat/booking-my-bookings-per-leg` was abandoned. M2's `max(trips.arrival_at)` is now the booking's own arrival. A pending card (O11) keeps the shared countdown and "ชำระเงินต่อ" to the order pay page and may name the other booking from `pendingOrder` ("การจองนี้ ฿1,300.00 + P4R9TB ฿1,300.00").
 - 2026-12-09 (ruling, final review): "ยกเลิกโดยผู้ให้บริการ" shows only when `cancellationReason` is `trip_cancelled` **and** `tripCancelled` (the booking's own trip is cancelled). A booking cancelled with its pending order because the other booking's trip was cancelled reads "ยกเลิกพร้อมคำสั่งซื้อ" (link to the order page) and its action offers its own trip's seats again.
 
+- 2026-12-10 (user, mockup W2): a card cancelled with its order reads "**ยกเลิกพร้อมคำสั่งซื้อ** เพราะผู้ให้บริการยกเลิกเที่ยว **RJ33ZR** ·" plus the money line, from the list's `cancelledWith`; the badge stays the grey "ยกเลิกแล้ว" because its own trip still runs (PR #__PR__).
+
 ## Open items / next steps
 
 - [x] Cancellation reason to tell a replaced booking apart from a customer-cancelled one: done in feature 15 (`cancellation_reason`).
