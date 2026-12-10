@@ -155,15 +155,22 @@ export function byTripCancel(notice: CancelledNotice | null): boolean {
 }
 
 /**
- * What a booking ended by a trip cancel got back, as money: its own refund, or
- * its total when the whole attempt was refunded at callback (`refunded`
- * without a refund row); null when it was never charged.
+ * The money a booking got back, unformatted: its own refund, or its total when
+ * the whole attempt was refunded at callback (`refunded` without a refund
+ * row); null when nothing came back. The one definition for the paid summary
+ * and the trip-cancel notices.
  */
+export function refundAmount(
+  booking: Pick<Booking, "refund" | "paymentStatus" | "total">,
+): string | null {
+  return booking.refund?.amount ?? (booking.paymentStatus === "refunded" ? booking.total : null);
+}
+
+/** What a booking ended by a trip cancel got back, formatted; null when it was never charged. */
 export function operatorRefund(
   booking: Pick<Booking, "refund" | "paymentStatus" | "total">,
 ): string | null {
-  const amount =
-    booking.refund?.amount ?? (booking.paymentStatus === "refunded" ? booking.total : null);
+  const amount = refundAmount(booking);
   return amount === null ? null : formatCurrency(Number(amount));
 }
 

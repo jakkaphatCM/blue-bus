@@ -8,7 +8,7 @@ import { formatClock } from "@/lib/bangkok-time";
 import { orderHref } from "@/lib/order-urls";
 import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
-import { formatDeadline } from "../utils/cancellation";
+import { formatDeadline, refundAmount } from "../utils/cancellation";
 import { money } from "./price-lines";
 
 /** BKG-06: "ชำระเงินสำเร็จ การจองได้รับการยืนยันเมื่อ 14:58 น." (M4, D4). */
@@ -77,7 +77,7 @@ export function PaidSummary({ booking }: { booking: Booking }) {
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-lead font-semibold">{tCxl("refunded")}</span>
           <span data-testid="booking-refunded" className="text-heading font-bold tabular-nums">
-            {money(booking.refund?.amount ?? booking.total)}
+            {money(refundAmount(booking) ?? booking.total)}
           </span>
         </div>
         <span className="text-caption text-muted tabular-nums">

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  bookingNotice,
   bookingSeatNos,
   joinFilled,
   passengerSeats,
+  refundOwed,
   seatsHref,
   shownBookingStatus,
   ticketRows,
@@ -62,35 +62,28 @@ describe("joinFilled", () => {
   });
 });
 
-describe("bookingNotice", () => {
-  it("is confirmed for a confirmed booking", () => {
-    expect(bookingNotice({ ...bookingFixture(), status: "confirmed" })).toBe("confirmed");
-  });
-
+describe("refundOwed", () => {
   // The API's paymentStatus summary is the one definition of "refund owed".
-  it("is refund for an expired booking whose paymentStatus is refund_required", () => {
-    const b = { ...bookingFixture(), status: "expired" as const };
-    expect(
-      bookingNotice({
-        ...b,
-        paymentStatus: "refund_required",
-        latestPaymentStatus: "refund_required",
-      }),
-    ).toBe("refund");
+  it("is true for an expired or cancelled booking whose paymentStatus is refund_required", () => {
+    const b = { paymentStatus: "refund_required" as const };
+    expect(refundOwed("expired", b)).toBe(true);
+    expect(refundOwed("cancelled", b)).toBe(true);
   });
 
-  it("is expired for an expired booking whose paymentStatus is not refund_required", () => {
-    const b = { ...bookingFixture(), status: "expired" as const };
-    expect(bookingNotice({ ...b, paymentStatus: "expired" })).toBe("expired");
+  it("is false when paymentStatus is not refund_required", () => {
     // The booking's own summary wins over the order's newest attempt.
-    expect(
-      bookingNotice({ ...b, paymentStatus: "expired", latestPaymentStatus: "refund_required" }),
-    ).toBe("expired");
+    const b = {
+      ...bookingFixture(),
+      paymentStatus: "expired" as const,
+      latestPaymentStatus: "refund_required" as const,
+    };
+    expect(refundOwed("expired", b)).toBe(false);
   });
 
-  it("is null while pending or for other statuses", () => {
-    expect(bookingNotice(bookingFixture())).toBeNull();
-    expect(bookingNotice({ ...bookingFixture(), status: "cancelled" })).toBeNull();
+  it("is false while pending or confirmed", () => {
+    const b = { paymentStatus: "refund_required" as const };
+    expect(refundOwed("pending_payment", b)).toBe(false);
+    expect(refundOwed("confirmed", b)).toBe(false);
   });
 });
 
