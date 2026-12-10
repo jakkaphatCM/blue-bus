@@ -385,6 +385,9 @@
     "rehold": "Hold the same seats again",
     "searchOther": "Search other trips",
     "pickNewSeats": "Pick new seats",
+    "searchRoundTripAgain": "Search round trips again",
+    "rebookThisTrip": "Rebook this trip only",
+    "ownTripRuns": "The {when} trip still runs as planned",
     "editAfterRehold": "You can edit again once the seats are held.",
     "reviewTitle": "Review",
     "busLayout": "{type} layout {layout}",
@@ -731,7 +734,10 @@
       "operatorRefundBody": "Refunded (simulated) <b>{amount}</b>.",
       "operatorPendingBody": "If you were charged, it will be refunded in full.",
       "withOrderTitle": "This booking was cancelled with its order",
-      "withOrderBody": "because the trip of another booking in the same order was cancelled."
+      "withOrderBody": "because the trip of another booking in the same order was cancelled.",
+      "withOrderCause": "because the operator cancelled trip <b>{reference}</b> ({when} {route}) booked in the same order.",
+      "withOrderShortTitle": "Cancelled with its order",
+      "withOrderShortCause": "because the operator cancelled trip <b>{reference}</b> ·"
     },
     "payWarning": {
       "title": "This booking cannot be cancelled after payment",

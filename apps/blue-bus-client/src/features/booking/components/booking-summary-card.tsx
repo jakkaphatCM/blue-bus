@@ -284,7 +284,17 @@ export function BookingSummaryCard({
                 : "bg-success-subtle text-success-foreground",
             )}
           >
-            <b className="font-semibold">{tCxl(`cancelled.${model.noticeTitleKey}`)}</b>{" "}
+            {model.cancelledWithReference === null ? (
+              <b className="font-semibold">{tCxl(`cancelled.${model.noticeTitleKey}`)}</b>
+            ) : (
+              <>
+                <b className="font-semibold">{tCxl("cancelled.withOrderShortTitle")}</b>{" "}
+                {tCxl.rich("cancelled.withOrderShortCause", {
+                  reference: model.cancelledWithReference,
+                  b: (chunks) => <b className="font-bold">{chunks}</b>,
+                })}
+              </>
+            )}{" "}
             {tCxl.rich(`cancelled.${model.operatorKey}`, {
               amount: model.operatorRefund ?? "",
               b: (chunks) => <b className="font-bold">{chunks}</b>,

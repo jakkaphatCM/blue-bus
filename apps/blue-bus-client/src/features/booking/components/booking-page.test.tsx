@@ -146,4 +146,56 @@ describe("BookingDetails", () => {
     expect(html).toContain(messages.booking.pickNewSeats);
     expect(html).not.toContain(messages.booking.searchOther);
   });
+
+  /** W1A: the booking whose trip cancel cancelled this one's order (RJ33ZR, a later return). */
+  function withOrder(over: Partial<Booking> = {}): Booking {
+    return {
+      ...tripCancel(false),
+      cancelledWith: {
+        id: "B2",
+        reference: "RJ33ZR",
+        trip: {
+          id: "T2",
+          departureAt: "2026-12-12T14:00:00Z",
+          arrivalAt: "2026-12-13T00:00:00Z",
+          origin: { id: "S2", nameTh: "อาเขต", nameEn: null, province: "เชียงใหม่" },
+          destination: { id: "S1", nameTh: "หมอชิต 2", nameEn: null, province: "กรุงเทพมหานคร" },
+        },
+      },
+      ...over,
+    };
+  }
+
+  it("names the booking and trip whose cancel took this one with its order (W1A)", () => {
+    const html = render(withOrder());
+    expect(html).toContain(messages.cancellation.cancelled.withOrderTitle);
+    expect(html).toContain("RJ33ZR");
+    expect(html).toContain("ส. 12 ธ.ค. 21:00 น. เชียงใหม่ → กรุงเทพมหานคร");
+    expect(html).not.toContain(messages.cancellation.cancelled.withOrderBody);
+    expect(html).toContain(messages.cancellation.cancelled.operatorUnpaidBody);
+    expect(hrefsOf(html, "cancelled-order-link")).toEqual(["/orders/o1"]);
+  });
+
+  it("offers the round-trip search and its own trip again, never the single reselect (W1A)", () => {
+    // Today comes from the server clock (serverTime plus time since receipt): pin it.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(withOrder().serverTime));
+    const html = render(withOrder());
+    vi.useRealTimers();
+    expect(hrefsOf(html, "booking-search-round-trip")).toEqual([
+      "/?from=S1&amp;to=S2&amp;date=2026-12-03&amp;return=2026-12-12",
+    ]);
+    expect(hrefsOf(html, "booking-rebook-trip")).toEqual(["/trips/T1/seats"]);
+    expect(html).toContain(messages.booking.searchRoundTripAgain);
+    expect(html).toContain(messages.booking.rebookThisTrip);
+    expect(html).toContain("เที่ยว พฤ. 3 ธ.ค. 08:00 น. ยังเดินรถตามปกติ");
+    expect(hrefsOf(html, "booking-reselect")).toEqual([]);
+  });
+
+  it("states this booking's own refund when the late success was refunded (W3)", () => {
+    const html = render(withOrder({ paymentStatus: "refunded" }));
+    expect(html).toContain("RJ33ZR");
+    expect(html).toContain("คืนเงินแล้ว (จำลอง)");
+    expect(html).toContain("฿1,100.00");
+  });
 });

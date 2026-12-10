@@ -10,6 +10,7 @@ import type { Booking } from "@/types/booking";
 import { bookingSeatNos } from "../utils/booking-display";
 import {
   cancelledNotice,
+  formatDeparture,
   formatStamp,
   operatorAttemptUndecided,
   operatorNoticeKey,
@@ -161,7 +162,15 @@ export function CancellationBanner({ booking, card, className }: CancellationBan
             money
           ) : (
             <>
-              {t("cancelled.withOrderBody")} {money} <OrderLink orderId={booking.orderId} />
+              {booking.cancelledWith
+                ? t.rich("cancelled.withOrderCause", {
+                    reference: booking.cancelledWith.reference,
+                    when: formatDeparture(booking.cancelledWith.trip.departureAt, locale),
+                    route: `${booking.cancelledWith.trip.origin.province} → ${booking.cancelledWith.trip.destination.province}`,
+                    b: (chunks) => <b className="font-bold">{chunks}</b>,
+                  })
+                : t("cancelled.withOrderBody")}{" "}
+              {money} <OrderLink orderId={booking.orderId} />
             </>
           )
         }

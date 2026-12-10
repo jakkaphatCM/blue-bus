@@ -29,7 +29,9 @@ import {
   byTripCancel,
   cancelledNotice,
   cancellationCard,
+  formatDeparture,
   reselectTarget,
+  withOrderActions,
 } from "../utils/cancellation";
 import { ConfirmedAlert, OrderPaymentLink, PaidSummary, usePaidAtText } from "./booking-confirmed";
 import { BookingLoadError, BookingLoading } from "./booking-states";
@@ -234,7 +236,10 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
   // A trip cancel's banner already states the money (its own trip's, or its order's).
   const tripCancel = cancelled && byTripCancel(cancelledNotice(booking));
   const operatorCancelled = cancelled && cancelledNotice(booking) === "operator";
-  const reselect = cancelled ? reselectTarget(booking, bangkokDateKey(new Date(serverNow))) : null;
+  const today = bangkokDateKey(new Date(serverNow));
+  // W1A: cancelled with its order: search the round trip again, or rebook its own trip.
+  const withOrder = cancelled ? withOrderActions(booking, today) : null;
+  const reselect = cancelled && !withOrder ? reselectTarget(booking, today) : null;
   const ownLine: PriceLine = {
     key: trip?.id ?? booking.id,
     count: leg?.seats.length ?? 0,
@@ -383,6 +388,29 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
               >
                 {t(reselect.labelKey)}
               </Link>
+            ) : null}
+            {withOrder ? (
+              <>
+                <Link
+                  href={withOrder.searchHref}
+                  data-testid="booking-search-round-trip"
+                  className={buttonVariants({ intent: "primary", size: "lg", block: true })}
+                >
+                  {t("searchRoundTripAgain")}
+                </Link>
+                <Link
+                  href={withOrder.rebookHref}
+                  data-testid="booking-rebook-trip"
+                  className={buttonVariants({ intent: "outline", size: "lg", block: true })}
+                >
+                  {t("rebookThisTrip")}
+                </Link>
+                {trip ? (
+                  <span className="-mt-1 text-center text-caption text-muted tabular-nums">
+                    {t("ownTripRuns", { when: formatDeparture(trip.departureAt, locale) })}
+                  </span>
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}
