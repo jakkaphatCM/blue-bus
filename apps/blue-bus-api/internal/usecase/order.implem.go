@@ -514,7 +514,7 @@ func (u *orderUsecase) bookingView(ctx context.Context, bk *models.Booking, refu
 		RequestDeadline: facts.FirstDeparture.Add(-repository.CancellationRequestCutoff),
 
 		CancellationReason: bk.CancellationReason,
-		TripCancelled:      t.TripStatus == enums.TripStatusCancelled,
+		TripCancelled:      ownTripCancelled(t.TripStatus),
 	}
 	position := make(map[uint]int, len(ps))
 	for i, p := range ps {

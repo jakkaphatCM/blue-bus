@@ -18,6 +18,7 @@ import {
   operatorAttemptUndecided,
   operatorNoticeKey,
   operatorRefund,
+  refundAmount,
   reselectTarget,
   serverNowMs,
   showsPayWarning,
@@ -359,6 +360,25 @@ describe("deadlineDelayMs", () => {
   });
   it("is capped at the longest delay setTimeout accepts", () => {
     expect(deadlineDelayMs(DEADLINE, DEADLINE_MS - 40 * 86_400_000)).toBe(MAX_TIMER_MS);
+  });
+});
+
+describe("refundAmount", () => {
+  it("is the booking's own refund, unformatted", () => {
+    const b = {
+      total: "1300.00",
+      paymentStatus: "succeeded" as const,
+      refund: { amount: "650.00", refundedAt: "2026-12-02T02:00:00Z" },
+    };
+    expect(refundAmount(b)).toBe("650.00");
+  });
+  it("is the total when the whole attempt was refunded without a refund row", () => {
+    expect(refundAmount({ total: "1300.00", paymentStatus: "refunded", refund: null })).toBe(
+      "1300.00",
+    );
+  });
+  it("is null when nothing came back", () => {
+    expect(refundAmount({ total: "1300.00", paymentStatus: "succeeded", refund: null })).toBeNull();
   });
 });
 

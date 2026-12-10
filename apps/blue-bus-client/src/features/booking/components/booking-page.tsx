@@ -19,9 +19,9 @@ import { useRequestDeadline } from "../hooks/use-request-deadline";
 import {
   BOOKING_BADGE,
   OPERATOR_BADGE,
-  bookingNotice,
   bookingSeatNos,
   passengerSeats,
+  refundOwed,
   shownBookingStatus,
 } from "../utils/booking-display";
 import { displayBookingStatus, lastArrivalOf } from "../utils/booking-list";
@@ -213,9 +213,8 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
   const confirmed = status === "confirmed";
   const cancelled = status === "cancelled";
   const inactive = expired || cancelled;
-  const notice = bookingNotice(booking);
   // A success that could not confirm it: the money goes back from the order.
-  const refundOwed = inactive && booking.paymentStatus === "refund_required";
+  const owed = refundOwed(status, booking);
   const card = cancellationCard(booking, serverNow);
   // The orange "awaiting review" banner takes the confirmed alert's place (C3/CD1).
   const requestPending = confirmed && card.view === "pending";
@@ -255,7 +254,7 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:gap-x-6 lg:gap-y-5">
       {/* D4: full width above both columns; M4: right under the reference card. */}
-      {confirmed && notice === "confirmed" && !requestPending ? (
+      {confirmed && !requestPending ? (
         <ConfirmedAlert booking={booking} className="max-lg:-order-1 lg:basis-full" />
       ) : null}
       <CancellationBanner booking={booking} card={card} className="max-lg:-order-1 lg:basis-full" />
@@ -263,8 +262,8 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
           the reference and the timer are moved up with `order` (M3). */}
       <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-4">
         <ReferenceCard booking={booking} status={status} badgeStatus={badgeStatus} />
-        {refundOwed ? <RefundAtOrderAlert booking={booking} released /> : null}
-        {expired && !refundOwed ? (
+        {owed ? <RefundAtOrderAlert booking={booking} released /> : null}
+        {expired && !owed ? (
           <Alert tone="error" data-testid="booking-expired-alert">
             {t("expiredBooking", { time: deadline, seats: bookingSeatNos(booking).join(", ") })}
           </Alert>

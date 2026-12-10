@@ -179,7 +179,7 @@ func (u *bookingUsecase) view(ctx context.Context, b *models.Booking, now time.T
 	}
 	v.CancelledAt, v.CancellationReason = b.CancelledAt, b.CancellationReason
 	for _, t := range trips {
-		v.TripCancelled = v.TripCancelled || t.TripStatus == enums.TripStatusCancelled
+		v.TripCancelled = v.TripCancelled || ownTripCancelled(t.TripStatus)
 	}
 	v.Cancellation = cancellationView(cancellationEligibility(facts, now), latest, facts.FirstDeparture, now)
 	return v, nil
@@ -456,10 +456,17 @@ func (u *bookingUsecase) listPayments(ctx context.Context, bookingIDs, orderIDs 
 	return p, nil
 }
 
+// ownTripCancelled is the only definition of a booking view's tripCancelled
+// (booking read, list leg, order booking): the booking's own trip is
+// cancelled by its stored status. The client says "cancelled by the operator"
+// only for reason trip_cancelled with it set, otherwise "cancelled with its
+// order".
+func ownTripCancelled(s enums.TripStatus) bool { return s == enums.TripStatusCancelled }
+
 func bookingListLegView(l repository.BookingListLegRow) BookingListLegView {
 	return BookingListLegView{
 		LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
-		TripCancelled: l.TripStatus == enums.TripStatusCancelled,
+		TripCancelled: ownTripCancelled(l.TripStatus),
 		Origin:        StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
 		Destination:   StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
 	}

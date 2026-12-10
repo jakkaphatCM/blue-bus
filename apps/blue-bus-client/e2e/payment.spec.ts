@@ -32,7 +32,7 @@ test.describe("payment", () => {
     await expect(page.getByTestId("order-paid-alert")).toBeVisible({ timeout: 15_000 });
     const orderBooking = page.getByTestId("order-booking");
     await expect(orderBooking).toHaveCount(1);
-    await orderBooking.getByRole("link").click();
+    await orderBooking.getByTestId("order-booking-view").click();
 
     await expect(page).toHaveURL(/\/bookings\/[^/]+$/);
     await expect(page.getByTestId("booking-status")).toHaveText("ยืนยันแล้ว");

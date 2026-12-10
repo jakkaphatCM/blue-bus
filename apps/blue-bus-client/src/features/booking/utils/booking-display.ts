@@ -43,16 +43,13 @@ export function joinFilled(parts: string[]): string {
   return parts.filter((part) => part !== "").join(" · ");
 }
 
-export type BookingNotice = "confirmed" | "refund" | "expired";
-
 /**
- * Which message the booking page leads with; null while pending or otherwise.
- * "Refund owed" is the API's `paymentStatus` summary, not re-derived here.
+ * A success that could not confirm the booking (status `expired` or
+ * `cancelled` as shown): the money goes back from the order. "Refund owed" is
+ * the API's `paymentStatus` summary, not re-derived here.
  */
-export function bookingNotice(b: Booking): BookingNotice | null {
-  if (b.status === "confirmed") return "confirmed";
-  if (b.status !== "expired") return null;
-  return b.paymentStatus === "refund_required" ? "refund" : "expired";
+export function refundOwed(shown: BookingStatus, b: Pick<Booking, "paymentStatus">): boolean {
+  return (shown === "expired" || shown === "cancelled") && b.paymentStatus === "refund_required";
 }
 
 export interface TicketRow {

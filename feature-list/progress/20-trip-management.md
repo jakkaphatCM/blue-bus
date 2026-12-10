@@ -1,7 +1,7 @@
 # 20 — Trip management
 
 Spec: [features/20-trip-management.md](../features/20-trip-management.md)
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Status
 
@@ -55,7 +55,7 @@ Last updated: 2026-12-09
 - [x] Part 2 client (2026-12-07, merged PR #23): operator-cancelled bookings in My Booking (list card and booking page); `GET /bookings` summaries carry `cancellationReason`. Part 2 is complete; part 3 (ATR-07) is next.
 - [x] Part 3: ATR-07 (2026-12-07, PR #25). Blocked seats are `TripActivity.Blocked`; reconcile treats `History || Blocked` as cancel-and-detach, so a trip with only blocked seats is never deleted.
 - [ ] Later: bus position and turnaround between legs (not modelled).
-- [ ] `tripCancelled` (`TripStatus == cancelled`) is computed in three places in Go (`booking.implem.go` twice, `order.implem.go`); a helper would unify them (left as is by ruling: no behaviour difference).
+- [x] `tripCancelled` has one Go definition, `ownTripCancelled` (`booking.implem.go`), used by the booking read, the list leg and the order booking (PR #31).
 - [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (merged PR #20).
 - [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
 - [x] Staff section on the trip page (part 2 backoffice, done), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.

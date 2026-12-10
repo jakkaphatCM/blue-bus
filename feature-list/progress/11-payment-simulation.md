@@ -1,7 +1,7 @@
 # 11 — Payment simulation
 
 Spec: [features/11-payment-simulation.md](../features/11-payment-simulation.md)
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Status
 
@@ -35,7 +35,7 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 
 ## Open items / next steps
 
-- [ ] Order page is not polled exactly at a pending order's deadline (cosmetic: it shows expired on the next fetch).
+- [x] The order page refetches a pending order 500 ms after its deadline (server clock), then 1 s polls until the API reads it expired (`useOrder` `refetchAtDeadline`) (PR #31).
 
 - [x] E2E: client `pnpm e2e` 13/13 passed (incl. `payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04.
 - [x] Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets).
@@ -56,7 +56,7 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - `PAYMENT_CALLBACK_URL` must point at the API's own port per stack (`:8080` dev, `:8081` client E2E, `:8082` backoffice E2E); otherwise the worker keeps the row undelivered and the payment stays `pending`, then reads `expired` after the deadline.
 - E2E: a paid booking leaves its seats `booked`, and they link to bookings only through `booking_items`, which cascade away with the users. Global setup resets them (`UPDATE trip_seats ... WHERE status = 'booked'`) after `DELETE FROM users`; without it a second run finds the seats taken.
 - The pay spec uses its own account (`payingCustomer`) and trip 2 seats 3A/3B, so it can run in parallel with the booking spec.
-- After a payment the client lands on `/orders/{id}`, not `/bookings/{id}`; E2E follows the order page's booking card links (they have no test id of their own yet).
+- After a payment the client lands on `/orders/{id}`, not `/bookings/{id}`; E2E follows the order page's booking card links (`order-booking-view`).
 - Callback delay in E2E is 1s plus the worker poll (1s), so the spec waits up to 15s for "ยืนยันแล้ว".
 - `task test:integration` hardcodes `./...` and ignores `-- -run`; see the global notes for a focused run.
 - Shown payment status adds `expired` (a `pending` attempt whose booking is no longer pending), derived, never stored.
