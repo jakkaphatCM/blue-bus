@@ -141,3 +141,22 @@ func TestLogin_ConcurrentFailuresBounded(t *testing.T) {
 		t.Fatalf("tried %d, limited %d; want %d tried", tried, limited, LoginFailureLimit)
 	}
 }
+
+// A password reset proves access to the mailbox, so it clears the login
+// block: the user signs in with the new password at once.
+func TestResetPassword_ClearsLoginBlock(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+	failLogins(t, e, "c@example.com", LoginFailureLimit)
+	_, err := login(e, "c@example.com", goodPassword, enums.AppClient)
+	requireErrIs(t, err, apperror.ErrRateLimited)
+
+	requestReset(t, e, " C@Example.com ")
+	if err := resetPassword(e, lastToken(t, e, 1), newPassword); err != nil {
+		t.Fatalf("ResetPassword: %v", err)
+	}
+
+	if _, err := login(e, "c@example.com", newPassword, enums.AppClient); err != nil {
+		t.Fatalf("login with the new password after the reset: %v", err)
+	}
+}
