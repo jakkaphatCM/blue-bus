@@ -170,6 +170,11 @@ export interface Booking {
    * `trip_cancelled` with `tripCancelled` false.
    */
   tripCancelled: boolean;
+  /**
+   * The other booking of the order whose own trip the operator cancelled,
+   * which cancelled this booking with its order; null otherwise.
+   */
+  cancelledWith: CancelledWith | null;
 }
 
 export type BookingTab = "upcoming" | "history";
@@ -210,4 +215,13 @@ export interface BookingSummary {
   cancellationReason: CancellationReason | null;
   /** The booking's own trip is cancelled (see `Booking.tripCancelled`). */
   tripCancelled: boolean;
+  /** See `Booking.cancelledWith`. */
+  cancelledWith: CancelledWith | null;
+}
+
+/** The booking whose trip cancel cancelled another booking's order. */
+export interface CancelledWith {
+  id: string;
+  reference: string;
+  trip: BookingSummaryLeg["trip"];
 }

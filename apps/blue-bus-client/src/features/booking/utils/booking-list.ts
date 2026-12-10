@@ -143,6 +143,8 @@ export interface SummaryCardModel {
   noticeTitleKey: "operatorTitle" | "withOrderTitle" | null;
   /** Which money line the trip-cancel notice shows; null when there is no notice. */
   operatorKey: OperatorNoticeKey | null;
+  /** The booking whose trip cancel cancelled this one with its order; null otherwise. */
+  cancelledWithReference: string | null;
   /** The generic "refunded (simulated)" tag: not with a trip-cancel notice, its line says it. */
   refundTag: boolean;
 }
@@ -187,6 +189,7 @@ export function summaryCardModel(
     operatorKey: tripCancel
       ? operatorNoticeKey(operatorRefund, operatorAttemptUndecided(s.latestPaymentStatus))
       : null,
+    cancelledWithReference: notice === "withOrder" ? (s.cancelledWith?.reference ?? null) : null,
     // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
     refundTag: s.paymentStatus === "refunded" && action === null && !tripCancel,
   };

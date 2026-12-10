@@ -385,6 +385,9 @@
     "rehold": "จองที่นั่งเดิมต่อ",
     "searchOther": "ค้นหาเที่ยวอื่น",
     "pickNewSeats": "เลือกที่นั่งใหม่",
+    "searchRoundTripAgain": "ค้นหาเที่ยวไป-กลับใหม่",
+    "rebookThisTrip": "จองเฉพาะเที่ยวนี้ใหม่",
+    "ownTripRuns": "เที่ยว {when} ยังเดินรถตามปกติ",
     "editAfterRehold": "ข้อมูลจะแก้ไขได้อีกครั้งหลังจองที่นั่งต่อสำเร็จ",
     "reviewTitle": "ตรวจสอบ",
     "busLayout": "{type} ผัง {layout}",
@@ -731,7 +734,10 @@
       "operatorRefundBody": "คืนเงินแล้ว (จำลอง) <b>{amount}</b>",
       "operatorPendingBody": "ถ้ามีการตัดเงินจะคืนให้เต็มจำนวน",
       "withOrderTitle": "การจองนี้ถูกยกเลิกพร้อมคำสั่งซื้อ",
-      "withOrderBody": "เพราะเที่ยวรถของการจองอื่นในคำสั่งซื้อเดียวกันถูกยกเลิก"
+      "withOrderBody": "เพราะเที่ยวรถของการจองอื่นในคำสั่งซื้อเดียวกันถูกยกเลิก",
+      "withOrderCause": "เพราะผู้ให้บริการยกเลิกเที่ยว <b>{reference}</b> ({when} {route}) ที่จองไว้ในคำสั่งซื้อเดียวกัน",
+      "withOrderShortTitle": "ยกเลิกพร้อมคำสั่งซื้อ",
+      "withOrderShortCause": "เพราะผู้ให้บริการยกเลิกเที่ยว <b>{reference}</b> ·"
     },
     "payWarning": {
       "title": "การจองนี้ยกเลิกไม่ได้หลังชำระเงิน",

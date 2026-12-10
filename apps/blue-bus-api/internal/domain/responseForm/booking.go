@@ -146,6 +146,9 @@ type BookingResponse struct {
 	// trip was cancelled, has cancellationReason trip_cancelled and
 	// tripCancelled false.
 	TripCancelled bool `json:"tripCancelled" example:"false"`
+	// CancelledWith is the other booking of the order whose own trip the
+	// operator cancelled; null unless this booking was cancelled with its order.
+	CancelledWith *CancelledWithResponse `json:"cancelledWith"`
 }
 
 // CancellationRequestResponse is a booking's newest cancellation request;
@@ -243,6 +246,7 @@ func NewBookingResponse(v *usecase.BookingView) BookingResponse {
 		CancellationReason: nilIfEmpty(derefReason(v.CancellationReason)),
 		Cancellation:       newCancellationResponse(v.Cancellation),
 		TripCancelled:      v.TripCancelled,
+		CancelledWith:      newCancelledWithResponse(v.CancelledWith),
 	}
 }
 
@@ -307,6 +311,8 @@ type BookingSummaryResponse struct {
 	// TripCancelled is true when the booking's own trip is cancelled (see
 	// BookingResponse).
 	TripCancelled bool `json:"tripCancelled" example:"false"`
+	// CancelledWith is as on BookingResponse.
+	CancelledWith *CancelledWithResponse `json:"cancelledWith"`
 }
 
 func newBookingSummaryLegResponse(l usecase.BookingListLegView) BookingSummaryLegResponse {
@@ -331,7 +337,23 @@ func NewBookingSummaryResponse(v usecase.BookingListItemView, serverTime time.Ti
 		CancellationRequestPending: v.CancellationRequestPending,
 		CancellationReason:         nilIfEmpty(derefReason(v.CancellationReason)),
 		TripCancelled:              v.TripCancelled,
+		CancelledWith:              newCancelledWithResponse(v.CancelledWith),
 	}
+}
+
+// CancelledWithResponse names the booking whose trip cancel cancelled this
+// one's order: its id, reference and that trip.
+type CancelledWithResponse struct {
+	ID        string                     `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PB"`
+	Reference string                     `json:"reference" example:"RJ33ZR"`
+	Trip      BookingSummaryTripResponse `json:"trip"`
+}
+
+func newCancelledWithResponse(v *usecase.CancelledWithView) *CancelledWithResponse {
+	if v == nil {
+		return nil
+	}
+	return &CancelledWithResponse{ID: v.PublicID, Reference: v.Reference, Trip: newBookingSummaryLegResponse(v.Leg).Trip}
 }
 
 type BookingListPagination struct {

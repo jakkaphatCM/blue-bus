@@ -224,6 +224,36 @@ export function reselectTarget(booking: Booking, today: string): ReselectTarget 
     : null;
 }
 
+export interface WithOrderActions {
+  /** The round-trip search with the route and both days prefilled, earlier trip first. */
+  searchHref: string;
+  /** This booking's own trip, which still runs: its seat page; null once it has departed. */
+  rebookHref: string | null;
+}
+
+/**
+ * The two calls to action of a booking cancelled with its order (W1A): search
+ * the round trip again, or rebook this booking's own trip. Null unless the
+ * booking is `withOrder` and names the other booking (`cancelledWith`); then
+ * `reselectTarget` is the fallback. `serverNow` (ms) decides whether its own
+ * trip has departed: then only the search is offered.
+ */
+export function withOrderActions(
+  booking: Booking,
+  today: string,
+  serverNow: number,
+): WithOrderActions | null {
+  const own = booking.legs[0]?.trip;
+  const other = booking.cancelledWith?.trip;
+  if (!own || !other || cancelledNotice(booking) !== "withOrder") return null;
+  const [first, second] =
+    Date.parse(other.departureAt) < Date.parse(own.departureAt) ? [other, own] : [own, other];
+  return {
+    searchHref: homeHref(first, today, second),
+    rebookHref: serverNow < Date.parse(own.departureAt) ? seatsHrefForLegs([own.id]) : null,
+  };
+}
+
 /**
  * C11: before paying, warn that a booking of the order cannot be cancelled
  * once paid: its own request cut-off (24 hours before its departure) has passed.

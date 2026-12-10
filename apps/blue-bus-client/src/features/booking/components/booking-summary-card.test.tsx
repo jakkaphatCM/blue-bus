@@ -61,4 +61,23 @@ describe("BookingSummaryCard", () => {
     for (const word of LEG_WORDS) expect(html).not.toContain(word);
     expect(html).toContain('data-testid="booking-summary-tickets"');
   });
+
+  it("names the booking whose trip cancel cancelled this one with its order (W2)", () => {
+    const leg = summaryFixture().legs[0];
+    if (!leg) throw new Error("fixture has no leg");
+    const html = render(
+      summaryFixture({
+        status: "cancelled",
+        paymentStatus: "expired",
+        pendingOrder: null,
+        cancellationReason: "trip_cancelled",
+        tripCancelled: false,
+        cancelledWith: { id: "B2", reference: "RJ33ZR", trip: leg.trip },
+      }),
+    );
+    expect(html).toContain(messages.cancellation.cancelled.withOrderShortTitle);
+    expect(html).toContain("RJ33ZR");
+    expect(html).toContain(messages.cancellation.cancelled.operatorUnpaidBody);
+    expect(html).not.toContain(messages.cancellation.cancelled.withOrderTitle);
+  });
 });

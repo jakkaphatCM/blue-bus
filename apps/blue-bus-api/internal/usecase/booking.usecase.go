@@ -105,6 +105,17 @@ type BookingView struct {
 	// booking cancelled with its pending order because the other booking's
 	// trip was cancelled reads trip_cancelled with TripCancelled false.
 	TripCancelled bool
+	// CancelledWith names that other booking (cancelledWithView); nil
+	// unless this booking was cancelled with its order.
+	CancelledWith *CancelledWithView
+}
+
+// CancelledWithView is the other booking of a booking's order whose own trip
+// the operator cancelled, so the order (and this booking with it) was
+// cancelled whole. Leg is that booking's leg.
+type CancelledWithView struct {
+	PublicID, Reference string
+	Leg                 BookingListLegView
 }
 
 // CancellationRequestView is a booking's newest cancellation request; Status
@@ -161,6 +172,8 @@ type BookingListItemView struct {
 	// TripCancelled is true when the booking's own trip is cancelled (as on
 	// BookingView).
 	TripCancelled bool
+	// CancelledWith is as on BookingView.
+	CancelledWith *CancelledWithView
 }
 
 // BookingListInput is one page of one tab. Tab must be valid.
