@@ -47,7 +47,7 @@ Last updated: 2026-12-10
 
 ## Open items / next steps
 
-- [x] Round-trip order cancel (O3, cancel on the pay page) has an E2E: `e2e/round-trip.spec.ts`, own account `roundTripCancelCustomer`; the file runs serially because both tests take seats from the back of the same two trips (PR #__PR__).
+- [x] Round-trip order cancel (O3, cancel on the pay page) has an E2E: `e2e/round-trip.spec.ts`, own account `roundTripCancelCustomer`; the file runs serially because both tests take seats from the back of the same two trips (PR #31).
 - [ ] A booking cancelled with its order (its sibling's trip was cancelled before payment) has no mockup frame; built from a controller ruling ("ยกเลิกพร้อมคำสั่งซื้อ" with a link to the order) and shown in the PR screenshots.
 
 - [ ] Minor, deferred from reviews:

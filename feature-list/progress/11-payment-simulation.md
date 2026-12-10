@@ -35,7 +35,7 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 
 ## Open items / next steps
 
-- [x] The order page refetches a pending order 500 ms after its deadline (server clock), then 1 s polls until the API reads it expired (`useOrder` `refetchAtDeadline`) (PR #__PR__).
+- [x] The order page refetches a pending order 500 ms after its deadline (server clock), then 1 s polls until the API reads it expired (`useOrder` `refetchAtDeadline`) (PR #31).
 
 - [x] E2E: client `pnpm e2e` 13/13 passed (incl. `payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04.
 - [x] Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets).
