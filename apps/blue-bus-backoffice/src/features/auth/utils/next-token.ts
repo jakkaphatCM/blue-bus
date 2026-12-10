@@ -1,7 +1,7 @@
 import type { JWT } from "next-auth/jwt";
 import { isAxiosError } from "@/service/api";
 import type { BackendSession } from "../types";
-import { needsRefresh, toJwtFields } from "./session-tokens";
+import { accessTokenExpired, needsRefresh, toJwtFields } from "./session-tokens";
 
 /**
  * True when a failed refresh means the backend session is gone: the API
@@ -18,6 +18,14 @@ function responseStatus(error: unknown): number {
   return isAxiosError(error) ? (error.response?.status ?? 0) : 0;
 }
 
+/**
+ * True when a failed refresh is worth retrying later rather than ending the
+ * session (see shouldEndSession).
+ */
+export function isTransientRefreshError(error: unknown): boolean {
+  return !shouldEndSession(responseStatus(error));
+}
+
 /** Keeps the user, drops every backend token and flags the session. */
 function refreshFailed(token: JWT): JWT {
   return {
@@ -27,6 +35,7 @@ function refreshFailed(token: JWT): JWT {
     refreshToken: undefined,
     refreshTokenExpiresAt: undefined,
     error: "RefreshFailed",
+    refreshPending: undefined,
   };
 }
 
@@ -42,7 +51,10 @@ export interface NextTokenInput {
  * The Auth.js jwt callback's decision, without Auth.js: on sign-in store the
  * backend session; otherwise refresh when the access token is about to
  * expire. A refused refresh (see shouldEndSession) ends the session; a
- * transient failure keeps the token unchanged.
+ * transient failure keeps the token. If that token has already expired it is
+ * also marked `refreshPending`, so the browser's 401 handler fails the request
+ * instead of signing out (a session revoked elsewhere still has a valid
+ * token, is never marked, and signs out). A later refresh clears the mark.
  */
 export async function nextToken(
   token: JWT,
@@ -56,6 +68,9 @@ export async function nextToken(
   try {
     return { ...token, ...toJwtFields(await refresh(token.refreshToken)) };
   } catch (error) {
-    return shouldEndSession(responseStatus(error)) ? refreshFailed(token) : token;
+    if (!isTransientRefreshError(error)) return refreshFailed(token);
+    return accessTokenExpired(token.accessTokenExpiresAt, now)
+      ? { ...token, refreshPending: true }
+      : token;
   }
 }

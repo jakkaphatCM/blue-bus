@@ -1,6 +1,7 @@
 import axios from "axios";
 import { apiBaseURL } from "@/lib/api-base";
 import { getAccessToken, setAccessToken } from "./token-store";
+import { unauthorizedAction } from "./unauthorized-action";
 
 // Relative base ("/", the default): the browser calls its own origin and Next
 // rewrites /api/v1 to the API; the server side uses the absolute proxy target.
@@ -68,19 +69,25 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+interface RefreshedSession {
+  token: string | undefined;
+  /** The server's refresh failed transiently (`session.refreshPending`). */
+  pending: boolean;
+}
+
 // Single-flight refresh: concurrent 401s share one /api/auth/session
 // round-trip (which runs the Auth.js jwt callback — the refresh seam in
-// src/auth.ts). Resolves to the fresh token, or undefined if the session
-// is dead.
-let refreshPromise: Promise<string | undefined> | null = null;
+// src/auth.ts). Resolves to the session's token (undefined if the session
+// is dead) and whether its refresh is still pending.
+let refreshPromise: Promise<RefreshedSession> | null = null;
 
-async function refreshSession(): Promise<string | undefined> {
+async function refreshSession(): Promise<RefreshedSession> {
   refreshPromise ??= (async () => {
     const { getSession } = await import("next-auth/react");
     const session = await getSession();
     const token = session?.accessToken;
     setAccessToken(token);
-    return token;
+    return { token, pending: session?.refreshPending === true };
   })().finally(() => {
     refreshPromise = null;
   });
@@ -110,18 +117,20 @@ api.interceptors.response.use(
       throw error;
     }
     // 401 = bad access token (403 is authorization): refresh once, retry
-    // once; a second 401 means the session is dead.
+    // once; a second 401 means the session is dead. A refresh the server
+    // could not finish (API unreachable) fails only this request: signing
+    // out would end a live session, and the next request refreshes again.
     const config = error.config;
-    if (config._retry) {
-      await endSession();
-      throw error;
+    const refreshed = config._retry ? { token: undefined, pending: false } : await refreshSession();
+    switch (unauthorizedAction({ retried: config._retry === true, ...refreshed })) {
+      case "signOut":
+        await endSession();
+        throw error;
+      case "fail":
+        throw error;
+      case "retry":
+        config._retry = true;
+        return api(config);
     }
-    const token = await refreshSession();
-    if (!token) {
-      await endSession();
-      throw error;
-    }
-    config._retry = true;
-    return api(config);
   },
 );

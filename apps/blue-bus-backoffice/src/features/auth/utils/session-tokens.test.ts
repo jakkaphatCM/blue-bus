@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BackendSession } from "../types";
-import { needsRefresh, toJwtFields } from "./session-tokens";
+import { accessTokenExpired, needsRefresh, toJwtFields } from "./session-tokens";
 
 const EXPIRES_AT = "2026-12-01T10:00:00Z";
 
@@ -19,6 +19,22 @@ describe("needsRefresh", () => {
 
   it("needs a refresh when the expiry is not a valid date", () => {
     expect(needsRefresh("not-a-date", new Date("2026-12-01T09:00:00Z"))).toBe(true);
+  });
+});
+
+describe("accessTokenExpired", () => {
+  const NOW = new Date("2026-12-01T09:00:00Z");
+
+  it("is false before the expiry", () => {
+    expect(accessTokenExpired("2026-12-01T09:00:01Z", NOW)).toBe(false);
+  });
+
+  it("is true at the expiry", () => {
+    expect(accessTokenExpired("2026-12-01T09:00:00Z", NOW)).toBe(true);
+  });
+
+  it("treats an unparsable expiry as expired", () => {
+    expect(accessTokenExpired("nope", NOW)).toBe(true);
   });
 });
 
