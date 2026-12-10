@@ -238,7 +238,7 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
   const operatorCancelled = cancelled && cancelledNotice(booking) === "operator";
   const today = bangkokDateKey(new Date(serverNow));
   // W1A: cancelled with its order: search the round trip again, or rebook its own trip.
-  const withOrder = cancelled ? withOrderActions(booking, today) : null;
+  const withOrder = cancelled ? withOrderActions(booking, today, serverNow) : null;
   const reselect = cancelled && !withOrder ? reselectTarget(booking, today) : null;
   const ownLine: PriceLine = {
     key: trip?.id ?? booking.id,
@@ -398,17 +398,21 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
                 >
                   {t("searchRoundTripAgain")}
                 </Link>
-                <Link
-                  href={withOrder.rebookHref}
-                  data-testid="booking-rebook-trip"
-                  className={buttonVariants({ intent: "outline", size: "lg", block: true })}
-                >
-                  {t("rebookThisTrip")}
-                </Link>
-                {trip ? (
-                  <span className="-mt-1 text-center text-caption text-muted tabular-nums">
-                    {t("ownTripRuns", { when: formatDeparture(trip.departureAt, locale) })}
-                  </span>
+                {withOrder.rebookHref !== null ? (
+                  <>
+                    <Link
+                      href={withOrder.rebookHref}
+                      data-testid="booking-rebook-trip"
+                      className={buttonVariants({ intent: "outline", size: "lg", block: true })}
+                    >
+                      {t("rebookThisTrip")}
+                    </Link>
+                    {trip ? (
+                      <span className="-mt-1 text-center text-caption text-muted tabular-nums">
+                        {t("ownTripRuns", { when: formatDeparture(trip.departureAt, locale) })}
+                      </span>
+                    ) : null}
+                  </>
                 ) : null}
               </>
             ) : null}

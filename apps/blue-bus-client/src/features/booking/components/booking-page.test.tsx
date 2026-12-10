@@ -192,6 +192,16 @@ describe("BookingDetails", () => {
     expect(hrefsOf(html, "booking-reselect")).toEqual([]);
   });
 
+  it("drops the rebook and the still-runs line once its own trip has departed", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T02:00:00Z"));
+    const html = render(withOrder({ serverTime: "2026-12-03T02:00:00Z" }));
+    vi.useRealTimers();
+    expect(hrefsOf(html, "booking-search-round-trip")).toHaveLength(1);
+    expect(hrefsOf(html, "booking-rebook-trip")).toEqual([]);
+    expect(html).not.toContain("ยังเดินรถตามปกติ");
+  });
+
   it("states this booking's own refund when the late success was refunded (W3)", () => {
     const html = render(withOrder({ paymentStatus: "refunded" }));
     expect(html).toContain("RJ33ZR");
