@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
+import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
 import { fieldErrorMessageKey } from "@/features/auth";
@@ -71,9 +72,10 @@ export function SetPasswordDialog({ member, onClose, onDone }: SetPasswordDialog
       <h2 id={titleId} className="text-xl font-bold">
         {t("title", { name: member.name })}
       </h2>
-      <p id={bodyId} className="text-sm leading-relaxed">
+      {/* R1: the amber note, like the page's inactive notice. Context, not an alert. */}
+      <Alert tone="warn" role="note" id={bodyId} data-testid="set-password-warning">
         {t("warning", { name: member.name })}
-      </p>
+      </Alert>
       <form
         noValidate
         onSubmit={(event) => {

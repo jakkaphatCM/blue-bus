@@ -127,7 +127,7 @@ export function StaffPage({
           </h1>
           <StatusBadge status={member.status} />
         </div>
-        <span className="text-sm break-all text-muted">{member.email}</span>
+        <span className="text-sm wrap-anywhere text-muted">{member.email}</span>
       </div>
       {member.status === "inactive" ? (
         // A standing fact about the page, not an event: no live announcement.

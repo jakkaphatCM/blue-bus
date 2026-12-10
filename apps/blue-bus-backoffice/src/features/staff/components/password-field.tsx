@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type Ref } from "react";
+import { useState } from "react";
 import { Button } from "@/components/button";
 import { cn } from "@/lib/utils";
 import { generateStaffPassword } from "../utils/generate-password";
@@ -18,8 +18,6 @@ export interface PasswordFieldProps {
   disabled?: boolean;
   /** Overrides `staff.password.hint`. */
   hint?: string;
-  ref?: Ref<HTMLInputElement>;
-  onBlur?: () => void;
 }
 
 /**
@@ -35,8 +33,6 @@ export function PasswordField({
   error,
   disabled,
   hint,
-  ref,
-  onBlur,
 }: PasswordFieldProps) {
   const t = useTranslations("staff.password");
   const [visible, setVisible] = useState(true);
@@ -50,7 +46,6 @@ export function PasswordField({
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <input
-            ref={ref}
             id={id}
             data-testid={id}
             type={visible ? "text" : "password"}
@@ -65,7 +60,6 @@ export function PasswordField({
             onChange={(event) => {
               onChange(event.target.value);
             }}
-            onBlur={onBlur}
             className={cn(
               "h-field w-full rounded-field border border-line-strong bg-surface py-0 pr-16 pl-3.5 font-mono text-base text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand disabled:opacity-60",
               error && "border-danger-strong",
@@ -74,7 +68,7 @@ export function PasswordField({
           <button
             type="button"
             data-testid={`${id}-toggle`}
-            aria-pressed={visible}
+            aria-controls={id}
             disabled={disabled}
             onClick={() => {
               setVisible((v) => !v);
