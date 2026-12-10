@@ -108,7 +108,8 @@
     "TRIP_NOT_CANCELLABLE": "This trip cannot be cancelled",
     "SEATS_UNAVAILABLE": "Cannot block: a customer is holding or has booked a seat",
     "TRIP_NOT_DELETABLE": "This trip cannot be deleted",
-    "BOOKING_NOT_FOUND": "Booking not found"
+    "BOOKING_NOT_FOUND": "Booking not found",
+    "EMAIL_TAKEN": "This email already has an account."
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -401,7 +402,26 @@
     "errors": {
       "withRefresh": "{message}. The list was updated."
     },
-    "notFoundBody": "This account may not be a staff account, or the link is wrong."
+    "notFoundBody": "This account may not be a staff account, or the link is wrong.",
+    "create": {
+      "open": "+ Add staff",
+      "title": "Add staff",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Used to sign in. It cannot be changed later.",
+      "preset": "Role preset",
+      "checkerHint": "Trips departing from home stations, and trips assigned to them",
+      "supervisorHint": "All trips",
+      "submit": "Add staff",
+      "cancel": "Cancel"
+    },
+    "password": {
+      "label": "Initial password",
+      "hint": "Generated for you; you can edit it (at least 8 characters). It is shown once after saving so you can copy it.",
+      "show": "Show",
+      "hide": "Hide",
+      "regenerate": "Generate new"
+    }
   },
   "trips": {
     "weekdays": {

@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { cn } from "@/lib/utils";
 import { useStaffList } from "../api/use-staff";
 import type { StaffStatus } from "../types";
+import { CreateStaffDialog } from "./create-staff-dialog";
 import { StaffCard } from "./staff-card";
 import { StaffTable } from "./staff-table";
 
@@ -55,12 +58,25 @@ export function StaffListPage({ status }: { status: StaffStatus }) {
   const t = useTranslations("staff");
   const query = useStaffList(status);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
 
   return (
     <div data-testid="staff-list" className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-title leading-tight font-bold">{t("title")}</h1>
-        <p className="text-lead text-muted">{t("subtitle")}</p>
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-title leading-tight font-bold">{t("title")}</h1>
+          <p className="text-lead text-muted">{t("subtitle")}</p>
+        </div>
+        <Button
+          data-testid="staff-create-open"
+          className="max-md:h-field max-md:w-full max-md:text-base md:flex-none"
+          onClick={() => {
+            setCreating(true);
+          }}
+        >
+          {t("create.open")}
+        </Button>
       </div>
       <Tabs active={status} />
       <div aria-live="polite" aria-busy={query.isPending} className="flex flex-col gap-4">
@@ -112,6 +128,17 @@ export function StaffListPage({ status }: { status: StaffStatus }) {
           </Button>
         ) : null}
       </div>
+      {creating ? (
+        <CreateStaffDialog
+          onClose={() => {
+            setCreating(false);
+          }}
+          onCreated={(id) => {
+            setCreating(false);
+            router.push(`/admin/staff/${id}`);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
