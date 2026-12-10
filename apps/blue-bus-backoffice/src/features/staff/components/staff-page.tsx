@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { useStaffMember } from "../api/use-staff";
+import { takeOneTimePassword } from "../store/one-time-password";
 import type { StaffStatus, StaffTripScope } from "../types";
+import { AccountCard } from "./account-card";
 import { HomeStationsCard } from "./home-stations-card";
 import { Note } from "./note";
+import { OneTimePasswordPanel } from "./one-time-password-panel";
 import { PresetForm } from "./preset-form";
 import { StaffTrips } from "./staff-trips";
 
@@ -83,6 +87,15 @@ export function StaffPage({
 }) {
   const t = useTranslations("staff");
   const query = useStaffMember(staffId);
+  // The created member's one-time password (C2). Taken once, in an effect with a
+  // ref guard so Strict Mode's second effect run does not find the store empty.
+  const [created, setCreated] = useState<string | null>(null);
+  const takenFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (takenFor.current === staffId) return;
+    takenFor.current = staffId;
+    setCreated(takeOneTimePassword(staffId));
+  }, [staffId]);
 
   const error = query.error ? parseApiError(query.error) : null;
   if (error?.status === 404) return <NotFound />;
@@ -122,6 +135,10 @@ export function StaffPage({
           {t("inactiveNotice")}
         </Alert>
       ) : null}
+      {created ? (
+        <OneTimePasswordPanel variant="created" name={member.name} password={created} />
+      ) : null}
+      <AccountCard member={member} />
       <PresetForm member={member} />
       {member.preset === "supervisor" ? (
         <Note testId="staff-supervisor-note">{t("presetSection.supervisorNote")}</Note>
