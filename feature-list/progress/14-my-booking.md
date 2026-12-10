@@ -1,7 +1,7 @@
 # 14 — My Booking
 
 Spec: [features/14-my-booking.md](../features/14-my-booking.md)
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 Status: done, merged (PR #13)
 
 ## Status
@@ -34,7 +34,7 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 
 - [x] Cancellation reason to tell a replaced booking apart from a customer-cancelled one: done in feature 15 (`cancellation_reason`).
 - [ ] `completed` is set by feature 20; until then "เดินทางแล้ว" is derived (M1).
-- [ ] The refund-owed rule and the refund amount formula are written more than once in the client (booking page vs `bookingNotice`, `PaidSummary` vs `operatorRefund`); some model branches are dead (`cancellationCard` view "unpaid").
+- [x] The refund-owed rule and the refund amount formula each have one definition: `refundOwed` (`booking-display.ts`, replaces `bookingNotice`) and `refundAmount` (`cancellation.ts`, used by `operatorRefund` and `PaidSummary`) (PR #__PR__). The `cancellationCard` view "unpaid" was already gone.
 
 ## Gotchas
 
