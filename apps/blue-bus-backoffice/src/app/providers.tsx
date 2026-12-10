@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import type { Session } from "next-auth";
 import { SessionProvider, useSession } from "next-auth/react";
 import { isBackofficeSession } from "@/features/auth";
 import { setAccessToken } from "@/service/token-store";
@@ -19,10 +20,21 @@ function AccessTokenSync() {
   return null;
 }
 
-export function Providers({ children }: { children: ReactNode }) {
+export interface ProvidersProps {
+  children: ReactNode;
+  /**
+   * The request's session from `auth()` in the root layout. Without it
+   * `useSession()` starts out loading on a full page load, so the first
+   * queries went out with no token, got 401 and recovered only through the
+   * refresh-retry path.
+   */
+  session: Session | null;
+}
+
+export function Providers({ children, session }: ProvidersProps) {
   const [queryClient] = useState(() => makeQueryClient());
   return (
-    <SessionProvider>
+    <SessionProvider session={session}>
       <AccessTokenSync />
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     </SessionProvider>

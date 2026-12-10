@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
+import { auth } from "@/auth";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -24,11 +25,13 @@ export async function generateMetadata() {
 export async function RootLayout({ children }: { children: ReactNode }) {
   // Locale comes from the NEXT_LOCALE cookie via src/i18n/request.ts.
   const locale = await getLocale();
+  // Seeds the client session so the first queries carry the token.
+  const session = await auth();
   return (
     <html lang={locale} className={plexThai.variable}>
       <body className="flex min-h-dvh flex-col bg-page font-sans text-ink antialiased">
         <NextIntlClientProvider>
-          <Providers>{children}</Providers>
+          <Providers session={session}>{children}</Providers>
         </NextIntlClientProvider>
       </body>
     </html>
