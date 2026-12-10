@@ -6,7 +6,12 @@
 export type { AuthUser, BackendSession, SessionJwtFields } from "./types";
 export { loginRequest, logoutRequest, refreshRequest } from "./api/auth-api";
 export { needsRefresh, toJwtFields } from "./utils/session-tokens";
-export { nextToken, shouldEndSession, type NextTokenInput } from "./utils/next-token";
+export {
+  isTransientRefreshError,
+  nextToken,
+  shouldEndSession,
+  type NextTokenInput,
+} from "./utils/next-token";
 export { createKeyedSingleFlight, type SingleFlightEntry } from "./utils/single-flight";
 export { API_ERROR_CODES } from "./utils/error-messages";
 export { homePathFor, isBackofficeSession, isSignedIn } from "./utils/session-state";

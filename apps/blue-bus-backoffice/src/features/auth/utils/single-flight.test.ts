@@ -86,4 +86,62 @@ describe("createKeyedSingleFlight", () => {
     await expect(refreshOnce("refresh-1")).resolves.toBe("rotated");
     expect(refreshRequest).toHaveBeenCalledTimes(2);
   });
+
+  it("reuses a cached rejection within its ttl", async () => {
+    const clock = { ms: 1_000 };
+    const error = new Error("API_DOWN");
+    const refreshRequest = vi.fn(() => Promise.reject(error));
+    const refreshOnce = createKeyedSingleFlight(refreshRequest, {
+      ttlMs: TTL_MS,
+      now: () => clock.ms,
+      cacheRejection: () => true,
+      rejectionTtlMs: 5_000,
+    });
+
+    await expect(refreshOnce("refresh-1")).rejects.toBe(error);
+    clock.ms = 1_000 + 4_999;
+    await expect(refreshOnce("refresh-1")).rejects.toBe(error);
+
+    expect(refreshRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries again after the rejection ttl", async () => {
+    const clock = { ms: 1_000 };
+    const refreshRequest = vi
+      .fn<(token: string) => Promise<string>>()
+      .mockRejectedValueOnce(new Error("API_DOWN"))
+      .mockResolvedValueOnce("rotated");
+    const refreshOnce = createKeyedSingleFlight(refreshRequest, {
+      ttlMs: TTL_MS,
+      now: () => clock.ms,
+      cacheRejection: () => true,
+      rejectionTtlMs: 5_000,
+    });
+
+    await expect(refreshOnce("refresh-1")).rejects.toThrow("API_DOWN");
+    clock.ms = 1_000 + 5_000;
+    await expect(refreshOnce("refresh-1")).resolves.toBe("rotated");
+
+    expect(refreshRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not cache a rejection the predicate refuses", async () => {
+    const clock = { ms: 1_000 };
+    const refreshRequest = vi
+      .fn<(token: string) => Promise<string>>()
+      .mockRejectedValueOnce(new Error("REFRESH_TOKEN_INVALID"))
+      .mockResolvedValueOnce("rotated");
+    const refreshOnce = createKeyedSingleFlight(refreshRequest, {
+      ttlMs: TTL_MS,
+      now: () => clock.ms,
+      cacheRejection: () => false,
+      rejectionTtlMs: 5_000,
+    });
+
+    await expect(refreshOnce("refresh-1")).rejects.toThrow("REFRESH_TOKEN_INVALID");
+    clock.ms = 1_001;
+    await expect(refreshOnce("refresh-1")).resolves.toBe("rotated");
+
+    expect(refreshRequest).toHaveBeenCalledTimes(2);
+  });
 });

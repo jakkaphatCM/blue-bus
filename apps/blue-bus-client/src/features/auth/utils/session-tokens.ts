@@ -12,7 +12,19 @@ export function needsRefresh(accessTokenExpiresAt: string, now: Date): boolean {
   return !(remainingMs >= REFRESH_LEEWAY_MS);
 }
 
-/** Maps a backend session onto the Auth.js JWT, clearing a previous error. */
+/**
+ * True once the access token can no longer be used: `now` has reached its
+ * expiry, or the expiry cannot be parsed. Unlike needsRefresh there is no
+ * leeway: a token inside the last 60 s still works.
+ */
+export function accessTokenExpired(accessTokenExpiresAt: string, now: Date): boolean {
+  return !(Date.parse(accessTokenExpiresAt) > now.getTime());
+}
+
+/**
+ * Maps a backend session onto the Auth.js JWT, clearing a previous error and
+ * a pending refresh.
+ */
 export function toJwtFields(s: BackendSession): SessionJwtFields {
   return {
     accessToken: s.accessToken,
@@ -21,5 +33,6 @@ export function toJwtFields(s: BackendSession): SessionJwtFields {
     refreshTokenExpiresAt: s.refreshTokenExpiresAt,
     user: s.user,
     error: undefined,
+    refreshPending: undefined,
   };
 }

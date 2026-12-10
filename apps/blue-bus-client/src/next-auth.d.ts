@@ -7,6 +7,11 @@ declare module "next-auth" {
   interface Session {
     accessToken?: string;
     error?: "RefreshFailed";
+    /**
+     * The access token has expired and its refresh failed transiently: a 401
+     * now means "API unreachable", not "signed out" (see nextToken).
+     */
+    refreshPending?: true;
     user: Pick<AuthUser, "id" | "name" | "email" | "role">;
   }
 
@@ -29,5 +34,6 @@ declare module "next-auth/jwt" {
     refreshTokenExpiresAt?: string;
     user?: AuthUser;
     error?: "RefreshFailed";
+    refreshPending?: true;
   }
 }
