@@ -82,7 +82,7 @@ Phase C (backoffice), 2026-12-02:
 
 - [x] SEC-08 rate limiting (PR #36): login 5 failures per email in 15 min, reset requests 5 per email per hour, keyed by the normalized email as typed (unknown emails alike, so a 429 reveals no account). Per email, not per IP, because login reaches the API from the Next server's IP. Both apps show `errors.RATE_LIMITED`. Register and Google sign-in are not limited (not in the spec).
 - [ ] SEC-08 follow-ups (minor, from the final review):
-  - A successful password reset does not clear the login block: a user who was blocked, then reset, still waits up to 15 minutes. Fix: `loginLimit.Reset(normalizeEmail(email))` after the reset commits.
+  - Done (PR #37): a completed password reset clears the login block (`loginLimit.Reset` after the commit), because it proves access to the mailbox, so the new password signs in at once.
   - One login key serves both apps, and a correct password in the wrong app counts as a failure (D13), so five tries in the wrong app lock the right one for 15 minutes.
   - **Decide before deploy:** targeted lockout. Anyone who knows a staff/admin email can keep it locked with 5 requests per 15 minutes and block its reset with 5 per hour (staff have no Google fallback). Options: let a correct password through but still count it, a growing delay instead of a hard block, or key on (email, client IP) once trusted proxies exist.
 - [ ] Per-IP rate limits (SEC-08 follow-up) need trusted proxies (below) and the Next server forwarding the client IP; the in-memory limiter is per process.

@@ -704,7 +704,8 @@ func (uc *authUsecase) ResetPassword(ctx context.Context, token, newPassword str
 	}
 	tokenHash := securetoken.Hash(token)
 
-	return uc.tx.InTx(ctx, func(ctx context.Context) error {
+	var email string
+	err = uc.tx.InTx(ctx, func(ctx context.Context) error {
 		found, err := uc.resets.FindUsable(ctx, tokenHash, uc.now())
 		if errors.Is(err, repository.ErrNotFound) {
 			return apperror.ErrResetTokenInvalid
@@ -734,6 +735,14 @@ func (uc *authUsecase) ResetPassword(ctx context.Context, token, newPassword str
 		if err := uc.sessions.RevokeAllForUser(ctx, user.ID, now); err != nil {
 			return apperror.Internal(err)
 		}
+		email = user.Email
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	// The reset proved access to the mailbox, so the new password may sign
+	// in at once (SEC-08 login block cleared after the commit).
+	uc.loginLimit.Reset(normalizeEmail(email))
+	return nil
 }
