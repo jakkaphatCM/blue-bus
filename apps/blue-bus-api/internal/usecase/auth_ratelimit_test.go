@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
@@ -109,4 +110,34 @@ func TestRequestPasswordReset_UnknownEmailRateLimited(t *testing.T) {
 	e := newAuthEnv(t)
 	requestResets(t, e, "nobody@example.com", PasswordResetRequestLimit)
 	requireResetRateLimited(t, e, "nobody@example.com")
+}
+
+// The attempt is recorded before the password verify, so a concurrent burst
+// of wrong passwords cannot try more than LoginFailureLimit of them.
+func TestLogin_ConcurrentFailuresBounded(t *testing.T) {
+	e := newAuthEnv(t)
+	e.seedUser("C", "c@example.com", goodPassword, enums.RoleCustomer, enums.UserStatusActive, "")
+
+	const n = 8
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { _, errs[i] = login(e, "c@example.com", "wrong-password", enums.AppClient) })
+	}
+	wg.Wait()
+
+	tried, limited := 0, 0
+	for _, err := range errs {
+		switch {
+		case errors.Is(err, apperror.ErrInvalidCredentials):
+			tried++
+		case errors.Is(err, apperror.ErrRateLimited):
+			limited++
+		default:
+			t.Fatalf("err = %v", err)
+		}
+	}
+	if tried != LoginFailureLimit || limited != n-LoginFailureLimit {
+		t.Fatalf("tried %d, limited %d; want %d tried", tried, limited, LoginFailureLimit)
+	}
 }

@@ -183,13 +183,17 @@ func (uc *authUsecase) insertUser(ctx context.Context, user *models.User) error 
 // Every INVALID_CREDENTIALS counts against the email (SEC-08): after
 // LoginFailureLimit of them within LoginFailureWindow the email is refused
 // with RATE_LIMITED, before any lookup and even with the right password. A
-// successful login clears the count; ACCOUNT_DISABLED does not count.
+// successful login clears the count; ACCOUNT_DISABLED does not count. The
+// attempt is recorded before the password verify (Acquire), so a concurrent
+// burst cannot try more than the limit; an outcome that does not count takes
+// it back (Release).
 func (uc *authUsecase) Login(ctx context.Context, in LoginInput) (*AuthResult, error) {
 	if !in.App.Valid() {
 		return nil, apperror.Validation(apperror.InvalidValue("app"))
 	}
 	key := normalizeEmail(in.Email)
-	if wait, blocked := uc.loginLimit.Blocked(key, uc.now()); blocked {
+	stamp, wait, ok := uc.loginLimit.Acquire(key, uc.now())
+	if !ok {
 		return nil, apperror.RateLimited(wait)
 	}
 	res, err := uc.passwordLogin(ctx, in)
@@ -197,7 +201,9 @@ func (uc *authUsecase) Login(ctx context.Context, in LoginInput) (*AuthResult, e
 	case err == nil:
 		uc.loginLimit.Reset(key)
 	case errors.Is(err, apperror.ErrInvalidCredentials):
-		uc.loginLimit.Hit(key, uc.now())
+		// the reserved attempt stays as a failure
+	default:
+		uc.loginLimit.Release(key, stamp)
 	}
 	return res, err
 }

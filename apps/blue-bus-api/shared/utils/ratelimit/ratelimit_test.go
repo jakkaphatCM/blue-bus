@@ -105,3 +105,21 @@ func TestLimiter_RetryAfterWithMoreHitsThanLimit(t *testing.T) {
 		t.Fatalf("at 30s = (%v, %v), want (40s, true)", wait, blocked)
 	}
 }
+
+// Acquire records the attempt atomically before the caller's slow work;
+// Release takes back exactly that attempt.
+func TestLimiter_AcquireRelease(t *testing.T) {
+	l := ratelimit.New(2, time.Minute)
+	first, _, ok1 := l.Acquire("k", t0)
+	_, _, ok2 := l.Acquire("k", t0.Add(time.Second))
+	if !ok1 || !ok2 {
+		t.Fatal("first two Acquire refused")
+	}
+	if _, wait, ok := l.Acquire("k", t0.Add(2*time.Second)); ok || wait != 58*time.Second {
+		t.Fatalf("3rd Acquire = (%v, %v), want (58s, false)", wait, ok)
+	}
+	l.Release("k", first)
+	if _, _, ok := l.Acquire("k", t0.Add(2*time.Second)); !ok {
+		t.Fatal("Acquire after Release refused")
+	}
+}
