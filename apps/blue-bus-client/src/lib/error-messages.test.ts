@@ -3,6 +3,10 @@ import th from "../../messages/th.json";
 import { errorMessageKey, fieldErrorMessageKey, loginQueryNotice } from "./error-messages";
 
 describe("errorMessageKey", () => {
+  it("translates RATE_LIMITED (SEC-08)", () => {
+    expect(errorMessageKey("RATE_LIMITED")).toBe("errors.RATE_LIMITED");
+  });
+
   it("maps a known API code to its errors key", () => {
     expect(errorMessageKey("EMAIL_TAKEN")).toBe("errors.EMAIL_TAKEN");
   });

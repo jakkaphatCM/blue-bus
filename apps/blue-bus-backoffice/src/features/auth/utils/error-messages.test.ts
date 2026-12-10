@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { errorMessageKey, fieldErrorMessageKey, loginQueryNotice } from "./error-messages";
 
 describe("errorMessageKey", () => {
+  it("translates RATE_LIMITED (SEC-08)", () => {
+    expect(errorMessageKey("RATE_LIMITED")).toBe("errors.RATE_LIMITED");
+  });
+
   it("maps a known API code to its errors key", () => {
     expect(errorMessageKey("INVALID_CREDENTIALS")).toBe("errors.INVALID_CREDENTIALS");
   });
