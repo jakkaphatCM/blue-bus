@@ -1,21 +1,21 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
 import { errorMessageKey, fieldErrorMessageKey } from "@/features/auth";
-import { parseApiError } from "@/lib/api-error";
+import { parseApiError, type ApiError } from "@/lib/api-error";
 import { formatCurrency } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { useCancelBooking } from "../api/use-bookings";
 import { NOTE_MAX, type BookingDetail } from "../types";
 import {
-  cancelErrorOutcome,
   cancelNoteLength,
+  settledCancelOutcome,
   validateCancelNote,
-  type CancelErrorOutcome,
+  type SettledCancelOutcome,
 } from "../utils/cancel-note";
 import { CANCEL_REASON_KEY } from "../utils/labels";
 
@@ -33,16 +33,20 @@ export interface CancelBookingDialogProps {
   booking: BookingDetail;
   /** "ไม่ใช่ตอนนี้", Esc or the backdrop (ignored while the call runs). */
   onClose: () => void;
-  /** The booking is cancelled; `refund` is the refunded amount (decimal string). */
+  /**
+   * The booking is cancelled (seen in the reloaded booking, even when the
+   * answer was an error); `refund` is the refunded amount (decimal string).
+   */
   onDone: (refund: string) => void;
 }
 
 /**
  * X1 / X1-m: the Admin cancels a paid booking. Every consequence is listed
  * before the press, the note is required (Admin only, never emailed), and the
- * safe choice is focused first. A refusal (409) shows its X2 reason here and
- * leaves the confirm button off; the mutation reloads the booking after any
- * answer, so the page behind always shows the truth.
+ * safe choice is focused first. The mutation reloads the booking after any
+ * answer, and the outcome is judged from that booking (`settledCancelOutcome`):
+ * cancelled closes the dialog with X3 even if the answer was an error; no
+ * longer allowed shows the X2 reason and stops offering confirm.
  */
 export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingDialogProps) {
   const t = useTranslations("bookings.detail.cancelDialog");
@@ -57,33 +61,60 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
   const inFlight = useRef(false);
   const cancel = useCancelBooking(booking.id);
   const [note, setNote] = useState("");
+  // The client's own note check (cleared by a valid note).
   const [noteError, setNoteError] = useState<NoteError | null>(null);
-  const [failure, setFailure] = useState<CancelErrorOutcome | null>(null);
+  // An attempt was sent: from then on the reloaded booking decides.
+  const [submitted, setSubmitted] = useState(false);
+  // The last attempt's error and the note it was sent with.
+  const [lastError, setLastError] = useState<{ error: ApiError; note: string } | null>(null);
   const busy = cancel.isPending;
-  const refused = failure?.kind === "refused";
+
+  const outcome: SettledCancelOutcome = submitted
+    ? settledCancelOutcome(booking, busy ? null : (lastError?.error ?? null))
+    : booking.adminCancel.allowed
+      ? null
+      : // Changed under the Admin before any press (another Admin, a check-in).
+        { kind: "refused", reason: booking.adminCancel.reason };
+  const refused = outcome?.kind === "refused";
+  const doneRefund = outcome?.kind === "done" ? outcome.refund : null;
+
+  const onDoneRef = useRef(onDone);
+  const doneSent = useRef(false);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  });
+  useEffect(() => {
+    if (doneRefund === null || doneSent.current) return;
+    doneSent.current = true;
+    onDoneRef.current(doneRefund);
+  }, [doneRefund]);
 
   const seats = booking.legs.flatMap((leg) => leg.seats.map((seat) => seat.seatNo)).join(", ");
   const pendingRequest = booking.cancellation.request?.status === "pending";
   const length = cancelNoteLength(note);
 
+  // The server's note error stands until the note is edited.
+  const serverNoteError =
+    outcome?.kind === "note" && lastError?.note === note ? outcome.code : null;
+  const shownNoteError = noteError ?? serverNoteError;
   const noteMessage =
-    noteError === null
+    shownNoteError === null
       ? null
-      : noteError === "REQUIRED"
+      : shownNoteError === "REQUIRED"
         ? t("required")
-        : tRoot(fieldErrorMessageKey(noteError), { max: NOTE_MAX });
+        : tRoot(fieldErrorMessageKey(shownNoteError), { max: NOTE_MAX });
 
   const failureMessage =
-    failure === null || failure.kind === "note"
-      ? null
-      : failure.kind === "refused"
-        ? failure.reason
-          ? tBookings(CANCEL_REASON_KEY[failure.reason])
-          : tRoot(errorMessageKey("CANCELLATION_NOT_ALLOWED"))
-        : tRoot(errorMessageKey(failure.code));
+    outcome?.kind === "refused"
+      ? outcome.reason
+        ? tBookings(CANCEL_REASON_KEY[outcome.reason])
+        : tRoot(errorMessageKey("CANCELLATION_NOT_ALLOWED"))
+      : outcome?.kind === "message"
+        ? tRoot(errorMessageKey(outcome.code))
+        : null;
 
   const submit = async () => {
-    if (inFlight.current || refused) return;
+    if (inFlight.current || refused || doneRefund !== null) return;
     const invalid = clientNoteError(note);
     if (invalid) {
       setNoteError(invalid);
@@ -91,14 +122,14 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
     }
     inFlight.current = true;
     setNoteError(null);
-    setFailure(null);
+    setLastError(null);
+    setSubmitted(true);
     try {
-      const result = await cancel.mutateAsync(note.trim());
-      onDone(result.refund?.amount ?? booking.total);
+      // Success writes the cancelled booking into the cache: the effect above
+      // sees it and closes with X3.
+      await cancel.mutateAsync(note.trim());
     } catch (raw) {
-      const outcome = cancelErrorOutcome(parseApiError(raw));
-      if (outcome.kind === "note") setNoteError(outcome.code);
-      else setFailure(outcome);
+      setLastError({ error: parseApiError(raw), note });
     } finally {
       inFlight.current = false;
     }
@@ -144,7 +175,7 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
             id={noteId}
             rows={3}
             value={note}
-            disabled={busy || refused}
+            disabled={busy || refused || doneRefund !== null}
             placeholder={t("placeholder")}
             aria-invalid={noteMessage ? true : undefined}
             aria-required="true"
@@ -162,7 +193,11 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
             )}
           />
           <div id={noteHintId} className="flex items-start justify-between gap-3">
-            <span data-testid="cancel-booking-note-error" className="text-caption text-danger">
+            <span
+              role="alert"
+              data-testid="cancel-booking-note-error"
+              className="text-caption text-danger"
+            >
               {noteMessage}
             </span>
             <span
@@ -189,7 +224,7 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
             intent="danger-solid"
             size="lg"
             data-testid="cancel-booking-confirm"
-            disabled={busy || refused}
+            disabled={busy || refused || doneRefund !== null}
             aria-busy={busy}
             className="lg:whitespace-nowrap"
           >

@@ -68,6 +68,8 @@ describe("CancelBookingDialog (X1)", () => {
     expect(html).toContain("เหตุผล (ลูกค้าไม่เห็น)");
     expect(html).toContain('data-testid="cancel-booking-note"');
     expect(html).toContain("0 / 500");
+    // A newly shown note error is announced.
+    expect(html).toMatch(/<span[^>]*role="alert"[^>]*data-testid="cancel-booking-note-error"/);
     expect(html).toContain("ยกเลิกแล้วย้อนกลับไม่ได้");
   });
 
@@ -77,6 +79,16 @@ describe("CancelBookingDialog (X1)", () => {
     expect(html).toContain("bg-danger");
     // Idle: neither button is disabled yet.
     expect(html).not.toContain('disabled=""');
+  });
+});
+
+describe("CancelBookingDialog when the booking stops being cancellable", () => {
+  it("shows the X2 reason and stops offering confirm", () => {
+    const html = render(bookingDetail({ adminCancel: { allowed: false, reason: "departed" } }));
+    expect(html).toContain('data-testid="cancel-booking-error"');
+    expect(html).toContain("ยกเลิกไม่ได้: เที่ยวรถออกเดินทางแล้ว");
+    expect(html).toMatch(/<button[^>]*data-testid="cancel-booking-confirm"[^>]*disabled=""/);
+    expect(html).not.toMatch(/<button[^>]*data-testid="cancel-booking-keep"[^>]*disabled=""/);
   });
 });
 

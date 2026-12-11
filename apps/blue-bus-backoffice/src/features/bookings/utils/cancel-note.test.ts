@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "@/lib/api-error";
-import { cancelErrorOutcome, cancelNoteLength, validateCancelNote } from "./cancel-note";
+import {
+  cancelErrorOutcome,
+  cancelNoteLength,
+  settledCancelOutcome,
+  validateCancelNote,
+} from "./cancel-note";
+import { bookingDetail } from "./test-booking";
 
 describe("validateCancelNote", () => {
   it("asks for a note when it is empty or only spaces", () => {
@@ -82,5 +88,88 @@ describe("cancelErrorOutcome", () => {
       kind: "message",
       code: "BOOKING_NOT_FOUND",
     });
+  });
+});
+
+describe("settledCancelOutcome", () => {
+  const allowed = bookingDetail();
+  const cancelled = bookingDetail({
+    status: "cancelled",
+    cancelledAt: "2026-12-11T03:31:00Z",
+    cancellationReason: "admin",
+    refund: { amount: "1300.00", refundedAt: "2026-12-11T03:31:00Z" },
+    adminCancel: { allowed: false, reason: "not_confirmed" },
+  });
+  const serverError = apiError({});
+  const network = apiError({ status: 0 });
+  const refusal = apiError({
+    status: 409,
+    code: "CANCELLATION_NOT_ALLOWED",
+    fields: [{ field: "booking", code: "NOT_ALLOWED", params: { reason: "checked_in" } }],
+  });
+
+  it("is done when the refetched booking is cancelled, even after an error", () => {
+    expect(settledCancelOutcome(cancelled, serverError)).toEqual({
+      kind: "done",
+      refund: "1300.00",
+    });
+    expect(settledCancelOutcome(cancelled, network)).toEqual({ kind: "done", refund: "1300.00" });
+  });
+
+  it("is done when the booking is cancelled with no error", () => {
+    expect(settledCancelOutcome(cancelled, null)).toEqual({ kind: "done", refund: "1300.00" });
+  });
+
+  it("falls back to the booking total when the cancelled booking carries no refund", () => {
+    expect(settledCancelOutcome({ ...cancelled, refund: null }, serverError)).toEqual({
+      kind: "done",
+      refund: "1300.00",
+    });
+    expect(settledCancelOutcome({ ...cancelled, refund: null, total: "540.00" }, null)).toEqual({
+      kind: "done",
+      refund: "540.00",
+    });
+  });
+
+  it("is refused by a 409 when the booking is not cancelled", () => {
+    const checkedIn = bookingDetail({ adminCancel: { allowed: false, reason: "checked_in" } });
+    expect(settledCancelOutcome(checkedIn, refusal)).toEqual({
+      kind: "refused",
+      reason: "checked_in",
+    });
+    // The refetch failed: the 409 alone still refuses.
+    expect(settledCancelOutcome(allowed, refusal)).toEqual({
+      kind: "refused",
+      reason: "checked_in",
+    });
+  });
+
+  it("is refused whenever the refetched booking no longer allows the cancel", () => {
+    const departed = bookingDetail({ adminCancel: { allowed: false, reason: "departed" } });
+    expect(settledCancelOutcome(departed, serverError)).toEqual({
+      kind: "refused",
+      reason: "departed",
+    });
+    expect(settledCancelOutcome(departed, null)).toEqual({ kind: "refused", reason: "departed" });
+  });
+
+  it("puts a 400 note error under the field", () => {
+    const tooLong = apiError({
+      status: 400,
+      code: "VALIDATION_FAILED",
+      fields: [{ field: "note", code: "TOO_LONG", params: { max: 500 } }],
+    });
+    expect(settledCancelOutcome(allowed, tooLong)).toEqual({ kind: "note", code: "TOO_LONG" });
+  });
+
+  it("keeps the dialog open with a message when the booking is still allowed", () => {
+    expect(settledCancelOutcome(allowed, network)).toEqual({
+      kind: "message",
+      code: "INTERNAL_SERVER_ERROR",
+    });
+  });
+
+  it("is nothing while the booking is still allowed and no error came back", () => {
+    expect(settledCancelOutcome(allowed, null)).toBeNull();
   });
 });
