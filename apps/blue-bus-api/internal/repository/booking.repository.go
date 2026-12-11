@@ -138,6 +138,13 @@ type BookingRepository interface {
 	// requests still pending at now (the ShownStatus rule: stored pending and
 	// the booking's first departure after now). No lock.
 	CancelPreviewCounts(ctx context.Context, tripID uint, now time.Time) (TripCancelCounts, error)
+	// AdminList pages every customer's bookings matching f at now (shown
+	// status, ShownPaymentStatusSQL), ordered created_at DESC, id DESC. A
+	// round-trip order is two rows. No lock: run it with AdminCount in one
+	// InReadSnapshot.
+	AdminList(ctx context.Context, f AdminBookingFilter, now time.Time, limit, offset int) ([]AdminBookingRow, error)
+	// AdminCount counts the bookings AdminList pages.
+	AdminCount(ctx context.Context, f AdminBookingFilter, now time.Time) (int64, error)
 }
 
 // TripCancelCounts is what a trip cancel would touch, by CancelPreviewCounts.

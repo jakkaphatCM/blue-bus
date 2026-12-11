@@ -89,3 +89,17 @@ func TestCancellationQueueTab_Valid(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminBookingStatus_Valid(t *testing.T) {
+	for _, s := range []AdminBookingStatus{AdminBookingStatusPendingPayment, AdminBookingStatusConfirmed,
+		AdminBookingStatusTravelled, AdminBookingStatusCancelled, AdminBookingStatusExpired} {
+		if !s.Valid() {
+			t.Fatalf("AdminBookingStatus %q must be valid", s)
+		}
+	}
+	for _, s := range []AdminBookingStatus{"", "completed", "CONFIRMED"} {
+		if s.Valid() {
+			t.Fatalf("AdminBookingStatus %q must be invalid", s)
+		}
+	}
+}
