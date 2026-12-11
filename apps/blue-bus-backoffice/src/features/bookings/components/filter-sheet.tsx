@@ -7,7 +7,7 @@ import { Dropdown } from "@/components/dropdown";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
 import { cn } from "@/lib/utils";
 import { BOOKING_STATUSES, PAYMENT_STATUSES, type TripRef } from "../types";
-import { clearFilters, withFilters, type BookingFilters } from "../utils/filters";
+import { FILTERS_OFF, type BookingFilters } from "../utils/filters";
 import { DateRangeField } from "./date-range-field";
 import { useFilterOptions } from "./filter-options";
 import { TripFilterPicker } from "./trip-filter-picker";
@@ -16,8 +16,11 @@ export interface FilterSheetProps {
   filters: BookingFilters;
   today: string;
   selectedTrip: TripRef | null;
-  /** The filters to show (page 1), and the trip picked here so the list can name it. */
-  onApply: (next: BookingFilters, trip: TripRef | null) => void;
+  /**
+   * The filters to change (never the search: one typed just before may still
+   * be on its way), and the trip picked here so the list can name it.
+   */
+  onApply: (change: Partial<BookingFilters>, trip: TripRef | null) => void;
   onClose: () => void;
 }
 
@@ -122,7 +125,8 @@ export function FilterSheet({ filters, today, selectedTrip, onApply, onClose }: 
           size="lg"
           data-testid="booking-sheet-apply"
           onClick={() => {
-            onApply(withFilters(filters, { ...draft, q: filters.q }), trip);
+            const { status, paymentStatus, tripId, from, to } = draft;
+            onApply({ status, paymentStatus, tripId, from, to }, trip);
           }}
         >
           {t("apply")}
@@ -132,7 +136,7 @@ export function FilterSheet({ filters, today, selectedTrip, onApply, onClose }: 
           data-testid="booking-sheet-clear"
           className={buttonVariants({ intent: "ghost", size: "lg" })}
           onClick={() => {
-            onApply(clearFilters(filters), null);
+            onApply(FILTERS_OFF, null);
           }}
         >
           {t("clear")}

@@ -42,11 +42,10 @@ describe("FilterBar", () => {
     expect(html).not.toContain('data-testid="booking-filter-count"');
   });
 
-  it("shows the clear control once a filter is set, keeping the search in its link", () => {
+  it("shows the clear control once a filter is set", () => {
     const html = render({ ...EMPTY, q: "สมชาย", status: "confirmed", page: 3 });
     expect(html).toContain('data-testid="booking-filters-clear"');
     expect(html).toContain("ล้างตัวกรอง");
-    expect(html).toContain(`href="/admin/bookings?q=${encodeURIComponent("สมชาย")}"`);
   });
 
   it("counts the active filters on the mobile filter button and lists them as chips", () => {

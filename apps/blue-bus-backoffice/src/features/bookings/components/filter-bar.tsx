@@ -1,18 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { Dropdown } from "@/components/dropdown";
 import { formatDayWithYear, type Locale } from "@/lib/format-date";
 import { BOOKING_STATUSES, PAYMENT_STATUSES, type TripRef } from "../types";
-import {
-  activeFilterCount,
-  bookingListHref,
-  clearFilters,
-  withFilters,
-  type BookingFilters,
-} from "../utils/filters";
+import { activeFilterCount, FILTERS_OFF, type BookingFilters } from "../utils/filters";
 import { BOOKING_STATUS_KEY, PAYMENT_STATUS_KEY } from "../utils/labels";
 import { DateRangeField } from "./date-range-field";
 import { useFilterOptions } from "./filter-options";
@@ -26,8 +19,11 @@ export interface FilterBarProps {
   today: string;
   /** The chosen trip, when known, so the trip filter can name it. */
   selectedTrip: TripRef | null;
-  /** New filters (already on page 1); `trip` is set when a trip was just picked. */
-  onChange: (next: BookingFilters, trip?: TripRef | null) => void;
+  /**
+   * What changed (the page builds the next filters on the latest request,
+   * which may be ahead of `filters`); `trip` is set when a trip was just picked.
+   */
+  onChange: (change: Partial<BookingFilters>, trip?: TripRef | null) => void;
 }
 
 interface FilterChip {
@@ -102,7 +98,7 @@ export function FilterBar({ filters, today, selectedTrip, onChange }: FilterBarP
   const [sheetOpen, setSheetOpen] = useState(false);
   const count = activeFilterCount(filters);
   const set = (change: Partial<BookingFilters>, trip?: TripRef | null) => {
-    onChange(withFilters(filters, change), trip);
+    onChange(change, trip);
   };
   const field = "flex flex-col gap-1.5 max-lg:hidden";
   const fieldLabel = "text-sm font-medium";
@@ -220,15 +216,16 @@ export function FilterBar({ filters, today, selectedTrip, onChange }: FilterBarP
           />
         </div>
         {count > 0 ? (
-          <Link
-            href={bookingListHref(clearFilters(filters))}
-            replace
-            scroll={false}
+          <button
+            type="button"
             data-testid="booking-filters-clear"
-            className="inline-flex h-11 items-center px-1 text-sm font-semibold text-brand max-lg:hidden"
+            onClick={() => {
+              set(FILTERS_OFF);
+            }}
+            className="inline-flex h-11 items-center rounded-field px-1 text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-lg:hidden"
           >
             {tf("clear")}
-          </Link>
+          </button>
         ) : null}
         <button
           type="button"
@@ -275,9 +272,9 @@ export function FilterBar({ filters, today, selectedTrip, onChange }: FilterBarP
           onClose={() => {
             setSheetOpen(false);
           }}
-          onApply={(next, trip) => {
+          onApply={(change, trip) => {
             setSheetOpen(false);
-            onChange(next, trip);
+            onChange(change, trip);
           }}
         />
       ) : null}

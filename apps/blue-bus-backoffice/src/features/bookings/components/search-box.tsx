@@ -3,15 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { SEARCH_MAX } from "../utils/filters";
+import { normalizeSearch } from "../utils/filters";
+import { searchOnUrlChange, type SearchState } from "../utils/overlap";
 
 /** A typed search applies after this pause, or at once on Enter. */
 export const SEARCH_DEBOUNCE_MS = 400;
-
-/** The search as the URL keeps it: trimmed, at most SEARCH_MAX characters. */
-function normalize(text: string): string {
-  return Array.from(text.trim()).slice(0, SEARCH_MAX).join("");
-}
 
 function SearchIcon() {
   return (
@@ -40,28 +36,38 @@ export interface SearchBoxProps {
 
 /**
  * One field for a booking code, a passenger name or a customer email. What is
- * typed applies after 400 ms or on Enter; a change of the URL from elsewhere
- * (clearing everything) replaces the text.
+ * typed applies after 400 ms or on Enter. Text typed while a sent search is
+ * still on its way stays (and is searched next); a change of the URL from
+ * elsewhere (clearing everything, back/forward) replaces it.
  */
 export function SearchBox({ value, onSearch, className }: SearchBoxProps) {
   const t = useTranslations("bookings.filters");
-  const [text, setText] = useState(value);
+  const [state, setState] = useState<SearchState>({ text: value, sent: [] });
   const [applied, setApplied] = useState(value);
   if (applied !== value) {
-    // The URL moved: show it, unless it is what was just typed.
+    // The URL moved: keep what was typed if this box sent it, else show the URL.
     setApplied(value);
-    if (normalize(text) !== value) setText(value);
+    setState((s) => searchOnUrlChange(s, value));
   }
+  const { text } = state;
   const onSearchRef = useRef(onSearch);
   useEffect(() => {
     onSearchRef.current = onSearch;
   });
+  const send = (next: string) => {
+    setState((s) => ({ ...s, sent: [...s.sent, next] }));
+    onSearchRef.current(next);
+  };
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  });
 
   useEffect(() => {
-    const next = normalize(text);
+    const next = normalizeSearch(text);
     if (next === value) return;
     const timer = setTimeout(() => {
-      onSearchRef.current(next);
+      sendRef.current(next);
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
@@ -74,8 +80,8 @@ export function SearchBox({ value, onSearch, className }: SearchBoxProps) {
       className={cn("flex flex-col gap-1.5", className)}
       onSubmit={(event) => {
         event.preventDefault();
-        const next = normalize(text);
-        if (next !== value) onSearch(next);
+        const next = normalizeSearch(text);
+        if (next !== value) send(next);
       }}
     >
       <label htmlFor="booking-search" className="text-sm font-medium max-lg:sr-only">
@@ -92,7 +98,8 @@ export function SearchBox({ value, onSearch, className }: SearchBoxProps) {
           placeholder={t("searchPlaceholder")}
           value={text}
           onChange={(event) => {
-            setText(event.target.value);
+            const typed = event.target.value;
+            setState((s) => ({ ...s, text: typed }));
           }}
           className="h-11 w-full rounded-field border border-line-strong bg-surface pr-3 pl-10 text-base text-ink placeholder:text-faint focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand lg:text-sm"
         />

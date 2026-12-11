@@ -19,6 +19,11 @@ export interface BookingFilters {
 
 export const SEARCH_MAX = 100;
 
+/** The search as the URL keeps it: trimmed, at most SEARCH_MAX characters. */
+export function normalizeSearch(text: string): string {
+  return Array.from(text.trim()).slice(0, SEARCH_MAX).join("");
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function oneOf<T extends string>(value: string | undefined, allowed: readonly T[]): T | null {
@@ -39,9 +44,7 @@ export function parseBookingFilters(params: Record<string, SearchParamValue>): B
   const page = Number(firstParam(params.page));
   const tripId = (firstParam(params.tripId) ?? "").trim();
   return {
-    q: Array.from((firstParam(params.q) ?? "").trim())
-      .slice(0, SEARCH_MAX)
-      .join(""),
+    q: normalizeSearch(firstParam(params.q) ?? ""),
     status: oneOf(firstParam(params.status), BOOKING_STATUSES),
     paymentStatus: oneOf(firstParam(params.paymentStatus), PAYMENT_STATUSES),
     tripId: tripId === "" ? null : tripId,
@@ -87,18 +90,14 @@ export function withFilters(f: BookingFilters, change: Partial<BookingFilters>):
   return { ...f, ...change, page: 1 };
 }
 
-/** "ล้างตัวกรอง" of the filter bar: every filter off, the search kept. */
-export function clearFilters(f: BookingFilters): BookingFilters {
-  return {
-    q: f.q,
-    status: null,
-    paymentStatus: null,
-    tripId: null,
-    from: null,
-    to: null,
-    page: 1,
-  };
-}
+/** "ล้างตัวกรอง" of the filter bar and the sheet: every filter off (the search is not touched). */
+export const FILTERS_OFF = {
+  status: null,
+  paymentStatus: null,
+  tripId: null,
+  from: null,
+  to: null,
+} as const satisfies Partial<BookingFilters>;
 
 /** A search or any filter narrows the list: an empty result then reads "no match", not "no bookings yet". */
 export function isFiltered(f: BookingFilters): boolean {

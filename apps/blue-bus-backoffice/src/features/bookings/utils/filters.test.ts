@@ -3,7 +3,7 @@ import {
   activeFilterCount,
   bookingFiltersToQuery,
   bookingListHref,
-  clearFilters,
+  FILTERS_OFF,
   isFiltered,
   parseBookingFilters,
   withFilters,
@@ -108,7 +108,7 @@ describe("withFilters", () => {
   });
 });
 
-describe("clearFilters", () => {
+describe("FILTERS_OFF", () => {
   it("drops every filter and the page but keeps the search", () => {
     const all = {
       q: "สมชาย",
@@ -119,7 +119,7 @@ describe("clearFilters", () => {
       to: "2026-12-18",
       page: 2,
     };
-    expect(clearFilters(all)).toEqual({ ...EMPTY, q: "สมชาย" });
+    expect(withFilters(all, FILTERS_OFF)).toEqual({ ...EMPTY, q: "สมชาย" });
   });
 });
 

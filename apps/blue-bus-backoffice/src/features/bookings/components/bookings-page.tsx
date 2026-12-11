@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { Pager } from "@/components/pager";
 import { cn } from "@/lib/utils";
 import { useBookings } from "../api/use-bookings";
 import type { TripRef } from "../types";
-import { bookingListHref, isFiltered, type BookingFilters } from "../utils/filters";
+import { bookingListHref, isFiltered, withFilters, type BookingFilters } from "../utils/filters";
+import { pushRequest, resolveBase, type PendingFilters } from "../utils/overlap";
 import { BookingCard } from "./booking-card";
 import { BookingsTable } from "./bookings-table";
 import { EmptyState } from "./empty-state";
@@ -47,7 +48,13 @@ export function BookingsPage({ filters, today }: { filters: BookingFilters; toda
         ? picked
         : (items.find((i) => i.trip.id === filters.tripId)?.trip ?? null);
 
-  const go = (next: BookingFilters) => {
+  // Requests sent but not yet in `filters` (the props lag the URL until the
+  // navigation commits): a quick second change builds on them, not on the props.
+  const pendingRef = useRef<PendingFilters | null>(null);
+  const apply = (change: Partial<BookingFilters>) => {
+    const { base, pending } = resolveBase(filters, pendingRef.current);
+    const next = withFilters(base, change);
+    pendingRef.current = pushRequest(pending, filters, next);
     router.replace(bookingListHref(next), { scroll: false });
   };
 
@@ -65,9 +72,9 @@ export function BookingsPage({ filters, today }: { filters: BookingFilters; toda
         filters={filters}
         today={today}
         selectedTrip={selectedTrip}
-        onChange={(next, trip) => {
+        onChange={(change, trip) => {
           if (trip !== undefined) setPicked(trip);
-          go(next);
+          apply(change);
         }}
       />
       <div
