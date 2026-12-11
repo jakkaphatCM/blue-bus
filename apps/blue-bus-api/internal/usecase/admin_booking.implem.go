@@ -126,9 +126,9 @@ func (u *adminBookingUsecase) Get(ctx context.Context, bookingPublicID string) (
 // hold, the order row, the order's bookings (LockByOrder, ids ascending),
 // this booking's pending request, then (cancelConfirmedLocked) the order's
 // succeeded payment and the booking's trip_seats rows, and last the trip
-// row FOR SHARE. now is read after the request lock and again after the
-// trip lock, whose wait may be long; the re-check and every write after it
-// use the second. The note is validated before any lock.
+// row FOR SHARE. now is read after the request lock and every write uses
+// it; the re-check after the trip lock, whose wait may be long, judges at a
+// now read after that lock. The note is validated before any lock.
 //
 // The booking is judged (AdminCancelEligibility) before anything is
 // written, from an unlocked read of its trip, and again on the trip read
@@ -221,11 +221,11 @@ func (u *adminBookingUsecase) Cancel(ctx context.Context, adminID uint, bookingP
 		if err != nil {
 			return apperror.Internal(err)
 		}
-		// The trip lock may have waited: judge and write from here on at the
-		// now read after it.
-		now = u.b.now()
+		// The trip lock may have waited: judge at the now read after it.
+		// Every write keeps the first now, so the cancel, its refund and the
+		// request decision share one timestamp.
 		facts.TripStatus, facts.DepartureAt = locked.Status, locked.DepartureAt
-		if ok, reason := AdminCancelEligibility(facts, now); !ok {
+		if ok, reason := AdminCancelEligibility(facts, u.b.now()); !ok {
 			return cancellationNotAllowed("booking", *reason)
 		}
 

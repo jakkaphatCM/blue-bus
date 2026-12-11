@@ -27,7 +27,7 @@ Design: `.context/plans/2026-12-11-01-booking-management-design.md` (mockup `.co
 - 2026-12-11 (ruling): the trip re-check uses the existing `TripRepository.LockForShare`, taken after `trip_seats`.
 - 2026-12-11 (review): the attempt's late-callback flag is `late` on the wire (the design called it `lateCallback`); PR 2 reads `late`.
 - 2026-12-11 (review): the list search `q` is trimmed and capped at 100 code points: longer answers `VALIDATION_FAILED` with `TOO_LONG {max:100}` on field `q`, alongside any other field error. The search box should cap its input to match.
-- 2026-12-11 (review): admin cancel reads `now` again after the trip `LockForShare` (that wait can be long) and judges the re-check and writes the request decision at it; the refund and `cancelled_at`, written before the trip lock, keep the first `now`.
+- 2026-12-11 (ruling): admin cancel judges its re-check at a `now` read after the trip `LockForShare` (that wait can be long), but every write (refund, `cancelled_at`, request decision) uses the one `now` read after the request lock, so the timeline never shows the cancel before the approval.
 
 ## Open items / next steps
 

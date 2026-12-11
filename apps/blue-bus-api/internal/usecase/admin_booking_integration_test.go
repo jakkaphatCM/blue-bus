@@ -415,6 +415,7 @@ func TestAdminCancel_ApprovesPendingRequest(t *testing.T) {
 			t.Fatalf("Cancel: %v", err)
 		}
 		requireAdminCancelled(t, e.payEnv, e.admin, e.bk1, e.trip, at, "1A", "1B")
+		requireOneCancelTimestamp(t, e, at)
 		r := e.requestRow(t, e.reqID)
 		if r.Status != enums.CancellationRequestStatusApproved || r.DecidedBy == nil || *r.DecidedBy != e.admin.ID ||
 			r.DecidedAt == nil || !sameMicros(*r.DecidedAt, at) || r.DecisionNote != nil {
@@ -734,9 +735,10 @@ func TestAdminCancel_TripChangedWhileWaiting(t *testing.T) {
 		})
 	}
 
-	// The writes after the re-check use the post-lock now: a pending request
-	// is decided at the time Cancel got the trip row, not when it started.
-	t.Run("request decided at the post-lock now", func(t *testing.T) {
+	// Only the re-check uses the post-lock now: every write keeps the first,
+	// so the request is decided at the same instant as the cancel and its
+	// refund even when the clock moved during the wait.
+	t.Run("one timestamp for every write after a wait", func(t *testing.T) {
 		e := newReviewEnv(t)
 		start := e.clk.Now()
 		uc := e.adminBookingUC()
@@ -753,7 +755,6 @@ func TestAdminCancel_TripChangedWhileWaiting(t *testing.T) {
 		}()
 		e.waitForLockWait(t)
 		e.clk.Advance(time.Minute)
-		later := e.clk.Now()
 		if err := side.Commit().Error; err != nil {
 			t.Fatalf("side commit: %v", err)
 		}
@@ -762,11 +763,24 @@ func TestAdminCancel_TripChangedWhileWaiting(t *testing.T) {
 			t.Fatalf("Cancel: %v", cancelErr)
 		}
 		requireAdminCancelled(t, e.payEnv, e.admin, e.bk1, e.trip, start, "1A", "1B")
-		r := e.requestRow(t, e.reqID)
-		if r.Status != enums.CancellationRequestStatusApproved || r.DecidedAt == nil || !sameMicros(*r.DecidedAt, later) {
-			t.Errorf("request status %s at %v, want approved at %s", r.Status, r.DecidedAt, later)
-		}
+		requireOneCancelTimestamp(t, e, start)
 	})
+}
+
+// requireOneCancelTimestamp checks that the Admin cancel of e.bk1 wrote the
+// request decision, cancelled_at and the refund at one instant, at.
+func requireOneCancelTimestamp(t *testing.T, e *reviewEnv, at time.Time) {
+	t.Helper()
+	r := e.requestRow(t, e.reqID)
+	bk := e.bookingRow(t, e.bk1.PublicID)
+	refunds := e.refundRows(t)
+	if r.Status != enums.CancellationRequestStatusApproved || r.DecidedAt == nil || bk.CancelledAt == nil || len(refunds) != 1 {
+		t.Fatalf("request %s decided %v, cancelled_at %v, refunds %d", r.Status, r.DecidedAt, bk.CancelledAt, len(refunds))
+	}
+	if !r.DecidedAt.Equal(*bk.CancelledAt) || !r.DecidedAt.Equal(refunds[0].CreatedAt) || !sameMicros(*r.DecidedAt, at) {
+		t.Errorf("decided_at %s, cancelled_at %s, refund created_at %s, want all %s",
+			r.DecidedAt, bk.CancelledAt, refunds[0].CreatedAt, at)
+	}
 }
 
 // TestAdminBookingStatusSQL_AgreesWithGo pins the list's two definitions of
