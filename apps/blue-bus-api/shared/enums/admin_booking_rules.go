@@ -21,7 +21,9 @@ func (b AdminCancelBlock) Valid() bool {
 }
 
 // TimelineEventKind is one kind of event on a booking's admin timeline. The
-// declaration order is the tie-break order for equal timestamps.
+// declaration order is the tie-break order for equal timestamps
+// (usecase timelineKindOrder, pinned by TestTimelineKindOrder_Complete, which
+// reads the constants below as string literals of this type).
 type TimelineEventKind string
 
 const (

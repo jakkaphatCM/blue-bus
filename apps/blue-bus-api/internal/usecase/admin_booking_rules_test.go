@@ -1,6 +1,10 @@
 package usecase
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"strconv"
 	"testing"
 	"time"
 
@@ -226,3 +230,61 @@ func TestBookingTimeline(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// declaredTimelineKinds reads every TimelineEventKind constant from the enums
+// source, in declaration order, so a kind added there is seen here too.
+func declaredTimelineKinds(t *testing.T) []enums.TimelineEventKind {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), "../../shared/enums/admin_booking_rules.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []enums.TimelineEventKind
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, sp := range g.Specs {
+			vs := sp.(*ast.ValueSpec)
+			if id, ok := vs.Type.(*ast.Ident); !ok || id.Name != "TimelineEventKind" {
+				continue
+			}
+			for _, v := range vs.Values {
+				lit, ok := v.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					t.Fatalf("TimelineEventKind constant %v is not a string literal", v)
+				}
+				s, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, enums.TimelineEventKind(s))
+			}
+		}
+	}
+	return out
+}
+
+// Every timeline kind has a tie-break rank, equal to its declaration order
+// (the enums comment), and the table names nothing else.
+func TestTimelineKindOrder_Complete(t *testing.T) {
+	kinds := declaredTimelineKinds(t)
+	if len(kinds) == 0 {
+		t.Fatal("no TimelineEventKind constants found")
+	}
+	for i, k := range kinds {
+		if !k.Valid() {
+			t.Errorf("declared kind %q is not Valid", k)
+		}
+		rank, ok := timelineKindOrder[k]
+		if !ok {
+			t.Errorf("kind %q has no entry in timelineKindOrder", k)
+		} else if rank != i {
+			t.Errorf("kind %q ranks %d, want its declaration index %d", k, rank, i)
+		}
+	}
+	if len(timelineKindOrder) != len(kinds) {
+		t.Errorf("timelineKindOrder has %d entries, enums declare %d kinds", len(timelineKindOrder), len(kinds))
+	}
+}
