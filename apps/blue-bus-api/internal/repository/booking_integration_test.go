@@ -469,10 +469,16 @@ func TestCancellationNote_AdminOnly(t *testing.T) {
 		return b
 	}
 
-	byCustomer := cancelled("AAAAA1", enums.CancellationReasonCustomer)
-	if err := r.SetCancellationNote(ctx, byCustomer.ID, "note"); err == nil {
-		t.Errorf("note on a customer cancel: err = nil, want the CHECK violation")
+	requireNoteCheck := func(what string, err error) {
+		t.Helper()
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" || pgErr.ConstraintName != "bookings_cancellation_note_admin_only" {
+			t.Errorf("%s: err = %v, want a 23514 check violation of bookings_cancellation_note_admin_only", what, err)
+		}
 	}
+
+	byCustomer := cancelled("AAAAA1", enums.CancellationReasonCustomer)
+	requireNoteCheck("note on a customer cancel", r.SetCancellationNote(ctx, byCustomer.ID, "note"))
 
 	byAdmin := cancelled("AAAAA2", enums.CancellationReasonAdmin)
 	if err := r.SetCancellationNote(ctx, byAdmin.ID, "ลูกค้าโทรแจ้ง"); err != nil {
@@ -485,9 +491,7 @@ func TestCancellationNote_AdminOnly(t *testing.T) {
 	if got.CancellationNote == nil || *got.CancellationNote != "ลูกค้าโทรแจ้ง" || got.CancelledBy == nil || *got.CancelledBy != u.ID {
 		t.Errorf("admin cancel note %v by %v, want the note by %d", got.CancellationNote, got.CancelledBy, u.ID)
 	}
-	if err := r.SetCancellationNote(ctx, byAdmin.ID, strings.Repeat("ก", 501)); err == nil {
-		t.Errorf("501-character note: err = nil, want the CHECK violation")
-	}
+	requireNoteCheck("501-character note", r.SetCancellationNote(ctx, byAdmin.ID, strings.Repeat("ก", 501)))
 }
 
 // TestMigration000022_Backfill runs 000022's down and then its up file inside
