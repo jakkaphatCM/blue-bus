@@ -145,6 +145,9 @@ type BookingRepository interface {
 	AdminList(ctx context.Context, f AdminBookingFilter, now time.Time, limit, offset int) ([]AdminBookingRow, error)
 	// AdminCount counts the bookings AdminList pages.
 	AdminCount(ctx context.Context, f AdminBookingFilter, now time.Time) (int64, error)
+	// AdminSummary counts f's bookings in total and per shown status on the
+	// scope of AdminCount (f.Status ignored). No lock: run it in a snapshot.
+	AdminSummary(ctx context.Context, f AdminBookingFilter, now time.Time) (AdminBookingSummary, error)
 }
 
 // TripCancelCounts is what a trip cancel would touch, by CancelPreviewCounts.
