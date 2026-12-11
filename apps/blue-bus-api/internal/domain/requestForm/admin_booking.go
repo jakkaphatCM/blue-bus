@@ -3,7 +3,7 @@ package requestForm
 // AdminBookingListQuery is the Admin booking list query. The handler parses
 // it by hand so every bad field comes back in one VALIDATION_FAILED.
 type AdminBookingListQuery struct {
-	Q             string `query:"q" description:"Search: booking reference (exact), passenger name, account name or email, contact email. Trimmed"`
+	Q             string `query:"q" description:"Search: booking reference (exact), passenger name, account name or email, contact email. Trimmed, at most 100 code points (TOO_LONG)"`
 	Status        string `query:"status" description:"Shown booking status" enums:"pending_payment,confirmed,travelled,cancelled,expired"`
 	PaymentStatus string `query:"paymentStatus" description:"Shown payment status" enums:"pending,failed,succeeded,refund_required,refunded,expired"`
 	TripID        string `query:"tripId" description:"Trip public ID; an unknown one matches nothing"`

@@ -5,6 +5,7 @@ package routers_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -68,6 +69,23 @@ func TestAdminBookings_ListValidation(t *testing.T) {
 	}
 	if r := h.do(http.MethodGet, adminBookingsBase+"?status=confirmed&paymentStatus=refund_required&from=2026-12-11&to=2026-12-11", admin, nil); r.Status != http.StatusOK {
 		t.Errorf("valid filters = %d %s, want 200", r.Status, r.Raw)
+	}
+
+	// q is capped at 100 code points after trimming, reported with the
+	// other field errors.
+	r = h.do(http.MethodGet, adminBookingsBase+"?perPage=0&q="+url.QueryEscape(strings.Repeat("ก", 101)), admin, nil)
+	got = map[string]string{}
+	for _, f := range r.Body.Error.Fields {
+		got[f.Field] = f.Code
+		if f.Field == "q" && f.Params["max"] != float64(100) {
+			t.Errorf("q params = %v, want max 100", f.Params)
+		}
+	}
+	if r.Status != http.StatusBadRequest || len(got) != 2 || got["q"] != "TOO_LONG" || got["perPage"] != "INVALID_VALUE" {
+		t.Errorf("101-rune q = %d %s, want 400 with q TOO_LONG and perPage", r.Status, r.Raw)
+	}
+	if r := h.do(http.MethodGet, adminBookingsBase+"?q="+url.QueryEscape("  "+strings.Repeat("ก", 100)+"  "), admin, nil); r.Status != http.StatusOK {
+		t.Errorf("100-rune q with blanks = %d %s, want 200", r.Status, r.Raw)
 	}
 }
 

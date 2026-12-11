@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/responseForm"
@@ -20,10 +22,12 @@ const (
 	KindAdminBookingDetail = "admin.bookingDetail"
 )
 
-// Admin booking list page sizes.
+// Admin booking list limits.
 const (
 	defaultAdminBookingPerPage = 20
 	maxAdminBookingPerPage     = 100
+	// maxAdminBookingQRunes caps the trimmed search term, in code points.
+	maxAdminBookingQRunes = 100
 )
 
 // AdminBookingHandler maps the Admin booking endpoints onto the usecase.
@@ -44,7 +48,10 @@ func parseAdminBookingQuery(get func(string) string) (usecase.AdminBookingListIn
 		errs []apperror.FieldError
 		in   usecase.AdminBookingListInput
 	)
-	in.Filter.Q = get("q")
+	in.Filter.Q = strings.TrimSpace(get("q"))
+	if utf8.RuneCountInString(in.Filter.Q) > maxAdminBookingQRunes {
+		errs = append(errs, apperror.TooLong("q", maxAdminBookingQRunes))
+	}
 	in.Filter.TripPublicID = get("tripId")
 	if s := get("status"); s != "" {
 		st := enums.AdminBookingStatus(s)
