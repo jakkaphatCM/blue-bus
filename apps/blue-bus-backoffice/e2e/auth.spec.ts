@@ -8,7 +8,7 @@ test.describe("role landing", () => {
     await page.goto("/login");
     await submitLogin(page, ACCOUNTS.admin);
 
-    await expect(page.getByTestId("admin-home")).toBeVisible();
+    await expect(page.getByTestId("dashboard-page")).toBeVisible();
     await expect(page).toHaveURL("/admin");
   });
 
@@ -37,7 +37,7 @@ test.describe("area guard", () => {
 
     await page.goto("/staff");
 
-    await expect(page.getByTestId("admin-home")).toBeVisible();
+    await expect(page.getByTestId("dashboard-page")).toBeVisible();
     await expect(page).toHaveURL("/admin");
   });
 });
