@@ -929,7 +929,7 @@ func TestAdminBookingSummary_MatchesListCounts(t *testing.T) {
 	// The fixture's trips depart from now-3h to now+48h.
 	d0, dEnd := clock.StartOfDay(now.Add(-24*time.Hour)), clock.StartOfDay(now.Add(5*24*time.Hour))
 
-	check := func(name string, f repository.AdminBookingFilter, wantTotal int64) {
+	check := func(name string, f repository.AdminBookingFilter, wantTotal int64, everyStatus bool) {
 		t.Helper()
 		got, err := uc.Summary(ctx, f)
 		if err != nil {
@@ -960,7 +960,7 @@ func TestAdminBookingSummary_MatchesListCounts(t *testing.T) {
 			if c != want {
 				t.Errorf("%s: ByStatus[%s] %d, list count %d", name, s, c, want)
 			}
-			if c < 1 {
+			if everyStatus && c < 1 {
 				t.Errorf("%s: no booking counted as %s", name, s)
 			}
 			parts += c
@@ -981,8 +981,20 @@ func TestAdminBookingSummary_MatchesListCounts(t *testing.T) {
 	if ranged != all-1 {
 		t.Fatalf("range holds %d of %d bookings, want all but the +30d one", ranged, all)
 	}
-	check("range", repository.AdminBookingFilter{From: &d0, To: &dEnd}, ranged)
-	check("no range", repository.AdminBookingFilter{}, all)
+	check("range", repository.AdminBookingFilter{From: &d0, To: &dEnd}, ranged, true)
+	check("no range", repository.AdminBookingFilter{}, all, true)
+
+	// A non-date filter: some statuses count 0, but each still equals the list.
+	succeeded := enums.PaymentStatusSucceeded
+	paid, err := bookings.AdminCount(ctx, repository.AdminBookingFilter{PaymentStatus: &succeeded}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if paid < 1 || paid > all {
+		t.Fatalf("succeeded filter holds %d of %d bookings", paid, all)
+	}
+	check("paymentStatus", repository.AdminBookingFilter{PaymentStatus: &succeeded}, paid, false)
+	check("trip", repository.AdminBookingFilter{TripPublicID: far.PublicID}, 1, false)
 
 	// The summary ignores the filter's own status.
 	s := enums.AdminBookingStatusCancelled

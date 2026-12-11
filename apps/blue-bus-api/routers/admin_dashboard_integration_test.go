@@ -48,7 +48,9 @@ func TestAdminDashboard_Admin(t *testing.T) {
 	if !ok {
 		t.Fatalf("upcomingTrips = %v, want an array: %s", it["upcomingTrips"], r.Raw)
 	}
-	_ = trips
+	if len(trips) != 0 {
+		t.Errorf("upcomingTrips has %d entries, want 0 on the empty harness DB: %s", len(trips), r.Raw)
+	}
 	ci, _ := it["checkInToday"].(map[string]any)
 	for _, k := range []string{"checkedIn", "expected", "trips"} {
 		if _, ok := ci[k].(float64); !ok {

@@ -31,7 +31,7 @@ Design: `.context/plans/2026-12-11-03-admin-dashboard-design.md` (mockup `.conte
 ## Gotchas
 
 - The router test harness `routers/seat_hold_integration_test.go` (`newHoldHarness`) registers every route family by hand, so a new route needs a line there too (the dashboard router was added to it).
-- Revenue and the summary's counts are each pinned to one definition: `adminStatusPredicates` (via `TestAdminSummaryStatuses_MatchPredicates`) and the list (via `TestAdminBookingSummary_MatchesListCounts`); do not add a separate status rule.
+- The summary's counts are pinned to `adminStatusPredicates` (`TestAdminSummaryStatuses_MatchPredicates`) and to the list (`TestAdminBookingSummary_MatchesListCounts`), so do not add a separate status rule. Revenue has its own rule (stored `confirmed`/`completed` by `confirmed_at`, Bangkok days), deliberately not the shown status (it must keep travelled bookings).
 
 ## Key files
 
