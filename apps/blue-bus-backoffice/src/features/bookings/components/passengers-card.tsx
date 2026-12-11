@@ -68,10 +68,8 @@ export function PassengersCard({ booking }: { booking: BookingDetail }) {
                 ) : null}
               </span>
               {seat ? (
-                <span
-                  aria-label={t("seat", { seat })}
-                  className="rounded-field border border-line px-2 py-0.5 text-center text-sm font-semibold tabular-nums"
-                >
+                <span className="rounded-field border border-line px-2 py-0.5 text-center text-sm font-semibold tabular-nums">
+                  <span className="sr-only">{`${t("seat")} `}</span>
                   {seat}
                 </span>
               ) : (

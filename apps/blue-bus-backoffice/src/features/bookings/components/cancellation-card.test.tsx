@@ -126,4 +126,41 @@ describe("CancellationCard", () => {
     expect(html).toContain("ยกเลิกเพราะยกเลิกเที่ยวรถ");
     expect(html).toContain("ไม่ทราบ");
   });
+
+  it("says cancelled with its order when only another booking's trip was cancelled", () => {
+    const html = wrap(
+      bookingDetail({
+        status: "cancelled",
+        cancelledAt: "2026-12-11T03:31:00Z",
+        cancellationReason: "trip_cancelled",
+        tripCancelled: false,
+        adminCancel: { allowed: false, reason: "not_confirmed" },
+      }),
+    );
+    expect(html).toContain("ยกเลิกพร้อมคำสั่งซื้อ");
+    expect(html).not.toContain("ยกเลิกเพราะยกเลิกเที่ยวรถ");
+  });
+
+  it("after an Admin cancel that approved a pending request: only X3's rows, no request block", () => {
+    const html = wrap(
+      bookingDetail({
+        status: "cancelled",
+        cancelledAt: "2026-12-11T03:31:00Z",
+        cancellationReason: "admin",
+        cancelledBy: { kind: "person", name: "ปรีชา", role: "admin" },
+        cancellationNote: "ลูกค้าโทรแจ้งป่วย ยืนยันตัวตนแล้ว",
+        refund: { amount: "540.00", refundedAt: "2026-12-11T03:31:00Z" },
+        adminCancel: { allowed: false, reason: "not_confirmed" },
+        cancellation: {
+          ...bookingDetail().cancellation,
+          request: { ...request, status: "approved", decidedAt: "2026-12-11T03:31:00Z" },
+        },
+      }),
+    );
+    expect(html.split(">เหตุผล<")).toHaveLength(2);
+    expect(html).not.toContain("ไปที่คำขอยกเลิก");
+    expect(html).not.toContain("อนุมัติแล้ว");
+    expect(html).toContain("ลูกค้าโทรแจ้งป่วย ยืนยันตัวตนแล้ว");
+    expect(html).toContain("฿540.00 (จำลอง)");
+  });
 });

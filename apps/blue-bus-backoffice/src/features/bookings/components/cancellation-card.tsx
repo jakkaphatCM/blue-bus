@@ -8,7 +8,7 @@ import { formatDateTimeWithYear, formatTime, type Locale } from "@/lib/format-da
 import { cn } from "@/lib/utils";
 import { useActorLabel } from "../hooks/use-actor-label";
 import type { BookingDetail, CancellationRequestView } from "../types";
-import { CANCEL_REASON_KEY, CANCELLATION_REASON_KEY } from "../utils/labels";
+import { CANCEL_REASON_KEY, cancellationReasonKey } from "../utils/labels";
 import { CardHead, DetailCard, LINK, Rows } from "./detail-parts";
 
 const REQUEST_TONE: Record<CancellationRequestView["status"], string> = {
@@ -125,7 +125,7 @@ function CancelledRows({ booking }: { booking: BookingDetail }) {
   if (reason === "admin" && booking.cancellationNote) {
     rows.push([d("reason"), booking.cancellationNote]);
   } else if (reason) {
-    rows.push([d("reason"), t(CANCELLATION_REASON_KEY[reason])]);
+    rows.push([d("reason"), t(cancellationReasonKey(reason, booking.tripCancelled))]);
   }
   if (booking.refund) {
     rows.push([
@@ -142,18 +142,21 @@ function CancelledRows({ booking }: { booking: BookingDetail }) {
  * The cancellation card: after a cancel who/when/why/refund (X3); otherwise
  * the request with a link to its review page, then why the Admin cannot
  * cancel (X2), or the customer's own request deadline when nothing is going on.
+ * After an Admin cancel the card is X3's rows only: a request it approved
+ * shows in the timeline.
  */
 export function CancellationCard({ booking }: { booking: BookingDetail }) {
   const d = useTranslations("bookings.detail.cancellation");
   const locale = useLocale() as Locale;
   const { request, requestDeadline } = booking.cancellation;
   const cancelled = booking.status === "cancelled";
+  const showRequest = request !== null && booking.cancellationReason !== "admin";
   const quiet = !cancelled && !request && booking.adminCancel.allowed;
   return (
     <DetailCard testId="booking-cancellation-card">
       <CardHead title={d("title")} />
       {cancelled ? <CancelledRows booking={booking} /> : null}
-      {request ? <RequestBlock request={request} /> : null}
+      {showRequest ? <RequestBlock request={request} /> : null}
       {cancelled ? null : <BlockReason booking={booking} />}
       {quiet ? (
         <p className="text-sm text-muted">

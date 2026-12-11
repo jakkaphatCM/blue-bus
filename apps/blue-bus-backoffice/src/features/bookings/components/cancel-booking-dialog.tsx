@@ -13,6 +13,7 @@ import { useCancelBooking } from "../api/use-bookings";
 import { NOTE_MAX, type BookingDetail } from "../types";
 import {
   cancelNoteLength,
+  openCancelOutcome,
   settledCancelOutcome,
   validateCancelNote,
   type SettledCancelOutcome,
@@ -34,10 +35,16 @@ export interface CancelBookingDialogProps {
   /** "ไม่ใช่ตอนนี้", Esc or the backdrop (ignored while the call runs). */
   onClose: () => void;
   /**
-   * The booking is cancelled (seen in the reloaded booking, even when the
-   * answer was an error); `refund` is the refunded amount (decimal string).
+   * This Admin's cancel went through (seen in the reloaded booking, also when
+   * the answer was lost: 5xx, network); `refund` is the refunded amount
+   * (decimal string). The page shows X3.
    */
   onDone: (refund: string) => void;
+  /**
+   * The booking is cancelled, but not by this press (a 409, or it changed
+   * before any press). The page closes the dialog without X3.
+   */
+  onAlreadyCancelled: () => void;
 }
 
 /**
@@ -45,10 +52,16 @@ export interface CancelBookingDialogProps {
  * before the press, the note is required (Admin only, never emailed), and the
  * safe choice is focused first. The mutation reloads the booking after any
  * answer, and the outcome is judged from that booking (`settledCancelOutcome`):
- * cancelled closes the dialog with X3 even if the answer was an error; no
- * longer allowed shows the X2 reason and stops offering confirm.
+ * cancelled by this press closes the dialog with X3 (also when the answer was
+ * lost), cancelled by someone else closes it without X3, no longer allowed
+ * shows the X2 reason and stops offering confirm.
  */
-export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingDialogProps) {
+export function CancelBookingDialog({
+  booking,
+  onClose,
+  onDone,
+  onAlreadyCancelled,
+}: CancelBookingDialogProps) {
   const t = useTranslations("bookings.detail.cancelDialog");
   const tBookings = useTranslations("bookings");
   const tRoot = useTranslations();
@@ -63,39 +76,47 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
   const [note, setNote] = useState("");
   // The client's own note check (cleared by a valid note).
   const [noteError, setNoteError] = useState<NoteError | null>(null);
-  // An attempt was sent: from then on the reloaded booking decides.
-  const [submitted, setSubmitted] = useState(false);
-  // The last attempt's error and the note it was sent with.
-  const [lastError, setLastError] = useState<{ error: ApiError; note: string } | null>(null);
-  const busy = cancel.isPending;
+  // An attempt is on its way: nothing is judged until its answer is in.
+  const [sending, setSending] = useState(false);
+  // The last attempt's answer (null error: success) and the note it was sent
+  // with; set together with `sending` going false, so the reloaded booking is
+  // never judged without the answer that came with it.
+  const [settled, setSettled] = useState<{ error: ApiError | null; note: string } | null>(null);
+  const busy = cancel.isPending || sending;
 
-  const outcome: SettledCancelOutcome = submitted
-    ? settledCancelOutcome(booking, busy ? null : (lastError?.error ?? null))
-    : booking.adminCancel.allowed
-      ? null
-      : // Changed under the Admin before any press (another Admin, a check-in).
-        { kind: "refused", reason: booking.adminCancel.reason };
+  const outcome: SettledCancelOutcome = busy
+    ? null
+    : settled
+      ? settledCancelOutcome(booking, settled.error)
+      : // Before any press the booking may change under the Admin.
+        openCancelOutcome(booking);
   const refused = outcome?.kind === "refused";
-  const doneRefund = outcome?.kind === "done" ? outcome.refund : null;
+  // The booking is cancelled: the dialog closes.
+  const closing = outcome?.kind === "done" || outcome?.kind === "alreadyCancelled" ? outcome : null;
+  const finished = closing !== null;
+  const doneRefund = closing?.kind === "done" ? closing.refund : null;
 
   const onDoneRef = useRef(onDone);
-  const doneSent = useRef(false);
+  const onAlreadyRef = useRef(onAlreadyCancelled);
+  const closeSent = useRef(false);
   useEffect(() => {
     onDoneRef.current = onDone;
+    onAlreadyRef.current = onAlreadyCancelled;
   });
+  const closingKind = closing?.kind ?? null;
   useEffect(() => {
-    if (doneRefund === null || doneSent.current) return;
-    doneSent.current = true;
-    onDoneRef.current(doneRefund);
-  }, [doneRefund]);
+    if (closingKind === null || closeSent.current) return;
+    closeSent.current = true;
+    if (closingKind === "done" && doneRefund !== null) onDoneRef.current(doneRefund);
+    else onAlreadyRef.current();
+  }, [closingKind, doneRefund]);
 
   const seats = booking.legs.flatMap((leg) => leg.seats.map((seat) => seat.seatNo)).join(", ");
   const pendingRequest = booking.cancellation.request?.status === "pending";
   const length = cancelNoteLength(note);
 
   // The server's note error stands until the note is edited.
-  const serverNoteError =
-    outcome?.kind === "note" && lastError?.note === note ? outcome.code : null;
+  const serverNoteError = outcome?.kind === "note" && settled?.note === note ? outcome.code : null;
   const shownNoteError = noteError ?? serverNoteError;
   const noteMessage =
     shownNoteError === null
@@ -114,7 +135,7 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
         : null;
 
   const submit = async () => {
-    if (inFlight.current || refused || doneRefund !== null) return;
+    if (inFlight.current || refused || finished) return;
     const invalid = clientNoteError(note);
     if (invalid) {
       setNoteError(invalid);
@@ -122,17 +143,21 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
     }
     inFlight.current = true;
     setNoteError(null);
-    setLastError(null);
-    setSubmitted(true);
+    setSettled(null);
+    setSending(true);
+    let error: ApiError | null = null;
     try {
-      // Success writes the cancelled booking into the cache: the effect above
-      // sees it and closes with X3.
+      // Success writes the cancelled booking into the cache, and the booking
+      // is reloaded after any answer before this resolves: the effect above
+      // then sees it and closes.
       await cancel.mutateAsync(note.trim());
     } catch (raw) {
-      setLastError({ error: parseApiError(raw), note });
+      error = parseApiError(raw);
     } finally {
       inFlight.current = false;
     }
+    setSettled({ error, note });
+    setSending(false);
   };
 
   return (
@@ -175,7 +200,7 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
             id={noteId}
             rows={3}
             value={note}
-            disabled={busy || refused || doneRefund !== null}
+            disabled={busy || refused || finished}
             placeholder={t("placeholder")}
             aria-invalid={noteMessage ? true : undefined}
             aria-required="true"
@@ -224,7 +249,7 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
             intent="danger-solid"
             size="lg"
             data-testid="cancel-booking-confirm"
-            disabled={busy || refused || doneRefund !== null}
+            disabled={busy || refused || finished}
             aria-busy={busy}
             className="lg:whitespace-nowrap"
           >
@@ -246,12 +271,53 @@ export function CancelBookingDialog({ booking, onClose, onDone }: CancelBookingD
   );
 }
 
+/**
+ * Focuses the notice once, when it appears: the dialog just closed and its
+ * opener ("ยกเลิกการจอง") is gone, so focus would otherwise fall to <body>.
+ */
+function useFocusOnMount() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return ref;
+}
+
+const NOTICE_FOCUS = "focus-visible:outline-2 focus-visible:outline-brand";
+
 /** X3: shown above the cards once the Admin's cancel went through. */
 export function CancelledNotice({ amount }: { amount: string }) {
   const t = useTranslations("bookings.detail");
+  const ref = useFocusOnMount();
   return (
-    <Alert tone="success" data-testid="booking-cancelled-notice">
+    <Alert
+      ref={ref}
+      tabIndex={-1}
+      tone="success"
+      data-testid="booking-cancelled-notice"
+      className={NOTICE_FOCUS}
+    >
       {t("cancelledNotice", { amount: formatCurrency(Number(amount)) })}
+    </Alert>
+  );
+}
+
+/**
+ * The press found the booking already cancelled (by another Admin, a trip
+ * cancel, a request approval): no X3, the cancellation card names who did it.
+ */
+export function AlreadyCancelledNotice() {
+  const t = useTranslations("bookings.detail");
+  const ref = useFocusOnMount();
+  return (
+    <Alert
+      ref={ref}
+      tabIndex={-1}
+      tone="info"
+      data-testid="booking-already-cancelled-notice"
+      className={NOTICE_FOCUS}
+    >
+      {t("alreadyCancelledNotice")}
     </Alert>
   );
 }

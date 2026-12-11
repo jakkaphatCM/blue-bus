@@ -1159,6 +1159,7 @@
       "expired": "Timed out",
       "all": "All"
     },
+    "unknownStatus": "Unknown status ({status})",
     "filters": {
       "search": "Search",
       "searchPlaceholder": "Booking code, passenger name or customer email",
@@ -1201,7 +1202,8 @@
       "replaced": "Replaced by a new booking",
       "request_approved": "Cancellation request approved",
       "admin": "Cancelled by an Admin",
-      "trip_cancelled": "Cancelled with the trip"
+      "trip_cancelled": "Cancelled with the trip",
+      "with_order": "Cancelled with its order"
     },
     "timeline": {
       "created": "Booking created",
@@ -1304,7 +1306,7 @@
           "national_id": "National ID",
           "passport": "Passport"
         },
-        "seat": "Seat {seat}",
+        "seat": "Seat",
         "ticket": {
           "valid": "Valid ticket",
           "used": "Used",
@@ -1378,6 +1380,7 @@
         "paymentResult": {
           "pending": "Payment pending",
           "succeeded": "Payment succeeded",
+          "succeededAmount": "Payment succeeded · {amount}",
           "failed": "Payment failed",
           "refund_required": "Money arrived but the booking could not be confirmed · refund required",
           "refunded": "Money arrived but the trip was cancelled · refunded (simulated)",
@@ -1420,7 +1423,8 @@
         "confirm": "Cancel booking",
         "keep": "Not now"
       },
-      "cancelledNotice": "Booking cancelled. {amount} refunded and the customer was emailed."
+      "cancelledNotice": "Booking cancelled. {amount} refunded and the customer was emailed.",
+      "alreadyCancelledNotice": "This booking was already cancelled."
     }
   }
 }

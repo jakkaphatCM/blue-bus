@@ -54,3 +54,14 @@ export const TIMELINE_KIND_KEY: Record<TimelineKind, string> = {
   refunded: "timeline.refunded",
   expired: "timeline.expired",
 };
+
+/**
+ * The cancelled reason's key for this booking. `trip_cancelled` names the
+ * operator only when the booking's own trip is cancelled (`tripCancelled`);
+ * otherwise the booking went with its pending order because another
+ * booking's trip was cancelled ("ยกเลิกพร้อมคำสั่งซื้อ", the client's wording).
+ */
+export function cancellationReasonKey(reason: CancellationReason, tripCancelled: boolean): string {
+  if (reason === "trip_cancelled" && !tripCancelled) return "cancelledReason.with_order";
+  return CANCELLATION_REASON_KEY[reason];
+}

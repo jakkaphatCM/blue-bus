@@ -44,26 +44,52 @@ export function cancelErrorOutcome(error: ApiError): CancelErrorOutcome {
 }
 
 export type SettledCancelOutcome =
-  /** The booking is cancelled: close and show X3 with the refunded amount. */
+  /** This Admin's cancel went through: close and show X3 with the refunded amount. */
   | { kind: "done"; refund: string }
+  /**
+   * The booking is cancelled, but not by this Admin's press (the POST was
+   * refused): close without X3 and say it was already cancelled; the
+   * cancellation card names who did it.
+   */
+  | { kind: "alreadyCancelled" }
   | CancelErrorOutcome
   /** Nothing to show: the booking is still cancellable and no error came back. */
   | null;
+
+/** The answer may have been lost after the cancel committed (5xx, network). */
+function answerLost(error: ApiError): boolean {
+  return error.status === 0 || error.status >= 500;
+}
+
+/**
+ * What the open dialog shows before any press: the booking may change under
+ * the Admin (another Admin, a check-in). A cancelled booking is already
+ * cancelled, never the X2 `not_confirmed` text.
+ */
+export function openCancelOutcome(booking: BookingDetail): SettledCancelOutcome {
+  if (booking.status === "cancelled") return { kind: "alreadyCancelled" };
+  if (booking.adminCancel.allowed) return null;
+  return { kind: "refused", reason: booking.adminCancel.reason };
+}
 
 /**
  * What the dialog shows once a cancel attempt settled, judged from the
  * booking as reloaded after it (the mutation refetches it after any answer),
  * not from the answer alone: a cancel can commit and still answer an error.
- * A cancelled booking is done (the refund and the email were written in the
- * same transaction); a booking that no longer allows the cancel is refused
- * with its X2 reason; otherwise the error decides.
+ * A cancelled booking is done when the answer was a success or was lost on
+ * the way (5xx, network: the refund and the email were written in the same
+ * transaction); after a 4xx (a 409 refusal) the cancel was someone else's,
+ * so it is already cancelled. A booking that no longer allows the cancel is
+ * refused with its X2 reason; otherwise the error decides.
  */
 export function settledCancelOutcome(
   booking: BookingDetail,
   error: ApiError | null,
 ): SettledCancelOutcome {
   if (booking.status === "cancelled") {
-    return { kind: "done", refund: booking.refund?.amount ?? booking.total };
+    return error === null || answerLost(error)
+      ? { kind: "done", refund: booking.refund?.amount ?? booking.total }
+      : { kind: "alreadyCancelled" };
   }
   const fromError = error ? cancelErrorOutcome(error) : null;
   if (!booking.adminCancel.allowed) {

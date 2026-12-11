@@ -41,16 +41,19 @@ const x3: TimelineEvent[] = [
   ev("refunded", "2026-12-11T03:31:00Z", system, { amount: "540.00" }),
 ];
 
+/** X3's booking: ฿540.00, its own trip still runs. */
+const own = { total: "540.00", tripCancelled: false };
+
 function order(html: string, needles: string[]): number[] {
   return needles.map((n) => html.indexOf(n));
 }
 
 describe("Timeline", () => {
   it("renders the events in the API's order, one list item each", () => {
-    const html = wrap(<Timeline events={x3} />);
+    const html = wrap(<Timeline {...own} events={x3} />);
     const positions = order(html, [
       "สร้างการจอง",
-      "ชำระเงินสำเร็จ",
+      "ชำระเงินสำเร็จ · ฿540.00",
       "ยืนยันการจอง ออกตั๋ว 1 ใบ",
       "ลูกค้าขอยกเลิก",
       "อนุมัติคำขอยกเลิก",
@@ -65,6 +68,7 @@ describe("Timeline", () => {
   it("keeps the API's order even when the times are not ascending", () => {
     const html = wrap(
       <Timeline
+        {...own}
         events={[
           ev("expired", "2026-12-11T05:00:00Z", system),
           ev("created", "2026-12-11T01:00:00Z", customer),
@@ -77,6 +81,7 @@ describe("Timeline", () => {
   it("names each actor: a person with their role, the system, or unknown", () => {
     const html = wrap(
       <Timeline
+        {...own}
         events={[
           ev("created", "2026-12-09T11:40:00Z", customer),
           ev("checked_in", "2026-12-12T01:00:00Z", {
@@ -100,6 +105,7 @@ describe("Timeline", () => {
   it("shows each kind's details from its data", () => {
     const html = wrap(
       <Timeline
+        {...own}
         events={[
           ...x3,
           ev("payment_result", "2026-12-11T02:14:00Z", system, {
@@ -136,6 +142,7 @@ describe("Timeline", () => {
   it("flags a late payment result", () => {
     const html = wrap(
       <Timeline
+        {...own}
         events={[
           ev("payment_result", "2026-12-11T02:24:00Z", system, {
             status: "refund_required",
@@ -151,6 +158,7 @@ describe("Timeline", () => {
   it("does not crash on missing or mistyped data keys", () => {
     const html = wrap(
       <Timeline
+        {...own}
         events={[
           ev("payment_result", "2026-12-11T02:14:00Z", system, { status: 7, others: "x" }),
           ev("confirmed", "2026-12-11T02:15:00Z", system, { tickets: "two" }),
@@ -172,6 +180,39 @@ describe("Timeline", () => {
   });
 
   it("says so when there are no events", () => {
-    expect(wrap(<Timeline events={[]} />)).toContain("ยังไม่มีเหตุการณ์");
+    expect(wrap(<Timeline {...own} events={[]} />)).toContain("ยังไม่มีเหตุการณ์");
+  });
+
+  it("adds the booking's own amount to a succeeded payment only (frames D1, X3)", () => {
+    const html = wrap(
+      <Timeline
+        total="1300.00"
+        tripCancelled={false}
+        events={[
+          ev("payment_result", "2026-12-11T02:14:00Z", system, {
+            status: "failed",
+            failureReason: "card_declined",
+          }),
+          ev("payment_result", "2026-12-11T02:15:00Z", system, {
+            status: "succeeded",
+            orderTotal: "2600.00",
+            others: ["Q4TN8C"],
+          }),
+        ]}
+      />,
+    );
+    expect(html).toContain("ชำระเงินสำเร็จ · ฿1,300.00");
+    expect(html).toContain("จ่ายรวมกับ Q4TN8C ยอดรวม ฿2,600.00");
+    expect(html).not.toContain("ชำระเงินไม่สำเร็จ · ");
+  });
+
+  it("names the operator for a trip cancel only when the booking's own trip was cancelled", () => {
+    const events = [ev("cancelled", "2026-12-11T03:31:00Z", admin, { reason: "trip_cancelled" })];
+    const ownTrip = wrap(<Timeline total="540.00" tripCancelled events={events} />);
+    expect(ownTrip).toContain("ยกเลิกเพราะยกเลิกเที่ยวรถ");
+    expect(ownTrip).not.toContain("ยกเลิกพร้อมคำสั่งซื้อ");
+    const withOrder = wrap(<Timeline total="540.00" tripCancelled={false} events={events} />);
+    expect(withOrder).toContain("ยกเลิกพร้อมคำสั่งซื้อ");
+    expect(withOrder).not.toContain("ยกเลิกเพราะยกเลิกเที่ยวรถ");
   });
 });

@@ -12,6 +12,7 @@ import {
   BOOKING_STATUS_KEY,
   CANCEL_REASON_KEY,
   CANCELLATION_REASON_KEY,
+  cancellationReasonKey,
   PAYMENT_STATUS_KEY,
   TIMELINE_KIND_KEY,
 } from "./labels";
@@ -56,5 +57,27 @@ describe("label keys", () => {
   it("uses the agreed Thai wording", () => {
     expect(th.bookings.status.pending_payment).toBe("รอชำระเงิน");
     expect(th.bookings.payment.refunded).toBe("คืนเงินแล้ว (จำลอง)");
+  });
+});
+
+describe("cancellationReasonKey", () => {
+  it("names the operator only when the booking's own trip was cancelled", () => {
+    expect(cancellationReasonKey("trip_cancelled", true)).toBe("cancelledReason.trip_cancelled");
+    expect(th.bookings.cancelledReason.trip_cancelled).toBe("ยกเลิกเพราะยกเลิกเที่ยวรถ");
+  });
+
+  it("says cancelled with its order when another booking's trip was cancelled", () => {
+    const key = cancellationReasonKey("trip_cancelled", false);
+    expect(key).toBe("cancelledReason.with_order");
+    // The client's wording (withOrderShortTitle).
+    expect(lookup(th, key)).toBe("ยกเลิกพร้อมคำสั่งซื้อ");
+    expect(lookup(en, key)).toBe("Cancelled with its order");
+  });
+
+  it("keeps every other reason's own key either way", () => {
+    for (const reason of CANCELLATION_REASONS.filter((r) => r !== "trip_cancelled")) {
+      expect(cancellationReasonKey(reason, false)).toBe(CANCELLATION_REASON_KEY[reason]);
+      expect(cancellationReasonKey(reason, true)).toBe(CANCELLATION_REASON_KEY[reason]);
+    }
   });
 });

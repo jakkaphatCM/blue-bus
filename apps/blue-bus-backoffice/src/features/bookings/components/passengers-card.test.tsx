@@ -27,4 +27,10 @@ describe("PassengersCard", () => {
     expect(html).toMatch(/<span class="md:hidden"> · ตั๋วใช้ได้<\/span>/);
     expect(html).toMatch(/class="(?:[^"]*\s)?max-md:hidden(?:\s[^"]*)?">ตั๋วใช้ได้<\/span>/);
   });
+
+  it("names the seat chip with screen-reader text, not an aria-label on a plain span", () => {
+    expect(html).not.toContain("aria-label");
+    expect(html).toMatch(/<span class="sr-only">ที่นั่ง <\/span>3A<\/span>/);
+    expect(html).toMatch(/<span class="sr-only">ที่นั่ง <\/span>3B<\/span>/);
+  });
 });

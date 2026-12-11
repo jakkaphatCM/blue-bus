@@ -12,6 +12,11 @@ export const BOOKING_STATUSES: readonly BookingStatus[] = [
   "expired",
 ];
 export type BookingStatusFilter = BookingStatus;
+/**
+ * A booking read's `status` (the API's StatusAt): never `travelled`, which
+ * only the list returns; the page derives it with `shownBookingStatus`.
+ */
+export type BookingDetailStatus = Exclude<BookingStatus, "travelled">;
 
 export type PaymentStatus =
   "pending" | "failed" | "succeeded" | "refund_required" | "refunded" | "expired";
@@ -195,7 +200,7 @@ export interface BookingDetail {
   id: string;
   reference: string;
   orderId: string;
-  status: BookingStatus;
+  status: BookingDetailStatus;
   expiresAt: string;
   serverTime: string;
   contact: { phone: string; email: string };

@@ -3,6 +3,7 @@ import type { ApiError } from "@/lib/api-error";
 import {
   cancelErrorOutcome,
   cancelNoteLength,
+  openCancelOutcome,
   settledCancelOutcome,
   validateCancelNote,
 } from "./cancel-note";
@@ -108,12 +109,33 @@ describe("settledCancelOutcome", () => {
     fields: [{ field: "booking", code: "NOT_ALLOWED", params: { reason: "checked_in" } }],
   });
 
-  it("is done when the refetched booking is cancelled, even after an error", () => {
+  it("is done when the refetched booking is cancelled after a 5xx or network error", () => {
+    // The cancel may have committed and its answer got lost on the way back.
     expect(settledCancelOutcome(cancelled, serverError)).toEqual({
       kind: "done",
       refund: "1300.00",
     });
     expect(settledCancelOutcome(cancelled, network)).toEqual({ kind: "done", refund: "1300.00" });
+  });
+
+  it("is already cancelled, never done or refused, when a 409 came back for a cancelled booking", () => {
+    // Someone or something else cancelled it: this Admin's POST changed nothing.
+    const notConfirmed = apiError({
+      status: 409,
+      code: "CANCELLATION_NOT_ALLOWED",
+      fields: [{ field: "booking", code: "NOT_ALLOWED", params: { reason: "not_confirmed" } }],
+    });
+    expect(settledCancelOutcome(cancelled, notConfirmed)).toEqual({ kind: "alreadyCancelled" });
+    expect(settledCancelOutcome(cancelled, refusal)).toEqual({ kind: "alreadyCancelled" });
+  });
+
+  it("is already cancelled after any other 4xx for a cancelled booking", () => {
+    const tooLong = apiError({
+      status: 400,
+      code: "VALIDATION_FAILED",
+      fields: [{ field: "note", code: "TOO_LONG", params: { max: 500 } }],
+    });
+    expect(settledCancelOutcome(cancelled, tooLong)).toEqual({ kind: "alreadyCancelled" });
   });
 
   it("is done when the booking is cancelled with no error", () => {
@@ -171,5 +193,24 @@ describe("settledCancelOutcome", () => {
 
   it("is nothing while the booking is still allowed and no error came back", () => {
     expect(settledCancelOutcome(allowed, null)).toBeNull();
+  });
+});
+
+describe("openCancelOutcome", () => {
+  it("is nothing while the cancel is allowed", () => {
+    expect(openCancelOutcome(bookingDetail())).toBeNull();
+  });
+
+  it("is refused with the X2 reason when the booking changed before any press", () => {
+    const checkedIn = bookingDetail({ adminCancel: { allowed: false, reason: "checked_in" } });
+    expect(openCancelOutcome(checkedIn)).toEqual({ kind: "refused", reason: "checked_in" });
+  });
+
+  it("is already cancelled, never the not_confirmed text, for a booking cancelled meanwhile", () => {
+    const cancelled = bookingDetail({
+      status: "cancelled",
+      adminCancel: { allowed: false, reason: "not_confirmed" },
+    });
+    expect(openCancelOutcome(cancelled)).toEqual({ kind: "alreadyCancelled" });
   });
 });

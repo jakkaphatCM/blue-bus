@@ -63,12 +63,17 @@ export function SearchBox({ value, onSearch, className }: SearchBoxProps) {
     sendRef.current = send;
   });
 
+  // The pending debounce: Enter clears it, so the same search is not sent
+  // again when it fires before the URL caught up.
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   useEffect(() => {
     const next = normalizeSearch(text);
     if (next === value) return;
     const timer = setTimeout(() => {
       sendRef.current(next);
     }, SEARCH_DEBOUNCE_MS);
+    timerRef.current = timer;
     return () => {
       clearTimeout(timer);
     };
@@ -80,6 +85,7 @@ export function SearchBox({ value, onSearch, className }: SearchBoxProps) {
       className={cn("flex flex-col gap-1.5", className)}
       onSubmit={(event) => {
         event.preventDefault();
+        clearTimeout(timerRef.current);
         const next = normalizeSearch(text);
         if (next !== value) send(next);
       }}

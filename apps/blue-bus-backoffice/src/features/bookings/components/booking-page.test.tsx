@@ -98,4 +98,16 @@ describe("BookingPage", () => {
     );
     expect(cancelled).toContain("line-through");
   });
+
+  it("shows a confirmed booking as travelled once its trip arrived (server time), like the list", () => {
+    const arrived = render(bookingDetail({ serverTime: "2026-12-12T10:30:00Z" }));
+    expect(arrived).toMatch(/data-testid="booking-status"[^>]*>เดินทางแล้ว</);
+    expect(html).toMatch(/data-testid="booking-status"[^>]*>ยืนยันแล้ว</);
+  });
+
+  it("keeps the header when the API sends a status this build does not know", () => {
+    const odd = render({ ...bookingDetail(), status: "completed" as BookingDetail["status"] });
+    expect(odd).toContain("BX7K2M");
+    expect(odd).toMatch(/data-testid="booking-status"[^>]*>ไม่ทราบสถานะ \(completed\)</);
+  });
 });

@@ -9,7 +9,12 @@ import { parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { useBooking } from "../api/use-bookings";
 import type { BookingDetail } from "../types";
-import { CancelBookingDialog, CancelledNotice } from "./cancel-booking-dialog";
+import { shownBookingStatus } from "../utils/shown-status";
+import {
+  AlreadyCancelledNotice,
+  CancelBookingDialog,
+  CancelledNotice,
+} from "./cancel-booking-dialog";
 import { CancellationCard } from "./cancellation-card";
 import { CustomerCard } from "./customer-card";
 import { PassengersCard } from "./passengers-card";
@@ -49,6 +54,7 @@ export function BookingHeader({
   const t = useTranslations("bookings.detail");
   const allowed = booking.adminCancel.allowed;
   const hasActions = allowed || booking.tickets.length > 0;
+  const status = shownBookingStatus(booking);
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <div className="flex flex-col gap-1">
@@ -56,13 +62,13 @@ export function BookingHeader({
         <h1
           className={cn(
             "text-title leading-tight font-bold tracking-wide lg:text-display",
-            isMutedStatus(booking.status) && "text-faint line-through",
+            isMutedStatus(status) && "text-faint line-through",
           )}
         >
           {booking.reference}
         </h1>
         <div className="flex flex-wrap gap-1.5">
-          <BookingStatusBadge status={booking.status} />
+          <BookingStatusBadge status={status} />
           <PaymentStatusBadge status={booking.paymentStatus} long />
         </div>
       </div>
@@ -109,7 +115,11 @@ export function BookingBody({ booking }: { booking: BookingDetail }) {
           <PassengersCard booking={booking} />
         </Slot>
         <Slot order="max-lg:order-6">
-          <Timeline events={booking.timeline} />
+          <Timeline
+            events={booking.timeline}
+            total={booking.total}
+            tripCancelled={booking.tripCancelled}
+          />
         </Slot>
       </div>
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
@@ -156,15 +166,20 @@ function NotFound() {
 /**
  * /admin/bookings/:bookingId (D1 desktop, D-m mobile, D3 inside the payment
  * card). The header's "ยกเลิกการจอง" opens the X1 dialog; after a cancel the
- * X3 notice stays above the cards.
+ * X3 notice stays above the cards (or, when the press found the booking
+ * already cancelled, a neutral notice) and takes the focus.
  */
 export function BookingPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations("bookings");
   const query = useBooking(bookingId);
   const [cancelOpen, setCancelOpen] = useState(false);
-  // The cancel this page just made (X3), tied to its booking so another
-  // booking shown by the same instance never inherits the notice.
-  const [cancelled, setCancelled] = useState<{ bookingId: string; refund: string } | null>(null);
+  // What the last cancel press ended in: X3 (`refund`) or already cancelled
+  // (`refund` null), tied to its booking so another booking shown by the same
+  // instance never inherits the notice.
+  const [cancelled, setCancelled] = useState<{
+    bookingId: string;
+    refund: string | null;
+  } | null>(null);
 
   const error = query.error ? parseApiError(query.error) : null;
   if (error?.status === 404) return <NotFound />;
@@ -195,7 +210,13 @@ export function BookingPage({ bookingId }: { bookingId: string }) {
           setCancelOpen(true);
         }}
       />
-      {cancelled?.bookingId === booking.id ? <CancelledNotice amount={cancelled.refund} /> : null}
+      {cancelled?.bookingId === booking.id ? (
+        cancelled.refund === null ? (
+          <AlreadyCancelledNotice />
+        ) : (
+          <CancelledNotice amount={cancelled.refund} />
+        )
+      ) : null}
       <BookingBody booking={booking} />
       {cancelOpen ? (
         <CancelBookingDialog
@@ -206,6 +227,10 @@ export function BookingPage({ bookingId }: { bookingId: string }) {
           onDone={(refund) => {
             setCancelOpen(false);
             setCancelled({ bookingId: booking.id, refund });
+          }}
+          onAlreadyCancelled={() => {
+            setCancelOpen(false);
+            setCancelled({ bookingId: booking.id, refund: null });
           }}
         />
       ) : null}

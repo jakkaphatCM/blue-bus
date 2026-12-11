@@ -5,7 +5,11 @@ import { describe, expect, it } from "vitest";
 import th from "../../../../messages/th.json";
 import type { BookingDetail, CancellationRequestView } from "../types";
 import { bookingDetail } from "../utils/test-booking";
-import { CancelBookingDialog, CancelledNotice } from "./cancel-booking-dialog";
+import {
+  AlreadyCancelledNotice,
+  CancelBookingDialog,
+  CancelledNotice,
+} from "./cancel-booking-dialog";
 
 function wrap(node: React.ReactNode): string {
   return renderToStaticMarkup(
@@ -20,7 +24,14 @@ function wrap(node: React.ReactNode): string {
 const noop = () => undefined;
 
 function render(booking: BookingDetail): string {
-  return wrap(<CancelBookingDialog booking={booking} onClose={noop} onDone={noop} />);
+  return wrap(
+    <CancelBookingDialog
+      booking={booking}
+      onClose={noop}
+      onDone={noop}
+      onAlreadyCancelled={noop}
+    />,
+  );
 }
 
 function request(status: CancellationRequestView["status"]): CancellationRequestView {
@@ -92,10 +103,48 @@ describe("CancelBookingDialog when the booking stops being cancellable", () => {
   });
 });
 
+describe("CancelBookingDialog when the booking was cancelled by someone else", () => {
+  it("never shows the not_confirmed text and offers no confirm", () => {
+    const html = render(
+      bookingDetail({
+        status: "cancelled",
+        cancellationReason: "admin",
+        adminCancel: { allowed: false, reason: "not_confirmed" },
+      }),
+    );
+    expect(html).not.toContain('data-testid="cancel-booking-error"');
+    expect(html).not.toContain("ยกเลิกไม่ได้");
+    expect(html).toMatch(/<button[^>]*data-testid="cancel-booking-confirm"[^>]*disabled=""/);
+  });
+});
+
 describe("CancelledNotice (X3)", () => {
   it("confirms the cancel with the refund", () => {
     const html = wrap(<CancelledNotice amount="540.00" />);
     expect(html).toContain("ยกเลิกการจองแล้ว คืนเงิน ฿540.00 และส่งอีเมลแจ้งลูกค้าแล้ว");
     expect(html).toContain('role="status"');
+  });
+
+  it("can take focus: the opener is gone once the booking is cancelled", () => {
+    expect(wrap(<CancelledNotice amount="540.00" />)).toMatch(
+      /data-testid="booking-cancelled-notice"[^>]*tabindex="-1"|tabindex="-1"[^>]*data-testid="booking-cancelled-notice"/,
+    );
+  });
+});
+
+describe("AlreadyCancelledNotice", () => {
+  const html = wrap(<AlreadyCancelledNotice />);
+
+  it("says the booking was already cancelled, without X3's refund and email", () => {
+    expect(html).toContain('data-testid="booking-already-cancelled-notice"');
+    expect(html).toContain("การจองนี้ถูกยกเลิกไปแล้ว");
+    expect(html).not.toContain("คืนเงิน");
+    expect(html).not.toContain("ส่งอีเมล");
+  });
+
+  it("is a neutral, focusable status", () => {
+    expect(html).toContain('role="status"');
+    expect(html).toContain("bg-brand-subtle");
+    expect(html).toContain('tabindex="-1"');
   });
 });

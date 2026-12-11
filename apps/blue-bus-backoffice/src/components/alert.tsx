@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { type HTMLAttributes } from "react";
+import { type ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
@@ -19,7 +19,7 @@ const alertVariants = cva(
 
 export type AlertTone = NonNullable<VariantProps<typeof alertVariants>["tone"]>;
 
-export type AlertProps = HTMLAttributes<HTMLDivElement> & VariantProps<typeof alertVariants>;
+export type AlertProps = ComponentProps<"div"> & VariantProps<typeof alertVariants>;
 
 function AlertIcon({ tone }: { tone: AlertTone }) {
   return (

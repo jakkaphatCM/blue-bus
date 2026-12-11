@@ -12,7 +12,7 @@ import {
   type FailureReason,
   type TimelineEvent,
 } from "../types";
-import { CANCELLATION_REASON_KEY, TIMELINE_KIND_KEY } from "../utils/labels";
+import { CANCELLATION_REASON_KEY, cancellationReasonKey, TIMELINE_KIND_KEY } from "../utils/labels";
 import { bool, num, oneOf, str, strList } from "../utils/timeline-data";
 import { CardHead, DetailCard } from "./detail-parts";
 
@@ -48,7 +48,15 @@ interface Line {
   dot: Dot;
 }
 
-function useEventLine(): (e: TimelineEvent) => Line {
+/** What the lines need from the booking itself. */
+interface Own {
+  /** The booking's own total (decimal string): its share of a succeeded payment. */
+  total: string;
+  /** The booking's own trip is cancelled. */
+  tripCancelled: boolean;
+}
+
+function useEventLine({ total: ownTotal, tripCancelled }: Own): (e: TimelineEvent) => Line {
   const t = useTranslations("bookings");
   const d = useTranslations("bookings.detail");
   const base = (e: TimelineEvent) =>
@@ -69,8 +77,13 @@ function useEventLine(): (e: TimelineEvent) => Line {
         if (others.length > 0 && total) {
           detail.push(d("timeline.paidWith", { refs: others.join(", "), total }));
         }
+        const own = status === "succeeded" ? money(ownTotal) : null;
         return {
-          title: status ? d(`timeline.paymentResult.${status}`) : base(e),
+          title: own
+            ? d("timeline.paymentResult.succeededAmount", { amount: own })
+            : status
+              ? d(`timeline.paymentResult.${status}`)
+              : base(e),
           detail,
           dot:
             status === "succeeded"
@@ -133,7 +146,7 @@ function useEventLine(): (e: TimelineEvent) => Line {
         }
         return {
           title: base(e),
-          detail: reason ? [t(CANCELLATION_REASON_KEY[reason])] : [],
+          detail: reason ? [t(cancellationReasonKey(reason, tripCancelled))] : [],
           dot: "danger",
         };
       }
@@ -154,11 +167,15 @@ function useEventLine(): (e: TimelineEvent) => Line {
   };
 }
 
-/** The booking's timeline (ABK-05), in the API's order (oldest first). */
-export function Timeline({ events }: { events: TimelineEvent[] }) {
+/**
+ * The booking's timeline (ABK-05), in the API's order (oldest first). A
+ * succeeded payment carries the booking's own amount (`total`); a trip
+ * cancel names the operator only when `tripCancelled`.
+ */
+export function Timeline({ events, total, tripCancelled }: { events: TimelineEvent[] } & Own) {
   const t = useTranslations("bookings.detail.timeline");
   const locale = useLocale() as Locale;
-  const lineOf = useEventLine();
+  const lineOf = useEventLine({ total, tripCancelled });
   const actorOf = useActorLabel();
   return (
     <DetailCard testId="booking-timeline">
