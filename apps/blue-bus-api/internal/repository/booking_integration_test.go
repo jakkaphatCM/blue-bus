@@ -6,6 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -436,7 +439,7 @@ func TestMigration000015_CancellationReasonMatchesStatus(t *testing.T) {
 	}
 
 	at := time.Now().UTC().Truncate(time.Microsecond)
-	if err := r.MarkCancelled(ctx, b.ID, enums.CancellationReasonReplaced, at); err != nil {
+	if err := r.MarkCancelled(ctx, b.ID, enums.CancellationReasonReplaced, &u.ID, at); err != nil {
 		t.Fatalf("MarkCancelled: %v", err)
 	}
 	got, err := r.FindByID(ctx, b.ID)
@@ -445,7 +448,133 @@ func TestMigration000015_CancellationReasonMatchesStatus(t *testing.T) {
 	}
 	if got.Status != enums.BookingStatusCancelled || got.CancellationReason == nil ||
 		*got.CancellationReason != enums.CancellationReasonReplaced ||
-		got.CancelledAt == nil || !got.CancelledAt.Equal(at) {
+		got.CancelledAt == nil || !got.CancelledAt.Equal(at) || got.CancelledBy == nil || *got.CancelledBy != u.ID {
 		t.Errorf("after MarkCancelled: %+v", got)
+	}
+}
+
+// SetCancellationNote is only valid on an Admin-cancelled booking:
+// bookings_cancellation_note_admin_only refuses it on any other reason.
+func TestCancellationNote_AdminOnly(t *testing.T) {
+	db, ctx := setup(t)
+	u := newUser(t, db, "a@example.com")
+	r := repository.NewBookingRepository(db)
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	cancelled := func(ref string, reason enums.CancellationReason) *models.Booking {
+		t.Helper()
+		b := insertBooking(t, db, bookingFor(t, db, u.ID, ref, enums.BookingStatusConfirmed, at))
+		if err := r.MarkCancelled(ctx, b.ID, reason, &u.ID, at); err != nil {
+			t.Fatalf("MarkCancelled %s: %v", reason, err)
+		}
+		return b
+	}
+
+	requireNoteCheck := func(what string, err error) {
+		t.Helper()
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" || pgErr.ConstraintName != "bookings_cancellation_note_admin_only" {
+			t.Errorf("%s: err = %v, want a 23514 check violation of bookings_cancellation_note_admin_only", what, err)
+		}
+	}
+
+	byCustomer := cancelled("AAAAA1", enums.CancellationReasonCustomer)
+	requireNoteCheck("note on a customer cancel", r.SetCancellationNote(ctx, byCustomer.ID, "note"))
+
+	byAdmin := cancelled("AAAAA2", enums.CancellationReasonAdmin)
+	if err := r.SetCancellationNote(ctx, byAdmin.ID, "ลูกค้าโทรแจ้ง"); err != nil {
+		t.Fatalf("note on an admin cancel: %v", err)
+	}
+	got, err := r.FindByID(ctx, byAdmin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CancellationNote == nil || *got.CancellationNote != "ลูกค้าโทรแจ้ง" || got.CancelledBy == nil || *got.CancelledBy != u.ID {
+		t.Errorf("admin cancel note %v by %v, want the note by %d", got.CancellationNote, got.CancelledBy, u.ID)
+	}
+	requireNoteCheck("501-character note", r.SetCancellationNote(ctx, byAdmin.ID, strings.Repeat("ก", 501)))
+}
+
+// TestMigration000022_Backfill runs 000022's down and then its up file inside
+// a transaction that is rolled back, and checks the cancelled_by backfill and
+// the new outbox kind. Postgres DDL is transactional, so the test database
+// keeps its schema.
+func TestMigration000022_Backfill(t *testing.T) {
+	db, ctx := setup(t)
+	customer, admin := newUser(t, db, "a@example.com"), newUser(t, db, "admin@example.com")
+	exp := time.Now().Add(time.Hour)
+	ins := func(ref string, status enums.BookingStatus, reason string) *models.Booking {
+		t.Helper()
+		b := insertBooking(t, db, bookingFor(t, db, customer.ID, ref, status, exp))
+		if reason != "" {
+			if err := db.Conn(ctx).Exec("UPDATE bookings SET cancellation_reason = ? WHERE id = ?", reason, b.ID).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+		return b
+	}
+	byCustomer := ins("AAAAA1", enums.BookingStatusCancelled, "customer")
+	replaced := ins("AAAAA2", enums.BookingStatusCancelled, "replaced")
+	approved := ins("AAAAA3", enums.BookingStatusCancelled, "request_approved")
+	tripCancelled := ins("AAAAA4", enums.BookingStatusCancelled, "trip_cancelled")
+	byAdmin := ins("AAAAA5", enums.BookingStatusCancelled, "admin")
+	live := ins("AAAAA6", enums.BookingStatusPendingPayment, "")
+	// An earlier withdrawn request, then the approved one.
+	for _, q := range []struct {
+		status    string
+		decidedBy *uint
+	}{{"withdrawn", nil}, {"approved", &admin.ID}} {
+		if err := db.Conn(ctx).Exec(`INSERT INTO cancellation_requests
+			(public_id, booking_id, user_id, reason, status, decided_by, decided_at)
+			VALUES (?, ?, ?, 'change_of_plans', ?, ?, now())`,
+			id.New(), approved.ID, customer.ID, q.status, q.decidedBy).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(name string) string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	up, down := read("000022_booking_admin.up.sql"), read("000022_booking_admin.down.sql")
+	outbox := func(ctx context.Context) error {
+		return db.Conn(ctx).Exec(`INSERT INTO email_outbox (public_id, kind, to_email, payload, next_at)
+			VALUES (?, 'booking_cancelled_by_admin', 'a@example.com', '{}', now())`, id.New()).Error
+	}
+
+	rollback := errors.New("rollback")
+	err := db.InTx(ctx, func(ctx context.Context) error {
+		// A row of the new kind must not stop the down from restoring the CHECK.
+		if err := outbox(ctx); err != nil {
+			t.Fatalf("new outbox kind before down: %v", err)
+		}
+		if err := db.Conn(ctx).Exec(down).Error; err != nil {
+			t.Fatalf("down: %v", err)
+		}
+		if err := db.Conn(ctx).Exec(up).Error; err != nil {
+			t.Fatalf("up: %v", err)
+		}
+		want := map[uint]*uint{
+			byCustomer.ID: &customer.ID, replaced.ID: &customer.ID, approved.ID: &admin.ID,
+			tripCancelled.ID: nil, byAdmin.ID: nil, live.ID: nil,
+		}
+		for bookingID, w := range want {
+			var got *uint
+			if err := db.Conn(ctx).Raw("SELECT cancelled_by FROM bookings WHERE id = ?", bookingID).Scan(&got).Error; err != nil {
+				t.Fatal(err)
+			}
+			if (got == nil) != (w == nil) || (got != nil && *got != *w) {
+				t.Errorf("booking %d cancelled_by = %v, want %v", bookingID, got, w)
+			}
+		}
+		if err := outbox(ctx); err != nil {
+			t.Errorf("new outbox kind after up: %v", err)
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatalf("InTx: %v", err)
 	}
 }

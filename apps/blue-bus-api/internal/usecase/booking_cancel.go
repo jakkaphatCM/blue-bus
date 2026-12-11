@@ -55,9 +55,9 @@ func ValidateCancellationRequest(in RequestCancellationInput) (RequestCancellati
 }
 
 // cancellationNotAllowed is CANCELLATION_NOT_ALLOWED naming the block on
-// field: "booking" for a booking's cancellation request, "order" for the
-// unpaid order cancel.
-func cancellationNotAllowed(field string, reason enums.CancellationBlock) *apperror.AppError {
+// field: "booking" for a booking's cancellation request or an Admin cancel
+// (enums.AdminCancelBlock), "order" for the unpaid order cancel.
+func cancellationNotAllowed[R enums.CancellationBlock | enums.AdminCancelBlock](field string, reason R) *apperror.AppError {
 	e := *apperror.ErrCancellationNotAllowed
 	e.Fields = []apperror.FieldError{apperror.CancellationBlockedOn(field, string(reason))}
 	return &e
@@ -244,10 +244,11 @@ func (u *bookingUsecase) WithdrawCancellationRequest(ctx context.Context, userID
 // order's succeeded payment (payments come before trip_seats), then the
 // booking's trip_seats rows, frees the seats, cancels the tickets, refunds
 // exactly the booking's total from that payment (one booking_refunds row; the
-// payment stays succeeded) and cancels the booking with reason. The order's
+// payment stays succeeded) and cancels the booking with reason, recording by
+// (the Admin who approved or cancelled) as the person behind it. The order's
 // other bookings are untouched. A refund that would take the order's refunds
 // past the payment's amount is refused as an internal error.
-func (u *bookingUsecase) cancelConfirmedLocked(ctx context.Context, b *models.Booking, now time.Time, reason enums.CancellationReason) error {
+func (u *bookingUsecase) cancelConfirmedLocked(ctx context.Context, b *models.Booking, now time.Time, reason enums.CancellationReason, by uint) error {
 	p, err := u.payments.FindSucceededByOrderForUpdate(ctx, b.OrderID)
 	if err != nil {
 		return apperror.Internal(fmt.Errorf("succeeded payment of order %d: %w", b.OrderID, err))
@@ -274,7 +275,7 @@ func (u *bookingUsecase) cancelConfirmedLocked(ctx context.Context, b *models.Bo
 	}); err != nil {
 		return apperror.Internal(err)
 	}
-	if err := u.bookings.MarkCancelled(ctx, b.ID, reason, now); err != nil {
+	if err := u.bookings.MarkCancelled(ctx, b.ID, reason, &by, now); err != nil {
 		return apperror.Internal(err)
 	}
 	return nil

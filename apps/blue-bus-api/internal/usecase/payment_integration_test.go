@@ -830,14 +830,14 @@ func TestPayment_TripCancelledOrderRefunded(t *testing.T) {
 			if err := repository.NewOrderRepository(e.db).MarkCancelled(t.Context(), o.ID, enums.CancellationReasonTripCancelled, e.clk.Now()); err != nil {
 				t.Fatal(err)
 			}
-			if err := repository.NewBookingRepository(e.db).MarkCancelledByOrder(t.Context(), o.ID, enums.CancellationReasonTripCancelled, e.clk.Now()); err != nil {
+			if err := repository.NewBookingRepository(e.db).MarkCancelledByOrder(t.Context(), o.ID, enums.CancellationReasonTripCancelled, nil, e.clk.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}, enums.OrderStatusCancelled},
 		// Only the return booking: the order is left for the trip cancel.
 		{"one booking", func(t *testing.T, e *payEnv, _ models.Order) {
 			b := e.bookingRow(t, e.order.Bookings[1].PublicID)
-			if err := repository.NewBookingRepository(e.db).MarkCancelled(t.Context(), b.ID, enums.CancellationReasonTripCancelled, e.clk.Now()); err != nil {
+			if err := repository.NewBookingRepository(e.db).MarkCancelled(t.Context(), b.ID, enums.CancellationReasonTripCancelled, nil, e.clk.Now()); err != nil {
 				t.Fatal(err)
 			}
 		}, enums.OrderStatusPendingPayment},

@@ -154,3 +154,26 @@ const (
 func (t CancellationQueueTab) Valid() bool {
 	return t == CancellationQueueTabPending || t == CancellationQueueTabDecided
 }
+
+// AdminBookingStatus is a booking's shown status as the Admin booking list
+// filters it: models.Booking.StatusAt, with a confirmed booking whose last
+// arrival is at or before now split off as travelled (the My Booking rule).
+// The stored completed status is never written and is not offered.
+type AdminBookingStatus string
+
+const (
+	AdminBookingStatusPendingPayment AdminBookingStatus = "pending_payment"
+	AdminBookingStatusConfirmed      AdminBookingStatus = "confirmed"
+	AdminBookingStatusTravelled      AdminBookingStatus = "travelled"
+	AdminBookingStatusCancelled      AdminBookingStatus = "cancelled"
+	AdminBookingStatusExpired        AdminBookingStatus = "expired"
+)
+
+func (s AdminBookingStatus) Valid() bool {
+	switch s {
+	case AdminBookingStatusPendingPayment, AdminBookingStatusConfirmed, AdminBookingStatusTravelled,
+		AdminBookingStatusCancelled, AdminBookingStatusExpired:
+		return true
+	}
+	return false
+}

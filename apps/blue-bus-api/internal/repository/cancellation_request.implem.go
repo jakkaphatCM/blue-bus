@@ -67,6 +67,15 @@ func (r *cancellationRequestRepository) LatestByBooking(ctx context.Context, boo
 	return &cr, nil
 }
 
+func (r *cancellationRequestRepository) ListByBooking(ctx context.Context, bookingID uint) ([]models.CancellationRequest, error) {
+	var out []models.CancellationRequest
+	err := r.db.Conn(ctx).Where("booking_id = ?", bookingID).Order("created_at, id").Find(&out).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return out, nil
+}
+
 func (r *cancellationRequestRepository) HasRejected(ctx context.Context, bookingID uint) (bool, error) {
 	var n int64
 	err := r.db.Conn(ctx).Model(&models.CancellationRequest{}).

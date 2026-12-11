@@ -367,3 +367,56 @@ func TestWithdraw_LapsesAtOwnDeparture(t *testing.T) {
 		}
 	})
 }
+
+// TestCancelPaths_RecordActor checks that every path that cancels a booking
+// records the person behind it in cancelled_by.
+func TestCancelPaths_RecordActor(t *testing.T) {
+	requireBy := func(t *testing.T, e *holdEnv, publicID string, want uint) {
+		t.Helper()
+		b := e.bookingRow(t, publicID)
+		if b.Status != enums.BookingStatusCancelled || b.CancelledBy == nil || *b.CancelledBy != want {
+			t.Errorf("booking %s status %s cancelled_by %v, want cancelled by %d", b.Reference, b.Status, b.CancelledBy, want)
+		}
+	}
+
+	t.Run("unpaid cancel by the customer", func(t *testing.T) {
+		e := newPayEnv(t)
+		if _, err := e.ord.CancelOrder(t.Context(), e.user.ID, e.order.PublicID); err != nil {
+			t.Fatalf("CancelOrder: %v", err)
+		}
+		for _, b := range e.order.Bookings {
+			requireBy(t, e.holdEnv, b.PublicID, e.user.ID)
+		}
+	})
+
+	t.Run("replacement by the customer", func(t *testing.T) {
+		e := newPayEnv(t)
+		if _, err := e.holdWith(t.Context(), e.user, e.order.PublicID, leg(e.out, "5A")); err != nil {
+			t.Fatalf("CreateHold with consent: %v", err)
+		}
+		for _, b := range e.order.Bookings {
+			requireBy(t, e.holdEnv, b.PublicID, e.user.ID)
+		}
+	})
+
+	t.Run("approval by the Admin", func(t *testing.T) {
+		e := newReviewEnv(t)
+		if _, err := e.rv.Approve(t.Context(), e.admin.ID, e.reqID); err != nil {
+			t.Fatalf("Approve: %v", err)
+		}
+		requireBy(t, e.holdEnv, e.bk1.PublicID, e.admin.ID)
+	})
+
+	t.Run("trip cancel by the Admin", func(t *testing.T) {
+		e := newHoldEnv(t)
+		f := e.cancelFixture(t)
+		if _, err := e.tripOps().CancelTrip(t.Context(), f.admin.ID, f.trip.PublicID); err != nil {
+			t.Fatalf("CancelTrip: %v", err)
+		}
+		// Confirmed bookings (cancelConfirmedLocked) and a pending order
+		// (MarkCancelledByOrder).
+		for _, b := range []*OrderBookingView{f.paid, f.roundTrip, f.pending} {
+			requireBy(t, e, b.PublicID, f.admin.ID)
+		}
+	})
+}

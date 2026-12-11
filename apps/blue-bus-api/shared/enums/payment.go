@@ -51,3 +51,13 @@ const (
 	TicketStatusCancelled TicketStatus = "cancelled"
 	TicketStatusExpired   TicketStatus = "expired"
 )
+
+// Valid reports whether s is one of the six shown payment statuses.
+func (s PaymentStatus) Valid() bool {
+	switch s {
+	case PaymentStatusPending, PaymentStatusSucceeded, PaymentStatusFailed,
+		PaymentStatusRefundRequired, PaymentStatusRefunded, PaymentStatusExpired:
+		return true
+	}
+	return false
+}

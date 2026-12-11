@@ -26,9 +26,16 @@ type Booking struct {
 	// Status is cancelled (a database CHECK enforces it).
 	CancelledAt        *time.Time                `gorm:"column:cancelled_at"`
 	CancellationReason *enums.CancellationReason `gorm:"column:cancellation_reason"`
-	Total              decimal.Decimal
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// CancelledBy is the person behind the cancel (the customer, or the
+	// Admin who approved, cancelled the trip or cancelled the booking). NULL
+	// for a cancel made before it was recorded, or once that user is deleted.
+	CancelledBy *uint `gorm:"column:cancelled_by"`
+	// CancellationNote is the Admin's note on an Admin cancel, shown to
+	// Admins only. A database CHECK allows it only with reason admin.
+	CancellationNote *string `gorm:"column:cancellation_note"`
+	Total            decimal.Decimal
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 func (Booking) TableName() string { return "bookings" }

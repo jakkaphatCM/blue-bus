@@ -281,7 +281,7 @@ func (u *orderUsecase) CancelOrder(ctx context.Context, userID uint, publicID st
 		if err := b.orders.MarkCancelled(ctx, o.ID, enums.CancellationReasonCustomer, now); err != nil {
 			return apperror.Internal(err)
 		}
-		if err := b.bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonCustomer, now); err != nil {
+		if err := b.bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonCustomer, &o.UserID, now); err != nil {
 			return apperror.Internal(err)
 		}
 		if o, err = b.orders.FindByID(ctx, o.ID); err != nil {

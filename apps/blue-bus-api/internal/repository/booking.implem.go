@@ -88,15 +88,21 @@ func (r *bookingRepository) FindByIDForUpdate(ctx context.Context, id uint) (*mo
 	return r.first(ctx, true, "id = ?", id)
 }
 
-func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error {
+func (r *bookingRepository) MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, by *uint, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
-		Updates(cancelledColumns(reason, at)).Error)
+		Updates(cancelledColumns(reason, by, at)).Error)
 }
 
-func cancelledColumns(reason enums.CancellationReason, at time.Time) map[string]any {
+func (r *bookingRepository) SetCancellationNote(ctx context.Context, id uint, note string) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("id = ?", id).
+		Update("cancellation_note", note).Error)
+}
+
+func cancelledColumns(reason enums.CancellationReason, by *uint, at time.Time) map[string]any {
 	return map[string]any{
 		"status":              enums.BookingStatusCancelled,
 		"cancellation_reason": reason,
+		"cancelled_by":        by,
 		"cancelled_at":        at,
 	}
 }
@@ -136,9 +142,9 @@ func (r *bookingRepository) SetStatusByOrder(ctx context.Context, orderID uint, 
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).Update("status", s).Error)
 }
 
-func (r *bookingRepository) MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, at time.Time) error {
+func (r *bookingRepository) MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, by *uint, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Booking{}).Where("order_id = ?", orderID).
-		Updates(cancelledColumns(reason, at)).Error)
+		Updates(cancelledColumns(reason, by, at)).Error)
 }
 
 func (r *bookingRepository) ConfirmByOrder(ctx context.Context, orderID uint, at time.Time) error {

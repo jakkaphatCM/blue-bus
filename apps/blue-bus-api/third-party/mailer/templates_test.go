@@ -94,3 +94,31 @@ func TestRenderTripTimeChanged_ShowsOldAndNew(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderBookingCancelledByAdmin(t *testing.T) {
+	m := RenderBookingCancelledByAdmin(BookingCancelledByAdminData{
+		Reference: "ABC123", Route: "กรุงเทพมหานคร (หมอชิต 2) → ชลบุรี (บขส. 2)",
+		DepartureTH: "8 ธ.ค. 2569 08:00", DepartureEN: "8 Dec 2026 08:00", Refund: "1,300.00", Link: "http://c/bookings/X",
+	})
+	if m.Subject != "การจองของคุณถูกยกเลิกโดยเจ้าหน้าที่ · Your booking was cancelled by our staff" {
+		t.Errorf("subject = %q", m.Subject)
+	}
+	for _, want := range []string{
+		"ABC123", "กรุงเทพมหานคร (หมอชิต 2) → ชลบุรี (บขส. 2)", "8 ธ.ค. 2569 08:00", "8 Dec 2026 08:00",
+		"คืนเงินเต็มจำนวน ฿1,300.00", "refunded in full: THB 1,300.00", "http://c/bookings/X",
+	} {
+		if !strings.Contains(m.Body, want) {
+			t.Errorf("body missing %q:\n%s", want, m.Body)
+		}
+	}
+	if th, en := strings.Index(m.Body, "ถูกยกเลิกโดยเจ้าหน้าที่"), strings.Index(m.Body, "Dear"); th < 0 || th > en {
+		t.Error("Thai block must come before Dear")
+	}
+	// The payload has no note field at all: nothing an Admin typed can
+	// reach the customer.
+	for _, banned := range []string{"note", "Note", "หมายเหตุ"} {
+		if strings.Contains(m.Body, banned) {
+			t.Errorf("body contains %q", banned)
+		}
+	}
+}

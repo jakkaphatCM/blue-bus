@@ -57,6 +57,9 @@ type CancellationRequestRepository interface {
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.CancellationRequest, error)
 	// LatestByBooking returns the newest request by created_at, then id.
 	LatestByBooking(ctx context.Context, bookingID uint) (*models.CancellationRequest, error)
+	// ListByBooking lists every request of the booking, oldest first
+	// (created_at, then id). No lock.
+	ListByBooking(ctx context.Context, bookingID uint) ([]models.CancellationRequest, error)
 	// HasRejected reports whether the booking has a rejected request.
 	HasRejected(ctx context.Context, bookingID uint) (bool, error)
 	// Decide sets status, decided_by, decision_note, decided_at = at and

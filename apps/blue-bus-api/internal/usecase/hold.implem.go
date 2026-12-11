@@ -295,7 +295,7 @@ func (u *holdUsecase) retirePending(ctx context.Context, o *models.Order, now ti
 		if err := u.orders.MarkCancelled(ctx, o.ID, enums.CancellationReasonReplaced, now); err != nil {
 			return err
 		}
-		return u.bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonReplaced, now)
+		return u.bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonReplaced, &o.UserID, now)
 	}
 	if err := u.orders.SetStatus(ctx, o.ID, enums.OrderStatusExpired); err != nil {
 		return err
