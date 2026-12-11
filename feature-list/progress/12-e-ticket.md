@@ -1,7 +1,7 @@
 # 12 — E-ticket
 
 Spec: [features/12-e-ticket.md](../features/12-e-ticket.md)
-Last updated: 2026-12-09
+Last updated: 2026-12-11
 
 ## Status
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-09
 | --- | --- | --- |
 | API | done, merged (PR #12) | `qrToken` on every ticket in `GET /bookings/{id}`, `ticketqr` signer/verifier, `GET /bookings/{id}/tickets.pdf`. Unit and integration tests pass; live check of th/en 200 with the three headers, `lang=fr` 400, another customer 404, and a Thai page rendered and compared with the mockup. |
 | Client | done, merged (PR #12) | `/bookings/{id}/tickets` (pager, live band, QR, counter), PDF download, link from the booking page's tickets card. `payment.spec.ts` extended (QR, `1 / 2`, first seat, download `bluebus-<reference>.pdf`); `pnpm e2e` 13/13 passed on 2026-12-05. Return-leg card and grouped aside checked with a route-mocked second leg, because round-trip booking (feature 06) is not built yet. Browser checks at 390px, 1280px and 2560px: QR decodes to the API token, pager buttons/arrow keys/swipe, 60-character name wraps, cancelled ticket greyed with no QR (via a temporary DB edit, reverted), en locale, reduced motion, 3 rapid download clicks make 1 request. |
-| Backoffice | n/a | Admin PDF button: feature 21. |
+| Backoffice | Admin PDF button: feature 21, done | On the admin booking page. |
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Design: `.context/plans/2026-12-05-01-e-ticket-design.md`.
 - [ ] TKT-05 PDF storage and presigned links: feature 26.
 - [ ] TKT-06 state changes (set `cancelled`, `used`, `expired`): 15 (booking cancel), 20 (trip cancel/complete), 25 (check-in). This feature only displays the status a row has.
 - [ ] Verification endpoint (scan): feature 13, calls `ticketqr.Verify` then reads the ticket.
-- [ ] Backoffice PDF button for Admin: feature 21 (the API already accepts admin).
+- [x] Backoffice PDF button for Admin: feature 21 (2026-12-11).
 - [ ] Minor, deferred from reviews: `fitPage` silently returns the smallest layout when nothing fits; the PDF `statusLabel` falls back to the raw enum for an unknown status; the download card variant ignores `hint={false}`; focus drops to the body at the pager ends (disabled buttons); once, the pager stopped mid-snap after a full-page screenshot during smooth scroll (not reproduced).
 
 ## Gotchas

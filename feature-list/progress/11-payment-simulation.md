@@ -1,7 +1,7 @@
 # 11 — Payment simulation
 
 Spec: [features/11-payment-simulation.md](../features/11-payment-simulation.md)
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 ## Status
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-10
 | --- | --- | --- |
 | API | done; order payments in PR #30 | Payments, tickets, signed callback endpoint, durable callback outbox and worker, P4 refusal in `POST /holds`. Since 2026-12-09 attempts are on the order: `POST /orders/:orderId/payments` (was `/bookings/:id/payments`). |
 | Client | done; since 2026-12-09 `/orders/{id}/pay` and the order page `/orders/{id}` | `/bookings/{id}/pay` (simulator form, waiting state), attempts list, confirmed/refund states on the booking page, P4 message in the replace sheet. E2E: client `pnpm e2e` 13/13 passed (incl. `e2e/payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04. Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets). |
-| Backoffice | none | Admin payment view deferred to feature 21. |
+| Backoffice | Admin payment view: feature 21, done | Payment card on `/admin/bookings/[id]` with attempts and the `refund_required` explanation. |
 
 ## Decisions
 
@@ -39,10 +39,10 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 
 - [x] E2E: client `pnpm e2e` 13/13 passed (incl. `payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04.
 - [x] Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets).
-- [ ] Admin payment view: feature 21.
+- [x] Admin payment view: feature 21 (backoffice booking detail, 2026-12-11).
 - [ ] Refund execution (`refund_required` to `refunded`): feature 15. `PaymentSummary` ignores `refunded`; revisit there.
 - [x] E-ticket view, QR token, PDF: done in feature 12 (the confirmed page's "ดู e-ticket" button opens `/bookings/{id}/tickets`).
-- [ ] Explain a trip-closed refund on the booking and pay pages (feature 21/23): today the booking just reads expired with a refund notice and the API only logs it at Warn.
+- [x] Explain a trip-closed refund on the admin booking page (feature 21, 2026-12-11); the client booking and pay pages are unchanged. Before this: today the booking just reads expired with a refund notice and the API only logs it at Warn.
 - [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting; sequential callback delivery can exceed the 30s lease under a hanging URL.
 - Known difference: the expired + `refund_required` page still shows the feature-10 "หมดเวลา 00:00" strip on desktop (mockup D5 has none).
 - Known difference: the mockup is inconsistent on the "กลับหน้าแรก" link colour (D4 brand, D5 ink); the app uses brand everywhere.
