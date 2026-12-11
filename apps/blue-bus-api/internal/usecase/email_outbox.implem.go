@@ -104,6 +104,12 @@ func renderEmail(row models.EmailOutbox) (mailer.Message, error) {
 			return msg, fmt.Errorf("decode payload: %w", err)
 		}
 		msg = mailer.RenderTripTimeChanged(d)
+	case enums.EmailKindBookingCancelledByAdmin:
+		var d mailer.BookingCancelledByAdminData
+		if err := json.Unmarshal(row.Payload, &d); err != nil {
+			return msg, fmt.Errorf("decode payload: %w", err)
+		}
+		msg = mailer.RenderBookingCancelledByAdmin(d)
 	default:
 		return msg, fmt.Errorf("unknown email kind %q", row.Kind)
 	}
@@ -144,4 +150,9 @@ func (e *emailEnqueuer) TripCancelled(ctx context.Context, bookingID uint, booki
 func (e *emailEnqueuer) TripTimeChanged(ctx context.Context, bookingID uint, bookingPublicID, to string, d mailer.TripTimeChangedData) error {
 	d.Link = e.link(bookingPublicID)
 	return e.enqueue(ctx, enums.EmailKindTripTimeChanged, bookingID, to, d)
+}
+
+func (e *emailEnqueuer) BookingCancelledByAdmin(ctx context.Context, bookingID uint, bookingPublicID, to string, d mailer.BookingCancelledByAdminData) error {
+	d.Link = e.link(bookingPublicID)
+	return e.enqueue(ctx, enums.EmailKindBookingCancelledByAdmin, bookingID, to, d)
 }

@@ -3,20 +3,25 @@
 package usecase
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
 
 // adminBookingUC builds the Admin booking usecase over the same
 // dependencies as e.bk (no QR secret), so its Booking part can be compared
-// with GetBookingAny.
+// with GetBookingAny. Its emails go to the real outbox.
 func (e *holdEnv) adminBookingUC() AdminBookingUsecase {
 	return NewAdminBookingUsecase(BookingDeps{
 		Tx: e.db, Users: repository.NewUserRepository(e.db), Trips: repository.NewTripRepository(e.db),
@@ -25,7 +30,7 @@ func (e *holdEnv) adminBookingUC() AdminBookingUsecase {
 		Payments: repository.NewPaymentRepository(e.db), Tickets: repository.NewTicketRepository(e.db),
 		CancellationRequests: repository.NewCancellationRequestRepository(e.db),
 		CheckIns:             repository.NewCheckInRepository(e.db), Clock: e.clk.Now,
-	}, nil)
+	}, NewEmailEnqueuer(repository.NewEmailOutboxRepository(e.db), e.clk.Now, &config.Config{ClientURL: "http://client.test/"}))
 }
 
 func timelineKinds(evs []TimelineEvent) []enums.TimelineEventKind {
@@ -249,4 +254,412 @@ func TestAdminList_Paging(t *testing.T) {
 			t.Errorf("%s at deadline: status %s payment %s, want expired", it.Reference, it.Status, it.PaymentStatus)
 		}
 	}
+}
+
+// adminCancelNote is a note with surrounding blanks: Cancel stores it trimmed.
+const adminCancelNote = "  ลูกค้าโทรแจ้งว่าเดินทางไม่ได้  "
+
+func requireAdminBlocked(t *testing.T, err error, want enums.AdminCancelBlock) {
+	t.Helper()
+	if !errors.Is(err, apperror.ErrCancellationNotAllowed) {
+		t.Fatalf("err = %v, want CANCELLATION_NOT_ALLOWED", err)
+	}
+	ae := asAppError(t, err)
+	f := requireField(t, ae, "booking", "CANCELLATION_BLOCKED")
+	if ae.Status != 409 || f.Params["reason"] != string(want) {
+		t.Fatalf("status %d params %v, want 409 reason %s", ae.Status, f.Params, want)
+	}
+}
+
+// adminCancelState is everything an Admin cancel may write for one booking.
+type adminCancelState struct {
+	Booking  models.Booking
+	Tickets  []enums.TicketStatus
+	Seats    map[string]enums.SeatState
+	Refunds  []models.BookingRefund
+	Payments []enums.PaymentStatus
+	Requests []models.CancellationRequest
+	Outbox   []models.EmailOutbox
+}
+
+func (e *holdEnv) adminCancelState(t *testing.T, bookingPublicID string, trip *models.Trip, seats ...string) adminCancelState {
+	t.Helper()
+	s := adminCancelState{
+		Booking: e.bookingRow(t, bookingPublicID), Seats: e.seatStates(t, trip, e.clk.Now(), seats...),
+		Refunds: e.refundRows(t), Outbox: e.outbox(t),
+	}
+	for _, tk := range e.ticketsOf(t, bookingPublicID) {
+		s.Tickets = append(s.Tickets, tk.Status)
+	}
+	var ps []models.Payment
+	if err := e.db.Order("id").Find(&ps).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range ps {
+		s.Payments = append(s.Payments, p.Status)
+	}
+	if err := e.db.Order("id").Find(&s.Requests).Error; err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// requireAdminCancelled checks the whole Admin cancel outcome of booking b
+// (seats on trip) at the given time: booking, seats, tickets, one refund of
+// its total, the payment still succeeded, and one email to its contact.
+func requireAdminCancelled(t *testing.T, e *payEnv, admin *models.User, b *OrderBookingView, trip *models.Trip, at time.Time, seats ...string) {
+	t.Helper()
+	bk := e.bookingRow(t, b.PublicID)
+	if bk.Status != enums.BookingStatusCancelled || bk.CancellationReason == nil || *bk.CancellationReason != enums.CancellationReasonAdmin ||
+		bk.CancelledBy == nil || *bk.CancelledBy != admin.ID || bk.CancelledAt == nil || !sameMicros(*bk.CancelledAt, at) ||
+		bk.CancellationNote == nil || *bk.CancellationNote != strings.TrimSpace(adminCancelNote) {
+		t.Errorf("booking status %s reason %v by %v at %v note %v, want cancelled admin by %d at %s with the trimmed note",
+			bk.Status, bk.CancellationReason, bk.CancelledBy, bk.CancelledAt, bk.CancellationNote, admin.ID, at)
+	}
+	for seat, st := range e.seatStates(t, trip, at, seats...) {
+		if st != enums.SeatStateAvailable {
+			t.Errorf("seat %s = %s, want available", seat, st)
+		}
+	}
+	for _, tk := range e.ticketsOf(t, b.PublicID) {
+		if tk.Status != enums.TicketStatusCancelled {
+			t.Errorf("ticket %s = %s, want cancelled", tk.PublicID, tk.Status)
+		}
+	}
+	ps := e.paymentRows(t)
+	if len(ps) != 1 || ps[0].Status != enums.PaymentStatusSucceeded {
+		t.Errorf("payments = %+v, want one succeeded", ps)
+	}
+	refunds := e.refundRows(t)
+	if len(refunds) != 1 || refunds[0].BookingID != bk.ID || refunds[0].PaymentID != ps[0].ID ||
+		!refunds[0].Amount.Equal(bk.Total) || !sameMicros(refunds[0].CreatedAt, at) {
+		t.Errorf("refunds = %+v, want one of %s on booking %d at %s", refunds, bk.Total.StringFixed(2), bk.ID, at)
+	}
+	rows := e.outbox(t)
+	if len(rows) != 1 {
+		t.Fatalf("outbox = %d rows, want 1", len(rows))
+	}
+	row := rows[0]
+	if row.Kind != enums.EmailKindBookingCancelledByAdmin || row.ToEmail != bk.ContactEmail || row.BookingID == nil || *row.BookingID != bk.ID {
+		t.Errorf("outbox row kind %s to %q booking %v, want %s to %q booking %d",
+			row.Kind, row.ToEmail, row.BookingID, enums.EmailKindBookingCancelledByAdmin, bk.ContactEmail, bk.ID)
+	}
+	var d mailer.BookingCancelledByAdminData
+	if err := json.Unmarshal(row.Payload, &d); err != nil {
+		t.Fatalf("payload: %v", err)
+	}
+	var dep time.Time
+	if err := e.db.Raw("SELECT departure_at FROM trips WHERE id = ?", trip.ID).Scan(&dep).Error; err != nil {
+		t.Fatal(err)
+	}
+	if d.Reference != bk.Reference || d.Refund != mailer.FormatBaht(bk.Total) || d.Link != "http://client.test/bookings/"+bk.PublicID ||
+		!strings.Contains(d.Route, " → ") || d.DepartureTH != mailer.DateTimeTH(dep) || d.DepartureEN != mailer.DateTimeEN(dep) {
+		t.Errorf("payload = %+v", d)
+	}
+	if strings.Contains(string(row.Payload), strings.TrimSpace(adminCancelNote)) || strings.Contains(strings.ToLower(string(row.Payload)), "note") {
+		t.Errorf("payload carries the note: %s", row.Payload)
+	}
+}
+
+func TestAdminCancel_Paid(t *testing.T) {
+	e := newPayEnv(t)
+	e.confirmedFarOut(t)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	// created_at defaults to the database's now(), not the test clock: put
+	// the order and its attempt on the test clock's timeline.
+	mustExecUC(t, e.db, "UPDATE orders SET created_at = ? WHERE public_id = ?", holdNow, e.order.PublicID)
+	mustExecUC(t, e.db, "UPDATE payments SET created_at = ?", holdNow)
+	e.clk.Advance(time.Hour)
+	at := e.clk.Now()
+
+	v, err := e.adminBookingUC().Cancel(t.Context(), admin.ID, e.bk1.PublicID, adminCancelNote)
+	if err != nil {
+		t.Fatalf("Cancel: %v", err)
+	}
+	requireAdminCancelled(t, e, admin, e.bk1, e.trip, at, "1A", "1B")
+
+	if v.Booking.Status != enums.BookingStatusCancelled || v.Booking.PaymentStatus != enums.PaymentStatusRefunded ||
+		v.Booking.Refund == nil || v.Booking.Refund.Amount.StringFixed(2) != "1300.00" {
+		t.Errorf("booking view = %+v", v.Booking)
+	}
+	if v.CancellationNote == nil || *v.CancellationNote != strings.TrimSpace(adminCancelNote) {
+		t.Errorf("CancellationNote = %v", v.CancellationNote)
+	}
+	if v.AdminCancel.Allowed || v.AdminCancel.Reason == nil || *v.AdminCancel.Reason != enums.AdminCancelBlockNotConfirmed {
+		t.Errorf("AdminCancel = %+v, want not_confirmed", v.AdminCancel)
+	}
+	actor := TimelineActor{Kind: enums.TimelineActorPerson, Name: "Admin Somsri", Role: enums.RoleAdmin}
+	if v.CancelledBy == nil || *v.CancelledBy != actor {
+		t.Errorf("CancelledBy = %+v, want %+v", v.CancelledBy, actor)
+	}
+	n := len(v.Timeline)
+	if n < 2 {
+		t.Fatalf("timeline = %v", timelineKinds(v.Timeline))
+	}
+	c, r := v.Timeline[n-2], v.Timeline[n-1]
+	if c.Kind != enums.TimelineEventCancelled || c.Actor != actor || c.Data["reason"] != enums.CancellationReasonAdmin ||
+		c.Data["note"] != strings.TrimSpace(adminCancelNote) || !sameMicros(c.At, at) {
+		t.Errorf("second last event = %+v, want cancelled by the Admin with the note", c)
+	}
+	if r.Kind != enums.TimelineEventRefunded || r.Data["amount"] != "1300.00" || !sameMicros(r.At, at) {
+		t.Errorf("last event = %+v, want refunded 1300.00", r)
+	}
+}
+
+func TestAdminCancel_ApprovesPendingRequest(t *testing.T) {
+	t.Run("pending", func(t *testing.T) {
+		e := newReviewEnv(t)
+		at := e.clk.Now()
+		if _, err := e.adminBookingUC().Cancel(t.Context(), e.admin.ID, e.bk1.PublicID, adminCancelNote); err != nil {
+			t.Fatalf("Cancel: %v", err)
+		}
+		requireAdminCancelled(t, e.payEnv, e.admin, e.bk1, e.trip, at, "1A", "1B")
+		r := e.requestRow(t, e.reqID)
+		if r.Status != enums.CancellationRequestStatusApproved || r.DecidedBy == nil || *r.DecidedBy != e.admin.ID ||
+			r.DecidedAt == nil || !sameMicros(*r.DecidedAt, at) || r.DecisionNote != nil {
+			t.Errorf("request status %s by %v at %v note %v, want approved by %d", r.Status, r.DecidedBy, r.DecidedAt, r.DecisionNote, e.admin.ID)
+		}
+	})
+	t.Run("lapsed on an overdue trip", func(t *testing.T) {
+		e := newReviewEnv(t)
+		e.setClock(cancelDeparture.Add(time.Minute)) // still scheduled: overdue
+		before := e.adminCancelState(t, e.bk1.PublicID, e.trip, "1A", "1B")
+		_, err := e.adminBookingUC().Cancel(t.Context(), e.admin.ID, e.bk1.PublicID, adminCancelNote)
+		requireAdminBlocked(t, err, enums.AdminCancelBlockDeparted)
+		if after := e.adminCancelState(t, e.bk1.PublicID, e.trip, "1A", "1B"); !reflect.DeepEqual(after, before) {
+			t.Errorf("state changed:\n%+v\nwant\n%+v", after, before)
+		}
+		if r := e.requestRow(t, e.reqID); r.Status != enums.CancellationRequestStatusPending || r.DecidedBy != nil {
+			t.Errorf("request status %s by %v, want stored pending", r.Status, r.DecidedBy)
+		}
+	})
+}
+
+func TestAdminCancel_Refused(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, e *payEnv)
+		want  enums.AdminCancelBlock
+	}{
+		{"pending order", func(*testing.T, *payEnv) {}, enums.AdminCancelBlockNotConfirmed},
+		{"already cancelled", func(t *testing.T, e *payEnv) {
+			e.confirmedFarOut(t)
+			admin := e.admin(t, "First Admin", "first@example.com")
+			if _, err := e.adminBookingUC().Cancel(t.Context(), admin.ID, e.bk1.PublicID, "first"); err != nil {
+				t.Fatalf("first Cancel: %v", err)
+			}
+		}, enums.AdminCancelBlockNotConfirmed},
+		{"trip marked cancelled, booking not processed yet", func(t *testing.T, e *payEnv) {
+			e.confirmedFarOut(t)
+			mustExecUC(t, e.db, "UPDATE trips SET status = 'cancelled' WHERE id = ?", e.trip.ID)
+		}, enums.AdminCancelBlockTripCancelled},
+		{"trip departed", func(t *testing.T, e *payEnv) {
+			e.confirmedFarOut(t)
+			mustExecUC(t, e.db, "UPDATE trips SET status = 'departed' WHERE id = ?", e.trip.ID)
+		}, enums.AdminCancelBlockDeparted},
+		{"one ticket checked in", func(t *testing.T, e *payEnv) {
+			e.confirmedFarOut(t)
+			staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+			e.checkInDirect(t, e.ticketsOf(t, e.bk1.PublicID)[0], e.trip.ID, staff.ID)
+		}, enums.AdminCancelBlockCheckedIn},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newPayEnv(t)
+			tc.setup(t, e)
+			admin := e.admin(t, "Admin Somsri", "admin@example.com")
+			before := e.adminCancelState(t, e.bk1.PublicID, e.trip, "1A", "1B")
+			_, err := e.adminBookingUC().Cancel(t.Context(), admin.ID, e.bk1.PublicID, adminCancelNote)
+			requireAdminBlocked(t, err, tc.want)
+			if after := e.adminCancelState(t, e.bk1.PublicID, e.trip, "1A", "1B"); !reflect.DeepEqual(after, before) {
+				t.Errorf("state changed:\n%+v\nwant\n%+v", after, before)
+			}
+		})
+	}
+}
+
+func TestAdminCancel_NoteValidation(t *testing.T) {
+	e := newPayEnv(t)
+	e.confirmedFarOut(t)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	uc := e.adminBookingUC()
+	requireNote := func(t *testing.T, err error, code string) apperror.FieldError {
+		t.Helper()
+		ae := asAppError(t, err)
+		if ae.Code != "VALIDATION_FAILED" {
+			t.Fatalf("err = %v, want VALIDATION_FAILED", err)
+		}
+		return requireField(t, ae, "note", code)
+	}
+	for _, note := range []string{"", "   \n\t "} {
+		_, err := uc.Cancel(t.Context(), admin.ID, e.bk1.PublicID, note)
+		requireNote(t, err, "REQUIRED")
+	}
+	_, err := uc.Cancel(t.Context(), admin.ID, e.bk1.PublicID, strings.Repeat("ก", 501))
+	if f := requireNote(t, err, "TOO_LONG"); f.Params["max"] != 500 {
+		t.Errorf("params = %v, want max 500", f.Params)
+	}
+	// The note is judged before the booking is looked up.
+	_, err = uc.Cancel(t.Context(), admin.ID, "01ARZ3NDEKTSV4RRFFQ69G5FAV", "")
+	requireNote(t, err, "REQUIRED")
+	_, err = uc.Cancel(t.Context(), admin.ID, "01ARZ3NDEKTSV4RRFFQ69G5FAV", "ok")
+	requireErr(t, err, apperror.ErrBookingNotFound)
+	if n := len(e.refundRows(t)); n != 0 {
+		t.Fatalf("refunds = %d after refusals, want 0", n)
+	}
+
+	// 500 Thai runes (1500 bytes) pass.
+	long := strings.Repeat("ก", 500)
+	if _, err := uc.Cancel(t.Context(), admin.ID, e.bk1.PublicID, long); err != nil {
+		t.Fatalf("Cancel with 500 runes: %v", err)
+	}
+	if bk := e.bookingRow(t, e.bk1.PublicID); bk.CancellationNote == nil || *bk.CancellationNote != long {
+		t.Errorf("note not stored whole")
+	}
+}
+
+// Review Focus 4: cancelling the outbound booking of a paid round trip
+// refunds only its own total; the return booking keeps its seats and valid
+// tickets and the order's payment stays succeeded.
+func TestAdminCancel_RoundTripOtherUntouched(t *testing.T) {
+	e := newPayEnv(t)
+	e.confirmedFarOut(t)
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	at := e.clk.Now()
+	if _, err := e.adminBookingUC().Cancel(t.Context(), admin.ID, e.bk1.PublicID, adminCancelNote); err != nil {
+		t.Fatalf("Cancel: %v", err)
+	}
+	requireAdminCancelled(t, e, admin, e.bk1, e.trip, at, "1A", "1B")
+	requireBookingKept(t, &reviewEnv{payEnv: e}, e.retBooking(), e.ret, "2A", "2B")
+	if ps := e.paymentRows(t); ps[0].Amount.StringFixed(2) != "2600.00" {
+		t.Errorf("payment amount = %s, want 2600.00", ps[0].Amount.StringFixed(2))
+	}
+}
+
+// Review Focus 5: two Admin cancels at once cancel, refund and email once;
+// the other answers not_confirmed.
+func TestAdminCancel_Twice(t *testing.T) {
+	for i := range 10 {
+		e := newPayEnv(t)
+		e.confirmedFarOut(t)
+		admins := []*models.User{e.admin(t, "Admin A", "a@example.com"), e.admin(t, "Admin B", "b@example.com")}
+		uc := e.adminBookingUC()
+		errs := make([]error, 2)
+		startTogether(2, func(j int) {
+			_, errs[j] = uc.Cancel(t.Context(), admins[j].ID, e.bk1.PublicID, adminCancelNote)
+		})
+		won := -1
+		for j, err := range errs {
+			switch {
+			case err == nil && won < 0:
+				won = j
+			case err == nil:
+				t.Fatalf("iteration %d: both cancels succeeded", i)
+			default:
+				requireAdminBlocked(t, err, enums.AdminCancelBlockNotConfirmed)
+			}
+		}
+		if won < 0 {
+			t.Fatalf("iteration %d: neither cancel succeeded: %v", i, errs)
+		}
+		requireAdminCancelled(t, e, admins[won], e.bk1, e.trip, e.clk.Now(), "1A", "1B")
+	}
+}
+
+// Review Focus 2: an Admin cancel racing a Staff check-in on the same
+// booking ends in exactly one of them, never both, and never deadlocks.
+func TestAdminCancel_RacesCheckIn(t *testing.T) {
+	cancelled, checkedIn := 0, 0
+	for i := range 20 {
+		e := newHoldEnv(t)
+		trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
+		b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
+		tk := e.ticketsOf(t, b.PublicID)[0]
+		staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+		admin := e.admin(t, "Admin Somsri", "admin@example.com")
+		uc, ci := e.adminBookingUC(), e.checkInUC()
+		var cancelErr, checkInErr error
+		startTogether(2, func(j int) {
+			if j == 0 {
+				_, cancelErr = uc.Cancel(t.Context(), admin.ID, b.PublicID, adminCancelNote)
+				return
+			}
+			_, checkInErr = ci.CheckIn(t.Context(), staff, trip.PublicID, checkInIn(enums.CheckInMethodQR, tk))
+		})
+		if checkInErr != nil {
+			t.Fatalf("iteration %d: check-in err %v", i, checkInErr)
+		}
+		rows := e.checkInRowCount(t)
+		bk := e.bookingRow(t, b.PublicID)
+		ticket := e.ticketsOf(t, b.PublicID)[0]
+		switch {
+		case cancelErr == nil:
+			if rows != 0 || bk.Status != enums.BookingStatusCancelled || ticket.Status != enums.TicketStatusCancelled ||
+				len(e.refundRows(t)) != 1 || len(e.outbox(t)) != 1 {
+				t.Fatalf("iteration %d: cancel won but check-ins %d booking %s ticket %s", i, rows, bk.Status, ticket.Status)
+			}
+			cancelled++
+		default:
+			requireAdminBlocked(t, cancelErr, enums.AdminCancelBlockCheckedIn)
+			if rows != 1 || bk.Status != enums.BookingStatusConfirmed || ticket.Status != enums.TicketStatusUsed ||
+				len(e.refundRows(t)) != 0 || len(e.outbox(t)) != 0 {
+				t.Fatalf("iteration %d: check-in won but check-ins %d booking %s ticket %s", i, rows, bk.Status, ticket.Status)
+			}
+			checkedIn++
+		}
+	}
+	t.Logf("outcomes over 20 iterations: cancelled %d, checked in %d", cancelled, checkedIn)
+}
+
+// Review Focus 1 under concurrency: an Admin cancel racing a trip cancel on
+// the booking's trip never deadlocks (both take the trip's seats before the
+// trip row) and the booking is cancelled, refunded and emailed exactly once:
+// by the Admin (reason admin), or by the trip cancel (reason trip_cancelled;
+// the Admin cancel refused trip_cancelled, before or after its seat lock, or
+// not_confirmed once the trip cancel's booking pass committed).
+func TestAdminCancel_RacesTripCancel(t *testing.T) {
+	byAdmin, byTrip := 0, 0
+	for i := range 10 {
+		e := newHoldEnv(t)
+		trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(72*time.Hour))
+		b := e.paidOn(t, e.customer(t, "c@example.com"), leg(trip, "1A")).Bookings[0]
+		admin := e.admin(t, "Admin Somsri", "admin@example.com")
+		uc, ops := e.adminBookingUC(), e.tripOps()
+		var cancelErr, tripErr error
+		startTogether(2, func(j int) {
+			if j == 0 {
+				_, cancelErr = uc.Cancel(t.Context(), admin.ID, b.PublicID, adminCancelNote)
+				return
+			}
+			_, tripErr = ops.CancelTrip(t.Context(), admin.ID, trip.PublicID)
+		})
+		if tripErr != nil {
+			t.Fatalf("iteration %d: trip cancel err %v", i, tripErr)
+		}
+		bk := e.bookingRow(t, b.PublicID)
+		rows := e.outbox(t)
+		if bk.Status != enums.BookingStatusCancelled || len(e.refundRows(t)) != 1 || len(rows) != 1 {
+			t.Fatalf("iteration %d: booking %s refunds %d emails %d, want cancelled once", i, bk.Status, len(e.refundRows(t)), len(rows))
+		}
+		switch {
+		case cancelErr == nil:
+			if *bk.CancellationReason != enums.CancellationReasonAdmin || rows[0].Kind != enums.EmailKindBookingCancelledByAdmin {
+				t.Fatalf("iteration %d: admin won but reason %s email %s", i, *bk.CancellationReason, rows[0].Kind)
+			}
+			byAdmin++
+		default:
+			// trip_cancelled when the trip mark came first; not_confirmed
+			// when the trip cancel's booking pass did too.
+			want := enums.AdminCancelBlockTripCancelled
+			if ae := asAppError(t, cancelErr); len(ae.Fields) == 1 && ae.Fields[0].Params["reason"] == string(enums.AdminCancelBlockNotConfirmed) {
+				want = enums.AdminCancelBlockNotConfirmed
+			}
+			requireAdminBlocked(t, cancelErr, want)
+			if *bk.CancellationReason != enums.CancellationReasonTripCancelled || rows[0].Kind != enums.EmailKindTripCancelled {
+				t.Fatalf("iteration %d: trip cancel won but reason %s email %s", i, *bk.CancellationReason, rows[0].Kind)
+			}
+			byTrip++
+		}
+	}
+	t.Logf("outcomes over 10 iterations: admin %d, trip cancel %d", byAdmin, byTrip)
 }

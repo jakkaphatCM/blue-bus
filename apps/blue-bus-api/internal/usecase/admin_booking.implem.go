@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
 
 // adminBookingStatus is the only Go definition of a booking's status in the
@@ -117,9 +121,135 @@ func (u *adminBookingUsecase) Get(ctx context.Context, bookingPublicID string) (
 	return v, nil
 }
 
-// Cancel is implemented in Task 5.
-func (u *adminBookingUsecase) Cancel(context.Context, uint, string, string) (*AdminBookingView, error) {
-	return nil, apperror.Internal(errors.New("not implemented"))
+// Cancel cancels a confirmed booking for the Admin adminID in one
+// transaction in the seat lock order: the customer's users row, the order's
+// hold, the order row, the order's bookings (LockByOrder, ids ascending),
+// this booking's pending request, then (cancelConfirmedLocked) the order's
+// succeeded payment and the booking's trip_seats rows, and last the trip
+// row FOR SHARE. now is read after the request lock. The note is validated
+// before any lock.
+//
+// The booking is judged (AdminCancelEligibility) before anything is
+// written, from an unlocked read of its trip, and again on the trip read
+// FOR SHARE after the seat lock: trip cancel locks the trip's seats and then
+// the trip, so taking the trip earlier would deadlock with it, while the
+// trip-status move locks only the trip row. A refusal there rolls the
+// cancel back. Check-in locks the booking row first, so holding it makes
+// the check-in rows read here final.
+//
+// The booking is refunded its own total (the order's other booking is
+// untouched), a request still pending at now is approved by the Admin, the
+// note is stored and one email is queued in the same transaction. The
+// detail is read back after the commit.
+func (u *adminBookingUsecase) Cancel(ctx context.Context, adminID uint, bookingPublicID, note string) (*AdminBookingView, error) {
+	note = strings.TrimSpace(note)
+	switch {
+	case note == "":
+		return nil, apperror.Validation(apperror.Required("note"))
+	case utf8.RuneCountInString(note) > cancellationNoteMaxRunes:
+		return nil, apperror.Validation(apperror.TooLong("note", cancellationNoteMaxRunes))
+	}
+
+	err := u.b.writeTx(ctx, func(ctx context.Context) error {
+		// user_id, order_id and the order's hold_id never change: unlocked
+		// reads name the rows to lock.
+		ref, err := u.b.bookings.FindByPublicID(ctx, bookingPublicID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrBookingNotFound
+		case err != nil:
+			return apperror.Internal(err)
+		}
+		oref, err := u.b.orders.FindByID(ctx, ref.OrderID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if _, err := u.b.users.FindByIDForUpdate(ctx, ref.UserID); err != nil {
+			return apperror.Internal(err)
+		}
+		if _, err := u.b.holds.FindByIDForUpdate(ctx, oref.HoldID); err != nil {
+			return apperror.Internal(err)
+		}
+		if _, err := u.b.orders.FindByIDForUpdate(ctx, oref.ID); err != nil {
+			return apperror.Internal(err)
+		}
+		bs, err := u.b.bookings.LockByOrder(ctx, oref.ID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		i := slices.IndexFunc(bs, func(x models.Booking) bool { return x.ID == ref.ID })
+		if i < 0 {
+			return apperror.Internal(fmt.Errorf("booking %d missing from order %d", ref.ID, oref.ID))
+		}
+		b := &bs[i]
+		req, err := u.b.cancellationRequests.FindPendingByBookingForUpdate(ctx, b.ID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			req = nil
+		case err != nil:
+			return apperror.Internal(err)
+		}
+		now := u.b.now()
+
+		_, items, err := u.b.bookings.Details(ctx, b.ID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if len(items) == 0 {
+			return apperror.Internal(fmt.Errorf("booking %d has no trip", b.ID))
+		}
+		trip, err := u.b.trips.FindSummaryByID(ctx, items[0].TripID, now)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		checkedIn, err := u.anyCheckedIn(ctx, b.ID)
+		if err != nil {
+			return err
+		}
+		facts := AdminCancelFacts{Status: b.StatusAt(now), TripStatus: trip.TripStatus, DepartureAt: trip.DepartureAt, AnyCheckedIn: checkedIn}
+		if ok, reason := AdminCancelEligibility(facts, now); !ok {
+			return cancellationNotAllowed("booking", *reason)
+		}
+
+		if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonAdmin, adminID); err != nil {
+			return err
+		}
+		// Only now, after the trip_seats lock: a trip cancel or status move
+		// that committed meanwhile is seen here and refuses the cancel.
+		locked, err := u.b.trips.LockForShare(ctx, items[0].TripID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		facts.TripStatus, facts.DepartureAt = locked.Status, locked.DepartureAt
+		if ok, reason := AdminCancelEligibility(facts, now); !ok {
+			return cancellationNotAllowed("booking", *reason)
+		}
+
+		if req != nil && req.ShownStatus(locked.DepartureAt, now) == enums.CancellationRequestStatusPending {
+			if err := u.b.cancellationRequests.Decide(ctx, req.ID, enums.CancellationRequestStatusApproved, &adminID, nil, now); err != nil {
+				return apperror.Internal(err)
+			}
+		}
+		if err := u.b.bookings.SetCancellationNote(ctx, b.ID, note); err != nil {
+			return apperror.Internal(err)
+		}
+		route := emailRoute(
+			models.Station{Province: trip.OriginProvince, NameTH: trip.OriginNameTH},
+			models.Station{Province: trip.DestinationProvince, NameTH: trip.DestinationNameTH},
+		)
+		if err := u.emails.BookingCancelledByAdmin(ctx, b.ID, b.PublicID, b.ContactEmail, mailer.BookingCancelledByAdminData{
+			Reference: b.Reference, Route: route,
+			DepartureTH: mailer.DateTimeTH(locked.DepartureAt), DepartureEN: mailer.DateTimeEN(locked.DepartureAt),
+			Refund: mailer.FormatBaht(b.Total),
+		}); err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return u.Get(ctx, bookingPublicID)
 }
 
 // anyCheckedIn reports whether any of the booking's tickets has a check-in

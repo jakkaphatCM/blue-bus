@@ -37,9 +37,10 @@ const (
 	tripCancelledSubject = "เที่ยวรถของคุณถูกยกเลิก · Your trip was cancelled"
 	// cancelledWithSubject is for a booking cancelled with its order: its own
 	// trip still runs.
-	cancelledWithSubject   = "การจองของคุณถูกยกเลิก · Your booking was cancelled"
-	tripTimeChangedSubject = "เวลาเดินทางเปลี่ยน · Your departure time changed"
-	bilingualBodyDivider   = "------------------------------------------------------------"
+	cancelledWithSubject           = "การจองของคุณถูกยกเลิก · Your booking was cancelled"
+	tripTimeChangedSubject         = "เวลาเดินทางเปลี่ยน · Your departure time changed"
+	bookingCancelledByAdminSubject = "การจองของคุณถูกยกเลิกโดยเจ้าหน้าที่ · Your booking was cancelled by our staff"
+	bilingualBodyDivider           = "------------------------------------------------------------"
 )
 
 // TripCancelledData is the frozen payload of a trip_cancelled email. Route and
@@ -78,14 +79,33 @@ type TripTimeChangedData struct {
 	Link           string
 }
 
+// BookingCancelledByAdminData is the frozen payload of a
+// booking_cancelled_by_admin email: the booking's trip and the refund of its
+// total as "1,300.00" (FormatBaht). It has no field for the Admin's note,
+// which is never sent to the customer.
+type BookingCancelledByAdminData struct {
+	Reference   string
+	Route       string
+	DepartureTH string
+	DepartureEN string
+	Refund      string
+	Link        string
+}
+
+// paidRefundLines are the Thai and English lines promising a paid booking's
+// full refund, shared by every cancellation notice.
+func paidRefundLines(refund string) (th, en string) {
+	return fmt.Sprintf("คุณได้ชำระเงินแล้ว เราจะคืนเงินเต็มจำนวน ฿%s", refund),
+		fmt.Sprintf("You had paid for this booking. It will be refunded in full: THB %s.", refund)
+}
+
 // RenderTripCancelled renders the bilingual cancellation notice (Thai first).
 // The caller sets To.
 func RenderTripCancelled(d TripCancelledData) Message {
 	th, en := "", ""
 	switch {
 	case d.Paid && d.Refund != "":
-		th = fmt.Sprintf("คุณได้ชำระเงินแล้ว เราจะคืนเงินเต็มจำนวน ฿%s", d.Refund)
-		en = fmt.Sprintf("You had paid for this booking. It will be refunded in full: THB %s.", d.Refund)
+		th, en = paidRefundLines(d.Refund)
 	case d.PaymentPending:
 		th = "การชำระเงินของคุณยังไม่เสร็จสิ้น ถ้ามีการตัดเงิน จะคืนเต็มจำนวน"
 		en = "Your payment was still in progress; if you were charged, you will be refunded in full."
@@ -164,4 +184,33 @@ Your tickets remain valid. If the new time does not suit you, please contact us.
 View your booking: %[9]s
 `, d.Reference, d.Route, d.OldDepartureTH, d.NewDepartureTH, d.OldDepartureEN, d.NewDepartureEN, d.OldArrival, d.NewArrival, d.Link, bilingualBodyDivider)
 	return Message{Subject: tripTimeChangedSubject, Body: body}
+}
+
+// RenderBookingCancelledByAdmin renders the bilingual notice that our staff
+// cancelled a paid booking (Thai first). The caller sets To.
+func RenderBookingCancelledByAdmin(d BookingCancelledByAdminData) Message {
+	th, en := paidRefundLines(d.Refund)
+	body := fmt.Sprintf(`เรียน ลูกค้า Blue Bus
+
+การจอง %[1]s ถูกยกเลิกโดยเจ้าหน้าที่
+เส้นทาง: %[2]s
+เวลาออกเดินทาง: %[3]s
+
+%[5]s
+
+ดูรายละเอียดการจอง: %[7]s
+
+%[8]s
+
+Dear Blue Bus customer,
+
+Booking %[1]s has been cancelled by our staff.
+Route: %[2]s
+Departure: %[4]s
+
+%[6]s
+
+View your booking: %[7]s
+`, d.Reference, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider)
+	return Message{Subject: bookingCancelledByAdminSubject, Body: body}
 }

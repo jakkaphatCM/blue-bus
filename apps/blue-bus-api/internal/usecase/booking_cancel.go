@@ -55,9 +55,9 @@ func ValidateCancellationRequest(in RequestCancellationInput) (RequestCancellati
 }
 
 // cancellationNotAllowed is CANCELLATION_NOT_ALLOWED naming the block on
-// field: "booking" for a booking's cancellation request, "order" for the
-// unpaid order cancel.
-func cancellationNotAllowed(field string, reason enums.CancellationBlock) *apperror.AppError {
+// field: "booking" for a booking's cancellation request or an Admin cancel
+// (enums.AdminCancelBlock), "order" for the unpaid order cancel.
+func cancellationNotAllowed[R enums.CancellationBlock | enums.AdminCancelBlock](field string, reason R) *apperror.AppError {
 	e := *apperror.ErrCancellationNotAllowed
 	e.Fields = []apperror.FieldError{apperror.CancellationBlockedOn(field, string(reason))}
 	return &e

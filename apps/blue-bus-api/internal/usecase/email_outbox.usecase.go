@@ -34,4 +34,5 @@ type EmailOutboxUsecase interface {
 type EmailEnqueuer interface {
 	TripCancelled(ctx context.Context, bookingID uint, bookingPublicID, to string, d mailer.TripCancelledData) error
 	TripTimeChanged(ctx context.Context, bookingID uint, bookingPublicID, to string, d mailer.TripTimeChangedData) error
+	BookingCancelledByAdmin(ctx context.Context, bookingID uint, bookingPublicID, to string, d mailer.BookingCancelledByAdminData) error
 }
