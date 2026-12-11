@@ -21,6 +21,10 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey(code)).toBe(`errors.${code}`);
   });
 
+  it("maps EMAIL_TAKEN (staff create)", () => {
+    expect(errorMessageKey("EMAIL_TAKEN")).toBe("errors.EMAIL_TAKEN");
+  });
+
   it("maps an unknown code to the generic error", () => {
     expect(errorMessageKey("SOMETHING_NEW")).toBe("errors.INTERNAL_SERVER_ERROR");
   });

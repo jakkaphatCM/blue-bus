@@ -6,18 +6,29 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { parseApiError } from "@/lib/api-error";
-import type { StaffPreset, StaffStatus, StaffTripScope } from "../types";
+import type {
+  CreateStaffInput,
+  StaffMember,
+  StaffPreset,
+  StaffStatus,
+  StaffTripScope,
+  UpdateStaffInput,
+} from "../types";
 import {
+  activateStaff,
   addHomeStation,
   assignTrip,
+  createStaff,
+  deactivateStaff,
   fetchStaff,
   listStaff,
   listStaffTrips,
   listStations,
   listTripsForDay,
   removeHomeStation,
+  setStaffPassword,
   unassignTrip,
-  updateStaffPreset,
+  updateStaff,
 } from "./staff-api";
 
 export const staffKeys = {
@@ -106,13 +117,88 @@ function invalidateStaff(queryClient: QueryClient, id: string): Promise<unknown>
   ]);
 }
 
+/**
+ * Only the returned member goes into the query cache. A mutation's variables do
+ * land in the MutationCache, so the two calls that carry a password set
+ * `gcTime: 0`: the mutation is dropped as soon as its observer unmounts.
+ */
+function putMember(queryClient: QueryClient, member: StaffMember): void {
+  queryClient.setQueryData(staffKeys.member(member.id), member);
+}
+
 export function useUpdatePreset(staffId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (preset: StaffPreset) => updateStaffPreset(staffId, preset),
+    mutationFn: (preset: StaffPreset) => updateStaff(staffId, { preset }),
     retry: retryPolicy,
     onSettled: () => invalidateStaff(queryClient, staffId),
   });
+}
+
+export function createStaffMutationOptions(queryClient: QueryClient) {
+  return {
+    mutationFn: (input: CreateStaffInput) => createStaff(input),
+    gcTime: 0,
+    onSuccess: (member: StaffMember) => {
+      putMember(queryClient, member);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: staffKeys.lists() }),
+  };
+}
+
+export function useCreateStaff() {
+  const queryClient = useQueryClient();
+  return useMutation(createStaffMutationOptions(queryClient));
+}
+
+export function useUpdateStaff(staffId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateStaffInput) => updateStaff(staffId, input),
+    retry: retryPolicy,
+    onSuccess: (member) => {
+      putMember(queryClient, member);
+    },
+    onSettled: () => invalidateStaff(queryClient, staffId),
+  });
+}
+
+export function useDeactivateStaff(staffId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deactivateStaff(staffId),
+    onSuccess: (member) => {
+      putMember(queryClient, member);
+    },
+    onSettled: () => invalidateStaff(queryClient, staffId),
+  });
+}
+
+export function useActivateStaff(staffId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => activateStaff(staffId),
+    onSuccess: (member) => {
+      putMember(queryClient, member);
+    },
+    onSettled: () => invalidateStaff(queryClient, staffId),
+  });
+}
+
+export function setPasswordMutationOptions(queryClient: QueryClient, staffId: string) {
+  return {
+    mutationFn: (password: string) => setStaffPassword(staffId, password),
+    gcTime: 0,
+    onSuccess: (member: StaffMember) => {
+      putMember(queryClient, member);
+    },
+    onSettled: () => invalidateStaff(queryClient, staffId),
+  };
+}
+
+export function useSetStaffPassword(staffId: string) {
+  const queryClient = useQueryClient();
+  return useMutation(setPasswordMutationOptions(queryClient, staffId));
 }
 
 export function useAddHomeStation(staffId: string) {

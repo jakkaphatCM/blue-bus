@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
@@ -64,6 +65,10 @@ func TestStaffAdminRoutes_Roles(t *testing.T) {
 		{http.MethodPut, staffBase + "/" + s + "/trips/" + tr},
 		{http.MethodDelete, staffBase + "/" + s + "/trips/" + tr},
 		{http.MethodGet, "/api/v1/admin/trips?date=2026-12-03"},
+		{http.MethodPost, staffBase},
+		{http.MethodPost, staffBase + "/" + s + "/deactivate"},
+		{http.MethodPost, staffBase + "/" + s + "/activate"},
+		{http.MethodPost, staffBase + "/" + s + "/password"},
 	}
 	for _, rt := range routes {
 		if r := h.do(rt.method, rt.path, "", map[string]any{"preset": "checker"}); r.Status != http.StatusUnauthorized {
@@ -202,7 +207,7 @@ func TestStaffAdminRoutes_Validation(t *testing.T) {
 	check(http.MethodGet, "/api/v1/admin/trips", nil, "date", "REQUIRED")
 	check(http.MethodGet, "/api/v1/admin/trips?date=nope", nil, "date", "INVALID_VALUE")
 	check(http.MethodPatch, staffBase+"/"+sid, map[string]any{"preset": "boss"}, "preset", "INVALID_VALUE")
-	check(http.MethodPatch, staffBase+"/"+sid, map[string]any{}, "preset", "REQUIRED")
+	check(http.MethodPatch, staffBase+"/"+sid, map[string]any{}, "name", "REQUIRED")
 }
 
 func TestStaffAdminRoutes_Errors(t *testing.T) {
@@ -285,4 +290,32 @@ func TestStaffAdminRoutes_NoInternalIDs(t *testing.T) {
 	var raw map[string]any
 	_ = json.Unmarshal([]byte(r.Raw), &raw)
 	walk("put station", raw["data"])
+}
+
+func TestStaffDeactivate_EndsOpenSession(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	if _, err := h.auth.CreateUser(t.Context(), usecase.CreateUserInput{Name: "S", Email: "staff@example.com", Password: testPassword, Role: enums.RoleStaff}); err != nil {
+		t.Fatal(err)
+	}
+	r := h.do(http.MethodPost, "/api/v1/auth/login", "", map[string]string{"email": "staff@example.com", "password": testPassword, "app": "backoffice"})
+	if r.Status != http.StatusOK {
+		t.Fatalf("login = %d %s", r.Status, r.Raw)
+	}
+	access, refresh := r.Body.Data.Item["accessToken"].(string), r.Body.Data.Item["refreshToken"].(string)
+	if r := h.do(http.MethodGet, "/api/v1/staff/trips", access, nil); r.Status != http.StatusOK {
+		t.Fatalf("before = %d %s", r.Status, r.Raw)
+	}
+
+	id := h.staffID(admin, "staff@example.com")
+	if r := h.do(http.MethodPost, staffBase+"/"+id+"/deactivate", admin, nil); r.Status != http.StatusOK ||
+		r.Body.Data.Item["status"] != "inactive" {
+		t.Fatalf("deactivate = %d %s", r.Status, r.Raw)
+	}
+	if r := h.do(http.MethodGet, "/api/v1/staff/trips", access, nil); r.Status != http.StatusUnauthorized {
+		t.Fatalf("after = %d %s, want 401", r.Status, r.Raw)
+	}
+	if r := h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": refresh}); r.Status != http.StatusUnauthorized {
+		t.Fatalf("refresh = %d %s, want 401", r.Status, r.Raw)
+	}
 }

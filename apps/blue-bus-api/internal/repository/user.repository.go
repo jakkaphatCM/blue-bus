@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 // UserRepository reads and writes users. Lookups that match nothing return
@@ -18,6 +19,10 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*models.User, error)
 	FindByGoogleSub(ctx context.Context, sub string) (*models.User, error)
 	SetPasswordHash(ctx context.Context, userID uint, hash *string) error
+	// SetStatus writes the account status; ErrNotFound when no row has userID.
+	SetStatus(ctx context.Context, userID uint, status enums.UserStatus) error
+	// SetName writes the display name; ErrNotFound when no row has userID.
+	SetName(ctx context.Context, userID uint, name string) error
 	// LinkGoogle sets google_sub and clears password_hash, but only for an
 	// active customer that has no Google account yet; otherwise it changes
 	// nothing and returns ErrLinkRefused.

@@ -1,6 +1,7 @@
 import { api } from "@/service/api";
 import type { ItemEnvelope, PageEnvelope } from "@/types/api";
 import type {
+  CreateStaffInput,
   HomeStation,
   PickerTrip,
   StaffMember,
@@ -11,6 +12,7 @@ import type {
   StationOption,
   TripAssignment,
   TripAssignmentPage,
+  UpdateStaffInput,
 } from "../types";
 
 export const STAFF_PER_PAGE = 10;
@@ -34,8 +36,32 @@ export async function fetchStaff(id: string): Promise<StaffMember> {
   return res.data.data.item;
 }
 
-export async function updateStaffPreset(id: string, preset: StaffPreset): Promise<StaffMember> {
-  const res = await api.patch<ItemEnvelope<StaffMember>>(staffPath(id), { preset });
+export async function createStaff(input: CreateStaffInput): Promise<StaffMember> {
+  const res = await api.post<ItemEnvelope<StaffMember>>(BASE, input);
+  return res.data.data.item;
+}
+
+export async function updateStaff(id: string, input: UpdateStaffInput): Promise<StaffMember> {
+  const res = await api.patch<ItemEnvelope<StaffMember>>(staffPath(id), input);
+  return res.data.data.item;
+}
+
+export function updateStaffPreset(id: string, preset: StaffPreset): Promise<StaffMember> {
+  return updateStaff(id, { preset });
+}
+
+export async function deactivateStaff(id: string): Promise<StaffMember> {
+  const res = await api.post<ItemEnvelope<StaffMember>>(`${staffPath(id)}/deactivate`);
+  return res.data.data.item;
+}
+
+export async function activateStaff(id: string): Promise<StaffMember> {
+  const res = await api.post<ItemEnvelope<StaffMember>>(`${staffPath(id)}/activate`);
+  return res.data.data.item;
+}
+
+export async function setStaffPassword(id: string, password: string): Promise<StaffMember> {
+  const res = await api.post<ItemEnvelope<StaffMember>>(`${staffPath(id)}/password`, { password });
   return res.data.data.item;
 }
 

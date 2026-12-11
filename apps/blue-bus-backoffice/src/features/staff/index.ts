@@ -2,9 +2,13 @@ export * from "./types";
 export { STAFF_PER_PAGE } from "./api/staff-api";
 export {
   staffKeys,
+  useActivateStaff,
   useAddHomeStation,
   useAssignTrip,
+  useCreateStaff,
+  useDeactivateStaff,
   useRemoveHomeStation,
+  useSetStaffPassword,
   useStaffList,
   useStaffMember,
   useStaffTrips,
@@ -12,7 +16,10 @@ export {
   useTripsForDay,
   useUnassignTrip,
   useUpdatePreset,
+  useUpdateStaff,
 } from "./api/use-staff";
+export { generateStaffPassword } from "./utils/generate-password";
+export { rememberOneTimePassword, takeOneTimePassword } from "./store/one-time-password";
 export {
   filterStations,
   filterTrips,

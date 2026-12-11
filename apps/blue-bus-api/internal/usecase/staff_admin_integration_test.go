@@ -4,17 +4,24 @@ package usecase
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/testsupport"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/password"
 )
 
 // staffNow is 09:00 on 10 Dec in Bangkok.
@@ -24,6 +31,7 @@ type staffEnv struct {
 	db       *repo.DB
 	cat      *testsupport.Catalogue
 	uc       StaffAdminUsecase
+	auth     AuthUsecase
 	admin    *models.User
 	staff    *models.User
 	customer *models.User
@@ -43,10 +51,22 @@ func newStaffEnv(t *testing.T) *staffEnv {
 	db := testsupport.OpenDB(t)
 	testsupport.Reset(t, db)
 	e := &staffEnv{db: db, cat: testsupport.NewCatalogue(t, db)}
+	cfg := &config.Config{
+		AppEnv: "development", JWTAccessSecret: "integration-test-secret",
+		AccessTokenTTL: time.Hour, RefreshTokenTTL: 7 * 24 * time.Hour, SessionMaxAge: 30 * 24 * time.Hour,
+		PasswordResetTTL: 30 * time.Minute, PasswordResetCooldown: time.Minute,
+		ClientURL: "http://client.test", BackofficeURL: "http://backoffice.test",
+	}
+	e.auth = NewAuthUsecase(AuthDeps{
+		Tx: db, Users: repository.NewUserRepository(db), Sessions: repository.NewSessionRepository(db),
+		Resets: repository.NewPasswordResetRepository(db), Mailer: testsupport.NewFakeMailer(),
+		Google: testsupport.NewFakeGoogle(), Tokens: engine.NewJWT(cfg.JWTAccessSecret, cfg.AccessTokenTTL),
+		Clock: clock.Real(), Config: cfg, Log: zap.NewNop(),
+	})
 	e.uc = NewStaffAdminUsecase(StaffAdminDeps{
 		Tx: db, Users: repository.NewUserRepository(db), Access: repository.NewStaffAccessRepository(db),
 		Stations: repository.NewStationRepository(db), Trips: repository.NewTripRepository(db),
-		Clock: func() time.Time { return staffNow },
+		Clock: func() time.Time { return staffNow }, Auth: e.auth,
 	})
 	e.admin = e.newUser(t, "admin@example.com", "Admin Somsri", enums.RoleAdmin, enums.UserStatusActive)
 	e.staff = e.newUser(t, "staff@example.com", "Staff Somchai", enums.RoleStaff, enums.UserStatusActive)
@@ -211,7 +231,7 @@ func TestStaffAdmin_AssignLocksUser(t *testing.T) {
 	}
 }
 
-func TestStaffAdmin_SetPreset(t *testing.T) {
+func TestStaffAdmin_UpdatePresetAndViews(t *testing.T) {
 	e := newStaffEnv(t)
 	ctx := t.Context()
 	trip := e.cat.Trip(t, e.cat.RouteAB, bangkok(12, 8, 0))
@@ -221,7 +241,8 @@ func TestStaffAdmin_SetPreset(t *testing.T) {
 	if _, err := e.uc.AssignTrip(ctx, e.admin.ID, e.staff.PublicID, trip.PublicID); err != nil {
 		t.Fatal(err)
 	}
-	v, err := e.uc.SetPreset(ctx, e.staff.PublicID, enums.StaffPresetSupervisor)
+	sup := enums.StaffPresetSupervisor
+	v, err := e.uc.Update(ctx, e.staff.PublicID, nil, &sup)
 	if err != nil || v.Preset != enums.StaffPresetSupervisor || len(v.HomeStations) != 1 || v.UpcomingTrips != 1 {
 		t.Fatalf("view = %+v, %v", v, err)
 	}
@@ -229,8 +250,10 @@ func TestStaffAdmin_SetPreset(t *testing.T) {
 	if err != nil || got.Preset != enums.StaffPresetSupervisor || got.Email != "staff@example.com" {
 		t.Fatalf("get = %+v, %v", got, err)
 	}
-	wantAppErr(t, func() error { _, err := e.uc.SetPreset(ctx, e.customer.PublicID, enums.StaffPresetChecker); return err }(), apperror.ErrStaffNotFound)
-	_, err = e.uc.SetPreset(ctx, e.staff.PublicID, "bogus")
+	chk := enums.StaffPresetChecker
+	wantAppErr(t, func() error { _, err := e.uc.Update(ctx, e.customer.PublicID, nil, &chk); return err }(), apperror.ErrStaffNotFound)
+	bogus := enums.StaffPreset("bogus")
+	_, err = e.uc.Update(ctx, e.staff.PublicID, nil, &bogus)
 	wantAppErr(t, err, apperror.Validation())
 
 	list, total, err := e.uc.List(ctx, enums.UserStatusActive, 1, 10)
@@ -277,5 +300,195 @@ func TestStaffAdmin_AssignTripDeletedRace(t *testing.T) {
 	wantAppErr(t, err, apperror.ErrTripNotFound)
 	if n := e.count(t, "trip_staff_assignments"); n != 0 {
 		t.Fatalf("assignments = %d, want 0", n)
+	}
+}
+
+// fieldSet returns the field names of a VALIDATION_FAILED error.
+func fieldSet(t *testing.T, err error) map[string]string {
+	t.Helper()
+	ae := wantAppErr(t, err, apperror.Validation())
+	out := map[string]string{}
+	for _, f := range ae.Fields {
+		out[f.Field] = f.Code
+	}
+	return out
+}
+
+func (e *staffEnv) status(t *testing.T, u *models.User) (enums.UserStatus, string) {
+	t.Helper()
+	got, err := repository.NewUserRepository(e.db).FindByID(t.Context(), u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := ""
+	if got.PasswordHash != nil {
+		hash = *got.PasswordHash
+	}
+	return got.Status, hash
+}
+
+func (e *staffEnv) unrevoked(t *testing.T, u *models.User) int64 {
+	t.Helper()
+	var n int64
+	if err := e.db.Table("sessions").Where("user_id = ? AND revoked_at IS NULL", u.ID).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestStaffAdmin_Create(t *testing.T) {
+	e := newStaffEnv(t)
+	ctx := t.Context()
+	sup := enums.StaffPresetSupervisor
+	v, err := e.uc.Create(ctx, CreateStaffInput{Name: " New Staff ", Email: " New@Example.com ", Password: "password-123", Preset: &sup})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if v.Name != "New Staff" || v.Email != "new@example.com" || v.Preset != sup || v.Status != enums.UserStatusActive {
+		t.Fatalf("view = %+v", v)
+	}
+	got, err := repository.NewUserRepository(e.db).FindByEmail(ctx, "new@example.com")
+	if err != nil || got.Role != enums.RoleStaff {
+		t.Fatalf("user = %+v, %v", got, err)
+	}
+	if _, err := e.auth.Login(ctx, LoginInput{Email: "new@example.com", Password: "password-123", App: enums.AppBackoffice}); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+
+	_, err = e.uc.Create(ctx, CreateStaffInput{Name: "Dup", Email: "NEW@example.com", Password: "password-123", Preset: &sup})
+	wantAppErr(t, err, apperror.ErrEmailTaken)
+
+	bogus := enums.StaffPreset("bogus")
+	for _, p := range []*enums.StaffPreset{nil, &bogus} {
+		_, err = e.uc.Create(ctx, CreateStaffInput{Name: "", Email: "nope", Password: "short", Preset: p})
+		f := fieldSet(t, err)
+		if len(f) != 4 || f["name"] != "REQUIRED" || f["email"] != "INVALID_EMAIL" || f["password"] != "TOO_SHORT" || f["preset"] == "" {
+			t.Fatalf("fields = %v", f)
+		}
+	}
+	if f := fieldSet(t, func() error {
+		_, err := e.uc.Create(ctx, CreateStaffInput{Name: "Ok", Email: "ok@example.com", Password: "password-123"})
+		return err
+	}()); len(f) != 1 || f["preset"] != "REQUIRED" {
+		t.Fatalf("missing preset fields = %v", f)
+	}
+	if _, err := repository.NewUserRepository(e.db).FindByEmail(ctx, "ok@example.com"); err == nil {
+		t.Fatal("a user was created without a preset")
+	}
+}
+
+func TestStaffAdmin_Update(t *testing.T) {
+	e := newStaffEnv(t)
+	ctx := t.Context()
+	name, sup := "  Renamed  ", enums.StaffPresetSupervisor
+	v, err := e.uc.Update(ctx, e.staff.PublicID, &name, nil)
+	if err != nil || v.Name != "Renamed" || v.Preset != enums.StaffPresetChecker {
+		t.Fatalf("name only = %+v, %v", v, err)
+	}
+	v, err = e.uc.Update(ctx, e.staff.PublicID, nil, &sup)
+	if err != nil || v.Name != "Renamed" || v.Preset != sup {
+		t.Fatalf("preset only = %+v, %v", v, err)
+	}
+	n2, chk := "Both", enums.StaffPresetChecker
+	v, err = e.uc.Update(ctx, e.staff.PublicID, &n2, &chk)
+	if err != nil || v.Name != "Both" || v.Preset != chk {
+		t.Fatalf("both = %+v, %v", v, err)
+	}
+	got, _ := e.uc.Get(ctx, e.staff.PublicID)
+	if got.Name != "Both" || got.Preset != chk {
+		t.Fatalf("persisted = %+v", got)
+	}
+
+	_, err = e.uc.Update(ctx, e.staff.PublicID, nil, nil)
+	if f := fieldSet(t, err); len(f) != 1 || f["name"] != "REQUIRED" {
+		t.Fatalf("neither = %v", f)
+	}
+	long := strings.Repeat("ก", 101)
+	_, err = e.uc.Update(ctx, e.staff.PublicID, &long, nil)
+	if f := fieldSet(t, err); f["name"] != "TOO_LONG" {
+		t.Fatalf("long = %v", f)
+	}
+	empty := "   "
+	_, err = e.uc.Update(ctx, e.staff.PublicID, &empty, &sup)
+	if f := fieldSet(t, err); f["name"] != "REQUIRED" {
+		t.Fatalf("empty = %v", f)
+	}
+	got, _ = e.uc.Get(ctx, e.staff.PublicID)
+	if got.Name != "Both" || got.Preset != chk {
+		t.Fatalf("refused update changed data: %+v", got)
+	}
+}
+
+func TestStaffAdmin_SetActive(t *testing.T) {
+	e := newStaffEnv(t)
+	ctx := t.Context()
+	hash, _ := password.Hash("password-123")
+	if err := repository.NewUserRepository(e.db).SetPasswordHash(ctx, e.staff.ID, &hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.auth.Login(ctx, LoginInput{Email: e.staff.Email, Password: "password-123", App: enums.AppBackoffice}); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.unrevoked(t, e.staff); n != 1 {
+		t.Fatalf("sessions = %d, want 1", n)
+	}
+	v, err := e.uc.SetActive(ctx, e.staff.PublicID, false)
+	if err != nil || v.Status != enums.UserStatusInactive {
+		t.Fatalf("deactivate = %+v, %v", v, err)
+	}
+	if n := e.unrevoked(t, e.staff); n != 0 {
+		t.Fatalf("unrevoked sessions = %d, want 0", n)
+	}
+	v, err = e.uc.SetActive(ctx, e.staff.PublicID, true)
+	if err != nil || v.Status != enums.UserStatusActive {
+		t.Fatalf("activate = %+v, %v", v, err)
+	}
+}
+
+func TestStaffAdmin_SetPassword(t *testing.T) {
+	e := newStaffEnv(t)
+	ctx := t.Context()
+	v, err := e.uc.SetPassword(ctx, e.staff.PublicID, "brand-new-pass")
+	if err != nil || v.PublicID != e.staff.PublicID {
+		t.Fatalf("set = %+v, %v", v, err)
+	}
+	if _, err := e.auth.Login(ctx, LoginInput{Email: e.staff.Email, Password: "brand-new-pass", App: enums.AppBackoffice}); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	_, err = e.uc.SetPassword(ctx, e.staff.PublicID, "short")
+	if f := fieldSet(t, err); f["password"] != "TOO_SHORT" {
+		t.Fatalf("short = %v", f)
+	}
+}
+
+func TestStaffAdmin_AccountRoutesRefuseNonStaff(t *testing.T) {
+	e := newStaffEnv(t)
+	ctx := t.Context()
+	for _, u := range []*models.User{e.admin, e.customer} {
+		beforeStatus, beforeHash := e.status(t, u)
+		name, chk := "Hijack", enums.StaffPresetChecker
+		check := func(label string, err error) {
+			t.Helper()
+			if err == nil {
+				t.Fatalf("%s %s: err = nil", u.Role, label)
+			}
+			wantAppErr(t, err, apperror.ErrStaffNotFound)
+		}
+		_, err := e.uc.Update(ctx, u.PublicID, &name, &chk)
+		check("update", err)
+		_, err = e.uc.SetActive(ctx, u.PublicID, false)
+		check("deactivate", err)
+		_, err = e.uc.SetActive(ctx, u.PublicID, true)
+		check("activate", err)
+		_, err = e.uc.SetPassword(ctx, u.PublicID, "hijacked-pass")
+		check("password", err)
+		gotStatus, gotHash := e.status(t, u)
+		if gotStatus != beforeStatus || gotHash != beforeHash {
+			t.Fatalf("%s changed: %s/%s", u.Role, gotStatus, gotHash)
+		}
+		got, _ := repository.NewUserRepository(e.db).FindByID(ctx, u.ID)
+		if got.Name != u.Name || got.StaffPreset != nil {
+			t.Fatalf("%s name/preset changed: %+v", u.Role, got)
+		}
 	}
 }

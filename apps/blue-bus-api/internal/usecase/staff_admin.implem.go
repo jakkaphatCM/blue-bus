@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
@@ -65,9 +66,46 @@ func (u *staffAdminUsecase) Get(ctx context.Context, staffID string) (*StaffView
 	return v, nil
 }
 
-func (u *staffAdminUsecase) SetPreset(ctx context.Context, staffID string, preset enums.StaffPreset) (*StaffView, error) {
-	if !preset.Valid() {
-		return nil, apperror.Validation(apperror.InvalidValue("preset"))
+func (u *staffAdminUsecase) Create(ctx context.Context, in CreateStaffInput) (*StaffView, error) {
+	if in.Preset == nil || !in.Preset.Valid() {
+		// CreateUser would create a checker (or name the field staffPreset),
+		// so collect the same field errors here and refuse.
+		var fields []apperror.FieldError
+		fields = append(fields, validateName(strings.TrimSpace(in.Name))...)
+		fields = append(fields, validateEmail(normalizeEmail(in.Email))...)
+		fields = append(fields, validatePassword(in.Password)...)
+		if in.Preset == nil {
+			fields = append(fields, apperror.Required("preset"))
+		} else {
+			fields = append(fields, apperror.InvalidValue("preset"))
+		}
+		return nil, apperror.Validation(fields...)
+	}
+	user, err := u.d.Auth.CreateUser(ctx, CreateUserInput{
+		Name: in.Name, Email: in.Email, Password: in.Password,
+		Role: enums.RoleStaff, StaffPreset: in.Preset,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return u.Get(ctx, user.PublicID)
+}
+
+func (u *staffAdminUsecase) Update(ctx context.Context, staffID string, name *string, preset *enums.StaffPreset) (*StaffView, error) {
+	var fields []apperror.FieldError
+	var trimmed string
+	if name == nil && preset == nil {
+		fields = append(fields, apperror.Required("name"))
+	}
+	if name != nil {
+		trimmed = strings.TrimSpace(*name)
+		fields = append(fields, validateName(trimmed)...)
+	}
+	if preset != nil && !preset.Valid() {
+		fields = append(fields, apperror.InvalidValue("preset"))
+	}
+	if len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
 	}
 	var v *StaffView
 	err := u.d.Tx.InTx(ctx, func(ctx context.Context) error {
@@ -76,8 +114,22 @@ func (u *staffAdminUsecase) SetPreset(ctx context.Context, staffID string, prese
 		if err != nil {
 			return err
 		}
-		if err := u.d.Access.SetPreset(ctx, row.User.ID, preset); err != nil {
+		locked, err := u.d.Users.FindByIDForUpdate(ctx, row.User.ID)
+		if errors.Is(err, repository.ErrNotFound) || (err == nil && locked.Role != enums.RoleStaff) {
+			return apperror.ErrStaffNotFound
+		}
+		if err != nil {
 			return err
+		}
+		if name != nil {
+			if err := u.d.Users.SetName(ctx, locked.ID, trimmed); err != nil {
+				return err
+			}
+		}
+		if preset != nil {
+			if err := u.d.Access.SetPreset(ctx, locked.ID, *preset); err != nil {
+				return err
+			}
 		}
 		v, err = u.staffView(ctx, staffID, from)
 		return err
@@ -86,6 +138,28 @@ func (u *staffAdminUsecase) SetPreset(ctx context.Context, staffID string, prese
 		return nil, keepAppError(err)
 	}
 	return v, nil
+}
+
+func (u *staffAdminUsecase) SetActive(ctx context.Context, staffID string, active bool) (*StaffView, error) {
+	row, err := u.findStaff(ctx, staffID, clock.StartOfDay(u.d.Clock()))
+	if err != nil {
+		return nil, keepAppError(err)
+	}
+	if err := u.d.Auth.SetActive(ctx, row.User.ID, active); err != nil {
+		return nil, err
+	}
+	return u.Get(ctx, staffID)
+}
+
+func (u *staffAdminUsecase) SetPassword(ctx context.Context, staffID, password string) (*StaffView, error) {
+	row, err := u.findStaff(ctx, staffID, clock.StartOfDay(u.d.Clock()))
+	if err != nil {
+		return nil, keepAppError(err)
+	}
+	if err := u.d.Auth.SetPasswordByAdmin(ctx, row.User.ID, password); err != nil {
+		return nil, err
+	}
+	return u.Get(ctx, staffID)
 }
 
 func (u *staffAdminUsecase) AddHomeStation(ctx context.Context, adminID uint, staffID, stationID string) (*HomeStationView, error) {

@@ -24,6 +24,18 @@ export interface StaffMember {
   upcomingTrips: number;
 }
 
+export interface CreateStaffInput {
+  name: string;
+  email: string;
+  preset: StaffPreset;
+  password: string;
+}
+
+export interface UpdateStaffInput {
+  name?: string;
+  preset?: StaffPreset;
+}
+
 export interface AdminTrip {
   id: string;
   departureAt: string;

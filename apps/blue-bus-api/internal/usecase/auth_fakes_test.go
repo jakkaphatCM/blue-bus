@@ -211,6 +211,20 @@ func (r *fakeUserRepo) SetPasswordHash(_ context.Context, userID uint, hash *str
 	})
 }
 
+func (r *fakeUserRepo) SetStatus(_ context.Context, userID uint, status enums.UserStatus) error {
+	return r.update(userID, func(u *models.User) error {
+		u.Status = status
+		return nil
+	})
+}
+
+func (r *fakeUserRepo) SetName(_ context.Context, userID uint, name string) error {
+	return r.update(userID, func(u *models.User) error {
+		u.Name = name
+		return nil
+	})
+}
+
 // LinkGoogle mirrors the real guarded UPDATE: it only links an active
 // customer with no Google account yet, and otherwise (including a missing
 // user) returns ErrLinkRefused.
@@ -284,6 +298,8 @@ type fakeSessionRepo struct {
 	users    *fakeUserRepo
 	clock    func() time.Time // fills CreatedAt/LastUsedAt like DB defaults
 	err      error
+	// onRevokeAll, when set, runs at the start of RevokeAllForUser.
+	onRevokeAll func()
 }
 
 func newFakeSessionRepo(users *fakeUserRepo, clock func() time.Time) *fakeSessionRepo {
@@ -388,6 +404,9 @@ func (r *fakeSessionRepo) Revoke(_ context.Context, sessionID uint, now time.Tim
 }
 
 func (r *fakeSessionRepo) RevokeAllForUser(_ context.Context, userID uint, now time.Time) error {
+	if r.onRevokeAll != nil {
+		r.onRevokeAll()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {

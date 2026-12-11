@@ -108,7 +108,8 @@
     "TRIP_NOT_CANCELLABLE": "This trip cannot be cancelled",
     "SEATS_UNAVAILABLE": "Cannot block: a customer is holding or has booked a seat",
     "TRIP_NOT_DELETABLE": "This trip cannot be deleted",
-    "BOOKING_NOT_FOUND": "Booking not found"
+    "BOOKING_NOT_FOUND": "Booking not found",
+    "EMAIL_TAKEN": "This email already has an account."
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -401,7 +402,71 @@
     "errors": {
       "withRefresh": "{message}. The list was updated."
     },
-    "notFoundBody": "This account may not be a staff account, or the link is wrong."
+    "notFoundBody": "This account may not be a staff account, or the link is wrong.",
+    "create": {
+      "open": "+ Add staff",
+      "title": "Add staff",
+      "name": "Name",
+      "email": "Email",
+      "emailHint": "Used to sign in. It cannot be changed later.",
+      "preset": "Role preset",
+      "checkerHint": "Trips departing from home stations, and trips assigned to them",
+      "supervisorHint": "All trips",
+      "submit": "Add staff",
+      "cancel": "Cancel"
+    },
+    "password": {
+      "label": "Initial password",
+      "hint": "Generated for you; you can edit it (at least 8 characters). It is shown once after saving so you can copy it.",
+      "show": "Show",
+      "hide": "Hide",
+      "regenerate": "Generate new"
+    },
+    "account": {
+      "title": "Account",
+      "name": "Name",
+      "email": "Email",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "password": "Password",
+      "passwordHint": "Set a new one if the staff member forgot it",
+      "resetPassword": "Set new password",
+      "deactivateHint": "Deactivating signs the staff member out everywhere at once. Check-in history is kept.",
+      "deactivate": "Deactivate account",
+      "activateHint": "Once active again, the staff member can sign in with the same password, and home stations and assigned trips apply again.",
+      "activate": "Activate again",
+      "reset": {
+        "title": "Set a new password for {name}",
+        "warning": "The old password stops working at once and {name} is signed out everywhere. They must sign in again with this password.",
+        "label": "New password",
+        "submit": "Set new password",
+        "cancel": "Cancel"
+      },
+      "deactivateDialog": {
+        "title": "Deactivate {name}?",
+        "bullet1": "Signed out everywhere at once and cannot sign in",
+        "bullet2": "Home stations and assigned trips are kept but have no effect until the account is activated again",
+        "bullet3": "Check-in history is kept in full",
+        "confirm": "Deactivate account",
+        "cancel": "Cancel"
+      },
+      "activateDialog": {
+        "title": "Activate {name} again?",
+        "body": "The staff member can sign in with the same password straight away.",
+        "confirm": "Activate again",
+        "cancel": "Cancel"
+      },
+      "panel": {
+        "createdTitle": "{name} was added",
+        "createdBody": "Give this email and password to the staff member. The password is shown once and cannot be viewed again after you leave this page.",
+        "createdNote": "They can sign in now. Set home stations below so they can start working.",
+        "resetBody": "New password set. {name} is signed out everywhere. Give this password to {name} (shown once).",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Could not copy. The text is selected, copy it by hand."
+      }
+    }
   },
   "trips": {
     "weekdays": {

@@ -87,4 +87,12 @@ type AuthUsecase interface {
 	Authenticate(ctx context.Context, sessionPublicID string) (*Principal, error)
 	RequestPasswordReset(ctx context.Context, email string) error
 	ResetPassword(ctx context.Context, token, newPassword string) error
+	// SetPasswordByAdmin validates and sets userID's password, invalidates
+	// unused reset tokens and revokes every session, then clears the login
+	// block. An unknown userID is STAFF_NOT_FOUND.
+	SetPasswordByAdmin(ctx context.Context, userID uint, password string) error
+	// SetActive sets userID active or inactive; deactivating revokes every
+	// session in the same transaction. Idempotent. An unknown userID is
+	// STAFF_NOT_FOUND.
+	SetActive(ctx context.Context, userID uint, active bool) error
 }
