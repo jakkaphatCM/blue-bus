@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useBookings } from "../api/use-bookings";
 import type { TripRef } from "../types";
 import { bookingListHref, isFiltered, withFilters, type BookingFilters } from "../utils/filters";
-import { pushRequest, resolveBase, type PendingFilters } from "../utils/overlap";
+import { pushRequest, reconcilePending, resolveBase, type PendingFilters } from "../utils/overlap";
 import { BookingCard } from "./booking-card";
 import { BookingsTable } from "./bookings-table";
 import { EmptyState } from "./empty-state";
@@ -57,6 +57,11 @@ export function BookingsPage({ filters, today }: { filters: BookingFilters; toda
     pendingRef.current = pushRequest(pending, filters, next);
     router.replace(bookingListHref(next), { scroll: false });
   };
+  // Drop what the URL has caught up with as soon as it does: a later Back
+  // must not bring a dismissed change back through a stale request.
+  useEffect(() => {
+    pendingRef.current = reconcilePending(filters, pendingRef.current);
+  }, [filters]);
 
   // A page past the end (a stale link, or the list shrank): go to the last one.
   const pastEnd =

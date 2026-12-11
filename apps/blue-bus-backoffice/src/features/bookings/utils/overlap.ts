@@ -47,20 +47,32 @@ export function sameFilters(a: BookingFilters, b: BookingFilters): boolean {
 }
 
 /**
- * What the next change builds on. While the props still show the state
- * before the latest request (or an earlier request), that latest request;
- * once they show it, or show something else entirely, the props.
+ * The pending requests as of these props; call it on every props change (and
+ * before building a change). Props equal to the state the requests were sent
+ * from: still waiting (this also covers a change reverted before it landed).
+ * Props equal to the latest request: caught up, nothing pending. Props equal
+ * to an earlier request: that one landed, the later ones are still on their
+ * way. Anything else: the URL moved elsewhere (back/forward), drop them all.
  */
+export function reconcilePending(
+  props: BookingFilters,
+  pending: PendingFilters | null,
+): PendingFilters | null {
+  if (pending === null) return null;
+  if (sameFilters(props, pending.origin)) return pending;
+  const at = pending.requests.findLastIndex((r) => sameFilters(r, props));
+  if (at < 0 || at === pending.requests.length - 1) return null;
+  return { origin: props, requests: pending.requests.slice(at + 1) };
+}
+
+/** What the next change builds on: the latest request still pending, else the props. */
 export function resolveBase(
   props: BookingFilters,
   pending: PendingFilters | null,
 ): { base: BookingFilters; pending: PendingFilters | null } {
-  if (pending === null) return { base: props, pending: null };
-  const latest = pending.requests[pending.requests.length - 1] ?? props;
-  if (sameFilters(props, latest)) return { base: props, pending: null };
-  const inFlight =
-    sameFilters(props, pending.origin) || pending.requests.some((r) => sameFilters(r, props));
-  return inFlight ? { base: latest, pending } : { base: props, pending: null };
+  const kept = reconcilePending(props, pending);
+  const latest = kept?.requests[kept.requests.length - 1];
+  return { base: latest ?? props, pending: latest ? kept : null };
 }
 
 /** Remember a request just sent (`pending` as `resolveBase` returned it). */

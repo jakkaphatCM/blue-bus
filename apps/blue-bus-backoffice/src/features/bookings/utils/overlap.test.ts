@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { BookingFilters } from "./filters";
-import { pushRequest, resolveBase, searchOnUrlChange, type PendingFilters } from "./overlap";
+import {
+  pushRequest,
+  reconcilePending,
+  resolveBase,
+  searchOnUrlChange,
+  type PendingFilters,
+} from "./overlap";
 
 const EMPTY: BookingFilters = {
   q: "",
@@ -104,5 +110,47 @@ describe("resolveBase", () => {
     const a = request(EMPTY, null, { q: "abc" });
     const elsewhere = { ...EMPTY, status: "cancelled" as const };
     expect(resolveBase(elsewhere, a.pending)).toEqual({ base: elsewhere, pending: null });
+  });
+});
+
+describe("reconcilePending (run on every props change)", () => {
+  it("clears once the props catch up with the latest request", () => {
+    const a = request(EMPTY, null, { q: "abc" });
+    expect(reconcilePending(a.next, a.pending)).toBeNull();
+  });
+
+  it("keeps waiting while the props still show the state before the requests", () => {
+    const a = request(EMPTY, null, { q: "abc" });
+    expect(reconcilePending(EMPTY, a.pending)).toEqual(a.pending);
+  });
+
+  it("moves past an earlier request that committed, keeping the later ones", () => {
+    const a = request(EMPTY, null, { q: "abc" });
+    const b = request(EMPTY, a.pending, { status: "confirmed" });
+    expect(reconcilePending(a.next, b.pending)).toEqual({ origin: a.next, requests: [b.next] });
+  });
+
+  it("drops requests the props match none of (the URL moved elsewhere)", () => {
+    const a = request(EMPTY, null, { q: "abc" });
+    expect(reconcilePending({ ...EMPTY, status: "expired" }, a.pending)).toBeNull();
+  });
+
+  it("Back after a committed search: the next change builds on the props, with no q", () => {
+    const a = request(EMPTY, null, { q: "abc" });
+    // The search commits, then the admin presses Back.
+    const afterCommit = reconcilePending(a.next, a.pending);
+    const afterBack = reconcilePending(EMPTY, afterCommit);
+    const picked = request(EMPTY, afterBack, { status: "confirmed" });
+    expect(picked.next).toEqual({ ...EMPTY, status: "confirmed" });
+  });
+
+  it("a change reverted before it commits stays reverted once it lands", () => {
+    const x = request(EMPTY, null, { status: "confirmed" });
+    const back = request(EMPTY, x.pending, { status: null });
+    expect(back.next).toEqual(EMPTY);
+    // The first request lands, the revert is still on its way.
+    const landed = reconcilePending(x.next, back.pending);
+    const next = request(x.next, landed, { paymentStatus: "failed" });
+    expect(next.next).toEqual({ ...EMPTY, paymentStatus: "failed" });
   });
 });
