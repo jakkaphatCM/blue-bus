@@ -13,7 +13,7 @@ import { presetRange } from "../utils/range";
 const PRESETS: readonly RangePreset[] = ["today", "next7", "custom"];
 
 const TRIGGER =
-  "flex h-10 min-w-0 flex-1 items-center gap-2 rounded-field border border-line-strong bg-surface px-3 text-left text-sm whitespace-nowrap tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand aria-expanded:border-brand";
+  "flex h-10 min-w-0 max-lg:min-h-touch flex-1 items-center gap-2 rounded-field border border-line-strong bg-surface px-3 text-left text-sm whitespace-nowrap tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand aria-expanded:border-brand";
 
 /**
  * The two calendars of a custom range. Like the booking list's travel dates,
@@ -138,7 +138,7 @@ export function RangeControl({
               go(presetRange(p, today));
             }}
             className={cn(
-              "flex min-h-10 flex-1 items-center justify-center rounded-[9px] px-3.5 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8.5 lg:flex-none",
+              "flex min-h-10 max-lg:min-h-touch flex-1 items-center justify-center rounded-[9px] px-3.5 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand lg:min-h-8.5 lg:flex-none",
               active === p ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
             )}
           >

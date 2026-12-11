@@ -1,26 +1,31 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 import { formatTime } from "@/lib/format-date";
 import { useBookingSummary, useDashboard } from "../api/use-dashboard";
 import type { DateRange, RangePreset } from "../types";
+import { oldestServerTime, rolledOverDay } from "../utils/server-day";
 import { BookingsCard } from "./bookings-card";
 import { CardError, CardSkeleton } from "./card-states";
 import { CheckInCard } from "./check-in-card";
 import { RevenueCard } from "./revenue-card";
 import { UpcomingTripsCard } from "./upcoming-trips-card";
 
-/** The newer of two server instants, or undefined when neither has arrived. */
-function newest(a: string | undefined, b: string | undefined): string | undefined {
-  if (a === undefined) return b;
-  if (b === undefined) return a;
-  return Date.parse(a) >= Date.parse(b) ? a : b;
-}
-
-/** A card's body while its query has no data: the error with a retry, else a skeleton. */
-function pendingBody(query: { isError: boolean; refetch: () => unknown }, rows?: number) {
-  return query.isError ? (
+/**
+ * A card's body while its query has no data: the error with a retry, else a
+ * skeleton (also while a retry is in flight, so the click is seen to work).
+ * `live` is false for the cards that repeat a failure another card announces.
+ */
+function pendingBody(
+  query: { isError: boolean; isFetching: boolean; refetch: () => unknown },
+  rows?: number,
+  live = true,
+) {
+  return query.isError && !query.isFetching ? (
     <CardError
+      live={live}
       onRetry={() => {
         void query.refetch();
       }}
@@ -51,8 +56,22 @@ export function DashboardPage({
   const t = useTranslations("dashboard");
   const summary = useBookingSummary(range);
   const figures = useDashboard();
-  const updated = newest(summary.data?.serverTime, figures.data?.serverTime);
-  const figuresBody = pendingBody(figures);
+  const router = useRouter();
+  const refreshedFor = useRef<string | null>(null);
+  const summaryTime = summary.data?.serverTime;
+  const figuresTime = figures.data?.serverTime;
+  // The older of the two, so a card that failed to refresh never looks fresh.
+  const updated = oldestServerTime(summaryTime, figuresTime);
+
+  // A tab left open past Bangkok midnight: the route's `today` is stale, so
+  // ask the server to render again (once per new day).
+  useEffect(() => {
+    const day = rolledOverDay(today, [summaryTime, figuresTime]);
+    if (day !== null && refreshedFor.current !== day) {
+      refreshedFor.current = day;
+      router.refresh();
+    }
+  }, [today, summaryTime, figuresTime, router]);
 
   return (
     <div data-testid="dashboard-page" className="flex flex-1 flex-col gap-3.5 lg:gap-5">
@@ -76,14 +95,17 @@ export function DashboardPage({
           />
         </div>
         <div className="flex flex-col gap-3.5 lg:gap-5 xl:col-start-2 xl:row-span-2 xl:row-start-1">
-          <RevenueCard revenue={figures.data?.revenue} placeholder={figuresBody} />
-          <CheckInCard checkInToday={figures.data?.checkInToday} placeholder={figuresBody} />
+          <RevenueCard revenue={figures.data?.revenue} placeholder={pendingBody(figures)} />
+          <CheckInCard
+            checkInToday={figures.data?.checkInToday}
+            placeholder={pendingBody(figures, undefined, false)}
+          />
         </div>
         <div className="min-w-0 xl:col-start-1 xl:row-start-2">
           <UpcomingTripsCard
             trips={figures.data?.upcomingTrips}
             serverTime={figures.data?.serverTime}
-            placeholder={pendingBody(figures, 5)}
+            placeholder={pendingBody(figures, 5, false)}
           />
         </div>
       </div>

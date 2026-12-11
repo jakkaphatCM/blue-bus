@@ -26,6 +26,9 @@ export interface BookingSummary {
   serverTime: string;
 }
 
+/** A summary together with the range it was requested for (the one its counts belong to). */
+export type RangedSummary = BookingSummary & { range: DateRange };
+
 export interface DashboardTrip {
   id: string;
   departureAt: string;

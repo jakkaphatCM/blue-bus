@@ -62,10 +62,17 @@ export function CardSkeleton({ rows = 3 }: { rows?: number }) {
 }
 
 /** A card's body when its request failed: the message and a retry. */
-export function CardError({ onRetry }: { onRetry: () => void }) {
+export function CardError({
+  onRetry,
+  live = true,
+}: {
+  onRetry: () => void;
+  /** False when a sibling card already announces the same failure. */
+  live?: boolean;
+}) {
   const t = useTranslations("dashboard");
   return (
-    <Alert tone="error">
+    <Alert tone="error" role={live ? "alert" : "status"}>
       <div className="flex flex-wrap items-center gap-3">
         <span>{t("loadError")}</span>
         <Button intent="outline" size="sm" onClick={onRetry}>

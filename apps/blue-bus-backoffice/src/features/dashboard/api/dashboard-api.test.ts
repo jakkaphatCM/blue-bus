@@ -15,7 +15,7 @@ describe("dashboard api", () => {
     expect(get).toHaveBeenCalledWith("/api/v1/admin/bookings/summary", {
       params: { from: "2026-12-11", to: "2026-12-17" },
     });
-    expect(res).toBe(item);
+    expect(res).toEqual({ ...item, range: { from: "2026-12-11", to: "2026-12-17" } });
   });
 
   it("reads the dashboard and unwraps the item", async () => {

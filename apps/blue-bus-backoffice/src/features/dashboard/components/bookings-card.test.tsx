@@ -2,12 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import th from "../../../../messages/th.json";
-import {
-  DASHBOARD_STATUSES,
-  type BookingSummary,
-  type DateRange,
-  type RangePreset,
-} from "../types";
+import { DASHBOARD_STATUSES, type RangedSummary, type DateRange, type RangePreset } from "../types";
 import { bookingListLink } from "../utils/links";
 import { BookingsCard } from "./bookings-card";
 
@@ -16,13 +11,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const TODAY = "2026-12-11";
 const NEXT7: DateRange = { from: "2026-12-11", to: "2026-12-17" };
 
-const summary: BookingSummary = {
+const summary: RangedSummary = {
+  range: NEXT7,
   total: 142,
   byStatus: { pending_payment: 3, confirmed: 96, travelled: 18, cancelled: 11, expired: 14 },
   serverTime: "2026-12-11T07:32:00Z",
 };
 
-const render = (range: DateRange, preset: RangePreset, data: BookingSummary | undefined) =>
+const render = (range: DateRange, preset: RangePreset, data: RangedSummary | undefined) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale="th" messages={th} timeZone="Asia/Bangkok">
       <BookingsCard summary={data} range={range} preset={preset} today={TODAY} />
@@ -72,9 +68,14 @@ describe("BookingsCard", () => {
 
   it("prints the travel dates the counts cover", () => {
     expect(textOf(render(NEXT7, "next7", summary))).toContain("วันเดินทาง 11–17 ธ.ค. 2569");
-    expect(textOf(render({ from: TODAY, to: TODAY }, "today", summary))).toContain(
-      "วันเดินทาง 11 ธ.ค. 2569",
-    );
+    expect(
+      textOf(
+        render({ from: TODAY, to: TODAY }, "today", {
+          ...summary,
+          range: { from: TODAY, to: TODAY },
+        }),
+      ),
+    ).toContain("วันเดินทาง 11 ธ.ค. 2569");
   });
 
   it("marks only the active preset as pressed", () => {
@@ -100,5 +101,20 @@ describe("BookingsCard", () => {
     expect(textOf(html)).toContain("การจองตามวันเดินทาง");
     expect(html).toContain('data-testid="dashboard-range-next7"');
     expect(html).not.toContain('data-testid="dashboard-count-total"');
+  });
+
+  it("links and dates from the range the counts belong to, not the current one", () => {
+    const other: DateRange = { from: "2026-12-01", to: "2026-12-05" };
+    const html = render(other, "custom", summary);
+    expect(openingTag(html, "dashboard-count-total")).toContain(hrefAttr(bookingListLink(NEXT7)));
+    expect(openingTag(html, "dashboard-count-confirmed")).toContain(
+      hrefAttr(bookingListLink(NEXT7, "confirmed")),
+    );
+    expect(textOf(html)).toContain("วันเดินทาง 11–17 ธ.ค. 2569");
+  });
+
+  it("shows the range line on mobile only while the counts are missing", () => {
+    expect(render(NEXT7, "next7", summary)).toMatch(/max-lg:hidden">วันเดินทาง/);
+    expect(render(NEXT7, "next7", undefined)).not.toMatch(/max-lg:hidden">วันเดินทาง/);
   });
 });

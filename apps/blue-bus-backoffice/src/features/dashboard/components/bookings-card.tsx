@@ -7,9 +7,9 @@ import type { Locale } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import {
   DASHBOARD_STATUSES,
-  type BookingSummary,
   type DashboardStatus,
   type DateRange,
+  type RangedSummary,
   type RangePreset,
 } from "../types";
 import { formatRangeDays } from "../utils/format";
@@ -42,7 +42,7 @@ export function BookingsCard({
   placeholder,
   stale = false,
 }: {
-  summary: BookingSummary | undefined;
+  summary: RangedSummary | undefined;
   range: DateRange;
   preset: RangePreset;
   today: string;
@@ -52,7 +52,10 @@ export function BookingsCard({
 }) {
   const t = useTranslations("dashboard");
   const locale = useLocale() as Locale;
-  const dates = formatRangeDays(range, locale);
+  // The links and the date line follow the range the shown counts belong to,
+  // which is the previous one while a new range loads.
+  const shown = summary?.range ?? range;
+  const dates = formatRangeDays(shown, locale);
 
   return (
     <DashboardCard
@@ -60,7 +63,7 @@ export function BookingsCard({
       action={<RangeControl range={range} preset={preset} today={today} />}
       stackBelowLg
     >
-      <p className="-mt-1 text-caption text-muted tabular-nums max-lg:hidden">
+      <p className={cn("-mt-1 text-caption text-muted tabular-nums", summary && "max-lg:hidden")}>
         {t("bookings.range", { dates })}
       </p>
       {summary ? (
@@ -72,7 +75,7 @@ export function BookingsCard({
           )}
         >
           <Link
-            href={bookingListLink(range)}
+            href={bookingListLink(shown)}
             data-testid="dashboard-count-total"
             className={cn(
               PLAIN_LINK,
@@ -95,7 +98,7 @@ export function BookingsCard({
             return (
               <Link
                 key={status}
-                href={bookingListLink(range, status)}
+                href={bookingListLink(shown, status)}
                 data-testid={`dashboard-count-${status}`}
                 className={cn(
                   PLAIN_LINK,
