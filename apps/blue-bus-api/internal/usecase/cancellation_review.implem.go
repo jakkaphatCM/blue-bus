@@ -135,7 +135,7 @@ func (u *cancellationReviewUsecase) Approve(ctx context.Context, adminID uint, r
 		case f.AnyTripDeparted:
 			return cancellationNotAllowed("booking", enums.CancellationBlockDeparted)
 		}
-		if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonRequestApproved); err != nil {
+		if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonRequestApproved, adminID); err != nil {
 			return err
 		}
 		if err := u.b.cancellationRequests.Decide(ctx, r.ID, enums.CancellationRequestStatusApproved, &adminID, nil, now); err != nil {

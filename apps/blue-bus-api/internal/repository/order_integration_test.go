@@ -355,13 +355,14 @@ func TestBookingRepo_ByOrderWritesEveryBooking(t *testing.T) {
 	}
 	assertControl("SetStatusByOrder")
 
-	if err := r.MarkCancelledByOrder(ctx, a.ID, enums.CancellationReasonReplaced, at); err != nil {
+	if err := r.MarkCancelledByOrder(ctx, a.ID, enums.CancellationReasonReplaced, &u1.ID, at); err != nil {
 		t.Fatal(err)
 	}
 	for _, b := range []*models.Booking{a1, a2} {
 		got := get(b.ID)
 		if got.Status != enums.BookingStatusCancelled || got.CancellationReason == nil ||
-			*got.CancellationReason != enums.CancellationReasonReplaced || got.CancelledAt == nil || !got.CancelledAt.Equal(at) {
+			*got.CancellationReason != enums.CancellationReasonReplaced || got.CancelledAt == nil || !got.CancelledAt.Equal(at) ||
+			got.CancelledBy == nil || *got.CancelledBy != u1.ID {
 			t.Errorf("MarkCancelledByOrder: %+v", got)
 		}
 	}

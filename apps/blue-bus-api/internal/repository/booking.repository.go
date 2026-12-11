@@ -84,16 +84,23 @@ type BookingRepository interface {
 	// SetStatusByOrder sets every booking of the order to s. It cannot set
 	// cancelled (use MarkCancelledByOrder). Call it under LockByOrder.
 	SetStatusByOrder(ctx context.Context, orderID uint, s enums.BookingStatus) error
-	// MarkCancelledByOrder cancels every booking of the order with its reason
-	// and time. Call it under LockByOrder.
-	MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, at time.Time) error
+	// MarkCancelledByOrder cancels every booking of the order with its
+	// reason, the person behind the cancel and the time. Call it under
+	// LockByOrder.
+	MarkCancelledByOrder(ctx context.Context, orderID uint, reason enums.CancellationReason, by *uint, at time.Time) error
 	// ConfirmByOrder sets every booking of the order confirmed with
 	// confirmed_at. Call it under LockByOrder.
 	ConfirmByOrder(ctx context.Context, orderID uint, at time.Time) error
-	// MarkCancelled sets status cancelled with its reason and time. Call it
-	// under the booking row lock. A database CHECK requires the reason with
-	// the cancelled status.
-	MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, at time.Time) error
+	// MarkCancelled sets status cancelled with its reason, the person behind
+	// the cancel and the time. Call it under the booking row lock. A database
+	// CHECK requires the reason with the cancelled status. by is nil only for
+	// a system cancel (none today).
+	MarkCancelled(ctx context.Context, id uint, reason enums.CancellationReason, by *uint, at time.Time) error
+	// SetCancellationNote writes the Admin's note on an Admin-cancelled
+	// booking. A database CHECK (bookings_cancellation_note_admin_only)
+	// refuses it on any other reason and outside 1..500 characters. Call it
+	// under the booking row lock.
+	SetCancellationNote(ctx context.Context, id uint, note string) error
 	// CancellationFacts reads the booking's first departure and whether any
 	// leg departed or any ticket was used. No lock. A booking without items is
 	// ErrNotFound.

@@ -212,7 +212,7 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 				}
 				settle = req.ShownStatus(f.FirstDeparture, now) == enums.CancellationRequestStatusPending
 			}
-			if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonTripCancelled); err != nil {
+			if err := u.b.cancelConfirmedLocked(ctx, b, now, enums.CancellationReasonTripCancelled, adminID); err != nil {
 				return err
 			}
 			if settle {
@@ -248,7 +248,7 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 			if err := u.d.Orders.MarkCancelled(ctx, o.ID, enums.CancellationReasonTripCancelled, now); err != nil {
 				return err
 			}
-			if err := u.d.Bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonTripCancelled, now); err != nil {
+			if err := u.d.Bookings.MarkCancelledByOrder(ctx, o.ID, enums.CancellationReasonTripCancelled, &adminID, now); err != nil {
 				return err
 			}
 			// One email per cancelled booking: the one on the trip names the
