@@ -7,7 +7,7 @@ Last updated: 2026-12-11
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done (PR 1) | Branch `feat/admin-dashboard-api`: `GET /admin/bookings/summary` and `GET /admin/dashboard`. |
+| API | done, PR #41 (open) | Branch `feat/admin-dashboard-api`: `GET /admin/bookings/summary` and `GET /admin/dashboard`. |
 | Client | n/a | |
 | Backoffice | not started | |
 
