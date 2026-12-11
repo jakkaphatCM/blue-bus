@@ -65,10 +65,22 @@ export function BookingsTable({ items }: { items: BookingListItem[] }) {
                     {item.reference}
                   </Link>
                 </td>
-                <td className="px-3.5 py-3.5">
-                  <div className="flex flex-col gap-0.5">
-                    <b className="font-semibold">{item.customer.name}</b>
-                    <span className="text-caption break-all text-muted">{item.customer.email}</span>
+                <td className="max-w-56 min-w-40 px-3.5 py-3.5">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <b
+                      data-testid="booking-customer-name"
+                      title={item.customer.name}
+                      className="truncate font-semibold"
+                    >
+                      {item.customer.name}
+                    </b>
+                    <span
+                      data-testid="booking-customer-email"
+                      title={item.customer.email}
+                      className="truncate text-caption text-muted"
+                    >
+                      {item.customer.email}
+                    </span>
                     {item.matchedPassenger ? (
                       <span data-testid="booking-matched" className="text-caption text-muted">
                         {t("matchedPassenger", { name: item.matchedPassenger })}
@@ -84,7 +96,7 @@ export function BookingsTable({ items }: { items: BookingListItem[] }) {
                     </span>
                   </div>
                 </td>
-                <td className="px-3.5 py-3.5">
+                <td className="min-w-40 px-3.5 py-3.5">
                   <div className="flex flex-col items-start gap-1.5">
                     <BookingStatusBadge status={item.status} />
                     {item.hasPendingRequest ? <PendingRequestTag /> : null}

@@ -84,7 +84,7 @@ export function PendingRequestTag() {
   return (
     <span
       data-testid="booking-pending-request"
-      className="inline-flex items-center gap-1.5 text-caption font-semibold text-warn-foreground"
+      className="inline-flex items-center gap-1.5 text-caption font-semibold whitespace-nowrap text-warn-foreground"
     >
       <span aria-hidden="true" className="size-2 rounded-full bg-pending" />
       {t("pendingRequest")}

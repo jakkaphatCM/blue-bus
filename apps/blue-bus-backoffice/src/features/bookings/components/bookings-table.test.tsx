@@ -74,6 +74,29 @@ describe("BookingsTable", () => {
   });
 });
 
+describe("BookingsTable long text", () => {
+  const email = "requester@e2e-bo.blueb" + "us.local";
+  const html = wrap(
+    <BookingsTable
+      items={[{ ...item, customer: { name: "สมชาย", email }, hasPendingRequest: true }]}
+    />,
+  );
+
+  it("keeps the email on one line, truncated, with the full address as title", () => {
+    expect(html).toMatch(
+      new RegExp(
+        `<span[^>]*title="${email}"[^>]*class="[^"]*\\btruncate\\b[^"]*"|<span[^>]*class="[^"]*\\btruncate\\b[^"]*"[^>]*title="${email}"`,
+      ),
+    );
+    expect(html).toContain(`>${email}</span>`);
+    expect(html).not.toContain("break-all");
+  });
+
+  it("never wraps the pending request tag", () => {
+    expect(html).toMatch(/data-testid="booking-pending-request"[^>]*whitespace-nowrap/);
+  });
+});
+
 describe("BookingCard", () => {
   it("shows the reference, status, route, departure, customer, total and payment", () => {
     const html = wrap(<BookingCard item={item} />);
