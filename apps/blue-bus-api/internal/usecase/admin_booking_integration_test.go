@@ -663,3 +663,132 @@ func TestAdminCancel_RacesTripCancel(t *testing.T) {
 	}
 	t.Logf("outcomes over 10 iterations: admin %d, trip cancel %d", byAdmin, byTrip)
 }
+
+// waitForLockWait polls until some transaction waits on a row lock, or done
+// is closed (the waiter finished without waiting), or 10s pass.
+func waitForLockWait(t *testing.T, e *holdEnv, done <-chan struct{}) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var n int64
+		if err := e.db.Raw("SELECT count(*) FROM pg_locks WHERE NOT granted").Scan(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			return
+		}
+		select {
+		case <-done:
+			return
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no lock wait within 10s")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestAdminCancel_TripChangedWhileWaiting pins the re-check after the seat
+// lock, with the now read after it. A side transaction holds the booking's
+// trip row while Cancel runs: Cancel's unlocked pre-check sees a scheduled
+// trip, cancels under its seat lock and then waits on the trip FOR SHARE.
+// The side transaction then commits a change (or the clock passes the
+// departure meanwhile), so only the post-lock re-check can refuse the
+// cancel, and the refusal rolls every write back.
+func TestAdminCancel_TripChangedWhileWaiting(t *testing.T) {
+	cases := []struct {
+		name     string
+		sideSQL  string
+		midClock func(e *reviewEnv) // run while Cancel waits; nil for none
+		want     enums.AdminCancelBlock
+	}{
+		{"trip departed", "UPDATE trips SET status = 'departed' WHERE id = ?", nil, enums.AdminCancelBlockDeparted},
+		{"trip cancelled", "UPDATE trips SET status = 'cancelled' WHERE id = ?", nil, enums.AdminCancelBlockTripCancelled},
+		{"clock passes the departure", "SELECT id FROM trips WHERE id = ? FOR UPDATE",
+			func(e *reviewEnv) { e.setClock(cancelDeparture) }, enums.AdminCancelBlockDeparted},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newReviewEnv(t)
+			before := e.adminCancelState(t, e.bk1.PublicID, e.trip, "1A", "1B")
+			uc := e.adminBookingUC()
+
+			side := e.db.Gorm().Begin()
+			defer side.Rollback()
+			if err := side.Exec(tc.sideSQL, e.trip.ID).Error; err != nil {
+				t.Fatalf("side transaction: %v", err)
+			}
+			done := make(chan struct{})
+			var cancelErr error
+			go func() {
+				defer close(done)
+				_, cancelErr = uc.Cancel(t.Context(), e.admin.ID, e.bk1.PublicID, adminCancelNote)
+			}()
+			waitForLockWait(t, e.holdEnv, done)
+			if tc.midClock != nil {
+				tc.midClock(e)
+			}
+			if err := side.Commit().Error; err != nil {
+				t.Fatalf("side commit: %v", err)
+			}
+			<-done
+
+			requireAdminBlocked(t, cancelErr, tc.want)
+			after := e.adminCancelState(t, e.bk1.PublicID, e.trip, "1A", "1B")
+			if !reflect.DeepEqual(after, before) {
+				t.Errorf("state changed:\n%+v\nwant\n%+v", after, before)
+			}
+			if len(after.Refunds) != 0 || len(after.Outbox) != 0 || after.Booking.Status != enums.BookingStatusConfirmed {
+				t.Errorf("refunds %d outbox %d booking %s, want none, none, confirmed", len(after.Refunds), len(after.Outbox), after.Booking.Status)
+			}
+			for seat, st := range after.Seats {
+				if st != enums.SeatStateBooked {
+					t.Errorf("seat %s = %s, want booked", seat, st)
+				}
+			}
+			for _, st := range after.Tickets {
+				if st != enums.TicketStatusValid {
+					t.Errorf("ticket = %s, want valid", st)
+				}
+			}
+			if r := e.requestRow(t, e.reqID); r.Status != enums.CancellationRequestStatusPending || r.DecidedBy != nil {
+				t.Errorf("request status %s by %v, want pending", r.Status, r.DecidedBy)
+			}
+		})
+	}
+
+	// The writes after the re-check use the post-lock now: a pending request
+	// is decided at the time Cancel got the trip row, not when it started.
+	t.Run("request decided at the post-lock now", func(t *testing.T) {
+		e := newReviewEnv(t)
+		start := e.clk.Now()
+		uc := e.adminBookingUC()
+		side := e.db.Gorm().Begin()
+		defer side.Rollback()
+		if err := side.Exec("SELECT id FROM trips WHERE id = ? FOR UPDATE", e.trip.ID).Error; err != nil {
+			t.Fatalf("side transaction: %v", err)
+		}
+		done := make(chan struct{})
+		var cancelErr error
+		go func() {
+			defer close(done)
+			_, cancelErr = uc.Cancel(t.Context(), e.admin.ID, e.bk1.PublicID, adminCancelNote)
+		}()
+		waitForLockWait(t, e.holdEnv, done)
+		e.clk.Advance(time.Minute)
+		later := e.clk.Now()
+		if err := side.Commit().Error; err != nil {
+			t.Fatalf("side commit: %v", err)
+		}
+		<-done
+		if cancelErr != nil {
+			t.Fatalf("Cancel: %v", cancelErr)
+		}
+		requireAdminCancelled(t, e.payEnv, e.admin, e.bk1, e.trip, start, "1A", "1B")
+		r := e.requestRow(t, e.reqID)
+		if r.Status != enums.CancellationRequestStatusApproved || r.DecidedAt == nil || !sameMicros(*r.DecidedAt, later) {
+			t.Errorf("request status %s at %v, want approved at %s", r.Status, r.DecidedAt, later)
+		}
+	})
+}
