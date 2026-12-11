@@ -1,7 +1,7 @@
 # 14 — My Booking
 
 Spec: [features/14-my-booking.md](../features/14-my-booking.md)
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 Status: done, merged (PR #13)
 
 ## Status
@@ -10,7 +10,7 @@ Status: done, merged (PR #13)
 | --- | --- | --- |
 | API | done | `GET /api/v1/bookings?tab=&page=&perPage=` (customer only), migration 000014 (`bookings (user_id)` index). |
 | Client | done | `/bookings` with two tabs, cards, user-menu link, back link on the booking page, shared "เดินทางแล้ว" status. |
-| Backoffice | n/a | Admin booking view: feature 21. |
+| Backoffice | Admin booking view: feature 21, done | |
 
 Checks (2026-12-06): `pnpm e2e` 13/13 (payment spec now walks menu → my bookings → tickets → history), run before the final fix wave. Browser check on the dev stack at 390/1280/2560px and in `en` against every mockup frame (M1–M8, D1/D2): pending countdown to zero moves the card to history within a second, awaiting button, round trip mid-journey with long labels at 390px, a travelled card and badge (trip time edited temporarily and restored), empty states, menu and back link. `pnpm build` passes (`/bookings` is dynamic).
 

@@ -36,7 +36,13 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/admin/schedules",
   },
   { subject: "Trip", icon: "trip", action: "manage", labelKey: "nav.Trip", href: "/admin/trips" },
-  { subject: "Booking", icon: "booking", action: "manage", labelKey: "nav.Booking", href: null },
+  {
+    subject: "Booking",
+    icon: "booking",
+    action: "manage",
+    labelKey: "nav.Booking",
+    href: "/admin/bookings",
+  },
   {
     subject: "CancellationRequest",
     icon: "cancellation",

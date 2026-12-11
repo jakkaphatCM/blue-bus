@@ -45,6 +45,12 @@ describe("TripPage", () => {
     expect(html).not.toContain("การยกเลิกยังไม่เสร็จ");
   });
 
+  it("links to the trip's bookings", () => {
+    const html = render(tripView());
+    expect(html).toContain('href="/admin/bookings?tripId=trip1"');
+    expect(html).toContain("ดูการจอง");
+  });
+
   it("shows the unfinished-cancel banner with ทำต่อ when bookings remain (P5)", () => {
     const html = render(
       tripView({

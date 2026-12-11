@@ -93,3 +93,36 @@ export function formatMonthYear(iso: string, locale: Locale = "th"): string {
     year: "numeric",
   }).format(new Date(iso));
 }
+
+function withYearParts(iso: string, locale: Locale): Intl.DateTimeFormatPart[] {
+  return new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-GB", {
+    timeZone: TZ,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+}
+
+/** "ส. 12 ธ.ค. 69 · 08:30" / "Sat 12 Dec 26 · 08:30" in Asia/Bangkok (short Buddhist year in Thai). */
+export function formatDepartureWithYear(iso: string, locale: Locale = "th"): string {
+  const parts = withYearParts(iso, locale);
+  const weekday = weekdayOf(iso, locale, part(parts, "weekday"));
+  return `${weekday} ${part(parts, "day")} ${part(parts, "month")} ${part(parts, "year")} · ${part(parts, "hour")}:${part(parts, "minute")}`;
+}
+
+/** "11 ธ.ค. 69 09:12" / "11 Dec 26 09:12" in Asia/Bangkok (short Buddhist year in Thai). */
+export function formatDateTimeWithYear(iso: string, locale: Locale = "th"): string {
+  const parts = withYearParts(iso, locale);
+  return `${part(parts, "day")} ${part(parts, "month")} ${part(parts, "year")} ${part(parts, "hour")}:${part(parts, "minute")}`;
+}
+
+/** A calendar day (YYYY-MM-DD) as "12 ธ.ค. 69" / "12 Dec 26" (short Buddhist year in Thai). */
+export function formatDayWithYear(day: string, locale: Locale = "th"): string {
+  // Noon in Bangkok keeps the day whatever the formatter's zone does at midnight.
+  const parts = withYearParts(`${day}T12:00:00+07:00`, locale);
+  return `${part(parts, "day")} ${part(parts, "month")} ${part(parts, "year")}`;
+}

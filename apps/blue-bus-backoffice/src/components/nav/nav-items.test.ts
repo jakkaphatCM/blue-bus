@@ -10,6 +10,7 @@ describe("visibleNavItems", () => {
       "/admin",
       "/admin/schedules",
       "/admin/trips",
+      "/admin/bookings",
       "/admin/cancellations",
       "/admin/staff",
     ]);
@@ -22,6 +23,13 @@ describe("visibleNavItems", () => {
     const staff = visibleNavItems(createAbilityFor({ role: "staff" })).map((i) => i.labelKey);
     expect(staff).not.toContain("nav.Schedule");
     expect(staff).not.toContain("nav.Trip");
+  });
+
+  it("admin sees the bookings, staff does not", () => {
+    const admin = visibleNavItems(createAbilityFor({ role: "admin" })).map((i) => i.labelKey);
+    expect(admin).toContain("nav.Booking");
+    const staff = visibleNavItems(createAbilityFor({ role: "staff" })).map((i) => i.labelKey);
+    expect(staff).not.toContain("nav.Booking");
   });
 
   it("the timetable comes before the trips", () => {
