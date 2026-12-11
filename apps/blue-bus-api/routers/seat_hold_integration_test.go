@@ -216,6 +216,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	routers.RegisterCancellationReviewRoutes(e, handler.NewCancellationReviewHandler(usecase.NewCancellationReviewUsecase(bookingDeps)), authn)
 	routers.RegisterAdminBookingRoutes(e, handler.NewAdminBookingHandler(usecase.NewAdminBookingUsecase(bookingDeps,
 		usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(db), now, cfg))), authn)
+	routers.RegisterAdminDashboardRoutes(e, handler.NewAdminDashboardHandler(usecase.NewAdminDashboardUsecase(bookingDeps)), authn)
 	routes := usecase.NewStaffAdminUsecase(usecase.StaffAdminDeps{
 		Tx: db, Users: users, Access: repository.NewStaffAccessRepository(db), Stations: repository.NewStationRepository(db),
 		Trips: repository.NewTripRepository(db), Clock: now, Auth: auth,

@@ -17,6 +17,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
 
@@ -783,12 +784,11 @@ func requireOneCancelTimestamp(t *testing.T, e *reviewEnv, at time.Time) {
 	}
 }
 
-// TestAdminBookingStatusSQL_AgreesWithGo pins the list's two definitions of
-// a booking's status together: for bookings in every state, the SQL status
-// filter (repository adminStatusPredicates) lists a booking iff
-// adminBookingStatus gives it the filter's value, at one now.
-func TestAdminBookingStatusSQL_AgreesWithGo(t *testing.T) {
-	e := newHoldEnv(t)
+// buildAdminStatusFixture creates one booking in every shown status (and the
+// boundary cases around now) and returns each booking's intended status by
+// public ID.
+func buildAdminStatusFixture(t *testing.T, e *holdEnv) map[string]enums.AdminBookingStatus {
+	t.Helper()
 	ctx := t.Context()
 	now := e.clk.Now()
 	n := 0
@@ -847,6 +847,17 @@ func TestAdminBookingStatusSQL_AgreesWithGo(t *testing.T) {
 	add(paidArriving(now.Add(time.Microsecond)), enums.AdminBookingStatusConfirmed)
 	add(paidArriving(now), enums.AdminBookingStatusTravelled) // arrival == now has travelled
 	add(paidArriving(now.Add(-time.Hour)), enums.AdminBookingStatusTravelled)
+	return meant
+}
+
+// TestAdminBookingStatusSQL_AgreesWithGo pins the list's two definitions of
+// a booking's status together: for bookings in every state, the SQL status
+// filter (repository adminStatusPredicates) lists a booking iff
+// adminBookingStatus gives it the filter's value, at one now.
+func TestAdminBookingStatusSQL_AgreesWithGo(t *testing.T) {
+	e := newHoldEnv(t)
+	ctx := t.Context()
+	meant := buildAdminStatusFixture(t, e)
 
 	uc := e.adminBookingUC()
 	list := func(s *enums.AdminBookingStatus) []AdminBookingListItem {
@@ -895,5 +906,103 @@ func TestAdminBookingStatusSQL_AgreesWithGo(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("status %s: SQL filter lists %v, Go rule gives %v", s, got, want)
 		}
+	}
+}
+
+// TestAdminBookingSummary_MatchesListCounts pins the dashboard's counts to the
+// list's: Total and every status count equal AdminCount of the same filter
+// with and without the status, with and without a departure range.
+func TestAdminBookingSummary_MatchesListCounts(t *testing.T) {
+	e := newHoldEnv(t)
+	ctx := t.Context()
+	now := e.clk.Now()
+	buildAdminStatusFixture(t, e)
+	// One paid booking far outside the range below, on a bus the fixture used
+	// (30 days later, so no overlap).
+	far := e.cat.Trip(t, e.cat.RouteAB, now.Add(30*24*time.Hour), func(tr *models.Trip) { tr.BusID = e.cat.Buses[0].ID })
+	e.paidOn(t, e.customer(t, "far@example.com"), leg(far, "1A"))
+
+	uc := e.adminBookingUC()
+	bookings := repository.NewBookingRepository(e.db)
+	statuses := []enums.AdminBookingStatus{enums.AdminBookingStatusPendingPayment, enums.AdminBookingStatusConfirmed,
+		enums.AdminBookingStatusTravelled, enums.AdminBookingStatusCancelled, enums.AdminBookingStatusExpired}
+	// The fixture's trips depart from now-3h to now+48h.
+	d0, dEnd := clock.StartOfDay(now.Add(-24*time.Hour)), clock.StartOfDay(now.Add(5*24*time.Hour))
+
+	check := func(name string, f repository.AdminBookingFilter, wantTotal int64, everyStatus bool) {
+		t.Helper()
+		got, err := uc.Summary(ctx, f)
+		if err != nil {
+			t.Fatalf("%s: Summary: %v", name, err)
+		}
+		sum := got.Summary
+		if got.ServerTime.IsZero() {
+			t.Errorf("%s: ServerTime is zero", name)
+		}
+		if sum.Total != wantTotal {
+			t.Errorf("%s: Total %d, want %d", name, sum.Total, wantTotal)
+		}
+		if len(sum.ByStatus) != len(statuses) {
+			t.Errorf("%s: ByStatus has %d keys, want %d", name, len(sum.ByStatus), len(statuses))
+		}
+		var parts int64
+		for _, s := range statuses {
+			c, ok := sum.ByStatus[s]
+			if !ok {
+				t.Errorf("%s: ByStatus lacks %s", name, s)
+			}
+			fs := f
+			fs.Status = &s
+			want, err := bookings.AdminCount(ctx, fs, got.ServerTime)
+			if err != nil {
+				t.Fatalf("%s: AdminCount %s: %v", name, s, err)
+			}
+			if c != want {
+				t.Errorf("%s: ByStatus[%s] %d, list count %d", name, s, c, want)
+			}
+			if everyStatus && c < 1 {
+				t.Errorf("%s: no booking counted as %s", name, s)
+			}
+			parts += c
+		}
+		if parts != sum.Total {
+			t.Errorf("%s: statuses sum to %d, Total %d", name, parts, sum.Total)
+		}
+	}
+
+	all, err := bookings.AdminCount(ctx, repository.AdminBookingFilter{}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ranged, err := bookings.AdminCount(ctx, repository.AdminBookingFilter{From: &d0, To: &dEnd}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ranged != all-1 {
+		t.Fatalf("range holds %d of %d bookings, want all but the +30d one", ranged, all)
+	}
+	check("range", repository.AdminBookingFilter{From: &d0, To: &dEnd}, ranged, true)
+	check("no range", repository.AdminBookingFilter{}, all, true)
+
+	// A non-date filter: some statuses count 0, but each still equals the list.
+	succeeded := enums.PaymentStatusSucceeded
+	paid, err := bookings.AdminCount(ctx, repository.AdminBookingFilter{PaymentStatus: &succeeded}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if paid < 1 || paid > all {
+		t.Fatalf("succeeded filter holds %d of %d bookings", paid, all)
+	}
+	check("paymentStatus", repository.AdminBookingFilter{PaymentStatus: &succeeded}, paid, false)
+	check("trip", repository.AdminBookingFilter{TripPublicID: far.PublicID}, 1, false)
+
+	// The summary ignores the filter's own status.
+	s := enums.AdminBookingStatusCancelled
+	got, err := uc.Summary(ctx, repository.AdminBookingFilter{Status: &s})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Summary.Total != all {
+		t.Errorf("Total with a status filter %d, want %d", got.Summary.Total, all)
 	}
 }

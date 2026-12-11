@@ -8,6 +8,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/responseForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -18,8 +19,9 @@ import (
 
 // Response kinds of the Admin booking endpoints.
 const (
-	KindAdminBooking       = "admin.booking"
-	KindAdminBookingDetail = "admin.bookingDetail"
+	KindAdminBooking        = "admin.booking"
+	KindAdminBookingDetail  = "admin.bookingDetail"
+	KindAdminBookingSummary = "admin.bookingSummary"
 )
 
 // Admin booking list limits.
@@ -40,25 +42,26 @@ func NewAdminBookingHandler(uc usecase.AdminBookingUsecase) *AdminBookingHandler
 	return &AdminBookingHandler{uc: uc}
 }
 
-// parseAdminBookingQuery validates the list query, one field error per bad
-// field. Dates are Bangkok calendar days; To is passed on exclusive (the day
-// after), so the inclusive end day is listed.
-func parseAdminBookingQuery(get func(string) string) (usecase.AdminBookingListInput, []apperror.FieldError) {
+// parseAdminBookingFilter validates the filter part of the list and summary
+// queries, one field error per bad field. Dates are Bangkok calendar days; To
+// is passed on exclusive (the day after), so the inclusive end day is
+// counted. status is read only when withStatus (the summary ignores it).
+func parseAdminBookingFilter(get func(string) string, withStatus bool) (repository.AdminBookingFilter, []apperror.FieldError) {
 	var (
 		errs []apperror.FieldError
-		in   usecase.AdminBookingListInput
+		f    repository.AdminBookingFilter
 	)
-	in.Filter.Q = strings.TrimSpace(get("q"))
-	if utf8.RuneCountInString(in.Filter.Q) > maxAdminBookingQRunes {
+	f.Q = strings.TrimSpace(get("q"))
+	if utf8.RuneCountInString(f.Q) > maxAdminBookingQRunes {
 		errs = append(errs, apperror.TooLong("q", maxAdminBookingQRunes))
 	}
-	in.Filter.TripPublicID = get("tripId")
-	if s := get("status"); s != "" {
+	f.TripPublicID = get("tripId")
+	if s := get("status"); withStatus && s != "" {
 		st := enums.AdminBookingStatus(s)
 		if !st.Valid() {
 			errs = append(errs, apperror.InvalidValue("status"))
 		} else {
-			in.Filter.Status = &st
+			f.Status = &st
 		}
 	}
 	if s := get("paymentStatus"); s != "" {
@@ -66,7 +69,7 @@ func parseAdminBookingQuery(get func(string) string) (usecase.AdminBookingListIn
 		if !ps.Valid() {
 			errs = append(errs, apperror.InvalidValue("paymentStatus"))
 		} else {
-			in.Filter.PaymentStatus = &ps
+			f.PaymentStatus = &ps
 		}
 	}
 	from, fromBad := parseBangkokDate(get("from"))
@@ -80,6 +83,22 @@ func parseAdminBookingQuery(get func(string) string) (usecase.AdminBookingListIn
 	if !fromBad && !toBad && from != nil && to != nil && from.After(*to) {
 		errs = append(errs, apperror.InvalidValue("to"))
 	}
+	if len(errs) > 0 {
+		return f, errs
+	}
+	f.From = from
+	if to != nil {
+		end := to.AddDate(0, 0, 1)
+		f.To = &end
+	}
+	return f, nil
+}
+
+// parseAdminBookingQuery validates the list query: the filter, then page and
+// perPage, all bad fields in one list.
+func parseAdminBookingQuery(get func(string) string) (usecase.AdminBookingListInput, []apperror.FieldError) {
+	var in usecase.AdminBookingListInput
+	f, errs := parseAdminBookingFilter(get, true)
 	pg, bad := parseIntIn(get("page"), 1, 1, maxBookingPage)
 	if bad {
 		errs = append(errs, apperror.InvalidValue("page"))
@@ -91,11 +110,7 @@ func parseAdminBookingQuery(get func(string) string) (usecase.AdminBookingListIn
 	if len(errs) > 0 {
 		return in, errs
 	}
-	in.Filter.From = from
-	if to != nil {
-		end := to.AddDate(0, 0, 1)
-		in.Filter.To = &end
-	}
+	in.Filter = f
 	in.Page, in.PerPage = pg, pp
 	return in, nil
 }
@@ -130,6 +145,22 @@ func (h *AdminBookingHandler) List(c *engine.Context) {
 	}
 	pg := engine.NewPagination(int64(res.Page), int64(res.PerPage), res.Total)
 	c.OK(engine.Data{Kind: KindAdminBooking, Items: items, Pagination: &pg})
+}
+
+// Summary answers GET /api/v1/admin/bookings/summary: the list's filter, minus
+// status and paging, counted per shown status.
+func (h *AdminBookingHandler) Summary(c *engine.Context) {
+	f, fields := parseAdminBookingFilter(c.Query, false)
+	if len(fields) > 0 {
+		response.WriteError(c, apperror.Validation(fields...))
+		return
+	}
+	v, err := h.uc.Summary(c.Request.Context(), f)
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAdminBookingSummary, Item: responseForm.NewAdminBookingSummaryResponse(v)})
 }
 
 // Get answers GET /api/v1/admin/bookings/:bookingId.

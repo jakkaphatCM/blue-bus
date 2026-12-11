@@ -205,3 +205,47 @@ func derefFailure(r *enums.PaymentFailureReason) enums.PaymentFailureReason {
 	}
 	return *r
 }
+
+// AdminBookingStatusCounts is the booking count per shown status.
+type AdminBookingStatusCounts struct {
+	PendingPayment int64 `json:"pending_payment"`
+	Confirmed      int64 `json:"confirmed"`
+	Travelled      int64 `json:"travelled"`
+	Cancelled      int64 `json:"cancelled"`
+	Expired        int64 `json:"expired"`
+}
+
+// AdminBookingSummaryResponse is GET /api/v1/admin/bookings/summary.
+type AdminBookingSummaryResponse struct {
+	Total      int64                    `json:"total"`
+	ByStatus   AdminBookingStatusCounts `json:"byStatus"`
+	ServerTime string                   `json:"serverTime" example:"2026-12-11T03:00:00Z"`
+}
+
+// NewAdminBookingSummaryResponse maps the usecase view; every status is
+// always present, zero when none.
+func NewAdminBookingSummaryResponse(v *usecase.AdminBookingSummaryView) AdminBookingSummaryResponse {
+	by := v.Summary.ByStatus
+	return AdminBookingSummaryResponse{
+		Total: v.Summary.Total,
+		ByStatus: AdminBookingStatusCounts{
+			PendingPayment: by[enums.AdminBookingStatusPendingPayment],
+			Confirmed:      by[enums.AdminBookingStatusConfirmed],
+			Travelled:      by[enums.AdminBookingStatusTravelled],
+			Cancelled:      by[enums.AdminBookingStatusCancelled],
+			Expired:        by[enums.AdminBookingStatusExpired],
+		},
+		ServerTime: formatTime(v.ServerTime),
+	}
+}
+
+type AdminBookingSummaryData struct {
+	Kind string                      `json:"kind" example:"admin.bookingSummary"`
+	Item AdminBookingSummaryResponse `json:"item"`
+}
+
+// AdminBookingSummaryEnvelope documents GET /api/v1/admin/bookings/summary.
+type AdminBookingSummaryEnvelope struct {
+	APIVersion string                  `json:"apiVersion" example:"1.0.0"`
+	Data       AdminBookingSummaryData `json:"data"`
+}

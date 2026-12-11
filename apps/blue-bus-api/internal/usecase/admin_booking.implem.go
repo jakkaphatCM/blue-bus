@@ -101,6 +101,23 @@ func (u *adminBookingUsecase) List(ctx context.Context, in AdminBookingListInput
 	return res, nil
 }
 
+func (u *adminBookingUsecase) Summary(ctx context.Context, f repository.AdminBookingFilter) (*AdminBookingSummaryView, error) {
+	v := &AdminBookingSummaryView{}
+	err := u.inSnapshot(ctx, func(ctx context.Context) error {
+		v.ServerTime = u.b.now()
+		sum, err := u.b.bookings.AdminSummary(ctx, f, v.ServerTime)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		v.Summary = sum
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
 func (u *adminBookingUsecase) Get(ctx context.Context, bookingPublicID string) (*AdminBookingView, error) {
 	var v *AdminBookingView
 	err := u.inSnapshot(ctx, func(ctx context.Context) error {

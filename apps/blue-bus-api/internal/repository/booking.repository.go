@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
@@ -145,6 +147,13 @@ type BookingRepository interface {
 	AdminList(ctx context.Context, f AdminBookingFilter, now time.Time, limit, offset int) ([]AdminBookingRow, error)
 	// AdminCount counts the bookings AdminList pages.
 	AdminCount(ctx context.Context, f AdminBookingFilter, now time.Time) (int64, error)
+	// AdminSummary counts f's bookings in total and per shown status on the
+	// scope of AdminCount (f.Status ignored). No lock: run it in a snapshot.
+	AdminSummary(ctx context.Context, f AdminBookingFilter, now time.Time) (AdminBookingSummary, error)
+	// Revenue sums bookings.total of confirmed and completed bookings whose
+	// confirmed_at is in [from, to); a nil bound is unbounded. Zero when none.
+	// No lock: run it with the other dashboard reads in one InReadSnapshot.
+	Revenue(ctx context.Context, from, to *time.Time) (decimal.Decimal, error)
 }
 
 // TripCancelCounts is what a trip cancel would touch, by CancelPreviewCounts.

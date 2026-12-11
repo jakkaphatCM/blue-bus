@@ -40,6 +40,48 @@ func TestAdminBookings_Roles(t *testing.T) {
 	}
 }
 
+func TestAdminBookings_Summary(t *testing.T) {
+	h := newHoldHarness(t)
+	customer := h.token("c@example.com", enums.RoleCustomer)
+	staff := h.token("staff@example.com", enums.RoleStaff)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	bookingID := confirmedBooking(t, h, customer)
+	path := adminBookingsBase + "/summary?from=2000-01-01&to=2100-01-01"
+
+	if r := h.do(http.MethodGet, path, "", nil); r.Status != http.StatusUnauthorized {
+		t.Errorf("summary without token = %d, want 401", r.Status)
+	}
+	for name, tok := range map[string]string{"customer": customer, "staff": staff} {
+		if r := h.do(http.MethodGet, path, tok, nil); r.Status != http.StatusForbidden {
+			t.Errorf("summary as %s = %d, want 403", name, r.Status)
+		}
+	}
+	r := h.do(http.MethodGet, path, admin, nil)
+	if r.Status != http.StatusOK || r.Body.Data.Kind != "admin.bookingSummary" {
+		t.Fatalf("summary = %d %s", r.Status, r.Raw)
+	}
+	it := r.Body.Data.Item
+	by, _ := it["byStatus"].(map[string]any)
+	if it["total"] != float64(1) || it["serverTime"] == nil || len(by) != 5 {
+		t.Fatalf("summary = %s", r.Raw)
+	}
+	for _, k := range []string{"pending_payment", "confirmed", "travelled", "cancelled", "expired"} {
+		if _, ok := by[k]; !ok {
+			t.Errorf("byStatus lacks %s: %s", k, r.Raw)
+		}
+	}
+	if by["confirmed"] != float64(1) {
+		t.Errorf("confirmed = %v, want 1", by["confirmed"])
+	}
+	if r := h.do(http.MethodGet, adminBookingsBase+"/summary?from=2026-13-01", admin, nil); r.Status != http.StatusBadRequest {
+		t.Errorf("bad from = %d, want 400", r.Status)
+	}
+	// the static segment must not shadow /:bookingId
+	if r := h.do(http.MethodGet, adminBookingsBase+"/"+bookingID, admin, nil); r.Status != http.StatusOK || r.Body.Data.Kind != "admin.bookingDetail" {
+		t.Errorf("get after summary route = %d %s", r.Status, r.Raw)
+	}
+}
+
 func TestAdminBookings_ListValidation(t *testing.T) {
 	h := newHoldHarness(t)
 	admin := h.token("admin@example.com", enums.RoleAdmin)

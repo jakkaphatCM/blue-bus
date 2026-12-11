@@ -431,6 +431,31 @@ func (r *tripRepository) ListUpcomingForStaff(ctx context.Context, user models.U
 	return r.adminRows(ctx, trips)
 }
 
+func (r *tripRepository) NextScheduled(ctx context.Context, now time.Time, limit int) ([]AdminTripRow, error) {
+	var trips []models.Trip
+	err := r.db.Conn(ctx).Model(&models.Trip{}).
+		Where("trips.status = ? AND trips.departure_at > ?", enums.TripStatusScheduled, now).
+		Order("trips.departure_at, trips.id").Limit(limit).Find(&trips).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	if len(trips) == 0 {
+		return nil, nil
+	}
+	return r.adminRows(ctx, trips)
+}
+
+func (r *tripRepository) IDsDepartingBetween(ctx context.Context, from, to time.Time) ([]uint, error) {
+	var ids []uint
+	err := r.db.Conn(ctx).Model(&models.Trip{}).
+		Where("trips.departure_at >= ? AND trips.departure_at < ? AND trips.status <> ?", from, to, enums.TripStatusCancelled).
+		Order("trips.departure_at, trips.id").Pluck("trips.id", &ids).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	return ids, nil
+}
+
 // adminRows decorates trips with their stations, bus, seat counts and slot
 // public ID, keeping their order.
 func (r *tripRepository) adminRows(ctx context.Context, trips []models.Trip) ([]AdminTripRow, error) {

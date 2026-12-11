@@ -3,9 +3,11 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
@@ -167,4 +169,73 @@ func (r *bookingRepository) AdminCount(ctx context.Context, f AdminBookingFilter
 		return 0, mapErr(err)
 	}
 	return n, nil
+}
+
+// AdminBookingSummary counts the bookings of an AdminBookingFilter (its
+// Status ignored) in total and per shown status. ByStatus always holds all
+// five statuses, zero when none.
+type AdminBookingSummary struct {
+	Total    int64
+	ByStatus map[enums.AdminBookingStatus]int64
+}
+
+// adminSummaryStatuses fixes the column order of AdminSummary's one query.
+var adminSummaryStatuses = []enums.AdminBookingStatus{
+	enums.AdminBookingStatusPendingPayment, enums.AdminBookingStatusConfirmed,
+	enums.AdminBookingStatusTravelled, enums.AdminBookingStatusCancelled, enums.AdminBookingStatusExpired,
+}
+
+// AdminSummary counts the bookings matching f at now, per shown status, on
+// the same scope as AdminList and AdminCount (so each count equals AdminCount
+// with that Status). f.Status is ignored. No lock.
+func (r *bookingRepository) AdminSummary(ctx context.Context, f AdminBookingFilter, now time.Time) (AdminBookingSummary, error) {
+	f.Status = nil
+	db, _ := r.adminScope(ctx, f, now)
+	cols := []string{"count(*) AS total"}
+	for i, s := range adminSummaryStatuses {
+		cols = append(cols, fmt.Sprintf("count(*) FILTER (WHERE %s) AS c%d", adminStatusPredicates[s], i))
+	}
+	// One named @now serves every predicate; no other arg may follow it.
+	var row []int64
+	rows, err := db.Select(strings.Join(cols, ", "), sql.Named("now", now)).Rows()
+	if err != nil {
+		return AdminBookingSummary{}, mapErr(err)
+	}
+	defer func() { _ = rows.Close() }()
+	row = make([]int64, len(cols))
+	ptrs := make([]any, len(cols))
+	for i := range row {
+		ptrs[i] = &row[i]
+	}
+	if rows.Next() {
+		if err := rows.Scan(ptrs...); err != nil {
+			return AdminBookingSummary{}, mapErr(err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return AdminBookingSummary{}, mapErr(err)
+	}
+	out := AdminBookingSummary{Total: row[0], ByStatus: make(map[enums.AdminBookingStatus]int64, len(adminSummaryStatuses))}
+	for i, s := range adminSummaryStatuses {
+		out.ByStatus[s] = row[i+1]
+	}
+	return out, nil
+}
+
+// Revenue is the sum of confirmed and completed bookings' totals by
+// confirmed_at in [from, to); the bookings' own totals, never the order's.
+func (r *bookingRepository) Revenue(ctx context.Context, from, to *time.Time) (decimal.Decimal, error) {
+	db := r.db.Conn(ctx).Table("bookings").
+		Where("bookings.status IN ?", []string{string(enums.BookingStatusConfirmed), string(enums.BookingStatusCompleted)})
+	if from != nil {
+		db = db.Where("bookings.confirmed_at >= ?", *from)
+	}
+	if to != nil {
+		db = db.Where("bookings.confirmed_at < ?", *to)
+	}
+	var sum decimal.Decimal
+	if err := db.Select("COALESCE(SUM(bookings.total), 0)").Scan(&sum).Error; err != nil {
+		return decimal.Zero, mapErr(err)
+	}
+	return sum, nil
 }

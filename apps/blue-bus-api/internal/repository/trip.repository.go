@@ -123,6 +123,12 @@ type TripRepository interface {
 	// SeatCounts counts the trip's seats by state at now (SeatStateSQL). No
 	// lock: run it with the other reads inside InReadSnapshot.
 	SeatCounts(ctx context.Context, tripID uint, now time.Time) (SeatCounts, error)
+	// NextScheduled returns up to limit scheduled trips departing after now,
+	// ordered departure_at, id, as admin rows (seat counts included). Empty is nil.
+	NextScheduled(ctx context.Context, now time.Time, limit int) ([]AdminTripRow, error)
+	// IDsDepartingBetween returns the IDs of the non-cancelled trips with
+	// from <= departure_at < to, ordered departure_at, id.
+	IDsDepartingBetween(ctx context.Context, from, to time.Time) ([]uint, error)
 }
 
 // SeatCounts is a trip's seats by state at one moment. A held seat counts as

@@ -75,6 +75,13 @@ type AdminOrderView struct {
 	Others   []AdminOrderOther
 }
 
+// AdminBookingSummaryView is the booking counts of a filter at ServerTime, the
+// now every count was judged at.
+type AdminBookingSummaryView struct {
+	Summary    repository.AdminBookingSummary
+	ServerTime time.Time
+}
+
 // AdminCancelView is AdminCancelEligibility at ServerTime.
 type AdminCancelView struct {
 	Allowed bool
@@ -105,6 +112,9 @@ type AdminBookingUsecase interface {
 	// List counts and pages the bookings matching in.Filter in one read
 	// snapshot, judging every row at one now.
 	List(ctx context.Context, in AdminBookingListInput) (*AdminBookingListResult, error)
+	// Summary counts the bookings matching f (its Status ignored) per shown
+	// status in one read snapshot at one now: the same scope as List's total.
+	Summary(ctx context.Context, f repository.AdminBookingFilter) (*AdminBookingSummaryView, error)
 	// Get reads the booking's detail in one read snapshot. An unknown or
 	// malformed ID is ErrBookingNotFound.
 	Get(ctx context.Context, bookingPublicID string) (*AdminBookingView, error)
