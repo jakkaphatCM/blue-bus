@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { Fragment, type ReactNode } from "react";
+import { splitPlate } from "@/lib/bus-plate";
 import { formatTime, type Locale } from "@/lib/format-date";
 import { stationLabel } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
@@ -12,13 +13,20 @@ import { addDays } from "../utils/range";
 import { DashboardCard } from "./card-states";
 
 /**
- * One grid for both layouts. Mobile (A2v2): time | two-line route | n/cap,
- * with a thin bar under the route. Desktop (A1): time | route | plate | bar |
- * n/cap | ›. Every cell is placed explicitly so the hidden ones never shift
- * the others.
+ * Mobile (A2v2): each row is its own grid, time | two-line route | n/cap, with
+ * a thin bar under the route. Desktop (A1): one table grid, time | route |
+ * plate | bar | n/cap | ›, that the header and every row join as subgrids, so
+ * the plate column is as wide as the longest plate in the list (its number and
+ * province never wrap) and the bar column gives way instead. Every cell is
+ * placed explicitly so the hidden ones never shift the others.
  */
-const GRID =
-  "grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 lg:grid-cols-[48px_minmax(0,1fr)_64px_minmax(80px,110px)_40px_8px] lg:gap-x-2.5 lg:gap-y-0";
+const TABLE =
+  "lg:grid lg:grid-cols-[auto_minmax(0,1fr)_max-content_minmax(48px,110px)_auto_auto] lg:gap-x-3";
+const SUBGRID = "lg:col-span-full lg:grid lg:grid-cols-subgrid";
+const ROW = cn(
+  "grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 lg:gap-y-0",
+  SUBGRID,
+);
 
 function Seats({ trip }: { trip: DashboardTrip }) {
   const t = useTranslations("dashboard.trips");
@@ -53,6 +61,19 @@ function Seats({ trip }: { trip: DashboardTrip }) {
         </span>
       </span>
     </>
+  );
+}
+
+/** The plate as two unbroken lines: the number, then the province smaller. */
+function Plate({ plate }: { plate: string }) {
+  const { number, province } = splitPlate(plate);
+  return (
+    <span className="col-start-3 row-start-1 flex flex-col text-xs leading-snug max-lg:hidden">
+      <span className="whitespace-nowrap text-muted">{number}</span>
+      {province ? (
+        <span className="text-[11px] whitespace-nowrap text-faint">{province}</span>
+      ) : null}
+    </span>
   );
 }
 
@@ -95,11 +116,11 @@ export function UpcomingTripsCard({
       {trips.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted">{t("empty")}</p>
       ) : (
-        <div>
+        <div className={TABLE}>
           <div
             aria-hidden="true"
             className={cn(
-              GRID,
+              SUBGRID,
               "border-b border-line px-2.5 py-2 text-caption font-semibold text-muted max-lg:hidden",
             )}
           >
@@ -108,7 +129,7 @@ export function UpcomingTripsCard({
             <span>{t("columns.bus")}</span>
             <span className="col-span-3">{t("columns.sold")}</span>
           </div>
-          <ul>
+          <ul className={SUBGRID}>
             {trips.map((trip, i) => {
               const day = days[i] ?? today;
               const newDay = day !== (i === 0 ? today : days[i - 1]);
@@ -116,16 +137,16 @@ export function UpcomingTripsCard({
               return (
                 <Fragment key={trip.id}>
                   {newDay ? (
-                    <li className="-mx-4 border-b border-line bg-surface-muted px-4 py-1.5 text-xs font-semibold text-muted lg:mx-0 lg:px-2.5">
+                    <li className="-mx-4 border-b border-line bg-surface-muted px-4 py-1.5 text-xs font-semibold text-muted lg:col-span-full lg:mx-0 lg:px-2.5">
                       {day === tomorrow ? t("tomorrow", { date }) : date}
                     </li>
                   ) : null}
-                  <li className="border-b border-line last:border-b-0">
+                  <li className={cn(SUBGRID, "border-b border-line last:border-b-0")}>
                     <Link
                       href={`/admin/trips/${trip.id}`}
                       data-testid="dashboard-trip"
                       className={cn(
-                        GRID,
+                        ROW,
                         "py-2.75 font-normal text-ink no-underline hover:bg-surface-muted hover:text-ink hover:no-underline lg:px-2.5 lg:py-2.5",
                       )}
                     >
@@ -139,9 +160,7 @@ export function UpcomingTripsCard({
                           {stationLabel(trip.destination, locale)}
                         </span>
                       </span>
-                      <span className="col-start-3 row-start-1 text-xs text-faint max-lg:hidden">
-                        {trip.busPlate}
-                      </span>
+                      <Plate plate={trip.busPlate} />
                       <Seats trip={trip} />
                       <span
                         aria-hidden="true"

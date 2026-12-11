@@ -29,7 +29,7 @@ const trip = (
   status: "scheduled",
   origin: MOCHIT,
   destination: CHONBURI,
-  busPlate: "11-1104",
+  busPlate: "11-1104 กรุงเทพมหานคร",
   seatsSold,
   capacity,
 });
@@ -74,6 +74,12 @@ describe("UpcomingTripsCard", () => {
     expect(row).toContain("11-1104");
     expect(row).toMatch(/<span class="block[^"]*">กรุงเทพมหานคร \(หมอชิต 2\)<\/span>/);
     expect(row).toMatch(/<span class="block[^"]*">.*→.*ชลบุรี \(บขส\. ชลบุรี\)<\/span>/);
+  });
+
+  it("splits the plate into the number and the province, each on its own unbroken line", () => {
+    const row = rows(render(TRIPS))[0] ?? "";
+    expect(row).toMatch(/<span class="[^"]*whitespace-nowrap[^"]*">11-1104<\/span>/);
+    expect(row).toMatch(/<span class="[^"]*whitespace-nowrap[^"]*">กรุงเทพมหานคร<\/span>/);
   });
 
   it("puts a day separator before the first trip of each later day", () => {
