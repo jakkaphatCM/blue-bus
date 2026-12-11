@@ -64,6 +64,12 @@ export const ACCOUNTS = {
     password: "requester-pass-123",
     role: "customer",
   },
+  booker: {
+    name: "Benja Booker",
+    email: "booker@e2e-bo.bluebus.local",
+    password: "booker-pass-123",
+    role: "customer",
+  },
 } as const satisfies Record<string, Account | ResettableAccount>;
 
 /** Accounts global-setup creates before the run. */
@@ -75,6 +81,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.customer,
   ACCOUNTS.resetStaff,
   ACCOUNTS.requester,
+  ACCOUNTS.booker,
 ];
 
 /** Seeded accounts global-setup then deactivates with SQL. */
@@ -257,16 +264,15 @@ export async function createPaidBooking(
 }
 
 /**
- * Drives the API as `account` (a seeded customer) to leave one pending
- * cancellation request: books `seat` on the first seeded หมอชิต 2 → อาเขต
- * trip two Bangkok days ahead (always more than the 24h request cutoff),
- * pays it (`createPaidBooking`) and asks to cancel it. Returns the booking
- * reference the queue shows.
+ * Drives the API as `account` (a seeded customer): books `seat` on the first
+ * seeded หมอชิต 2 → อาเขต trip two Bangkok days ahead (always more than the 24h
+ * request cutoff) and pays it (`createPaidBooking`). Returns the booking and
+ * the customer's token.
  */
-export async function createPendingCancellationRequest(
+export async function createPaidSeededBooking(
   account: Pick<Account, "email" | "password">,
   seat: string,
-): Promise<{ reference: string }> {
+): Promise<{ id: string; reference: string; token: string }> {
   const session = await api<{ accessToken: string }>("POST", "/api/v1/auth/login", {
     body: { email: account.email, password: account.password, app: "client" },
   });
@@ -291,8 +297,21 @@ export async function createPendingCancellationRequest(
     [seat],
     [{ fullName: "สมชาย ใจดี", idNumber: "1103701234521" }],
   );
+  return { ...booking, token };
+}
+
+/**
+ * Leaves one pending cancellation request: a paid seeded booking
+ * (`createPaidSeededBooking`) the customer asked to cancel. Returns the booking
+ * reference the queue shows.
+ */
+export async function createPendingCancellationRequest(
+  account: Pick<Account, "email" | "password">,
+  seat: string,
+): Promise<{ reference: string }> {
+  const booking = await createPaidSeededBooking(account, seat);
   await api("POST", `/api/v1/bookings/${booking.id}/cancellation-request`, {
-    token,
+    token: booking.token,
     body: { reason: "change_of_plans" },
   });
   return { reference: booking.reference };
