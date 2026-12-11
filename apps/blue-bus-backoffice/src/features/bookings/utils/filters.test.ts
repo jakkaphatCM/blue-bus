@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { activeFilterCount, bookingFiltersToQuery, parseBookingFilters } from "./filters";
+import {
+  activeFilterCount,
+  bookingFiltersToQuery,
+  bookingListHref,
+  clearFilters,
+  isFiltered,
+  parseBookingFilters,
+  withFilters,
+} from "./filters";
 
 const EMPTY = {
   q: "",
@@ -76,5 +84,52 @@ describe("activeFilterCount", () => {
         from: "2026-12-12",
       }),
     ).toBe(3);
+  });
+});
+
+describe("bookingListHref", () => {
+  it("is the bare list path with no filters", () => {
+    expect(bookingListHref(EMPTY)).toBe("/admin/bookings");
+  });
+  it("carries the filters and the page in the query", () => {
+    expect(bookingListHref({ ...EMPTY, status: "expired", page: 3 })).toBe(
+      "/admin/bookings?status=expired&page=3",
+    );
+  });
+});
+
+describe("withFilters", () => {
+  it("applies the change and goes back to page 1", () => {
+    expect(withFilters({ ...EMPTY, q: "a", page: 4 }, { paymentStatus: "refunded" })).toEqual({
+      ...EMPTY,
+      q: "a",
+      paymentStatus: "refunded",
+    });
+  });
+});
+
+describe("clearFilters", () => {
+  it("drops every filter and the page but keeps the search", () => {
+    const all = {
+      q: "สมชาย",
+      status: "confirmed" as const,
+      paymentStatus: "succeeded" as const,
+      tripId: "t1",
+      from: "2026-12-12",
+      to: "2026-12-18",
+      page: 2,
+    };
+    expect(clearFilters(all)).toEqual({ ...EMPTY, q: "สมชาย" });
+  });
+});
+
+describe("isFiltered", () => {
+  it("is false with nothing set", () => {
+    expect(isFiltered(EMPTY)).toBe(false);
+  });
+  it("counts the search as well as the filters, never the page", () => {
+    expect(isFiltered({ ...EMPTY, q: "BX7K2M" })).toBe(true);
+    expect(isFiltered({ ...EMPTY, to: "2026-12-18" })).toBe(true);
+    expect(isFiltered({ ...EMPTY, page: 3 })).toBe(false);
   });
 });

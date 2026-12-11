@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDateTime,
+  formatDateTimeWithYear,
+  formatDayWithYear,
   formatDepartureTime,
+  formatDepartureWithYear,
   formatMonthYear,
   formatShortDate,
   formatTime,
@@ -71,5 +74,36 @@ describe("formatTime", () => {
   it("shows the Bangkok time as HH:mm", () => {
     expect(formatTime("2026-12-07T01:00:00Z")).toBe("08:00");
     expect(formatTime("2026-12-07T17:05:00Z")).toBe("00:05");
+  });
+});
+
+describe("formatDepartureWithYear", () => {
+  it("shows the Bangkok weekday, date, short Buddhist year and time", () => {
+    // 01:30Z is 08:30 in Bangkok; 2026-12-12 is a Saturday.
+    expect(formatDepartureWithYear("2026-12-12T01:30:00Z")).toBe("ส. 12 ธ.ค. 69 · 08:30");
+  });
+  it("honours the en locale", () => {
+    expect(formatDepartureWithYear("2026-12-12T01:30:00Z", "en")).toBe("Sat 12 Dec 26 · 08:30");
+  });
+  it("rolls the date over at the Bangkok midnight", () => {
+    expect(formatDepartureWithYear("2026-12-31T17:15:00Z")).toBe("ศ. 1 ม.ค. 70 · 00:15");
+  });
+});
+
+describe("formatDateTimeWithYear", () => {
+  it("shows the Bangkok date, short Buddhist year and time", () => {
+    expect(formatDateTimeWithYear("2026-12-11T02:12:00Z")).toBe("11 ธ.ค. 69 09:12");
+  });
+  it("honours the en locale", () => {
+    expect(formatDateTimeWithYear("2026-12-11T02:12:00Z", "en")).toBe("11 Dec 26 09:12");
+  });
+});
+
+describe("formatDayWithYear", () => {
+  it("shows a calendar day with the short Buddhist year", () => {
+    expect(formatDayWithYear("2026-12-12")).toBe("12 ธ.ค. 69");
+  });
+  it("honours the en locale", () => {
+    expect(formatDayWithYear("2026-12-12", "en")).toBe("12 Dec 26");
   });
 });

@@ -1171,7 +1171,21 @@
       "to": "ถึง",
       "clear": "ล้างตัวกรอง",
       "clearAll": "ล้างทั้งหมด",
-      "apply": "ดูผลลัพธ์"
+      "apply": "ดูผลลัพธ์",
+      "label": "ตัวกรองการจอง",
+      "paymentChip": "การชำระเงิน: {status}",
+      "tripChip": "เที่ยวรถ: {trip}",
+      "selectedTrip": "เที่ยวที่เลือก",
+      "removeChip": "ลบตัวกรอง {label}",
+      "clearFrom": "ล้างวันเริ่ม",
+      "clearTo": "ล้างวันสิ้นสุด",
+      "rangeLabel": "วันเดินทาง ตั้งแต่ – ถึง",
+      "date": {
+        "pick": "เลือกวันที่",
+        "prevMonth": "เดือนก่อนหน้า",
+        "nextMonth": "เดือนถัดไป",
+        "today": "วันนี้"
+      }
     },
     "cancel": {
       "blocked": {
@@ -1202,6 +1216,44 @@
       "cancelled": "ยกเลิกการจอง",
       "refunded": "คืนเงิน (จำลอง)",
       "expired": "หมดอายุ"
+    },
+    "loadError": "โหลดรายการการจองไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง",
+    "count": "{count} รายการ",
+    "columns": {
+      "reference": "รหัส",
+      "customer": "ลูกค้า",
+      "trip": "เที่ยวรถ",
+      "status": "สถานะ",
+      "payment": "การชำระเงิน",
+      "total": "ยอด",
+      "createdAt": "จองเมื่อ"
+    },
+    "matchedPassenger": "ผู้โดยสาร: {name}",
+    "pendingRequest": "มีคำขอยกเลิก",
+    "empty": {
+      "filteredTitle": "ไม่พบการจองที่ตรงกับตัวกรอง",
+      "filteredBody": "ลองค้นด้วยรหัสการจอง 6 ตัว หรือล้างตัวกรองบางตัว",
+      "noneTitle": "ยังไม่มีการจอง",
+      "noneBody": "การจองของลูกค้าจะแสดงที่นี่"
+    },
+    "pager": {
+      "label": "แบ่งหน้า",
+      "prev": "ก่อนหน้า",
+      "next": "ถัดไป",
+      "status": "หน้า {page} จาก {last}",
+      "page": "หน้า {page}"
+    },
+    "tripPicker": {
+      "title": "เลือกเที่ยวรถ",
+      "date": "วันที่รถออก",
+      "all": "ทุกเที่ยว",
+      "count": "{count} เที่ยว",
+      "empty": "ไม่มีเที่ยวรถในวันนี้",
+      "loadError": "โหลดเที่ยวรถไม่สำเร็จ",
+      "bus": "รถ {plate}",
+      "cancelled": "ยกเลิกแล้ว",
+      "close": "ปิด"
     }
   }
 }

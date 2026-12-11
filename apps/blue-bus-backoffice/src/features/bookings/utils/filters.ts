@@ -68,3 +68,39 @@ export function bookingFiltersToQuery(f: BookingFilters): URLSearchParams {
 export function activeFilterCount(f: BookingFilters): number {
   return [f.status, f.paymentStatus, f.tripId, f.from, f.to].filter(Boolean).length;
 }
+
+const LIST_PATH = "/admin/bookings";
+
+/** The list page's URL for these filters (the URL is the list's state). */
+export function bookingListHref(f: BookingFilters): string {
+  const query = bookingFiltersToQuery(f).toString();
+  return query === "" ? LIST_PATH : `${LIST_PATH}?${query}`;
+}
+
+/** The booking page a list row or card opens. */
+export function bookingHref(id: string): string {
+  return `${LIST_PATH}/${encodeURIComponent(id)}`;
+}
+
+/** A filter or search change: any change goes back to page 1. */
+export function withFilters(f: BookingFilters, change: Partial<BookingFilters>): BookingFilters {
+  return { ...f, ...change, page: 1 };
+}
+
+/** "ล้างตัวกรอง" of the filter bar: every filter off, the search kept. */
+export function clearFilters(f: BookingFilters): BookingFilters {
+  return {
+    q: f.q,
+    status: null,
+    paymentStatus: null,
+    tripId: null,
+    from: null,
+    to: null,
+    page: 1,
+  };
+}
+
+/** A search or any filter narrows the list: an empty result then reads "no match", not "no bookings yet". */
+export function isFiltered(f: BookingFilters): boolean {
+  return f.q.trim() !== "" || activeFilterCount(f) > 0;
+}

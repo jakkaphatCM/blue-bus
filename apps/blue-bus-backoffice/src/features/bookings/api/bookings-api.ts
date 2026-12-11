@@ -31,7 +31,11 @@ export async function cancelBooking(id: string, note: string): Promise<BookingDe
   return res.data.data.item;
 }
 
-/** The trips of one Bangkok day (YYYY-MM-DD), for the trip filter. */
+/**
+ * The trips of one Bangkok day (YYYY-MM-DD), for the trip filter. No `page`
+ * is sent on purpose: without it the endpoint returns the whole day
+ * unpaginated (perPage applies only with page), so a busy day is never cut.
+ */
 export async function fetchTripsForDay(date: string): Promise<DayTrip[]> {
   const res = await api.get<PageEnvelope<DayTrip>>("/api/v1/admin/trips", { params: { date } });
   return res.data.data.items;

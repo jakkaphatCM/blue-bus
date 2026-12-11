@@ -1171,7 +1171,21 @@
       "to": "To",
       "clear": "Clear filters",
       "clearAll": "Clear all",
-      "apply": "Show results"
+      "apply": "Show results",
+      "label": "Booking filters",
+      "paymentChip": "Payment: {status}",
+      "tripChip": "Trip: {trip}",
+      "selectedTrip": "Selected trip",
+      "removeChip": "Remove filter {label}",
+      "clearFrom": "Clear start date",
+      "clearTo": "Clear end date",
+      "rangeLabel": "Travel date from – to",
+      "date": {
+        "pick": "Pick a date",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month",
+        "today": "Today"
+      }
     },
     "cancel": {
       "blocked": {
@@ -1202,6 +1216,44 @@
       "cancelled": "Booking cancelled",
       "refunded": "Refund (simulated)",
       "expired": "Expired"
+    },
+    "loadError": "Could not load the bookings",
+    "retry": "Try again",
+    "count": "{count, plural, one {# booking} other {# bookings}}",
+    "columns": {
+      "reference": "Code",
+      "customer": "Customer",
+      "trip": "Trip",
+      "status": "Status",
+      "payment": "Payment",
+      "total": "Total",
+      "createdAt": "Booked"
+    },
+    "matchedPassenger": "Passenger: {name}",
+    "pendingRequest": "Cancellation requested",
+    "empty": {
+      "filteredTitle": "No bookings match the filters",
+      "filteredBody": "Try the 6-character booking code, or clear some filters",
+      "noneTitle": "No bookings yet",
+      "noneBody": "Customer bookings will show here"
+    },
+    "pager": {
+      "label": "Pagination",
+      "prev": "Previous",
+      "next": "Next",
+      "status": "Page {page} of {last}",
+      "page": "Page {page}"
+    },
+    "tripPicker": {
+      "title": "Choose a trip",
+      "date": "Departure date",
+      "all": "All trips",
+      "count": "{count, plural, one {# trip} other {# trips}}",
+      "empty": "No trips on this day",
+      "loadError": "Could not load the trips",
+      "bus": "Bus {plate}",
+      "cancelled": "Cancelled",
+      "close": "Close"
     }
   }
 }

@@ -234,6 +234,9 @@ export interface DayTrip {
   busPlate: string;
 }
 
+/** What the trip filter needs to name a trip: a day's trip or a list row's trip. */
+export type TripRef = Pick<DayTrip, "id" | "departureAt" | "origin" | "destination">;
+
 export const NOTE_MAX = 500;
 
 export type TicketLang = "th" | "en";
