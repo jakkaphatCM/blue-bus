@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { useBooking } from "../api/use-bookings";
 import type { BookingDetail } from "../types";
+import { CancelBookingDialog, CancelledNotice } from "./cancel-booking-dialog";
 import { CancellationCard } from "./cancellation-card";
 import { CustomerCard } from "./customer-card";
 import { PassengersCard } from "./passengers-card";
@@ -35,8 +36,8 @@ function BackLink() {
 
 /**
  * Reference, badges and the actions. "ยกเลิกการจอง" shows only when the server
- * allows it (`adminCancel.allowed`); it stays disabled until a handler is
- * given (the cancel dialog wires `onCancel`).
+ * allows it (`adminCancel.allowed`); it is disabled when no handler is given
+ * (`BookingPage` passes one that opens the X1 dialog).
  */
 export function BookingHeader({
   booking,
@@ -152,10 +153,18 @@ function NotFound() {
   );
 }
 
-/** /admin/bookings/:bookingId (D1 desktop, D-m mobile, D3 inside the payment card). */
+/**
+ * /admin/bookings/:bookingId (D1 desktop, D-m mobile, D3 inside the payment
+ * card). The header's "ยกเลิกการจอง" opens the X1 dialog; after a cancel the
+ * X3 notice stays above the cards.
+ */
 export function BookingPage({ bookingId }: { bookingId: string }) {
   const t = useTranslations("bookings");
   const query = useBooking(bookingId);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  // The cancel this page just made (X3), tied to its booking so another
+  // booking shown by the same instance never inherits the notice.
+  const [cancelled, setCancelled] = useState<{ bookingId: string; refund: string } | null>(null);
 
   const error = query.error ? parseApiError(query.error) : null;
   if (error?.status === 404) return <NotFound />;
@@ -180,8 +189,26 @@ export function BookingPage({ bookingId }: { bookingId: string }) {
   return (
     <div data-testid="booking-page" className="flex flex-col gap-4">
       <BackLink />
-      <BookingHeader booking={booking} />
+      <BookingHeader
+        booking={booking}
+        onCancel={() => {
+          setCancelOpen(true);
+        }}
+      />
+      {cancelled?.bookingId === booking.id ? <CancelledNotice amount={cancelled.refund} /> : null}
       <BookingBody booking={booking} />
+      {cancelOpen ? (
+        <CancelBookingDialog
+          booking={booking}
+          onClose={() => {
+            setCancelOpen(false);
+          }}
+          onDone={(refund) => {
+            setCancelOpen(false);
+            setCancelled({ bookingId: booking.id, refund });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

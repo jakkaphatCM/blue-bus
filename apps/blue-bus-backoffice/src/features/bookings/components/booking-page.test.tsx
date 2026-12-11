@@ -37,6 +37,13 @@ describe("BookingPage", () => {
     expect(html).toContain('data-testid="booking-cancel"');
   });
 
+  it("enables the cancel button: the page opens the X1 dialog from it", () => {
+    expect(html).toMatch(/<button[^>]*data-testid="booking-cancel"[^>]*>/);
+    expect(html).not.toMatch(/<button[^>]*data-testid="booking-cancel"[^>]*disabled=""/);
+    // Closed until pressed.
+    expect(html).not.toContain('data-testid="cancel-booking-dialog"');
+  });
+
   it("hides the PDF without tickets and the cancel button when it is not allowed", () => {
     const other = render(
       bookingDetail({ tickets: [], adminCancel: { allowed: false, reason: "departed" } }),

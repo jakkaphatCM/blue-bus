@@ -1405,7 +1405,22 @@
           "staff": "Staff",
           "customer": "Customer"
         }
-      }
+      },
+      "cancelDialog": {
+        "title": "Cancel booking {reference}?",
+        "refund": "Refund <b>{amount}</b> to the customer (simulated)",
+        "seats": "Seats {seats} open to other customers at once, and every ticket stops working",
+        "request": "The pending cancellation request is approved as well",
+        "email": "An email goes to {email}",
+        "note": "Reason (the customer does not see it)",
+        "placeholder": "e.g. The customer called in sick; identity checked",
+        "required": "Enter a reason before cancelling",
+        "counter": "{count} / {max}",
+        "irreversible": "A cancellation cannot be undone",
+        "confirm": "Cancel booking",
+        "keep": "Not now"
+      },
+      "cancelledNotice": "Booking cancelled. {amount} refunded and the customer was emailed."
     }
   }
 }
