@@ -42,11 +42,18 @@ export function BookingStatusBadge({ status }: { status: BookingStatus }) {
   );
 }
 
-export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
+/** `long` spells the status out for the booking page header ("ชำระเงินสำเร็จ"). */
+export function PaymentStatusBadge({
+  status,
+  long = false,
+}: {
+  status: PaymentStatus;
+  long?: boolean;
+}) {
   const t = useTranslations("bookings");
   return (
     <span data-testid="booking-payment" className={cn(BADGE, TONE[PAYMENT_TONE[status]])}>
-      {t(PAYMENT_STATUS_KEY[status])}
+      {long ? t(`detail.paymentLong.${status}`) : t(PAYMENT_STATUS_KEY[status])}
     </span>
   );
 }

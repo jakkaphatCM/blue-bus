@@ -143,10 +143,18 @@ function TripHeader({ trip, now }: { trip: TripOpsView; now: number }) {
         {arrivesNextDay(trip) ? <NextDayTag /> : null}
       </h1>
       <p className="text-sm text-muted">{routeLabel(trip.origin, trip.destination, locale)}</p>
-      <div className="mt-1 flex flex-wrap gap-1.5">
+      <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {cancelled ? <StatusChip chip="cancelled" /> : null}
         <SourceBadge source={trip.source} long />
         {trip.overdue ? <OverdueChip>{t("overdue", { duration })}</OverdueChip> : null}
+        {/* A plain link: the bookings feature reads the trip filter from the URL. */}
+        <Link
+          href={`/admin/bookings?tripId=${encodeURIComponent(trip.id)}`}
+          data-testid="trip-bookings-link"
+          className="ml-auto inline-flex min-h-touch items-center text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand md:min-h-0"
+        >
+          {t("viewBookings")} <span aria-hidden="true">›</span>
+        </Link>
       </div>
     </div>
   );

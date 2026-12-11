@@ -2,6 +2,7 @@ export * from "./types";
 export { bookingKeys } from "./api/keys";
 export { downloadTicketsPdf, BOOKINGS_PER_PAGE } from "./api/bookings-api";
 export { useBooking, useBookings, useCancelBooking, useTripsForDay } from "./api/use-bookings";
+export { BookingPage } from "./components/booking-page";
 export { BookingsPage } from "./components/bookings-page";
 export {
   activeFilterCount,

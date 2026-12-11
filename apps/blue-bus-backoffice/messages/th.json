@@ -886,7 +886,8 @@
           "has_bookings": "เที่ยวนี้มีการจองแล้ว ลบไม่ได้ ให้ยกเลิกเที่ยวแทน",
           "held": "มีลูกค้ากำลังจองที่นั่งอยู่ ลบไม่ได้ในตอนนี้ ลองใหม่อีกครั้งหรือยกเลิกเที่ยวแทน"
         }
-      }
+      },
+      "viewBookings": "ดูการจอง"
     },
     "seatsPage": {
       "title": "จัดการที่นั่ง",
@@ -1254,6 +1255,156 @@
       "bus": "รถ {plate}",
       "cancelled": "ยกเลิกแล้ว",
       "close": "ปิด"
+    },
+    "detail": {
+      "back": "การจอง",
+      "referenceLabel": "รหัสการจอง",
+      "loadError": "โหลดการจองไม่สำเร็จ",
+      "notFoundBody": "รหัสอาจไม่ถูกต้อง ลองค้นจากรายการการจอง",
+      "actions": "การดำเนินการกับการจอง",
+      "pdf": "ดาวน์โหลดตั๋ว PDF",
+      "pdfShort": "ตั๋ว PDF",
+      "pdfBusy": "กำลังดาวน์โหลด…",
+      "pdfError": "ดาวน์โหลดตั๋วไม่สำเร็จ ลองอีกครั้ง",
+      "cancel": "ยกเลิกการจอง",
+      "paymentLong": {
+        "pending": "รอผลการชำระเงิน",
+        "failed": "ชำระเงินไม่สำเร็จ",
+        "succeeded": "ชำระเงินสำเร็จ",
+        "refund_required": "ต้องคืนเงิน",
+        "refunded": "คืนเงินแล้ว (จำลอง)",
+        "expired": "หมดเวลาชำระเงิน"
+      },
+      "trip": {
+        "title": "เที่ยวรถ",
+        "open": "เปิดเที่ยวรถ",
+        "departure": "ออก",
+        "arrival": "ถึง",
+        "bus": "รถ",
+        "busValue": "{type} {capacity} ที่นั่ง · {plate}",
+        "busType": {
+          "standard": "มาตรฐาน",
+          "vip": "VIP"
+        },
+        "status": "สถานะเที่ยว",
+        "tripStatus": {
+          "scheduled": "ตามกำหนด",
+          "departed": "ออกเดินทางแล้ว",
+          "completed": "ถึงปลายทางแล้ว",
+          "cancelled": "ยกเลิกแล้ว"
+        },
+        "summary": "{departure} – {arrival} · {type} {capacity}"
+      },
+      "passengers": {
+        "title": "ผู้โดยสารและตั๋ว",
+        "titleShort": "ผู้โดยสาร ({count})",
+        "count": "{count} คน",
+        "id": "{type} ···· {last4}",
+        "idType": {
+          "national_id": "บัตรประชาชน",
+          "passport": "หนังสือเดินทาง"
+        },
+        "seat": "ที่นั่ง {seat}",
+        "ticket": {
+          "valid": "ตั๋วใช้ได้",
+          "used": "ใช้แล้ว",
+          "cancelled": "ตั๋วยกเลิกแล้ว",
+          "expired": "ตั๋วหมดอายุ"
+        },
+        "noTicket": "ยังไม่ออกตั๋ว",
+        "checkedIn": "เช็กอิน {time}"
+      },
+      "customer": {
+        "title": "ลูกค้า",
+        "contact": "ติดต่อ"
+      },
+      "payment": {
+        "title": "การชำระเงิน",
+        "bookingTotal": "ยอดการจองนี้",
+        "sameOrder": "คำสั่งซื้อเดียวกับ",
+        "paidOnce": "จ่ายครั้งเดียว {total}",
+        "orderTotal": "ยอดคำสั่งซื้อ {total}",
+        "attempts": "ความพยายามชำระเงิน ({count})",
+        "attempt": "ครั้งที่ {n} · {amount}",
+        "sentAndResult": "ส่ง {sent} · ผลกลับ {result}",
+        "noAttempts": "ยังไม่มีการชำระเงิน",
+        "failure": {
+          "card_declined": "บัตรถูกปฏิเสธ",
+          "insufficient_funds": "ยอดเงินไม่เพียงพอ",
+          "bank_unavailable": "ธนาคารไม่พร้อมให้บริการ"
+        },
+        "lateRefund": "เงินเข้ามาหลังหมดเวลาชำระ ({time} · เกินมา {overrun}) การจองนี้จึงไม่ได้ยืนยัน ต้องคืนเงิน {amount} ให้ลูกค้า (จำลอง)",
+        "refundRequired": "เงินเข้าแล้วแต่ยืนยันการจองไม่ได้ ต้องคืนเงิน {amount} ให้ลูกค้า (จำลอง)",
+        "overrun": {
+          "seconds": "{count} วินาที",
+          "minutes": "{count} นาที",
+          "hours": "{count} ชั่วโมง"
+        }
+      },
+      "cancellation": {
+        "title": "การยกเลิก",
+        "pending": "ยังไม่ชำระเงิน คำสั่งซื้อจะหมดอายุเองเวลา {time}",
+        "expired": "การจองหมดอายุแล้วเมื่อ {time} ไม่มีอะไรต้องยกเลิก",
+        "tripCancelled": "ยกเลิกไม่ได้: เที่ยวรถถูกยกเลิกแล้ว — ยกเลิกเที่ยวรถซ้ำในหน้าเที่ยวรถเพื่อจัดการการจองที่ค้าง",
+        "openTrip": "ไปที่หน้าเที่ยวรถ",
+        "checkedIn": "ยกเลิกไม่ได้: ผู้โดยสารเช็กอินแล้ว {count} คน",
+        "none": "ไม่มีคำขอยกเลิก · ลูกค้าขอได้ถึง {time}",
+        "noneClosed": "ไม่มีคำขอยกเลิก · หมดเวลาที่ลูกค้าจะขอแล้ว ({time})",
+        "request": "คำขอ",
+        "reason": "เหตุผล",
+        "openRequest": "ไปที่คำขอยกเลิก",
+        "requestStatus": {
+          "pending": "รอพิจารณา",
+          "approved": "อนุมัติแล้ว",
+          "rejected": "ปฏิเสธแล้ว",
+          "withdrawn": "ลูกค้าถอนคำขอ",
+          "lapsed": "ตกไป (รถออกก่อนตรวจ)"
+        },
+        "requestReason": {
+          "change_of_plans": "เปลี่ยนแผนการเดินทาง",
+          "illness_emergency": "ป่วย/เหตุฉุกเฉิน",
+          "wrong_booking": "จองผิดวันหรือผิดเที่ยว",
+          "other": "อื่นๆ"
+        },
+        "by": "โดย",
+        "at": "เมื่อ",
+        "refund": "คืนเงิน",
+        "refundValue": "{amount} (จำลอง)"
+      },
+      "timeline": {
+        "title": "ไทม์ไลน์",
+        "empty": "ยังไม่มีเหตุการณ์",
+        "paymentResult": {
+          "pending": "รอผลการชำระเงิน",
+          "succeeded": "ชำระเงินสำเร็จ",
+          "failed": "ชำระเงินไม่สำเร็จ",
+          "refund_required": "เงินเข้าแต่ยืนยันการจองไม่ได้ · ต้องคืนเงิน",
+          "refunded": "เงินเข้าแต่เที่ยวรถถูกยกเลิก · คืนเงินแล้ว (จำลอง)",
+          "expired": "หมดเวลาชำระเงิน"
+        },
+        "late": "เงินเข้าหลังหมดเวลาชำระ",
+        "paidWith": "จ่ายรวมกับ {refs} ยอดรวม {total}",
+        "confirmed": "ยืนยันการจอง ออกตั๋ว {count} ใบ",
+        "checkedIn": "เช็กอิน {name} · ที่นั่ง {seat}",
+        "method": {
+          "qr": "สแกน QR",
+          "manual": "ค้นหาด้วยรหัสการจอง"
+        },
+        "adminCancelled": "Admin ยกเลิกการจอง",
+        "refunded": "คืนเงิน {amount} (จำลอง)",
+        "quoted": "\"{text}\"",
+        "requestDetail": "{reason} · \"{note}\""
+      },
+      "actor": {
+        "system": "ระบบ",
+        "unknown": "ไม่ทราบ",
+        "person": "{name} ({role})",
+        "role": {
+          "admin": "Admin",
+          "staff": "พนักงาน",
+          "customer": "ลูกค้า"
+        }
+      }
     }
   }
 }

@@ -886,7 +886,8 @@
           "has_bookings": "This trip has bookings and cannot be deleted. Cancel it instead.",
           "held": "A customer is holding seats right now, so it cannot be deleted yet. Try again or cancel the trip."
         }
-      }
+      },
+      "viewBookings": "View bookings"
     },
     "seatsPage": {
       "title": "Manage seats",
@@ -1254,6 +1255,156 @@
       "bus": "Bus {plate}",
       "cancelled": "Cancelled",
       "close": "Close"
+    },
+    "detail": {
+      "back": "Bookings",
+      "referenceLabel": "Booking reference",
+      "loadError": "Could not load the booking",
+      "notFoundBody": "The reference may be wrong. Try searching the booking list.",
+      "actions": "Booking actions",
+      "pdf": "Download tickets PDF",
+      "pdfShort": "Tickets PDF",
+      "pdfBusy": "Downloading…",
+      "pdfError": "Could not download the tickets. Try again.",
+      "cancel": "Cancel booking",
+      "paymentLong": {
+        "pending": "Payment pending",
+        "failed": "Payment failed",
+        "succeeded": "Paid",
+        "refund_required": "Refund required",
+        "refunded": "Refunded (simulated)",
+        "expired": "Payment timed out"
+      },
+      "trip": {
+        "title": "Trip",
+        "open": "Open trip",
+        "departure": "Departs",
+        "arrival": "Arrives",
+        "bus": "Bus",
+        "busValue": "{type} {capacity} seats · {plate}",
+        "busType": {
+          "standard": "Standard",
+          "vip": "VIP"
+        },
+        "status": "Trip status",
+        "tripStatus": {
+          "scheduled": "Scheduled",
+          "departed": "Departed",
+          "completed": "Arrived",
+          "cancelled": "Cancelled"
+        },
+        "summary": "{departure} – {arrival} · {type} {capacity}"
+      },
+      "passengers": {
+        "title": "Passengers and tickets",
+        "titleShort": "Passengers ({count})",
+        "count": "{count, plural, one {# passenger} other {# passengers}}",
+        "id": "{type} ···· {last4}",
+        "idType": {
+          "national_id": "National ID",
+          "passport": "Passport"
+        },
+        "seat": "Seat {seat}",
+        "ticket": {
+          "valid": "Valid ticket",
+          "used": "Used",
+          "cancelled": "Ticket cancelled",
+          "expired": "Ticket expired"
+        },
+        "noTicket": "No ticket yet",
+        "checkedIn": "Checked in {time}"
+      },
+      "customer": {
+        "title": "Customer",
+        "contact": "Contact"
+      },
+      "payment": {
+        "title": "Payment",
+        "bookingTotal": "This booking's total",
+        "sameOrder": "Same order as",
+        "paidOnce": "paid once {total}",
+        "orderTotal": "order total {total}",
+        "attempts": "Payment attempts ({count})",
+        "attempt": "Attempt {n} · {amount}",
+        "sentAndResult": "Sent {sent} · result {result}",
+        "noAttempts": "No payment yet",
+        "failure": {
+          "card_declined": "Card declined",
+          "insufficient_funds": "Insufficient funds",
+          "bank_unavailable": "Bank unavailable"
+        },
+        "lateRefund": "The money arrived after the payment deadline ({time} · {overrun} late), so this booking was not confirmed. Refund {amount} to the customer (simulated).",
+        "refundRequired": "The money arrived but the booking could not be confirmed. Refund {amount} to the customer (simulated).",
+        "overrun": {
+          "seconds": "{count, plural, one {# second} other {# seconds}}",
+          "minutes": "{count, plural, one {# minute} other {# minutes}}",
+          "hours": "{count, plural, one {# hour} other {# hours}}"
+        }
+      },
+      "cancellation": {
+        "title": "Cancellation",
+        "pending": "Not paid yet. The order expires by itself at {time}.",
+        "expired": "The booking expired at {time}. There is nothing to cancel.",
+        "tripCancelled": "Cannot cancel: the trip was cancelled — run the trip cancel again on the trip page to finish the remaining bookings",
+        "openTrip": "Go to the trip page",
+        "checkedIn": "Cannot cancel: {count, plural, one {# passenger has} other {# passengers have}} checked in",
+        "none": "No cancellation request · the customer can ask until {time}",
+        "noneClosed": "No cancellation request · the customer can no longer ask ({time})",
+        "request": "Request",
+        "reason": "Reason",
+        "openRequest": "Go to the cancellation request",
+        "requestStatus": {
+          "pending": "Awaiting review",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "withdrawn": "Withdrawn by the customer",
+          "lapsed": "Lapsed (departed before review)"
+        },
+        "requestReason": {
+          "change_of_plans": "Change of plans",
+          "illness_emergency": "Illness/emergency",
+          "wrong_booking": "Wrong date or trip",
+          "other": "Other"
+        },
+        "by": "By",
+        "at": "When",
+        "refund": "Refund",
+        "refundValue": "{amount} (simulated)"
+      },
+      "timeline": {
+        "title": "Timeline",
+        "empty": "No events yet",
+        "paymentResult": {
+          "pending": "Payment pending",
+          "succeeded": "Payment succeeded",
+          "failed": "Payment failed",
+          "refund_required": "Money arrived but the booking could not be confirmed · refund required",
+          "refunded": "Money arrived but the trip was cancelled · refunded (simulated)",
+          "expired": "Payment timed out"
+        },
+        "late": "The money arrived after the payment deadline",
+        "paidWith": "Paid together with {refs}, total {total}",
+        "confirmed": "Booking confirmed, {count, plural, one {# ticket} other {# tickets}} issued",
+        "checkedIn": "Checked in {name} · seat {seat}",
+        "method": {
+          "qr": "QR scan",
+          "manual": "Lookup by reference"
+        },
+        "adminCancelled": "Admin cancelled the booking",
+        "refunded": "Refund {amount} (simulated)",
+        "quoted": "\"{text}\"",
+        "requestDetail": "{reason} · \"{note}\""
+      },
+      "actor": {
+        "system": "System",
+        "unknown": "Unknown",
+        "person": "{name} ({role})",
+        "role": {
+          "admin": "Admin",
+          "staff": "Staff",
+          "customer": "Customer"
+        }
+      }
     }
   }
 }
