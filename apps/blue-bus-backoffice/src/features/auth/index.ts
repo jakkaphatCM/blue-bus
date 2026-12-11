@@ -13,4 +13,3 @@ export {
   type LoginNotice,
 } from "./utils/error-messages";
 export { applyFieldErrors } from "./utils/server-errors";
-export { firstName } from "./utils/display-name";

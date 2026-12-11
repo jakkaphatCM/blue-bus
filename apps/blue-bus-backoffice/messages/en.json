@@ -22,15 +22,9 @@
     "CheckIn": "Check-in (scan QR)"
   },
   "home": {
-    "greeting": "Hello {name}",
     "roles": {
       "admin": "ADMIN",
       "staff": "STAFF"
-    },
-    "admin": {
-      "title": "Admin home",
-      "subtitle": "Pick a menu on the left to manage data",
-      "placeholder": "Admin dashboard area (feature ADB)"
     },
     "staff": {
       "title": "Staff home"
@@ -1425,6 +1419,69 @@
       },
       "cancelledNotice": "Booking cancelled. {amount} refunded and the customer was emailed.",
       "alreadyCancelledNotice": "This booking was already cancelled."
+    }
+  },
+  "dashboard": {
+    "title": "Overview",
+    "updatedAt": "Updated {time}",
+    "loadError": "Couldn't load this",
+    "retry": "Try again",
+    "status": {
+      "pending_payment": "Awaiting payment",
+      "confirmed": "Confirmed",
+      "travelled": "Travelled",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "bookings": {
+      "title": "Bookings by travel date",
+      "range": "Travel dates {dates}",
+      "total": "All",
+      "viewList": "View list ›"
+    },
+    "range": {
+      "label": "Travel date range",
+      "today": "Today",
+      "next7": "Next 7 days",
+      "custom": "Custom",
+      "customLabel": "Travel date from – to",
+      "from": "From",
+      "to": "To",
+      "pickTo": "Pick an end date",
+      "date": {
+        "pick": "Pick a date",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month",
+        "today": "Today"
+      }
+    },
+    "revenue": {
+      "title": "Revenue",
+      "scope": "By payment date · excludes cancelled and expired",
+      "today": "Today",
+      "last7": "Last 7 days",
+      "all": "All time"
+    },
+    "checkIn": {
+      "title": "Check-in today",
+      "count": "<strong>{checkedIn}</strong> / {expected} passengers",
+      "trips": "{trips, plural, one {# trip departs} other {# trips depart}} today (cancelled not included)",
+      "none": "No trips today",
+      "progress": "{percent}% checked in"
+    },
+    "trips": {
+      "title": "Next trips",
+      "all": "All trips ›",
+      "tomorrow": "Tomorrow · {date}",
+      "empty": "No upcoming trips",
+      "full": "Full",
+      "sold": "{sold} of {capacity} seats sold",
+      "columns": {
+        "time": "Departs",
+        "route": "Route",
+        "bus": "Bus",
+        "sold": "Seats sold"
+      }
     }
   }
 }

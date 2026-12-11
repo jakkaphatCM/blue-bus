@@ -22,15 +22,9 @@
     "CheckIn": "เช็กอิน (สแกน QR)"
   },
   "home": {
-    "greeting": "สวัสดี {name}",
     "roles": {
       "admin": "ADMIN",
       "staff": "STAFF"
-    },
-    "admin": {
-      "title": "หน้าหลัก Admin",
-      "subtitle": "เลือกเมนูทางซ้ายเพื่อจัดการข้อมูล",
-      "placeholder": "พื้นที่ Dashboard ของ Admin (ฟีเจอร์ ADB)"
     },
     "staff": {
       "title": "หน้าหลัก Staff"
@@ -1425,6 +1419,69 @@
       },
       "cancelledNotice": "ยกเลิกการจองแล้ว คืนเงิน {amount} และส่งอีเมลแจ้งลูกค้าแล้ว",
       "alreadyCancelledNotice": "การจองนี้ถูกยกเลิกไปแล้ว"
+    }
+  },
+  "dashboard": {
+    "title": "ภาพรวม",
+    "updatedAt": "อัปเดตเมื่อ {time} น.",
+    "loadError": "โหลดข้อมูลไม่สำเร็จ",
+    "retry": "ลองอีกครั้ง",
+    "status": {
+      "pending_payment": "รอชำระเงิน",
+      "confirmed": "ยืนยันแล้ว",
+      "travelled": "เดินทางแล้ว",
+      "cancelled": "ยกเลิกแล้ว",
+      "expired": "หมดอายุ"
+    },
+    "bookings": {
+      "title": "การจองตามวันเดินทาง",
+      "range": "วันเดินทาง {dates}",
+      "total": "ทั้งหมด",
+      "viewList": "ดูรายการ ›"
+    },
+    "range": {
+      "label": "ช่วงวันเดินทาง",
+      "today": "วันนี้",
+      "next7": "7 วันข้างหน้า",
+      "custom": "กำหนดเอง",
+      "customLabel": "วันเดินทาง ตั้งแต่ – ถึง",
+      "from": "ตั้งแต่",
+      "to": "ถึง",
+      "pickTo": "เลือกวันสิ้นสุด",
+      "date": {
+        "pick": "เลือกวันที่",
+        "prevMonth": "เดือนก่อนหน้า",
+        "nextMonth": "เดือนถัดไป",
+        "today": "วันนี้"
+      }
+    },
+    "revenue": {
+      "title": "รายได้",
+      "scope": "ตามวันที่ชำระเงิน · ไม่รวมที่ยกเลิกหรือหมดอายุ",
+      "today": "วันนี้",
+      "last7": "7 วันล่าสุด",
+      "all": "ทั้งหมด"
+    },
+    "checkIn": {
+      "title": "เช็กอินวันนี้",
+      "count": "<strong>{checkedIn}</strong> / {expected} คน",
+      "trips": "{trips} เที่ยวที่ออกวันนี้ (ไม่รวมที่ยกเลิก)",
+      "none": "วันนี้ไม่มีเที่ยวรถ",
+      "progress": "เช็กอินแล้ว {percent}%"
+    },
+    "trips": {
+      "title": "เที่ยวรถถัดไป",
+      "all": "เที่ยวรถทั้งหมด ›",
+      "tomorrow": "พรุ่งนี้ · {date}",
+      "empty": "ไม่มีเที่ยวรถที่กำลังจะออก",
+      "full": "เต็ม",
+      "sold": "ขายแล้ว {sold} จาก {capacity} ที่นั่ง",
+      "columns": {
+        "time": "ออก",
+        "route": "เส้นทาง",
+        "bus": "รถ",
+        "sold": "ที่นั่งที่ขาย"
+      }
     }
   }
 }
