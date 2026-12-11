@@ -20,6 +20,7 @@ import (
 // Admin list, the rule the list's status filter (repository
 // adminStatusPredicates) applies in SQL: models.Booking.StatusAt, with a
 // confirmed booking whose last arrival is at or before now as travelled.
+// TestAdminBookingStatusSQL_AgreesWithGo pins the two together.
 func adminBookingStatus(b *models.Booking, lastArrival, now time.Time) enums.AdminBookingStatus {
 	s := b.StatusAt(now)
 	if s == enums.BookingStatusConfirmed && !lastArrival.After(now) {

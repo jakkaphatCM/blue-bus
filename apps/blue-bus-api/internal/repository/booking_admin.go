@@ -66,6 +66,8 @@ END`
 // adminStatusPredicates is the shown status of the Admin filter: StatusAt
 // (expires_at <= now is expired) with a confirmed booking whose last arrival
 // is at or before now as travelled, the My Booking rule of upcomingPredicate.
+// It must agree with usecase adminBookingStatus, the Go definition;
+// TestAdminBookingStatusSQL_AgreesWithGo pins the two together.
 var adminStatusPredicates = map[enums.AdminBookingStatus]string{
 	enums.AdminBookingStatusPendingPayment: `bookings.status = 'pending_payment' AND bookings.expires_at > @now`,
 	enums.AdminBookingStatusExpired: `(bookings.status = 'expired'

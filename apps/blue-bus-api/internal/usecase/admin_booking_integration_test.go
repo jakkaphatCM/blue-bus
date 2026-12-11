@@ -5,6 +5,7 @@ package usecase
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -664,31 +665,6 @@ func TestAdminCancel_RacesTripCancel(t *testing.T) {
 	t.Logf("outcomes over 10 iterations: admin %d, trip cancel %d", byAdmin, byTrip)
 }
 
-// waitForLockWait polls until some transaction waits on a row lock, or done
-// is closed (the waiter finished without waiting), or 10s pass.
-func waitForLockWait(t *testing.T, e *holdEnv, done <-chan struct{}) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		var n int64
-		if err := e.db.Raw("SELECT count(*) FROM pg_locks WHERE NOT granted").Scan(&n).Error; err != nil {
-			t.Fatal(err)
-		}
-		if n > 0 {
-			return
-		}
-		select {
-		case <-done:
-			return
-		default:
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("no lock wait within 10s")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
 // TestAdminCancel_TripChangedWhileWaiting pins the re-check after the seat
 // lock, with the now read after it. A side transaction holds the booking's
 // trip row while Cancel runs: Cancel's unlocked pre-check sees a scheduled
@@ -725,7 +701,7 @@ func TestAdminCancel_TripChangedWhileWaiting(t *testing.T) {
 				defer close(done)
 				_, cancelErr = uc.Cancel(t.Context(), e.admin.ID, e.bk1.PublicID, adminCancelNote)
 			}()
-			waitForLockWait(t, e.holdEnv, done)
+			e.waitForLockWait(t)
 			if tc.midClock != nil {
 				tc.midClock(e)
 			}
@@ -775,7 +751,7 @@ func TestAdminCancel_TripChangedWhileWaiting(t *testing.T) {
 			defer close(done)
 			_, cancelErr = uc.Cancel(t.Context(), e.admin.ID, e.bk1.PublicID, adminCancelNote)
 		}()
-		waitForLockWait(t, e.holdEnv, done)
+		e.waitForLockWait(t)
 		e.clk.Advance(time.Minute)
 		later := e.clk.Now()
 		if err := side.Commit().Error; err != nil {
@@ -791,4 +767,119 @@ func TestAdminCancel_TripChangedWhileWaiting(t *testing.T) {
 			t.Errorf("request status %s at %v, want approved at %s", r.Status, r.DecidedAt, later)
 		}
 	})
+}
+
+// TestAdminBookingStatusSQL_AgreesWithGo pins the list's two definitions of
+// a booking's status together: for bookings in every state, the SQL status
+// filter (repository adminStatusPredicates) lists a booking iff
+// adminBookingStatus gives it the filter's value, at one now.
+func TestAdminBookingStatusSQL_AgreesWithGo(t *testing.T) {
+	e := newHoldEnv(t)
+	ctx := t.Context()
+	now := e.clk.Now()
+	n := 0
+	customer := func() *models.User {
+		n++
+		return e.customer(t, fmt.Sprintf("status-%d@example.com", n))
+	}
+	// The bookings whose arrival does not matter share one trip, one seat
+	// each; the others get a trip of their own, so its arrival can move.
+	trip := func() *models.Trip { return e.cat.Trip(t, e.cat.RouteAB, now.Add(48*time.Hour)) }
+	shared, seat := trip(), 0
+	nextSeat := func() HoldLegInput {
+		seat++
+		return leg(shared, fmt.Sprintf("%d%c", (seat-1)/4+1, 'A'+(seat-1)%4))
+	}
+	pendingFor := func(u *models.User) *OrderView { return e.mustOrder(t, u, e.mustHold(t, u, nextSeat())) }
+	pendingOn := func() *OrderView { return pendingFor(customer()) }
+	setDeadline := func(o *OrderView, at time.Time) {
+		mustExecUC(t, e.db, "UPDATE orders SET expires_at = ? WHERE public_id = ?", at, o.PublicID)
+		mustExecUC(t, e.db, "UPDATE bookings SET expires_at = ? WHERE order_id = (SELECT id FROM orders WHERE public_id = ?)", at, o.PublicID)
+	}
+	paidArriving := func(arrival time.Time) *OrderView {
+		o := e.paidOn(t, customer(), leg(trip(), "1A"))
+		mustExecUC(t, e.db, `UPDATE trips SET departure_at = ?, arrival_at = ?
+			WHERE id = (SELECT bi.trip_id FROM booking_items bi JOIN bookings b ON b.id = bi.booking_id WHERE b.public_id = ?)`,
+			arrival.Add(-2*time.Hour), arrival, o.Bookings[0].PublicID)
+		return o
+	}
+
+	// The fixture's intended status per booking public ID.
+	meant := map[string]enums.AdminBookingStatus{}
+	add := func(o *OrderView, s enums.AdminBookingStatus) { meant[o.Bookings[0].PublicID] = s }
+
+	add(pendingOn(), enums.AdminBookingStatusPendingPayment)
+	o := pendingOn()
+	setDeadline(o, now.Add(time.Microsecond))
+	add(o, enums.AdminBookingStatusPendingPayment)
+	o = pendingOn()
+	setDeadline(o, now) // expires_at == now reads expired
+	add(o, enums.AdminBookingStatusExpired)
+	o = pendingOn()
+	setDeadline(o, now.Add(-time.Minute)) // stored pending, past its deadline
+	add(o, enums.AdminBookingStatusExpired)
+	o = pendingOn()
+	setDeadline(o, now.Add(-time.Minute))
+	mustExecUC(t, e.db, "UPDATE orders SET status = 'expired' WHERE public_id = ?", o.PublicID)
+	mustExecUC(t, e.db, "UPDATE bookings SET status = 'expired' WHERE public_id = ?", o.Bookings[0].PublicID)
+	add(o, enums.AdminBookingStatusExpired)
+	u := customer()
+	o = pendingFor(u)
+	if _, err := e.ord.CancelOrder(ctx, u.ID, o.PublicID); err != nil {
+		t.Fatalf("CancelOrder: %v", err)
+	}
+	add(o, enums.AdminBookingStatusCancelled)
+	add(e.paidOn(t, customer(), nextSeat()), enums.AdminBookingStatusConfirmed)
+	add(paidArriving(now.Add(time.Microsecond)), enums.AdminBookingStatusConfirmed)
+	add(paidArriving(now), enums.AdminBookingStatusTravelled) // arrival == now has travelled
+	add(paidArriving(now.Add(-time.Hour)), enums.AdminBookingStatusTravelled)
+
+	uc := e.adminBookingUC()
+	list := func(s *enums.AdminBookingStatus) []AdminBookingListItem {
+		t.Helper()
+		res, err := uc.List(ctx, AdminBookingListInput{Filter: repository.AdminBookingFilter{Status: s}, Page: 1, PerPage: 100})
+		if err != nil {
+			t.Fatalf("List %v: %v", s, err)
+		}
+		if int(res.Total) != len(res.Items) {
+			t.Fatalf("List %v: total %d, items %d", s, res.Total, len(res.Items))
+		}
+		return res.Items
+	}
+
+	// The Go rule (adminBookingStatus on each unfiltered row), at now.
+	goStatus := map[string]enums.AdminBookingStatus{}
+	for _, it := range list(nil) {
+		goStatus[it.PublicID] = it.Status
+	}
+	if len(goStatus) != len(meant) {
+		t.Fatalf("unfiltered list has %d bookings, fixture made %d", len(goStatus), len(meant))
+	}
+	for id, s := range meant {
+		if goStatus[id] != s {
+			t.Fatalf("booking %s: Go rule = %s, fixture meant %s", id, goStatus[id], s)
+		}
+	}
+
+	// The SQL filter, value by value.
+	for _, s := range []enums.AdminBookingStatus{enums.AdminBookingStatusPendingPayment, enums.AdminBookingStatusConfirmed,
+		enums.AdminBookingStatusTravelled, enums.AdminBookingStatusCancelled, enums.AdminBookingStatusExpired} {
+		var got, want []string
+		for _, it := range list(&s) {
+			got = append(got, it.PublicID)
+		}
+		for id, gs := range goStatus {
+			if gs == s {
+				want = append(want, id)
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if len(want) == 0 {
+			t.Errorf("status %s: the fixture has no booking in it", s)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("status %s: SQL filter lists %v, Go rule gives %v", s, got, want)
+		}
+	}
 }
