@@ -1339,7 +1339,8 @@
           "seconds": "{count, plural, one {# second} other {# seconds}}",
           "minutes": "{count, plural, one {# minute} other {# minutes}}",
           "hours": "{count, plural, one {# hour} other {# hours}}"
-        }
+        },
+        "summary": "{count, plural, one {# attempt} other {# attempts}} · latest {status} {time}"
       },
       "cancellation": {
         "title": "Cancellation",

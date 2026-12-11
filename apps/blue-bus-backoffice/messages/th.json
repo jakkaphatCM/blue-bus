@@ -1339,7 +1339,8 @@
           "seconds": "{count} วินาที",
           "minutes": "{count} นาที",
           "hours": "{count} ชั่วโมง"
-        }
+        },
+        "summary": "ความพยายาม {count} ครั้ง · ล่าสุด{status} {time}"
       },
       "cancellation": {
         "title": "การยกเลิก",

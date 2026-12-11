@@ -93,3 +93,42 @@ describe("PaymentCard", () => {
     expect(html).toContain("ยังไม่มีการชำระเงิน");
   });
 });
+
+describe("PaymentCard below md (D-m)", () => {
+  const mobileLine = (html: string) =>
+    /<p data-testid="payment-summary-mobile" class="(?:[^"]*\s)?md:hidden(?:\s[^"]*)?">([^<]*)<\/p>/.exec(
+      html,
+    )?.[1];
+  const FULL = /data-testid="payment-full" class="(?:[^"]*\s)?max-md:hidden(?:\s|")/;
+
+  it("condenses the attempts to one line with the latest status and time", () => {
+    const html = wrap(bookingDetail());
+    expect(mobileLine(html)).toBe("ความพยายาม 2 ครั้ง · ล่าสุดสำเร็จ 11 ธ.ค. 69 09:15");
+  });
+
+  it("puts the shared-order notice and the attempt rows in the md+ block only", () => {
+    const html = wrap(bookingDetail());
+    const full = FULL.exec(html);
+    expect(full).not.toBeNull();
+    const start = full?.index ?? -1;
+    expect(html.indexOf('data-testid="payment-shared-order"')).toBeGreaterThan(start);
+    expect(html.indexOf("ครั้งที่ 1 · ฿2,600.00")).toBeGreaterThan(start);
+    expect(html.indexOf("ยอดการจองนี้")).toBeLessThan(start);
+  });
+
+  it("keeps the D3 warning outside the md+ block, so mobile shows it too", () => {
+    const html = wrap(late);
+    const start = FULL.exec(html)?.index ?? -1;
+    expect(start).toBeGreaterThan(-1);
+    expect(html.indexOf(WARNING)).toBeGreaterThan(-1);
+    expect(html.indexOf(WARNING)).toBeLessThan(start);
+    expect(mobileLine(html)).toBe("ความพยายาม 1 ครั้ง · ล่าสุดต้องคืนเงิน 11 ธ.ค. 69 09:24");
+  });
+
+  it("says there is no payment yet on mobile too", () => {
+    const html = wrap(
+      bookingDetail({ status: "pending_payment", paymentStatus: "pending", attempts: [] }),
+    );
+    expect(mobileLine(html)).toBe("ยังไม่มีการชำระเงิน");
+  });
+});

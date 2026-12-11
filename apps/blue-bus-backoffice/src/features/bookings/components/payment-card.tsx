@@ -7,6 +7,8 @@ import { formatCurrency } from "@/lib/format-currency";
 import { formatDateTimeWithYear, formatTime, type Locale } from "@/lib/format-date";
 import type { BookingAttempt, BookingDetail } from "../types";
 import { bookingHref } from "../utils/filters";
+import { attemptsSummary } from "../utils/payment-summary";
+import { PAYMENT_STATUS_KEY } from "../utils/labels";
 import { CardHead, DetailCard } from "./detail-parts";
 import { PaymentStatusBadge } from "./status-badge";
 
@@ -75,6 +77,27 @@ function AttemptRow({ attempt, n }: { attempt: BookingAttempt; n: number }) {
   );
 }
 
+/** D-m: "ความพยายาม 2 ครั้ง · ล่าสุดสำเร็จ 11 ธ.ค. 69 09:15", below md only. */
+function MobileSummary({ booking }: { booking: BookingDetail }) {
+  const t = useTranslations("bookings");
+  const locale = useLocale() as Locale;
+  const summary = attemptsSummary(booking.attempts);
+  return (
+    <p
+      data-testid="payment-summary-mobile"
+      className="text-caption text-muted tabular-nums md:hidden"
+    >
+      {summary
+        ? t("detail.payment.summary", {
+            count: summary.count,
+            status: t(PAYMENT_STATUS_KEY[summary.status]),
+            time: formatDateTimeWithYear(summary.at, locale),
+          })
+        : t("detail.payment.noAttempts")}
+    </p>
+  );
+}
+
 /**
  * The payment card (D1, D3): the booking's own total, the shared-order notice
  * naming the order's other booking, the order's attempts newest first, and the
@@ -97,37 +120,41 @@ export function PaymentCard({ booking }: { booking: BookingDetail }) {
         <span className="text-muted">{t("bookingTotal")}</span>
         <b className="tabular-nums">{baht(booking.total)}</b>
       </div>
-      {order.others.length > 0 ? (
-        <p
-          data-testid="payment-shared-order"
-          className="rounded-field bg-brand-subtle px-3 py-2 text-caption text-brand-subtle-foreground"
-        >
-          {t("sameOrder")}{" "}
-          {order.others.map((other, i) => (
-            <span key={other.id}>
-              {i > 0 ? ", " : null}
-              <Link href={bookingHref(other.id)} className="font-bold text-brand hover:underline">
-                {other.reference}
-              </Link>
-            </span>
-          ))}
-          {` · ${t(paid ? "paidOnce" : "orderTotal", { total: baht(order.total) })}`}
-        </p>
-      ) : null}
-      {attempts.length === 0 ? (
-        <p className="text-sm text-muted">{t("noAttempts")}</p>
-      ) : (
-        <div className="flex flex-col gap-1">
-          <h3 className="text-caption font-semibold text-muted">
-            {t("attempts", { count: attempts.length })}
-          </h3>
-          <ol className="flex flex-col">
-            {attempts.map((attempt, i) => (
-              <AttemptRow key={attempt.id} attempt={attempt} n={attempts.length - i} />
+      <MobileSummary booking={booking} />
+      {/* D-m shows only the line above; the notice and the attempt rows are md+ (D1). */}
+      <div data-testid="payment-full" className="flex flex-col gap-3 max-md:hidden">
+        {order.others.length > 0 ? (
+          <p
+            data-testid="payment-shared-order"
+            className="rounded-field bg-brand-subtle px-3 py-2 text-caption text-brand-subtle-foreground"
+          >
+            {t("sameOrder")}{" "}
+            {order.others.map((other, i) => (
+              <span key={other.id}>
+                {i > 0 ? ", " : null}
+                <Link href={bookingHref(other.id)} className="font-bold text-brand hover:underline">
+                  {other.reference}
+                </Link>
+              </span>
             ))}
-          </ol>
-        </div>
-      )}
+            {` · ${t(paid ? "paidOnce" : "orderTotal", { total: baht(order.total) })}`}
+          </p>
+        ) : null}
+        {attempts.length === 0 ? (
+          <p className="text-sm text-muted">{t("noAttempts")}</p>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <h3 className="text-caption font-semibold text-muted">
+              {t("attempts", { count: attempts.length })}
+            </h3>
+            <ol className="flex flex-col">
+              {attempts.map((attempt, i) => (
+                <AttemptRow key={attempt.id} attempt={attempt} n={attempts.length - i} />
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
     </DetailCard>
   );
 }

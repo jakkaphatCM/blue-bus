@@ -25,7 +25,7 @@ export function DetailCard({
 }
 
 /** The card heading row: the title, and an optional item on the right. */
-export function CardHead({ title, aside }: { title: string; aside?: ReactNode }) {
+export function CardHead({ title, aside }: { title: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
       <h2 className="text-base font-semibold">{title}</h2>
