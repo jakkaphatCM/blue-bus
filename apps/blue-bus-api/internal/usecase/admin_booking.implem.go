@@ -55,7 +55,6 @@ func (u *adminBookingUsecase) List(ctx context.Context, in AdminBookingListInput
 	res := &AdminBookingListResult{Items: []AdminBookingListItem{}, Page: in.Page, PerPage: in.PerPage}
 	err := u.inSnapshot(ctx, func(ctx context.Context) error {
 		now := u.b.now()
-		res.ServerTime = now
 		total, err := u.b.bookings.AdminCount(ctx, in.Filter, now)
 		if err != nil {
 			return apperror.Internal(err)

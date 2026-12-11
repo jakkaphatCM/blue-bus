@@ -229,8 +229,8 @@ func TestAdminList_Paging(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if res.Total != 2 || res.Page != 2 || res.PerPage != 1 || !res.ServerTime.Equal(e.clk.Now()) || len(res.Items) != 1 {
-		t.Fatalf("result = total %d page %d perPage %d serverTime %s items %d", res.Total, res.Page, res.PerPage, res.ServerTime, len(res.Items))
+	if res.Total != 2 || res.Page != 2 || res.PerPage != 1 || len(res.Items) != 1 {
+		t.Fatalf("result = total %d page %d perPage %d items %d", res.Total, res.Page, res.PerPage, len(res.Items))
 	}
 	// Both bookings share created_at, so page 2 is the lower id: the outbound.
 	it := res.Items[0]

@@ -18,7 +18,7 @@ type AdminBookingListInput struct {
 }
 
 // AdminBookingListItem is one booking of the Admin list. Status is
-// adminBookingStatus at the list's ServerTime; PaymentStatus is
+// adminBookingStatus at the list's now; PaymentStatus is
 // repository.ShownPaymentStatusSQL (models.ShownPaymentStatus in SQL).
 type AdminBookingListItem struct {
 	PublicID, Reference         string
@@ -37,12 +37,11 @@ type AdminBookingListItem struct {
 }
 
 // AdminBookingListResult is one page of the Admin list with the total match
-// count, judged at ServerTime.
+// count, judged at one now.
 type AdminBookingListResult struct {
 	Items         []AdminBookingListItem
 	Total         int64
 	Page, PerPage int
-	ServerTime    time.Time
 }
 
 // AdminAttemptView is one payment attempt of the booking's order; Status is
