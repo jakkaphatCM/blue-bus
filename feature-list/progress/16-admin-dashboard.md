@@ -9,7 +9,7 @@ Last updated: 2026-12-11
 | --- | --- | --- |
 | API | done, PR #41 (open) | Branch `feat/admin-dashboard-api`: `GET /admin/bookings/summary` and `GET /admin/dashboard`. |
 | Client | n/a | |
-| Backoffice | done (PR 2) | Branch `feat/admin-dashboard-backoffice`, stacked on the API branch: `/admin` dashboard (A1 desktop, A2v2 mobile). E2E: `pnpm e2e e2e/admin-dashboard.spec.ts e2e/auth.spec.ts` 10/10 passed on 2026-12-11. |
+| Backoffice | done, PR #42 (open, stacked on #41) | Branch `feat/admin-dashboard-backoffice`, stacked on the API branch: `/admin` dashboard (A1 desktop, A2v2 mobile). E2E: `pnpm e2e e2e/admin-dashboard.spec.ts e2e/auth.spec.ts` 10/10 passed on 2026-12-11. |
 
 ## Decisions
 
