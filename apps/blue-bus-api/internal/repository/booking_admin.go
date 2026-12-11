@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
@@ -219,4 +220,22 @@ func (r *bookingRepository) AdminSummary(ctx context.Context, f AdminBookingFilt
 		out.ByStatus[s] = row[i+1]
 	}
 	return out, nil
+}
+
+// Revenue is the sum of confirmed and completed bookings' totals by
+// confirmed_at in [from, to); the bookings' own totals, never the order's.
+func (r *bookingRepository) Revenue(ctx context.Context, from, to *time.Time) (decimal.Decimal, error) {
+	db := r.db.Conn(ctx).Table("bookings").
+		Where("bookings.status IN ?", []string{string(enums.BookingStatusConfirmed), string(enums.BookingStatusCompleted)})
+	if from != nil {
+		db = db.Where("bookings.confirmed_at >= ?", *from)
+	}
+	if to != nil {
+		db = db.Where("bookings.confirmed_at < ?", *to)
+	}
+	var sum decimal.Decimal
+	if err := db.Select("COALESCE(SUM(bookings.total), 0)").Scan(&sum).Error; err != nil {
+		return decimal.Zero, mapErr(err)
+	}
+	return sum, nil
 }
