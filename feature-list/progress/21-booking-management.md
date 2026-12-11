@@ -7,9 +7,9 @@ Last updated: 2026-12-11
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done (PR 1, branch `feat/booking-management-api`) | Admin list, detail with timeline, cancel with refund and email, migration 000022. |
+| API | done, merged (PR #39) | Admin list, detail with timeline, cancel with refund and email, migration 000022. |
 | Client | n/a | Already renders reason `admin`. |
-| Backoffice | done on branch `feat/booking-management-backoffice` (PR 2 pending: whole-branch review, screenshots vs frames, rebase after PR 1 merges) | Bookings list (L1/L-m), detail (D1/D-m), cancel dialog, "ดูการจอง" link on the trip page, Admin ticket PDF button, `refund_required` explanation. E2E: backoffice `pnpm e2e` 17/17 passed on 2026-12-11 (`e2e/booking-management.spec.ts`). |
+| Backoffice | done, merged (PR #40) | Bookings list (L1/L-m), detail (D1/D-m), cancel dialog, "ดูการจอง" link on the trip page, Admin ticket PDF button, `refund_required` explanation. E2E: backoffice `pnpm e2e` 17/17 passed on 2026-12-11 (`e2e/booking-management.spec.ts`). |
 
 ## Decisions
 
@@ -38,7 +38,7 @@ Design: `.context/plans/2026-12-11-01-booking-management-design.md` (mockup `.co
 
 ## Open items / next steps
 
-- [ ] PR 2: whole-branch review fixed (its deferred minors below), screenshots at 390 and 1280 next to the frames L1, L-m, LF, LE, D1, D-m, D3, X1, X1-m, X2, X3, user go-ahead, then rebase onto `main` after PR 1 merges and open.
+- [x] PR 2: whole-branch review fixed (its deferred minors below), screenshots at 390 and 1280 next to the frames L1, L-m, LF, LE, D1, D-m, D3, X1, X1-m, X2, X3, user go-ahead, then rebase onto `main` after PR 1 merges and open.
 - [ ] Backoffice minors, deferred from the PR 2 whole-branch review:
   - `use-bookings` hook untested; the cancellation count key literal can drift (move it to `src/lib` or pin it with a test).
   - Duplicate `Pagination` type vs `@/types/api`.
