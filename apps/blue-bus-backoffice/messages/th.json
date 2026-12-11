@@ -1138,5 +1138,70 @@
       "checkIn": "เช็กอิน",
       "checkInError": "เช็กอินไม่สำเร็จ สแกนตั๋วอีกครั้งเพื่อดูสถานะล่าสุด"
     }
+  },
+  "bookings": {
+    "title": "การจอง",
+    "status": {
+      "pending_payment": "รอชำระเงิน",
+      "confirmed": "ยืนยันแล้ว",
+      "travelled": "เดินทางแล้ว",
+      "cancelled": "ยกเลิกแล้ว",
+      "expired": "หมดอายุ",
+      "all": "ทั้งหมด"
+    },
+    "payment": {
+      "pending": "รอผล",
+      "failed": "ไม่สำเร็จ",
+      "succeeded": "สำเร็จ",
+      "refund_required": "ต้องคืนเงิน",
+      "refunded": "คืนเงินแล้ว (จำลอง)",
+      "expired": "หมดเวลา",
+      "all": "ทั้งหมด"
+    },
+    "filters": {
+      "search": "ค้นหา",
+      "searchPlaceholder": "รหัสการจอง ชื่อผู้โดยสาร หรืออีเมลลูกค้า",
+      "button": "ตัวกรอง",
+      "status": "สถานะการจอง",
+      "paymentStatus": "การชำระเงิน",
+      "trip": "เที่ยวรถ",
+      "allTrips": "ทุกเที่ยว",
+      "travelDate": "วันเดินทาง",
+      "from": "ตั้งแต่",
+      "to": "ถึง",
+      "clear": "ล้างตัวกรอง",
+      "clearAll": "ล้างทั้งหมด",
+      "apply": "ดูผลลัพธ์"
+    },
+    "cancel": {
+      "blocked": {
+        "not_confirmed": "ยกเลิกไม่ได้: การจองนี้ยังไม่ได้รับการยืนยัน",
+        "trip_cancelled": "ยกเลิกไม่ได้: เที่ยวรถถูกยกเลิกแล้ว",
+        "departed": "ยกเลิกไม่ได้: เที่ยวรถออกเดินทางแล้ว",
+        "checked_in": "ยกเลิกไม่ได้: ผู้โดยสารเช็กอินแล้ว"
+      }
+    },
+    "cancelledReason": {
+      "customer": "ลูกค้ายกเลิก",
+      "replaced": "ถูกแทนที่ด้วยการจองใหม่",
+      "request_approved": "อนุมัติคำขอยกเลิก",
+      "admin": "Admin ยกเลิก",
+      "trip_cancelled": "ยกเลิกเพราะยกเลิกเที่ยวรถ"
+    },
+    "timeline": {
+      "created": "สร้างการจอง",
+      "payment_submitted": "ส่งการชำระเงิน",
+      "payment_result": "ผลการชำระเงิน",
+      "confirmed": "ยืนยันการจอง ออกตั๋ว",
+      "request_created": "ลูกค้าขอยกเลิก",
+      "request_withdrawn": "ลูกค้าถอนคำขอยกเลิก",
+      "request_approved": "อนุมัติคำขอยกเลิก",
+      "request_rejected": "ปฏิเสธคำขอยกเลิก",
+      "request_lapsed": "คำขอยกเลิกหมดเวลา",
+      "checked_in": "เช็กอิน",
+      "cancelled": "ยกเลิกการจอง",
+      "refunded": "คืนเงิน (จำลอง)",
+      "expired": "หมดอายุ"
+    }
   }
 }

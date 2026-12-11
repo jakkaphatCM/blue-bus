@@ -1138,5 +1138,70 @@
       "checkIn": "Check in",
       "checkInError": "Check-in failed. Scan the ticket again to see its current status."
     }
+  },
+  "bookings": {
+    "title": "Bookings",
+    "status": {
+      "pending_payment": "Awaiting payment",
+      "confirmed": "Confirmed",
+      "travelled": "Travelled",
+      "cancelled": "Cancelled",
+      "expired": "Expired",
+      "all": "All"
+    },
+    "payment": {
+      "pending": "Pending",
+      "failed": "Failed",
+      "succeeded": "Succeeded",
+      "refund_required": "Refund required",
+      "refunded": "Refunded (simulated)",
+      "expired": "Timed out",
+      "all": "All"
+    },
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Booking code, passenger name or customer email",
+      "button": "Filters",
+      "status": "Booking status",
+      "paymentStatus": "Payment",
+      "trip": "Trip",
+      "allTrips": "All trips",
+      "travelDate": "Travel date",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters",
+      "clearAll": "Clear all",
+      "apply": "Show results"
+    },
+    "cancel": {
+      "blocked": {
+        "not_confirmed": "Cannot cancel: the booking is not confirmed",
+        "trip_cancelled": "Cannot cancel: the trip was cancelled",
+        "departed": "Cannot cancel: the trip has departed",
+        "checked_in": "Cannot cancel: a passenger has checked in"
+      }
+    },
+    "cancelledReason": {
+      "customer": "Cancelled by the customer",
+      "replaced": "Replaced by a new booking",
+      "request_approved": "Cancellation request approved",
+      "admin": "Cancelled by an Admin",
+      "trip_cancelled": "Cancelled with the trip"
+    },
+    "timeline": {
+      "created": "Booking created",
+      "payment_submitted": "Payment submitted",
+      "payment_result": "Payment result",
+      "confirmed": "Booking confirmed, tickets issued",
+      "request_created": "Customer requested cancellation",
+      "request_withdrawn": "Customer withdrew the request",
+      "request_approved": "Cancellation request approved",
+      "request_rejected": "Cancellation request rejected",
+      "request_lapsed": "Cancellation request lapsed",
+      "checked_in": "Checked in",
+      "cancelled": "Booking cancelled",
+      "refunded": "Refund (simulated)",
+      "expired": "Expired"
+    }
   }
 }
