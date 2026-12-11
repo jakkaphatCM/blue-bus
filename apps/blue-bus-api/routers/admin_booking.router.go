@@ -32,6 +32,19 @@ func RegisterAdminBookingRoutes(e *engine.Engine, h *handler.AdminBookingHandler
 		errorOut(http.StatusUnauthorized),
 		errorOut(http.StatusForbidden),
 	)
+	// Registered before /:bookingId; the static segment wins in gin's tree anyway.
+	g.GET("/summary", h.Summary).Doc(
+		engine.Summary("Count bookings per shown status"),
+		engine.Description("The booking list's filters (q, paymentStatus, tripId, from, to) counted per shown status at one moment (serverTime): total and byStatus with all of "+
+			"pending_payment, confirmed, travelled, cancelled and expired, zero when none. Each count equals the list's total for that status. "+
+			"status, page and perPage are ignored. A bad paymentStatus, from, to (also to before from) or too long q is VALIDATION_FAILED with fields[]."),
+		tags,
+		engine.In[requestForm.AdminBookingSummaryQuery](),
+		engine.Out[responseForm.AdminBookingSummaryEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
 	g.GET("/:bookingId", h.Get).Doc(
 		engine.Summary("Get a booking for the Admin"),
 		engine.Description("The booking as its owner sees it plus the customer, every payment attempt of its order, the order with its other bookings, trip status, bus plate, "+

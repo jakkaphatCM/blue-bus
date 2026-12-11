@@ -13,6 +13,16 @@ type AdminBookingListQuery struct {
 	PerPage       int    `query:"perPage" description:"1 to 100, default 20"`
 }
 
+// AdminBookingSummaryQuery is the summary query: the list's filters. status,
+// page and perPage are ignored.
+type AdminBookingSummaryQuery struct {
+	Q             string `query:"q" description:"Search: booking reference (exact), passenger name, account name or email, contact email. Trimmed, at most 100 code points (TOO_LONG)"`
+	PaymentStatus string `query:"paymentStatus" description:"Shown payment status" enums:"pending,failed,succeeded,refund_required,refunded,expired"`
+	TripID        string `query:"tripId" description:"Trip public ID; an unknown one matches nothing"`
+	From          string `query:"from" description:"First travel date, YYYY-MM-DD (Asia/Bangkok), inclusive"`
+	To            string `query:"to" description:"Last travel date, YYYY-MM-DD (Asia/Bangkok), inclusive; not before from"`
+}
+
 // AdminBookingPath is a booking in a path.
 type AdminBookingPath struct {
 	BookingID string `path:"bookingId" description:"Booking public ID"`
