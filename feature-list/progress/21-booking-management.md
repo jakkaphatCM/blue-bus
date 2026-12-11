@@ -25,12 +25,15 @@ Design: `.context/plans/2026-12-11-01-booking-management-design.md` (mockup `.co
 - 2026-12-11 (call): the Admin's note is left out of the customer email, which keeps the "cancelled by staff" notice.
 - 2026-12-11 (ruling): the admin-cancel email reuses the trip-cancel email's refund wording exactly (no extra "(จำลอง)" marker) so both read alike.
 - 2026-12-11 (ruling): the trip re-check uses the existing `TripRepository.LockForShare`, taken after `trip_seats`.
+- 2026-12-11 (review): the attempt's late-callback flag is `late` on the wire (the design called it `lateCallback`); PR 2 reads `late`.
+- 2026-12-11 (review): the list search `q` is trimmed and capped at 100 code points: longer answers `VALIDATION_FAILED` with `TOO_LONG {max:100}` on field `q`, alongside any other field error. The search box should cap its input to match.
+- 2026-12-11 (review): admin cancel reads `now` again after the trip `LockForShare` (that wait can be long) and judges the re-check and writes the request decision at it; the refund and `cancelled_at`, written before the trip lock, keep the first `now`.
 
 ## Open items / next steps
 
 - [ ] Backoffice (PR 2): list, detail, cancel dialog, "ดูการจอง" link on the trip page, Admin PDF button, `refund_required` explanation (closes the feature 11 and 12 items). After a cancel the page must refetch on error too (see Gotchas); invalidate the cancellation-queue badge count, since a pending request may have been approved.
 - [ ] Close the matching items in progress 11 and 12 when PR 2 ships.
-- [ ] Deferred minors from review: no deterministic test forces the post-seat-lock trip re-check rollback or both orderings of the check-in race; admin note validation exists three times (Reject, `ValidateCancellationRequest`, admin cancel), extract a helper; the detail repeats ~6 reads the booking view already did; `PaymentStatus.Valid()` sits away from its type; `TestCancellationNote_AdminOnly` only asserts an error (could pin SQLSTATE 23514); no index on `cancelled_by`; `timelineKindOrder` has no completeness test (a missing kind sorts first); no test pins `adminBookingStatus` to the SQL status filter; no handler test for `from == to`.
+- [ ] Deferred minors from review: no deterministic test forces both orderings of the check-in race; admin note validation exists three times (Reject, `ValidateCancellationRequest`, admin cancel), extract a helper; the detail repeats ~6 reads the booking view already did; `PaymentStatus.Valid()` sits away from its type; no index on `cancelled_by`; no handler test for `from == to`. (The post-seat-lock re-check, the note SQLSTATE, `timelineKindOrder` completeness and the list status pair are now pinned by tests.)
 
 ## Gotchas
 
