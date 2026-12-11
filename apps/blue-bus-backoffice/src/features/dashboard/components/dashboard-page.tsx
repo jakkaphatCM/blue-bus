@@ -40,9 +40,11 @@ function pendingBody(
  * page splits into two columns (bookings and next trips, then a 320px aside
  * with revenue and check-in) from `xl`, because beside the 248px sidebar a
  * 1024px window leaves the left column too narrow for the tiles and the trip
- * table. Otherwise one column in the order bookings, revenue, check-in, trips
- * (the DOM order, so the reading order matches). The two requests load and
- * fail independently.
+ * table. From `lg` to below `xl` the page is one column with revenue and
+ * check-in side by side under the bookings card; below `lg` one column in the
+ * order bookings, revenue, check-in, trips. That is the DOM order at every
+ * width, so the reading order matches. The two requests load and fail
+ * independently.
  */
 export function DashboardPage({
   range,
@@ -94,7 +96,7 @@ export function DashboardPage({
             stale={summary.isPlaceholderData}
           />
         </div>
-        <div className="flex flex-col gap-3.5 lg:gap-5 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+        <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:gap-5 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:flex xl:flex-col">
           <RevenueCard revenue={figures.data?.revenue} placeholder={pendingBody(figures)} />
           <CheckInCard
             checkInToday={figures.data?.checkInToday}
