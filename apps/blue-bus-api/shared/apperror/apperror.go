@@ -294,3 +294,11 @@ func CatalogueBlocked(field string, reason enums.CatalogueBlockReason) FieldErro
 
 // NameTaken reports a name another row already uses.
 func NameTaken(field string) FieldError { return FieldError{Field: field, Code: "NAME_TAKEN"} }
+
+// RouteExists reports a route whose origin and destination pair is taken.
+func RouteExists(field string) FieldError { return FieldError{Field: field, Code: "ROUTE_EXISTS"} }
+
+// StationInactive reports an inactive station where an active one is needed.
+func StationInactive(field string) FieldError {
+	return FieldError{Field: field, Code: "STATION_INACTIVE"}
+}

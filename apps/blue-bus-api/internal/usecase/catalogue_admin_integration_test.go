@@ -313,3 +313,271 @@ func TestStationDeactivate_RacesRouteActivate(t *testing.T) {
 		t.Fatalf("status = %s, want active", st)
 	}
 }
+
+// wantFieldErr checks err is want with exactly one field error on field.
+func wantFieldErr(t *testing.T, err error, want *apperror.AppError, field string) {
+	t.Helper()
+	ae := wantAppErr(t, err, want)
+	if len(ae.Fields) != 1 || ae.Fields[0].Field != field {
+		t.Fatalf("fields = %+v, want one on %s", ae.Fields, field)
+	}
+}
+
+func (e *catEnv) routeCount(t *testing.T) int64 {
+	t.Helper()
+	var n int64
+	if err := e.db.Gorm().Raw("SELECT count(*) FROM routes").Scan(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// station creates an active station in province ระยอง.
+func (e *catEnv) station(t *testing.T, name string) *AdminStationDetail {
+	t.Helper()
+	s, err := e.uc.CreateStation(t.Context(), StationInput{NameTH: name, Province: "ระยอง", Address: name + " address"})
+	if err != nil {
+		t.Fatalf("create station %s: %v", name, err)
+	}
+	return s
+}
+
+func TestRouteCreate(t *testing.T) {
+	e := newCatEnv(t)
+	ctx := t.Context()
+	c, d := e.station(t, "C"), e.station(t, "D")
+
+	got, err := e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: d.PublicID, CreateReverse: true})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	r := got.Route
+	if r.PublicID == "" || r.Origin.PublicID != c.PublicID || r.Destination.PublicID != d.PublicID ||
+		r.Origin.Address != "C address" || r.Status != enums.CatalogueStatusActive || !r.Usable ||
+		!r.StationsEditable || !r.Deactivate.Allowed || !r.Delete.Allowed {
+		t.Fatalf("route = %+v", r)
+	}
+	if got.Reverse == nil || !got.Reverse.Created || got.Reverse.PublicID == "" {
+		t.Fatalf("reverse = %+v", got.Reverse)
+	}
+	if r.Reverse == nil || r.Reverse.PublicID != got.Reverse.PublicID || r.Reverse.Status != enums.CatalogueStatusActive {
+		t.Fatalf("detail reverse = %+v", r.Reverse)
+	}
+	rev, err := e.uc.GetRoute(ctx, got.Reverse.PublicID)
+	if err != nil || rev.Origin.PublicID != d.PublicID || rev.Destination.PublicID != c.PublicID ||
+		rev.Reverse == nil || rev.Reverse.PublicID != r.PublicID {
+		t.Fatalf("reverse route = %+v, %v", rev, err)
+	}
+
+	_, err = e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: d.PublicID})
+	wantFieldErr(t, err, apperror.ErrRouteExists, "destinationId")
+
+	_, err = e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: c.PublicID})
+	if codes := fieldCodes(t, err); len(codes) != 1 || codes[0] != "destinationId:SAME_AS_ORIGIN" {
+		t.Fatalf("same station: %v", codes)
+	}
+	_, err = e.uc.CreateRoute(ctx, RouteInput{})
+	if codes := fieldCodes(t, err); len(codes) != 2 || codes[0] != "originId:REQUIRED" || codes[1] != "destinationId:REQUIRED" {
+		t.Fatalf("empty: %v", codes)
+	}
+	_, err = e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: id.New()})
+	wantFieldErr(t, err, apperror.ErrStationNotFound, "destinationId")
+
+	inactive := e.station(t, "E")
+	if _, err := e.uc.SetStationActive(ctx, inactive.PublicID, false); err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: inactive.PublicID, CreateReverse: true})
+	wantFieldErr(t, err, apperror.ErrRouteStationInactive, "destinationId")
+
+	// Review Focus 3, first half: the reverse already exists, so only the
+	// forward route is created and reverse.created is false.
+	f := e.station(t, "F")
+	ba, err := e.uc.CreateRoute(ctx, RouteInput{OriginID: f.PublicID, DestinationID: c.PublicID})
+	if err != nil || ba.Reverse != nil {
+		t.Fatalf("create F->C: %+v, %v", ba, err)
+	}
+	before := e.routeCount(t)
+	got, err = e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: f.PublicID, CreateReverse: true})
+	if err != nil {
+		t.Fatalf("create C->F: %v", err)
+	}
+	if got.Reverse == nil || got.Reverse.Created || got.Reverse.PublicID != ba.Route.PublicID {
+		t.Fatalf("existing reverse = %+v", got.Reverse)
+	}
+	if n := e.routeCount(t); n != before+1 {
+		t.Fatalf("routes = %d, want %d", n, before+1)
+	}
+
+	// Review Focus 3, second half: the pair exists but its reverse does not;
+	// nothing is created, not even the reverse alone.
+	g := e.station(t, "G")
+	if _, err := e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: g.PublicID}); err != nil {
+		t.Fatal(err)
+	}
+	before = e.routeCount(t)
+	_, err = e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: g.PublicID, CreateReverse: true})
+	wantFieldErr(t, err, apperror.ErrRouteExists, "destinationId")
+	if n := e.routeCount(t); n != before {
+		t.Fatalf("routes = %d, want %d (nothing created)", n, before)
+	}
+
+	rows, counts, err := e.uc.ListRoutes(ctx, CatalogueListInput{})
+	if err != nil || len(rows) != int(before) || counts.Active != int(before) || counts.Inactive != 0 {
+		t.Fatalf("list: %d rows %+v %v", len(rows), counts, err)
+	}
+	rows, _, err = e.uc.ListRoutes(ctx, CatalogueListInput{Q: "G"})
+	if err != nil || len(rows) != 1 || rows[0].PublicID == "" || rows[0].HasReverse || rows[0].Destination.PublicID != g.PublicID {
+		t.Fatalf("search G: %+v %v", rows, err)
+	}
+}
+
+func TestRouteDeactivate(t *testing.T) {
+	e := newCatEnv(t)
+	ctx := t.Context()
+	ab := e.cat.RouteAB
+	bus := e.cat.Buses[len(e.cat.Buses)-1]
+	slot := e.cat.Schedule(t, ab, bus, "08:00", 120, []int{1, 2, 3}, "650.00", true)
+
+	d, err := e.uc.GetRoute(ctx, ab.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Deactivate.Allowed || *d.Deactivate.Reason != enums.HasActiveSchedules || len(d.Deactivate.ActiveSchedules) != 1 ||
+		d.Deactivate.ActiveSchedules[0].PublicID != slot.PublicID || d.Deactivate.ActiveSchedules[0].BusPlate != bus.PlateNumber ||
+		d.Reverse == nil || d.Reverse.PublicID != e.cat.RouteBA.PublicID {
+		t.Fatalf("detail = %+v", d)
+	}
+	_, err = e.uc.SetRouteActive(ctx, ab.PublicID, false)
+	wantRefusal(t, err, apperror.ErrRouteNotDeactivatable, "route", enums.HasActiveSchedules)
+
+	e.exec(t, "UPDATE trip_schedules SET active = false WHERE id = ?", slot.ID)
+	trip := e.cat.Trip(t, ab, bangkok(12, 8, 0))
+	e.exec(t, "UPDATE trip_seats SET status = 'booked' WHERE trip_id = ? AND seat_no IN ('1A', '1B')", trip.ID)
+	d, err = e.uc.GetRoute(ctx, ab.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Deactivate.Allowed || *d.Deactivate.Reason != enums.HasUpcomingTrips || len(d.Deactivate.ActiveSchedules) != 0 ||
+		len(d.Deactivate.UpcomingTrips) != 1 || d.Deactivate.UpcomingTrips[0].PublicID != trip.PublicID ||
+		d.Deactivate.UpcomingTrips[0].Booked != 2 {
+		t.Fatalf("deactivate = %+v", d.Deactivate)
+	}
+	_, err = e.uc.SetRouteActive(ctx, ab.PublicID, false)
+	wantRefusal(t, err, apperror.ErrRouteNotDeactivatable, "route", enums.HasUpcomingTrips)
+
+	e.exec(t, "UPDATE trips SET status = 'cancelled' WHERE id = ?", trip.ID)
+	d, err = e.uc.SetRouteActive(ctx, ab.PublicID, false)
+	if err != nil || d.Status != enums.CatalogueStatusInactive || d.Usable {
+		t.Fatalf("deactivate: %+v, %v", d, err)
+	}
+	if d, err = e.uc.GetRoute(ctx, ab.PublicID); err != nil || d.Status != enums.CatalogueStatusInactive {
+		t.Fatalf("get after: %+v, %v", d, err)
+	}
+	if d, err = e.uc.SetRouteActive(ctx, ab.PublicID, false); err != nil || d.Status != enums.CatalogueStatusInactive {
+		t.Fatalf("deactivate again (no-op): %+v, %v", d, err)
+	}
+
+	e.exec(t, "UPDATE routes SET status = 'inactive' WHERE id = ?", e.cat.RouteBA.ID)
+	if _, err := e.uc.SetStationActive(ctx, e.cat.StationB.PublicID, false); err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.uc.SetRouteActive(ctx, ab.PublicID, true)
+	wantFieldErr(t, err, apperror.ErrRouteStationInactive, "destinationId")
+	if _, err := e.uc.SetStationActive(ctx, e.cat.StationB.PublicID, true); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = e.uc.SetRouteActive(ctx, ab.PublicID, true); err != nil || d.Status != enums.CatalogueStatusActive || !d.Usable {
+		t.Fatalf("activate: %+v, %v", d, err)
+	}
+	_, err = e.uc.SetRouteActive(ctx, id.New(), true)
+	wantAppErr(t, err, apperror.ErrRouteNotFound)
+}
+
+func TestRouteStationsAndDelete(t *testing.T) {
+	e := newCatEnv(t)
+	ctx := t.Context()
+	c, d := e.station(t, "C"), e.station(t, "D")
+	cd, err := e.uc.CreateRoute(ctx, RouteInput{OriginID: c.PublicID, DestinationID: d.PublicID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id1 := cd.Route.PublicID
+
+	got, err := e.uc.UpdateRouteStations(ctx, id1, RouteStationsInput{OriginID: c.PublicID, DestinationID: e.cat.StationA.PublicID})
+	if err != nil || got.PublicID != id1 || got.Destination.PublicID != e.cat.StationA.PublicID || got.Destination.Address != "1 Main Road" {
+		t.Fatalf("change stations: %+v, %v", got, err)
+	}
+	_, err = e.uc.UpdateRouteStations(ctx, id1, RouteStationsInput{OriginID: e.cat.StationA.PublicID, DestinationID: e.cat.StationB.PublicID})
+	wantFieldErr(t, err, apperror.ErrRouteExists, "destinationId")
+	_, err = e.uc.UpdateRouteStations(ctx, id1, RouteStationsInput{OriginID: c.PublicID, DestinationID: c.PublicID})
+	if codes := fieldCodes(t, err); len(codes) != 1 || codes[0] != "destinationId:SAME_AS_ORIGIN" {
+		t.Fatalf("same station: %v", codes)
+	}
+	if err := e.uc.DeleteRoute(ctx, id1); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	_, err = e.uc.GetRoute(ctx, id1)
+	wantAppErr(t, err, apperror.ErrRouteNotFound)
+	err = e.uc.DeleteRoute(ctx, id1)
+	wantAppErr(t, err, apperror.ErrRouteNotFound)
+
+	ab := e.cat.RouteAB
+	trip := e.cat.Trip(t, ab, bangkok(12, 8, 0))
+	e.exec(t, "UPDATE trips SET status = 'cancelled' WHERE id = ?", trip.ID)
+	dt, err := e.uc.GetRoute(ctx, ab.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dt.StationsEditable || dt.Delete.Allowed || *dt.Delete.Reason != enums.HasTrips || dt.Delete.TripCount != 1 || dt.Delete.ScheduleCount != 0 {
+		t.Fatalf("detail = %+v", dt)
+	}
+	_, err = e.uc.UpdateRouteStations(ctx, ab.PublicID, RouteStationsInput{OriginID: c.PublicID, DestinationID: d.PublicID})
+	wantRefusal(t, err, apperror.ErrRouteStationsLocked, "route", enums.HasTrips)
+	err = e.uc.DeleteRoute(ctx, ab.PublicID)
+	wantRefusal(t, err, apperror.ErrRouteNotDeletable, "route", enums.HasTrips)
+
+	ba := e.cat.RouteBA
+	e.cat.Schedule(t, ba, e.cat.Buses[0], "08:00", 120, []int{1}, "650.00", false)
+	dt, err = e.uc.GetRoute(ctx, ba.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dt.StationsEditable || *dt.Delete.Reason != enums.HasSchedules || dt.Delete.ScheduleCount != 1 || !dt.Deactivate.Allowed {
+		t.Fatalf("detail = %+v", dt)
+	}
+	err = e.uc.DeleteRoute(ctx, ba.PublicID)
+	wantRefusal(t, err, apperror.ErrRouteNotDeletable, "route", enums.HasSchedules)
+}
+
+// A slot save takes the route FOR SHARE before it inserts an active slot. A
+// route deactivation that waits on that lock must count the committed slot.
+func TestRouteDeactivate_RacesSlotSave(t *testing.T) {
+	e := newCatEnv(t)
+	ab := e.cat.RouteAB
+
+	side := e.db.Gorm().Begin()
+	defer side.Rollback()
+	if err := side.Exec("SELECT 1 FROM routes WHERE id = ? FOR SHARE", ab.ID).Error; err != nil {
+		t.Fatalf("side lock: %v", err)
+	}
+	if err := side.Exec(`INSERT INTO trip_schedules (public_id, route_id, bus_id, departure_time, duration_minutes, weekdays, price, active)
+		VALUES (?, ?, ?, '08:00', 120, 1, 650, true)`, id.New(), ab.ID, e.cat.Buses[0].ID).Error; err != nil {
+		t.Fatalf("side insert: %v", err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.uc.SetRouteActive(t.Context(), ab.PublicID, false)
+		done <- err
+	}()
+	e.waitForLockWait(t)
+	if err := side.Commit().Error; err != nil {
+		t.Fatalf("side commit: %v", err)
+	}
+	wantRefusal(t, <-done, apperror.ErrRouteNotDeactivatable, "route", enums.HasActiveSchedules)
+	d, err := e.uc.GetRoute(t.Context(), ab.PublicID)
+	if err != nil || d.Status != enums.CatalogueStatusActive {
+		t.Fatalf("route = %+v, %v", d, err)
+	}
+}

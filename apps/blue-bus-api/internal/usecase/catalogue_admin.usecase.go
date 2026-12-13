@@ -68,6 +68,71 @@ type AdminStationDetail struct {
 	Delete     StationDeleteVerdict
 }
 
+// RouteInput creates a route; CreateReverse also creates the opposite
+// direction when it does not exist yet.
+type RouteInput struct {
+	OriginID, DestinationID string
+	CreateReverse           bool
+}
+
+// RouteStationsInput changes a route's stations.
+type RouteStationsInput struct {
+	OriginID, DestinationID string
+}
+
+// AdminRouteListItem is a route in the Admin list.
+type AdminRouteListItem struct {
+	AdminRouteView
+	HasReverse                             bool
+	ActiveScheduleCount, UpcomingTripCount int
+}
+
+// RouteReverseRef is the route in the opposite direction.
+type RouteReverseRef struct {
+	PublicID string
+	Status   enums.CatalogueStatus
+}
+
+// RouteDeactivateVerdict lists every active slot and upcoming trip that
+// blocks a route deactivation.
+type RouteDeactivateVerdict struct {
+	Allowed         bool
+	Reason          *enums.CatalogueBlockReason
+	ActiveSchedules []repository.ScheduleUsageRow
+	UpcomingTrips   []repository.UpcomingTripRow
+}
+
+// RouteDeleteVerdict counts the trips and slots (any status) that block a
+// route delete or station change.
+type RouteDeleteVerdict struct {
+	Allowed                  bool
+	Reason                   *enums.CatalogueBlockReason
+	TripCount, ScheduleCount int
+}
+
+// AdminRouteDetail is a route with its reverse and the verdicts for station
+// change, deactivate and delete.
+type AdminRouteDetail struct {
+	AdminRouteView
+	Reverse          *RouteReverseRef
+	StationsEditable bool
+	Deactivate       RouteDeactivateVerdict
+	Delete           RouteDeleteVerdict
+}
+
+// RouteCreatedReverse names the reverse route and whether this call created it.
+type RouteCreatedReverse struct {
+	PublicID string
+	Created  bool
+}
+
+// RouteCreated is a created route; Reverse is nil when CreateReverse was not
+// asked for.
+type RouteCreated struct {
+	Route   AdminRouteDetail
+	Reverse *RouteCreatedReverse
+}
+
 // CatalogueAdminUsecase manages stations and routes (Admin only). Every write
 // re-checks its rule under the lock order in CLAUDE.md and returns the detail
 // read inside its transaction.
@@ -79,6 +144,15 @@ type CatalogueAdminUsecase interface {
 	// SetStationActive on a station already in that status is a no-op.
 	SetStationActive(ctx context.Context, id string, active bool) (*AdminStationDetail, error)
 	DeleteStation(ctx context.Context, id string) error
+
+	// ListRoutes with an empty Status lists both statuses.
+	ListRoutes(ctx context.Context, q CatalogueListInput) ([]AdminRouteListItem, repository.StatusCounts, error)
+	GetRoute(ctx context.Context, id string) (*AdminRouteDetail, error)
+	CreateRoute(ctx context.Context, in RouteInput) (*RouteCreated, error)
+	UpdateRouteStations(ctx context.Context, id string, in RouteStationsInput) (*AdminRouteDetail, error)
+	// SetRouteActive on a route already in that status is a no-op.
+	SetRouteActive(ctx context.Context, id string, active bool) (*AdminRouteDetail, error)
+	DeleteRoute(ctx context.Context, id string) error
 }
 
 type CatalogueAdminDeps struct {

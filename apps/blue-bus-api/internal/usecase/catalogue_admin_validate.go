@@ -115,3 +115,22 @@ func validateCatalogueList(in CatalogueListInput) (repository.CatalogueQuery, er
 	}
 	return q, nil
 }
+
+// validateRouteStations trims both station IDs and reports a missing one or a
+// destination equal to the origin.
+func validateRouteStations(in RouteStationsInput) (RouteStationsInput, error) {
+	var fields []apperror.FieldError
+	in.OriginID, in.DestinationID = strings.TrimSpace(in.OriginID), strings.TrimSpace(in.DestinationID)
+	if in.OriginID == "" {
+		fields = append(fields, apperror.Required("originId"))
+	}
+	if in.DestinationID == "" {
+		fields = append(fields, apperror.Required("destinationId"))
+	} else if in.DestinationID == in.OriginID {
+		fields = append(fields, apperror.SameAsOrigin("destinationId"))
+	}
+	if len(fields) > 0 {
+		return RouteStationsInput{}, apperror.Validation(fields...)
+	}
+	return in, nil
+}
