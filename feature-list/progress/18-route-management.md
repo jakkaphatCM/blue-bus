@@ -9,7 +9,7 @@ Last updated: 2026-12-13
 | --- | --- | --- |
 | API | done, merged (PR #43) | Admin route list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/routes` with `.Doc`, the rules in `catalogue_rules.go`, and the route `FOR SHARE` lock on slot, generation, one-off trip and trip edit writes, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
-| Backoffice | not started | |
+| Backoffice | done (PR 2) | List (tabs, search, table/cards), detail with info, status and blockers, create with the reverse, station edit, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
 
 ## Decisions
 
@@ -24,13 +24,20 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 - 2026-12-06: A read-only admin list exists for the timetable picker: `GET /api/v1/admin/routes`. No route CRUD yet.
 - 2026-12-02 (C5): One row per direction; no auto-created reverse. `origin <> destination` and the (origin, destination) pair is unique. A route has no name, price, duration or stops (price and times live on the trip). The seed creates both directions of each pair. Round trip = one booking, two legs, one ticket per passenger per leg; that belongs to feature 10, not here.
 - 2026-12-13: the `createReverse` option on route create supersedes C5's "no auto-created reverse": create can add the reverse in the same transaction.
+- 2026-12-13 (PR 2): the catalogue query keys, list query (`?q=&status=`) and refusal-reason helpers shared by the station and route pages live in `apps/blue-bus-backoffice/src/lib` (`catalogue-keys.ts`, `catalogue-query.ts`, `catalogue-block.ts`), because one feature folder cannot import another.
+- 2026-12-13 (user, PR 2): long lists collapse after screenshots: the route's deactivate blockers show the first 5 upcoming trips and the station's routes card the first 8, then "แสดงทั้งหมด (n)" expands the rest in place (`ShowAllToggle`, `visibleRows`).
+- 2026-12-13 (PR 2): station, route, timetable slot and staff home-station lists sort in Thai dictionary order with the ICU collation `th-TH-x-icu` (`repository.ThaiCollate`); Postgres must be built with ICU (the official `postgres:17` image is).
+- 2026-12-13 (PR 2): the route arrow is drawn as an icon (`RouteArrow`, with an sr-only "→"), because IBM Plex Sans Thai has no arrow glyph.
+- 2026-12-13 (PR 2): the slot form's route picker and the staff home-station picker refetch on every mount (`refetchOnMount: "always"`), so a route or station created or deactivated on the catalogue pages shows up at once.
+- 2026-12-13 (PR 2): fixed in passing: the trip page read `TRIP_NOT_DELETABLE`'s reason from `field` instead of `code`, so every trip-delete refusal showed the generic sentence; found by reading the code, not by a test.
+- 2026-12-13 (PR 2): editing the stations of a route whose current origin or destination is inactive keeps that station in its picker, labelled "(ปิดใช้งาน)" (`withCurrentEnds`), so the picker is not blank and the duplicate check still sees it. A `ROUTE_STATION_INACTIVE` refusal names the end from `fields[0].field` (`routeRefusal`) and gets no "ข้อมูลอัปเดตแล้ว" suffix.
 
 ## Open items / next steps
 
 - [x] RTE-02 (2026-12-13): decided in the design (option B for deactivate; edit and delete need no trip and no slot).
 - [x] RT-01 (2026-12-08, feature 06): no separate check. A route with no reverse returns no return trips, so the RT-05 "no return" state shows with "จองเที่ยวเดียว". The user accepted that instead of an API check.
 - [x] Handlers, routes and OpenAPI for list/create/update (PR 1, 2026-12-13).
-- [ ] Backoffice route pages (PR 2, `feat/catalogue-admin-backoffice`).
+- [x] Backoffice route pages (PR 2, `feat/catalogue-admin-backoffice`, 2026-12-13).
 
 ## Gotchas
 
@@ -43,6 +50,10 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 
 ## Key files
 
+- `apps/blue-bus-backoffice/src/features/routes/` (pages, dialogs, `utils/route-form.ts`, `utils/route-status.ts`)
+- `apps/blue-bus-backoffice/src/lib/catalogue-keys.ts`, `catalogue-query.ts`, `catalogue-block.ts`, `visible-rows.ts`
+- `apps/blue-bus-backoffice/src/components/route-arrow.tsx`
+- `apps/blue-bus-backoffice/e2e/catalogue.spec.ts`
 - `apps/blue-bus-api/migrations/000005_create_routes.up.sql`
 - `apps/blue-bus-api/internal/repository/route.implem.go`
 - `apps/blue-bus-api/internal/repository/catalogue_admin.go` (`UpcomingRouteTripPredicate`, list query)

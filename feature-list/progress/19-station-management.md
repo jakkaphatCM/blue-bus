@@ -9,7 +9,7 @@ Last updated: 2026-12-13
 | --- | --- | --- |
 | API | done, merged (PR #43) | Admin station list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/stations` with `.Doc`, the rules in `catalogue_rules.go`, `address` on every station ref and the boarding/drop-off row on the ticket PDF, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
-| Backoffice | not started | |
+| Backoffice | done (PR 2) | List (tabs, search, table/cards), detail with info, status and the routes through it, create/edit with the province combobox, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
 
 ## Decisions
 
@@ -27,12 +27,18 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 - 2026-12-02: Seed has one inactive station (Nakhon Ratchasima) with no routes, to exercise the inactive filter in search.
 - 2026-12-03: Station names no longer repeat the city ("หมอชิต 2", not "กรุงเทพฯ (หมอชิต 2)"); the province says it, and several provinces share a name such as "บขส. 2". Migration 000011 therefore scopes both unique indexes to `(lower(btrim(province)), lower(btrim(name)))`, keeping the index names so `ErrStationNameTaken` still maps them. STN-01's "name is unique" is read as unique within a province (signed off by the user 2026-12-03). The seed also refreshes a changed `name_en` on a row already under its current name; names never repeat the province (Phayao is "บขส. 1", formerly "บขส. พะเยา"). The repository looks stations up with `FindByName(province, nameTH)` and has `Rename`.
 - 2026-12-03: Seed stations carry a stable `Key` (route pairs refer to it) and `FormerTH` names. A row still under a former name is renamed in place (same public ID), so existing databases are upgraded by re-running `task seed`, never duplicated. Bangkok (หมอชิต 2, สายใต้ใหม่, เอกมัย) and Chiang Mai (อาเขต, ช้างเผือก) have several stations.
+- 2026-12-13 (PR 2): the catalogue query keys, list query (`?q=&status=`) and refusal-reason helpers shared by the station and route pages live in `apps/blue-bus-backoffice/src/lib` (`catalogue-keys.ts`, `catalogue-query.ts`, `catalogue-block.ts`), because one feature folder cannot import another.
+- 2026-12-13 (user, PR 2): long lists collapse after screenshots: the route's deactivate blockers show the first 5 upcoming trips and the station's routes card the first 8, then "แสดงทั้งหมด (n)" expands the rest in place (`ShowAllToggle`, `visibleRows`).
+- 2026-12-13 (PR 2): station, route, timetable slot and staff home-station lists sort in Thai dictionary order with the ICU collation `th-TH-x-icu` (`repository.ThaiCollate`); Postgres must be built with ICU (the official `postgres:17` image is).
+- 2026-12-13 (PR 2): the route arrow is drawn as an icon (`RouteArrow`, with an sr-only "→"), because IBM Plex Sans Thai has no arrow glyph.
+- 2026-12-13 (PR 2): the slot form's route picker and the staff home-station picker refetch on every mount (`refetchOnMount: "always"`), so a route or station created or deactivated on the catalogue pages shows up at once.
 
 ## Open items / next steps
 
 - [x] STN-03 (2026-12-13): a station cannot be deactivated while an active route uses it; see the design.
 - [x] Handlers, routes and OpenAPI for list/create/update (PR 1, 2026-12-13).
-- [ ] Backoffice station pages (PR 2) and the address on the client seat page, booking page and e-ticket (PR 3).
+- [x] Backoffice station pages (PR 2, 2026-12-13).
+- [ ] The address on the client seat page, booking page and e-ticket (PR 3).
 
 ## Gotchas
 
@@ -45,6 +51,9 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 
 ## Key files
 
+- `apps/blue-bus-backoffice/src/features/stations/` (pages, dialogs, `utils/station-status.ts`, `utils/provinces.ts`)
+- `apps/blue-bus-backoffice/src/lib/catalogue-keys.ts`, `catalogue-query.ts`, `catalogue-block.ts`, `visible-rows.ts`
+- `apps/blue-bus-backoffice/e2e/catalogue.spec.ts`
 - `apps/blue-bus-api/migrations/000004_create_stations.up.sql`
 - `apps/blue-bus-api/migrations/000011_scope_station_names_to_province.up.sql`
 - `apps/blue-bus-api/migrations/000011_scope_station_names_to_province.down.sql`
