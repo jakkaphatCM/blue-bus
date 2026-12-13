@@ -550,7 +550,7 @@ func bookingListLegView(l repository.BookingListLegRow) BookingListLegView {
 	return BookingListLegView{
 		LegIndex: l.LegIndex, TripPublicID: l.TripPublicID, DepartureAt: l.DepartureAt, ArrivalAt: l.ArrivalAt,
 		TripCancelled: ownTripCancelled(l.TripStatus),
-		Origin:        StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince},
-		Destination:   StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince},
+		Origin:        StationRef{PublicID: l.OriginPublicID, NameTH: l.OriginNameTH, NameEN: l.OriginNameEN, Province: l.OriginProvince, Address: l.OriginAddress},
+		Destination:   StationRef{PublicID: l.DestinationPublicID, NameTH: l.DestinationNameTH, NameEN: l.DestinationNameEN, Province: l.DestinationProvince, Address: l.DestinationAddress},
 	}
 }

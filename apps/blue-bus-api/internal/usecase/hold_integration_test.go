@@ -278,7 +278,7 @@ func TestCreateHold_Success(t *testing.T) {
 	l := v.Legs[0]
 	if l.Trip.PublicID != trip.PublicID || !slices.Equal(l.SeatNos, []string{"1A", "1B"}) ||
 		l.Price.StringFixed(2) != "650.00" || l.Subtotal.StringFixed(2) != "1300.00" ||
-		l.Trip.Origin.PublicID != e.cat.StationA.PublicID {
+		l.Trip.Origin.PublicID != e.cat.StationA.PublicID || l.Trip.Origin.Address != "1 Main Road" {
 		t.Errorf("leg = %+v", l)
 	}
 	if v.Total.StringFixed(2) != "1300.00" {

@@ -45,6 +45,8 @@ type Station struct {
 	NameTH   string
 	NameEN   *string
 	Province string
+	// Address is where passengers board or leave the bus (1..500 characters).
+	Address string
 }
 
 // StationLabel is "<province> (<name>)", the client's stationLabel: the

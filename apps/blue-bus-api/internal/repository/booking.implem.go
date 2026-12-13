@@ -245,8 +245,8 @@ func (r *bookingRepository) ListLegs(ctx context.Context, bookingIDs []uint) ([]
 		SELECT DISTINCT ON (bi.booking_id, bi.leg_index)
 			bi.booking_id, bi.leg_index,
 			t.public_id AS trip_public_id, t.departure_at, t.arrival_at, t.status AS trip_status,
-			o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en, o.province AS origin_province,
-			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en, d.province AS destination_province
+			o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en, o.province AS origin_province, o.address AS origin_address,
+			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en, d.province AS destination_province, d.address AS destination_address
 		FROM booking_items bi
 		JOIN trips t ON t.id = bi.trip_id
 		JOIN routes r ON r.id = t.route_id

@@ -3,6 +3,7 @@ package ticketpdf
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -27,8 +28,8 @@ func sampleTicket() Ticket {
 		Passenger:   "สมชาย ใจดี",
 		Status:      enums.TicketStatusValid,
 		QRToken:     sampleToken,
-		Origin:      Station{NameTH: "หมอชิต 2", NameEN: &en, Province: "กรุงเทพมหานคร"},
-		Destination: Station{NameTH: "อาเขต", Province: "เชียงใหม่"},
+		Origin:      Station{NameTH: "หมอชิต 2", NameEN: &en, Province: "กรุงเทพมหานคร", Address: "999 ถนนกำแพงเพชร 2 แขวงจตุจักร"},
+		Destination: Station{NameTH: "อาเขต", Province: "เชียงใหม่", Address: "ถนนแก้วนวรัฐ ตำบลวัดเกต"},
 		DepartureAt: time.Date(2026, 12, 12, 13, 0, 0, 0, time.UTC),
 		ArrivalAt:   time.Date(2026, 12, 12, 23, 0, 0, 0, time.UTC),
 		BusType:     enums.BusTypeVIP,
@@ -189,9 +190,108 @@ func TestRender_LongRouteWraps(t *testing.T) {
 	}
 }
 
+func TestAddressFacts(t *testing.T) {
+	tk := sampleTicket()
+	cases := []struct {
+		lang              Lang
+		boarding, dropOff string
+	}{
+		{LangTH, "จุดขึ้นรถ", "จุดลงรถ"},
+		{LangEN, "Boarding point", "Drop-off point"},
+	}
+	for _, c := range cases {
+		got := addressFacts(tk, c.lang)
+		want := [2][2]string{{c.boarding, tk.Origin.Address}, {c.dropOff, tk.Destination.Address}}
+		if got != want {
+			t.Errorf("%s: addressFacts = %q, want %q", c.lang, got, want)
+		}
+	}
+}
+
+// The boarding and drop-off addresses sit in the trip box, under the route,
+// side by side, and above the footer.
+func TestRender_ShowsAddresses(t *testing.T) {
+	fam := mustFonts(t)
+	for _, lang := range []Lang{LangTH, LangEN} {
+		for _, void := range []bool{false, true} {
+			tk := sampleTicket()
+			if void {
+				tk.Status, tk.QRToken = enums.TicketStatusCancelled, ""
+			}
+			_, l, err := fitPage(tk, pageInfo{lang: lang, reference: "BX7K2M", index: 0, count: 1}, fam)
+			if err != nil {
+				t.Fatalf("page: %v", err)
+			}
+			checkAddresses(t, string(lang), l)
+		}
+	}
+}
+
+// An address of ordinary length is never cut: only the all-fields-at-the-limit
+// page falls back to the ellipsis.
+func TestRender_LongAddressIsNotCut(t *testing.T) {
+	fam := mustFonts(t)
+	tk := sampleTicket()
+	tk.Origin.Address = strings.TrimSpace(strings.Repeat("ถนนพหลโยธิน แขวงจตุจักร เขตจตุจักร ", 6))
+	tk.Destination.Address = strings.TrimSpace(strings.Repeat("Kaeo Nawarat Road, Wat Ket, Mueang ", 6))
+	for _, lang := range []Lang{LangTH, LangEN} {
+		_, l, err := fitPage(tk, pageInfo{lang: lang, reference: "BX7K2M", index: 0, count: 1}, fam)
+		if err != nil {
+			t.Fatalf("page: %v", err)
+		}
+		if l.fit.addressMaxLines != 0 {
+			t.Errorf("%s: a %d-character address was cut to %d lines", lang, len([]rune(tk.Destination.Address)), l.fit.addressMaxLines)
+		}
+		checkAddresses(t, string(lang), l)
+	}
+}
+
+func TestWrappedMax_CutsWithEllipsis(t *testing.T) {
+	face := mustFonts(t).Face(10, canvas.Black, canvas.FontRegular, canvas.FontNormal)
+	s := strings.Repeat("ถนนพหลโยธิน แขวงจตุจักร ", 40)
+	width := 60.0
+	if full := wrapLines(face, s, width); len(full) <= 3 {
+		t.Fatalf("sample wraps to %d lines, want more than 3", len(full))
+	}
+	cut := wrappedMax(face, s, width, 1.3, 3)
+	if cut.Lines() != 3 {
+		t.Fatalf("cut text has %d lines, want 3", cut.Lines())
+	}
+	if b := cut.Bounds(); b.W() > width+1e-6 {
+		t.Errorf("cut text is %.2fmm wide, wider than %.2fmm", b.W(), width)
+	}
+	if got := withEllipsis(face, strings.Repeat("ก", 200), width); !strings.HasSuffix(got, "…") || face.TextWidth(got) > width+1e-6 {
+		t.Errorf("withEllipsis = %q (%.2fmm), want a line ending in … within %.2fmm", got, face.TextWidth(got), width)
+	}
+	if got := wrappedMax(face, "สั้น", width, 1.3, 3); got.Lines() != 1 {
+		t.Errorf("short text has %d lines, want 1", got.Lines())
+	}
+}
+
+// checkAddresses asserts both address columns were drawn inside the trip box,
+// below the route, left to right without overlap, and above the footer.
+func checkAddresses(t *testing.T, name string, l pageLayout) {
+	t.Helper()
+	for i, a := range l.addresses {
+		if a.y1 <= a.y0 || a.x1 <= a.x0 {
+			t.Errorf("%s: address %d not drawn (%+v)", name, i, a)
+			continue
+		}
+		if a.x0 < l.tripInner.x0-1e-6 || a.x1 > l.tripInner.x1+1e-6 || a.y0 < l.route.y1-1e-6 || a.y1 > l.tripInner.y1+1e-6 {
+			t.Errorf("%s: address %d at %+v, outside the trip box %+v below the route", name, i, a, l.tripInner)
+		}
+		if a.y1 > l.contentBottom || a.y1 > l.footerRule {
+			t.Errorf("%s: address %d ends at %.2f, past the content bottom %.2f or footer %.2f", name, i, a.y1, l.contentBottom, l.footerRule)
+		}
+	}
+	if l.addresses[0].x1 > l.addresses[1].x0+1e-6 {
+		t.Errorf("%s: boarding column ends at %.2f, past the drop-off column at %.2f", name, l.addresses[0].x1, l.addresses[1].x0)
+	}
+}
+
 // The DB allows 100 characters for a station's province, name_th and name_en
-// and for a passenger's name; a ticket at all those limits must still keep its
-// notes above the footer.
+// and for a passenger's name, and 500 for a station's address; a ticket at all
+// those limits must still keep its notes above the footer.
 func TestRender_WorstCaseStaysAboveFooter(t *testing.T) {
 	fam := mustFonts(t)
 	fill := func(word string) string {
@@ -202,10 +302,20 @@ func TestRender_WorstCaseStaysAboveFooter(t *testing.T) {
 		"words":    fill,
 		"no-space": func(w string) string { return string([]rune(strings.Repeat(w, 100))[:100]) },
 	}
+	long := map[string]func(string) string{
+		"words": func(w string) string {
+			r := []rune(strings.Repeat(w+" ", 500))
+			return strings.TrimSpace(string(r[:500]))
+		},
+		"no-space": func(w string) string { return string([]rune(strings.Repeat(w, 500))[:500]) },
+	}
 	for vname, mk := range variants {
 		en1, en2 := mk("Wolfeschlegelstein"), mk("Montgomery")
-		origin := Station{NameTH: mk("กรุงเทพมหานคร"), NameEN: &en1, Province: mk("พระนครศรีอยุธยา")}
-		dest := Station{NameTH: mk("เชียงใหม่อาเขต"), NameEN: &en2, Province: mk("Nakhon")}
+		origin := Station{NameTH: mk("กรุงเทพมหานคร"), NameEN: &en1, Province: mk("พระนครศรีอยุธยา"), Address: long[vname]("ถนนพหลโยธินแขวงจตุจักร")}
+		dest := Station{NameTH: mk("เชียงใหม่อาเขต"), NameEN: &en2, Province: mk("Nakhon"), Address: long[vname]("Wolfeschlegelsteinhausen")}
+		if n := len([]rune(origin.Address)); n != 500 {
+			t.Fatalf("address has %d code points, want 500", n)
+		}
 		for _, lang := range []Lang{LangTH, LangEN} {
 			for _, void := range []bool{false, true} {
 				tk := sampleTicket()
@@ -225,6 +335,7 @@ func TestRender_WorstCaseStaysAboveFooter(t *testing.T) {
 				if l.route.x1 > l.tripInner.x1+1e-6 || l.passenger.x1 >= l.rightColumn.x0 {
 					t.Errorf("%s/%s/void=%v: text runs past its column", vname, lang, void)
 				}
+				checkAddresses(t, fmt.Sprintf("%s/%s/void=%v", vname, lang, void), l)
 			}
 		}
 	}

@@ -29,10 +29,12 @@ type BookingListLegRow struct {
 	OriginNameTH        string    `gorm:"column:origin_name_th"`
 	OriginNameEN        *string   `gorm:"column:origin_name_en"`
 	OriginProvince      string    `gorm:"column:origin_province"`
+	OriginAddress       string    `gorm:"column:origin_address"`
 	DestinationPublicID string    `gorm:"column:destination_public_id"`
 	DestinationNameTH   string    `gorm:"column:destination_name_th"`
 	DestinationNameEN   *string   `gorm:"column:destination_name_en"`
 	DestinationProvince string    `gorm:"column:destination_province"`
+	DestinationAddress  string    `gorm:"column:destination_address"`
 	// TripStatus is the leg's trip's stored status.
 	TripStatus enums.TripStatus `gorm:"column:trip_status"`
 }

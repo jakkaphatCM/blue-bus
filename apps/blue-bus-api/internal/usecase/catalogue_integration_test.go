@@ -70,6 +70,7 @@ func TestSearchTrips_MatchesRouteAndBangkokDate(t *testing.T) {
 	}
 	g := got[0]
 	if g.Origin.PublicID != c.StationA.PublicID || g.Origin.NameTH != "A" || g.Destination.PublicID != c.StationB.PublicID ||
+		g.Origin.Address != "1 Main Road" || g.Destination.Address != "1 Main Road" ||
 		g.SeatsLeft != 40 || g.Capacity != 40 || g.Price.StringFixed(2) != "650.00" || g.BusType != enums.BusTypeStandard ||
 		!g.DepartureAt.Equal(early.DepartureAt) || !g.ArrivalAt.Equal(early.ArrivalAt) {
 		t.Errorf("summary = %+v", g)

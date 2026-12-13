@@ -104,7 +104,7 @@ func TestStaffAdmin_Assign(t *testing.T) {
 		t.Fatalf("assign: %v", err)
 	}
 	if v.Trip.PublicID != trip.PublicID || v.AssignedByName == nil || *v.AssignedByName != "Admin Somsri" ||
-		v.Trip.Origin.PublicID != e.cat.StationA.PublicID {
+		v.Trip.Origin.PublicID != e.cat.StationA.PublicID || v.Trip.Origin.Address != "1 Main Road" {
 		t.Fatalf("view = %+v", v)
 	}
 	again, err := e.uc.AssignTrip(t.Context(), e.admin.ID, e.staff.PublicID, trip.PublicID)

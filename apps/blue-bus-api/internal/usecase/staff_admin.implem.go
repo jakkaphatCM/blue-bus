@@ -415,7 +415,7 @@ func (u *staffAdminUsecase) staffViews(ctx context.Context, rows []repository.St
 }
 
 func stationRef(s models.Station) StationRef {
-	return StationRef{PublicID: s.PublicID, NameTH: s.NameTH, NameEN: s.NameEN, Province: s.Province}
+	return StationRef{PublicID: s.PublicID, NameTH: s.NameTH, NameEN: s.NameEN, Province: s.Province, Address: s.Address}
 }
 
 func homeStationView(h repository.HomeStationRow) HomeStationView {

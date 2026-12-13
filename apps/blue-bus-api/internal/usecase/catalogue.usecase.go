@@ -17,6 +17,8 @@ type StationRef struct {
 	NameTH   string
 	NameEN   *string
 	Province string
+	// Address is where passengers board or leave the bus.
+	Address string
 }
 
 // StationView is an active station as the search form lists it.

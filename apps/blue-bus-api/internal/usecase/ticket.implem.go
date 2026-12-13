@@ -72,5 +72,5 @@ func (u *ticketUsecase) TicketsPDF(ctx context.Context, in TicketsPDFInput) (*Ti
 }
 
 func station(s StationRef) ticketpdf.Station {
-	return ticketpdf.Station{NameTH: s.NameTH, NameEN: s.NameEN, Province: s.Province}
+	return ticketpdf.Station{NameTH: s.NameTH, NameEN: s.NameEN, Province: s.Province, Address: s.Address}
 }
