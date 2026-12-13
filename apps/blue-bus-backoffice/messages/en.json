@@ -1,7 +1,9 @@
 {
   "common": {
     "appName": "Blue Bus Backoffice",
-    "tagline": "Management console for admins and staff"
+    "tagline": "Management console for admins and staff",
+    "showAll": "Show all ({count})",
+    "showLess": "Show less"
   },
   "nav": {
     "title": "Backoffice",

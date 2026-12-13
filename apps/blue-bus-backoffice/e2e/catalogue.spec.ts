@@ -70,6 +70,13 @@ test.describe("station and route management", () => {
 
   test("a route with active timetable slots cannot be deactivated", async ({ page }) => {
     await openMoChit2(page);
+    // The seed gives หมอชิต 2 more than 8 routes, so the list starts collapsed.
+    const routesCard = page.getByTestId("station-routes-card");
+    await routesCard.getByRole("button", { name: /^แสดงทั้งหมด/ }).click();
+    await expect(routesCard.getByRole("button", { name: "แสดงน้อยลง" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await page
       .getByTestId("station-route")
       .filter({ hasText: /หมอชิต 2\s*→\s*เชียงใหม่ \(อาเขต\)/ })

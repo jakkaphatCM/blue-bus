@@ -1,7 +1,9 @@
 {
   "common": {
     "appName": "Blue Bus Backoffice",
-    "tagline": "ระบบจัดการสำหรับผู้ดูแลและพนักงาน"
+    "tagline": "ระบบจัดการสำหรับผู้ดูแลและพนักงาน",
+    "showAll": "แสดงทั้งหมด ({count})",
+    "showLess": "แสดงน้อยลง"
   },
   "nav": {
     "title": "Backoffice",

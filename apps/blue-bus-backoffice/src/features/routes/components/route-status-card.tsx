@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
+import { ShowAllToggle } from "@/components/show-all-toggle";
 import { blockReasonKey } from "@/lib/catalogue-block";
 import { formatDateTime, type Locale } from "@/lib/format-date";
+import { visibleRows } from "@/lib/visible-rows";
 import { useDeleteRoute, useSetRouteActive } from "../api/use-routes";
 import type { RouteDetail } from "../types";
 import { blockCount, scheduleLine } from "../utils/route-status";
@@ -18,16 +20,22 @@ const FULL = "w-full max-md:h-field max-md:text-base";
 const ROW =
   "flex items-center justify-between gap-2.5 border-b border-warn-border/50 py-2 last:border-b-0";
 const LINK = "inline-flex min-h-touch items-center self-start font-semibold text-brand";
+/** Upcoming trips shown before "แสดงทั้งหมด"; the slots are few and always listed. */
+const COLLAPSED_TRIPS = 5;
 
 /**
  * What blocks the deactivation: every active slot (with a link to the
- * timetable) and every upcoming trip (each linking to its page).
+ * timetable) and the upcoming trips (each linking to its page), the first 5
+ * then "แสดงทั้งหมด (n)" expanding the rest in place.
  */
 function DeactivateBlockers({ route }: { route: RouteDetail }) {
   const t = useTranslations("routes.statusCard");
   const tRoot = useTranslations();
   const locale = useLocale() as Locale;
   const { activeSchedules, upcomingTrips, reason } = route.deactivate;
+  const [expanded, setExpanded] = useState(false);
+  const tripsId = useId();
+  const trips = visibleRows(upcomingTrips, COLLAPSED_TRIPS, expanded);
 
   if (activeSchedules.length === 0 && upcomingTrips.length === 0) {
     return (
@@ -69,8 +77,8 @@ function DeactivateBlockers({ route }: { route: RouteDetail }) {
             <h3 className="mt-1 text-caption font-semibold text-muted">
               {t("tripsTitle", { count: upcomingTrips.length })}
             </h3>
-            <ul className="flex flex-col">
-              {upcomingTrips.map((trip) => (
+            <ul id={tripsId} className="flex flex-col">
+              {trips.rows.map((trip) => (
                 <li key={trip.id} className="border-b border-warn-border/50 last:border-b-0">
                   <Link
                     href={`/admin/trips/${trip.id}`}
@@ -88,6 +96,16 @@ function DeactivateBlockers({ route }: { route: RouteDetail }) {
                 </li>
               ))}
             </ul>
+            {trips.hidden > 0 || expanded ? (
+              <ShowAllToggle
+                expanded={expanded}
+                total={upcomingTrips.length}
+                controls={tripsId}
+                onToggle={() => {
+                  setExpanded((e) => !e);
+                }}
+              />
+            ) : null}
           </div>
         ) : null}
       </div>

@@ -9,7 +9,7 @@ export function StationTable({ items }: { items: AdminStation[] }) {
   const t = useTranslations("stations.columns");
   const th = "px-3.5 pt-3 pb-2.5 text-left text-caption font-semibold whitespace-nowrap text-muted";
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-surface">
+    <div className="overflow-hidden rounded-card border border-line bg-surface px-5 py-2">
       <table className="w-full border-collapse text-sm" data-testid="station-table">
         <thead>
           <tr className="border-b border-line">
@@ -22,7 +22,7 @@ export function StationTable({ items }: { items: AdminStation[] }) {
             <th scope="col" className={th}>
               {t("address")}
             </th>
-            <th scope="col" className={`${th} text-right`}>
+            <th scope="col" className={th}>
               {t("activeRoutes")}
             </th>
             <th scope="col" className={th}>
@@ -53,7 +53,7 @@ export function StationTable({ items }: { items: AdminStation[] }) {
               </td>
               <td className="px-3.5 py-3 whitespace-nowrap">{station.province}</td>
               <td className="max-w-[20.625rem] px-3.5 py-3 text-muted">{station.address}</td>
-              <td className="px-3.5 py-3 text-right tabular-nums">{station.activeRouteCount}</td>
+              <td className="px-3.5 py-3 tabular-nums">{station.activeRouteCount}</td>
               <td aria-hidden="true" className="px-3.5 py-3 font-semibold text-brand">
                 {t("view")}
               </td>

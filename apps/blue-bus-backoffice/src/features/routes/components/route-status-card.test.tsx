@@ -105,6 +105,26 @@ describe("RouteStatusPanel", () => {
     );
   });
 
+  it("shows the first 5 upcoming trips and a button to show all of them", () => {
+    const trips = Array.from({ length: 7 }, (_, i) => ({
+      id: `t${String(i + 1)}`,
+      departureAt: `2026-12-${String(14 + i)}T01:00:00Z`,
+      booked: 0,
+    }));
+    const html = renderPanel({
+      ...blocked,
+      deactivate: { ...blocked.deactivate, upcomingTrips: trips },
+    });
+    expect(html).toContain("เที่ยวรถที่จะออกและยังไม่ยกเลิก (7)");
+    expect(html).toContain('href="/admin/trips/t5"');
+    expect(html).not.toContain('href="/admin/trips/t6"');
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>แสดงทั้งหมด \(7\)<\/button>/);
+  });
+
+  it("lists 5 or fewer upcoming trips without a button", () => {
+    expect(renderPanel(blocked)).not.toContain("แสดงทั้งหมด");
+  });
+
   it("says why the route cannot be deleted, with the count", () => {
     const html = renderPanel(blocked);
     expect(html).toContain("ลบไม่ได้: เส้นทางนี้มีเที่ยวรถแล้ว 42 เที่ยว");

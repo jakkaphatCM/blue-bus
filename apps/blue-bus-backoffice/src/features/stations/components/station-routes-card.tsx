@@ -2,21 +2,31 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { useId, useState } from "react";
+import { ShowAllToggle } from "@/components/show-all-toggle";
 import type { Locale } from "@/lib/format-date";
 import { stationLabel, stationName } from "@/lib/station-label";
+import { visibleRows } from "@/lib/visible-rows";
 import type { StationDetail, StationRef } from "../types";
 import { routesActiveFirst } from "../utils/station-status";
 import { StationStatusBadge } from "./station-status-badge";
 
+/** Routes shown before "แสดงทั้งหมด". */
+const COLLAPSED_ROUTES = 8;
+
 /**
  * "เส้นทางที่ผ่านสถานีนี้": every route that starts or ends here, active first.
  * This station is bold and bare (the page header names its province); the
- * other end carries its province. Each row opens the route.
+ * other end carries its province. Each row opens the route. Past 8 routes the
+ * rest wait behind "แสดงทั้งหมด (n)", expanded in place.
  */
 export function StationRoutesCard({ station }: { station: StationDetail }) {
   const t = useTranslations("stations.routes");
   const locale = useLocale() as Locale;
   const routes = routesActiveFirst(station.routes);
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const shown = visibleRows(routes, COLLAPSED_ROUTES, expanded);
   const end = (ref: StationRef) =>
     ref.id === station.id ? (
       <b className="font-semibold">{stationName(ref, locale)}</b>
@@ -44,8 +54,8 @@ export function StationRoutesCard({ station }: { station: StationDetail }) {
       {routes.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
-        <ul className="flex flex-col" data-testid="station-routes">
-          {routes.map((route) => (
+        <ul id={listId} className="flex flex-col" data-testid="station-routes">
+          {shown.rows.map((route) => (
             <li
               key={route.id}
               className="border-b border-line last:border-b-0"
@@ -64,6 +74,16 @@ export function StationRoutesCard({ station }: { station: StationDetail }) {
           ))}
         </ul>
       )}
+      {shown.hidden > 0 || expanded ? (
+        <ShowAllToggle
+          expanded={expanded}
+          total={routes.length}
+          controls={listId}
+          onToggle={() => {
+            setExpanded((e) => !e);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

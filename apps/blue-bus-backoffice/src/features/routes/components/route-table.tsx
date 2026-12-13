@@ -40,7 +40,7 @@ export function RouteTable({ items }: { items: RouteListItem[] }) {
   const locale = useLocale() as Locale;
   const th = "px-3.5 pt-3 pb-2.5 text-left text-caption font-semibold whitespace-nowrap text-muted";
   return (
-    <div className="overflow-hidden rounded-card border border-line bg-surface">
+    <div className="overflow-hidden rounded-card border border-line bg-surface px-5 py-2">
       <table className="w-full border-collapse text-sm" data-testid="route-table">
         <thead>
           <tr className="border-b border-line">
@@ -56,10 +56,10 @@ export function RouteTable({ items }: { items: RouteListItem[] }) {
             <th scope="col" className={th}>
               {t("reverse")}
             </th>
-            <th scope="col" className={`${th} text-right`}>
+            <th scope="col" className={th}>
               {t("schedules")}
             </th>
-            <th scope="col" className={`${th} text-right`}>
+            <th scope="col" className={th}>
               {t("upcomingTrips")}
             </th>
             <th scope="col" className={th}>
@@ -92,8 +92,8 @@ export function RouteTable({ items }: { items: RouteListItem[] }) {
               <td className="px-3.5 py-3">
                 <ReverseBadge hasReverse={route.hasReverse} />
               </td>
-              <td className="px-3.5 py-3 text-right tabular-nums">{route.activeScheduleCount}</td>
-              <td className="px-3.5 py-3 text-right tabular-nums">{route.upcomingTripCount}</td>
+              <td className="px-3.5 py-3 tabular-nums">{route.activeScheduleCount}</td>
+              <td className="px-3.5 py-3 tabular-nums">{route.upcomingTripCount}</td>
               <td aria-hidden="true" className="px-3.5 py-3 font-semibold text-brand">
                 {t("view")}
               </td>
