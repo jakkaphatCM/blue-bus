@@ -932,3 +932,89 @@ func TestCatalogueLocks(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Thai dictionary order: a leading vowel (เ แ โ ใ ไ) is skipped when sorting,
+// so เชียงราย sorts under ช after ชลบุรี and before ตาก (code point order puts
+// it after every consonant).
+func TestCatalogue_ThaiDictionaryOrder(t *testing.T) {
+	db, ctx := setup(t)
+	stations := repository.NewStationRepository(db)
+	routes := repository.NewRouteRepository(db)
+	mk := func(province, name string) *models.Station {
+		t.Helper()
+		s := &models.Station{PublicID: id.New(), NameTH: name, Province: province, Address: "a",
+			Status: enums.CatalogueStatusActive}
+		if err := stations.Create(ctx, s); err != nil {
+			t.Fatalf("create %s %s: %v", province, name, err)
+		}
+		return s
+	}
+	cr := mk("เชียงราย", "เชียงราย")
+	cb := mk("ชลบุรี", "ชลบุรี")
+	bkk := mk("กรุงเทพมหานคร", "กรุงเทพ")
+	tak := mk("ตาก", "ตาก")
+	want := []uint{bkk.ID, cb.ID, cr.ID, tak.ID}
+
+	rows, _, err := stations.ListAdmin(ctx, repository.CatalogueQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stationIDs(rows); !sameIDs(got, want) {
+		t.Errorf("ListAdmin = %v, want %v (กรุงเทพมหานคร, ชลบุรี, เชียงราย, ตาก)", got, want)
+	}
+
+	active, err := stations.ListActive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]uint, len(active))
+	for i, s := range active {
+		got[i] = s.ID
+	}
+	if !sameIDs(got, want) {
+		t.Errorf("ListActive = %v, want %v", got, want)
+	}
+
+	// Routes: origin province first, then destination name.
+	for _, pair := range [][2]uint{{cr.ID, cb.ID}, {cb.ID, cr.ID}, {cb.ID, bkk.ID}, {bkk.ID, cr.ID}, {bkk.ID, cb.ID}, {cb.ID, tak.ID}, {tak.ID, cb.ID}} {
+		if _, err := newRoute(t, db, pair[0], pair[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	routeOrder := func(rows []repository.RouteRow) [][2]uint {
+		out := make([][2]uint, len(rows))
+		for i, r := range rows {
+			out[i] = [2]uint{r.Route.OriginStationID, r.Route.DestinationStationID}
+		}
+		return out
+	}
+	wantRoutes := [][2]uint{{bkk.ID, cb.ID}, {bkk.ID, cr.ID}, {cb.ID, bkk.ID}, {cb.ID, cr.ID}, {cb.ID, tak.ID},
+		{cr.ID, cb.ID}, {tak.ID, cb.ID}}
+	all, err := routes.ListAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := routeOrder(all); !equalPairs(got, wantRoutes) {
+		t.Errorf("ListAll = %v, want %v", got, wantRoutes)
+	}
+	usage, err := stations.Usage(ctx, cb.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantUsage := [][2]uint{{bkk.ID, cb.ID}, {cb.ID, bkk.ID}, {cb.ID, cr.ID}, {cb.ID, tak.ID}, {cr.ID, cb.ID}, {tak.ID, cb.ID}}
+	if got := routeOrder(usage.Routes); !equalPairs(got, wantUsage) {
+		t.Errorf("Usage routes = %v, want %v", got, wantUsage)
+	}
+}
+
+func equalPairs(a, b [][2]uint) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}

@@ -83,11 +83,13 @@ func routeRowsQuery(q *gorm.DB) *gorm.DB {
 		Joins("JOIN stations d ON d.id = routes.destination_station_id")
 }
 
-// routeRowsOrder is loadRouteRows' order.
-const routeRowsOrder = "o.province, o.name_th, d.name_th, routes.id"
+// routeRowsOrder is loadRouteRows' order, in Thai dictionary order
+// (ThaiCollate) with the id as the last tie-breaker.
+const routeRowsOrder = "o.province " + ThaiCollate + ", o.name_th " + ThaiCollate + ", d.name_th " + ThaiCollate + ", routes.id"
 
 // loadRouteRows reads routes with both stations in one query, ordered by
-// origin province, origin name, destination name. cond is optional.
+// origin province, origin name, destination name (Thai dictionary order).
+// cond is optional.
 func loadRouteRows(q *gorm.DB, cond string, args ...any) ([]RouteRow, error) {
 	return loadRouteRowsLocked(q, nil, cond, args...)
 }
