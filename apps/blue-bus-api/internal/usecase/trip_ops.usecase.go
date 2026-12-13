@@ -70,8 +70,9 @@ type TripOpsUsecase interface {
 	// the service day, and the departure must clear every live deadline by
 	// HoldDeadlineMargin and keep the bookings of a still-pending order in
 	// trip order (after payment they are independent). Refusals are field
-	// errors (VALIDATION_FAILED). ROUTE_INACTIVE and BUS_INACTIVE apply only
-	// to a route or bus that changes. A bus change rebuilds the seats. When a
+	// errors (VALIDATION_FAILED). ROUTE_INACTIVE applies whenever the new
+	// departure is after now and the route is not usable; BUS_INACTIVE only to
+	// a bus that changes. A bus change rebuilds the seats. When a
 	// time changes, every live booking on the trip gets a time-change email
 	// queued in the same transaction. Returns the trip as Detail shows it.
 	EditTrip(ctx context.Context, tripID string, in EditTripInput) (*TripOpsView, error)
