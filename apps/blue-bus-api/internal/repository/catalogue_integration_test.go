@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/testsupport"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
@@ -78,23 +80,23 @@ func TestStationRepo_Rename_KeepsRowAndRejectsClash(t *testing.T) {
 	if err != nil || got.ID != s.ID || got.PublicID != s.PublicID || got.NameEN == nil || *got.NameEN != "Pattaya" {
 		t.Fatalf("after rename: %+v, %v", got, err)
 	}
-	if err := stations.Rename(ctx, s, "บางแสน", nil); !errors.Is(err, repository.ErrStationNameTaken) {
-		t.Errorf("rename onto a taken name: err = %v, want ErrStationNameTaken", err)
+	if err := stations.Rename(ctx, s, "บางแสน", nil); !errors.Is(err, repository.ErrStationNameTHTaken) {
+		t.Errorf("rename onto a taken name: err = %v, want ErrStationNameTHTaken", err)
 	}
 }
 
-func TestStationRepo_DuplicateNames_ReturnErrStationNameTaken(t *testing.T) {
+func TestStationName_TakenFieldByIndex(t *testing.T) {
 	db, ctx := setup(t)
 	stations := repository.NewStationRepository(db)
 	newStation(t, db, "พัทยา", ptr("Pattaya"))
 
 	dupTH := &models.Station{PublicID: id.New(), NameTH: "พัทยา ", Province: " chonburi", Address: "a", Status: enums.CatalogueStatusActive}
-	if err := stations.Create(ctx, dupTH); !errors.Is(err, repository.ErrStationNameTaken) {
-		t.Errorf("duplicate name_th: err = %v, want ErrStationNameTaken", err)
+	if err := stations.Create(ctx, dupTH); !errors.Is(err, repository.ErrStationNameTHTaken) {
+		t.Errorf("duplicate name_th: err = %v, want ErrStationNameTHTaken", err)
 	}
-	dupEN := &models.Station{PublicID: id.New(), NameTH: "บางแสน", NameEN: ptr("PATTAYA"), Province: "Chonburi", Address: "a", Status: enums.CatalogueStatusActive}
-	if err := stations.Create(ctx, dupEN); !errors.Is(err, repository.ErrStationNameTaken) {
-		t.Errorf("duplicate name_en: err = %v, want ErrStationNameTaken", err)
+	dupEN := &models.Station{PublicID: id.New(), NameTH: "บางแสน", NameEN: ptr(" PATTAYA"), Province: "Chonburi", Address: "a", Status: enums.CatalogueStatusActive}
+	if err := stations.Create(ctx, dupEN); !errors.Is(err, repository.ErrStationNameENTaken) {
+		t.Errorf("duplicate name_en: err = %v, want ErrStationNameENTaken", err)
 	}
 	otherProvince := &models.Station{PublicID: id.New(), NameTH: "พัทยา", NameEN: ptr("Pattaya"), Province: "Rayong", Address: "a", Status: enums.CatalogueStatusActive}
 	if err := stations.Create(ctx, otherProvince); err != nil {
@@ -522,5 +524,409 @@ func TestBus_DeleteWithTrip_Restricted(t *testing.T) {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
 		t.Fatalf("delete bus with trip: err = %v, want SQLSTATE 23503", err)
+	}
+}
+
+func stationIDs(rows []repository.StationListRow) []uint {
+	out := make([]uint, len(rows))
+	for i, r := range rows {
+		out[i] = r.Station.ID
+	}
+	return out
+}
+
+func sameIDs(got, want []uint) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func statusPtr(s enums.CatalogueStatus) *enums.CatalogueStatus { return &s }
+
+func TestStationListAdmin(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	stations := repository.NewStationRepository(db)
+	c := &models.Station{PublicID: id.New(), NameTH: "ซี", NameEN: ptr("Central Plaza"), Province: "Rayong",
+		Address: "2 Beach Road", Status: enums.CatalogueStatusInactive}
+	if err := stations.Create(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+
+	list := func(q repository.CatalogueQuery) ([]repository.StationListRow, repository.StatusCounts) {
+		t.Helper()
+		rows, counts, err := stations.ListAdmin(ctx, q)
+		if err != nil {
+			t.Fatalf("ListAdmin(%+v): %v", q, err)
+		}
+		return rows, counts
+	}
+
+	rows, counts := list(repository.CatalogueQuery{})
+	if want := []uint{cat.StationA.ID, cat.StationB.ID, c.ID}; !sameIDs(stationIDs(rows), want) {
+		t.Errorf("all = %v, want %v (province, name_th, id)", stationIDs(rows), want)
+	}
+	if counts != (repository.StatusCounts{Active: 2, Inactive: 1}) {
+		t.Errorf("counts = %+v, want {2 1}", counts)
+	}
+	rows, counts = list(repository.CatalogueQuery{Status: statusPtr(enums.CatalogueStatusInactive)})
+	if !sameIDs(stationIDs(rows), []uint{c.ID}) || counts != (repository.StatusCounts{Active: 2, Inactive: 1}) {
+		t.Errorf("inactive = %v %+v, want [C] with counts {2 1}", stationIDs(rows), counts)
+	}
+	rows, counts = list(repository.CatalogueQuery{Q: "central"})
+	if !sameIDs(stationIDs(rows), []uint{c.ID}) || counts != (repository.StatusCounts{Active: 0, Inactive: 1}) {
+		t.Errorf("q=central = %v %+v, want [C] with counts {0 1}", stationIDs(rows), counts)
+	}
+	if rows, _ = list(repository.CatalogueQuery{Q: "RAYONG"}); !sameIDs(stationIDs(rows), []uint{c.ID}) {
+		t.Errorf("q=RAYONG = %v, want [C]", stationIDs(rows))
+	}
+
+	// % and _ are literal, not wildcards.
+	for _, q := range []string{"%", "_", "\\"} {
+		if rows, _ = list(repository.CatalogueQuery{Q: q}); len(rows) != 0 {
+			t.Errorf("q=%q before any name has it = %v, want none", q, stationIDs(rows))
+		}
+	}
+	pct := &models.Station{PublicID: id.New(), NameTH: "ลด 50%", Province: "Rayong", Address: "a", Status: enums.CatalogueStatusActive}
+	if err := stations.Create(ctx, pct); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ = list(repository.CatalogueQuery{Q: "%"}); !sameIDs(stationIDs(rows), []uint{pct.ID}) {
+		t.Errorf("q=%% = %v, want only %d", stationIDs(rows), pct.ID)
+	}
+	if rows, _ = list(repository.CatalogueQuery{Q: "_"}); len(rows) != 0 {
+		t.Errorf("q=_ = %v, want none", stationIDs(rows))
+	}
+
+	activeRoutes := func() int {
+		t.Helper()
+		rows, _ := list(repository.CatalogueQuery{})
+		for _, r := range rows {
+			if r.Station.ID == cat.StationA.ID {
+				return r.ActiveRouteCount
+			}
+		}
+		t.Fatal("station A not listed")
+		return 0
+	}
+	if n := activeRoutes(); n != 2 {
+		t.Errorf("A active routes = %d, want 2", n)
+	}
+	mustExec(t, db, "UPDATE routes SET status = 'inactive' WHERE id = ?", cat.RouteBA.ID)
+	if n := activeRoutes(); n != 1 {
+		t.Errorf("A active routes after BA inactive = %d, want 1", n)
+	}
+}
+
+func TestStationUsage(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	stations := repository.NewStationRepository(db)
+
+	u, err := stations.Usage(ctx, cat.StationA.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.AllRoutes != 2 || u.ActiveRoutes != 2 || len(u.Routes) != 2 || len(u.HomeStaff) != 0 {
+		t.Fatalf("usage = %+v, want 2 routes, 2 active, no staff", u)
+	}
+	if u.Routes[0].Route.ID != cat.RouteAB.ID || u.Routes[1].Route.ID != cat.RouteBA.ID || u.Routes[1].Origin.NameTH != "B" {
+		t.Errorf("routes = %+v, want AB then BA with stations", u.Routes)
+	}
+
+	staff := newStaff(t, db, "s@example.com", "Somchai", enums.StaffPresetChecker)
+	if err := repository.NewStaffAccessRepository(db).AddHomeStation(ctx, staff.ID, cat.StationA.ID, staff.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, db, "UPDATE routes SET status = 'inactive' WHERE id = ?", cat.RouteAB.ID)
+	u, err = stations.Usage(ctx, cat.StationA.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.AllRoutes != 2 || u.ActiveRoutes != 1 {
+		t.Errorf("after AB inactive: all %d active %d, want 2 and 1", u.AllRoutes, u.ActiveRoutes)
+	}
+	if len(u.HomeStaff) != 1 || u.HomeStaff[0] != (repository.StaffRef{PublicID: staff.PublicID, Name: "Somchai"}) {
+		t.Errorf("home staff = %+v, want Somchai", u.HomeStaff)
+	}
+}
+
+// routeUsageFixture puts on route AB an active and an inactive slot and seven
+// trips around now; the upcoming ones are returned in departure, id order.
+type routeUsageFixture struct {
+	cat      *testsupport.Catalogue
+	now      time.Time
+	upcoming []*models.Trip
+	active   *models.TripSchedule
+}
+
+func newRouteUsageFixture(t *testing.T) (routeUsageFixture, context.Context) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	now := time.Date(2030, 1, 10, 3, 0, 0, 0, time.UTC)
+	active := cat.Schedule(t, cat.RouteAB, cat.Buses[0], "18:00", 120, []int{1, 3}, "650.00", true)
+	cat.Schedule(t, cat.RouteAB, cat.Buses[1], "06:30", 120, []int{2}, "650.00", false)
+
+	trip := func(bus int, dep time.Time, status enums.TripStatus) *models.Trip {
+		return cat.Trip(t, cat.RouteAB, dep, func(tr *models.Trip) {
+			tr.BusID = cat.Buses[bus].ID
+			tr.Status = status
+		})
+	}
+	day := 24 * time.Hour
+	soon := trip(0, now.Add(time.Second), enums.TripStatusScheduled) // Review Focus 4
+	departed := trip(0, now.Add(day), enums.TripStatusDeparted)      // early depart, still ahead
+	trip(0, now.Add(2*day), enums.TripStatusCancelled)
+	trip(0, now.Add(3*day), enums.TripStatusCompleted)
+	trip(2, now, enums.TripStatusScheduled) // departs exactly at now: not upcoming
+	trip(3, now.Add(-day), enums.TripStatusScheduled)
+	sameTime := trip(1, now.Add(day), enums.TripStatusScheduled)
+	return routeUsageFixture{cat: cat, now: now, upcoming: []*models.Trip{soon, departed, sameTime}, active: active}, ctx
+}
+
+func TestRouteListAdmin(t *testing.T) {
+	f, ctx := newRouteUsageFixture(t)
+	cat := f.cat
+	routes := repository.NewRouteRepository(cat.DB)
+
+	list := func(q repository.CatalogueQuery) ([]repository.RouteListRow, repository.StatusCounts) {
+		t.Helper()
+		rows, counts, err := routes.ListAdmin(ctx, q, f.now)
+		if err != nil {
+			t.Fatalf("ListAdmin(%+v): %v", q, err)
+		}
+		return rows, counts
+	}
+	rows, counts := list(repository.CatalogueQuery{})
+	if len(rows) != 2 || rows[0].Route.ID != cat.RouteAB.ID || rows[1].Route.ID != cat.RouteBA.ID {
+		t.Fatalf("rows = %+v, want AB, BA", rows)
+	}
+	if counts != (repository.StatusCounts{Active: 2}) {
+		t.Errorf("counts = %+v, want {2 0}", counts)
+	}
+	ab, ba := rows[0], rows[1]
+	if !ab.HasReverse || !ba.HasReverse {
+		t.Errorf("HasReverse AB %v BA %v, want both true", ab.HasReverse, ba.HasReverse)
+	}
+	if ab.Origin.NameTH != "A" || ab.Destination.NameTH != "B" {
+		t.Errorf("AB stations = %q -> %q", ab.Origin.NameTH, ab.Destination.NameTH)
+	}
+	if ab.ActiveScheduleCount != 1 || ba.ActiveScheduleCount != 0 {
+		t.Errorf("active slots AB %d BA %d, want 1 and 0", ab.ActiveScheduleCount, ba.ActiveScheduleCount)
+	}
+	if ab.UpcomingTripCount != 3 || ba.UpcomingTripCount != 0 {
+		t.Errorf("upcoming trips AB %d BA %d, want 3 and 0", ab.UpcomingTripCount, ba.UpcomingTripCount)
+	}
+
+	mustExec(t, cat.DB, "UPDATE routes SET status = 'inactive' WHERE id = ?", cat.RouteBA.ID)
+	mustExec(t, cat.DB, "UPDATE stations SET name_en = 'Bang_Saen' WHERE id = ?", cat.StationB.ID)
+	rows, counts = list(repository.CatalogueQuery{Status: statusPtr(enums.CatalogueStatusInactive)})
+	if len(rows) != 1 || rows[0].Route.ID != cat.RouteBA.ID || counts != (repository.StatusCounts{Active: 1, Inactive: 1}) {
+		t.Errorf("inactive = %+v %+v, want [BA] {1 1}", rows, counts)
+	}
+	// q matches either station (B is the destination of AB, the origin of BA).
+	if rows, _ = list(repository.CatalogueQuery{Q: "bang_"}); len(rows) != 2 {
+		t.Errorf("q=bang_ = %d rows, want 2", len(rows))
+	}
+	if rows, _ = list(repository.CatalogueQuery{Q: "_"}); len(rows) != 2 {
+		t.Errorf("q=_ = %d rows, want 2", len(rows))
+	}
+	if rows, _ = list(repository.CatalogueQuery{Q: "%"}); len(rows) != 0 {
+		t.Errorf("q=%% = %d rows, want 0", len(rows))
+	}
+
+	if err := routes.Delete(ctx, cat.RouteBA.ID); err != nil {
+		t.Fatalf("delete BA: %v", err)
+	}
+	rows, _ = list(repository.CatalogueQuery{})
+	if len(rows) != 1 || rows[0].HasReverse {
+		t.Errorf("after BA deleted = %+v, want AB without reverse", rows)
+	}
+}
+
+func TestRouteUsage(t *testing.T) {
+	f, ctx := newRouteUsageFixture(t)
+	cat := f.cat
+	mustExec(t, cat.DB, "UPDATE trip_seats SET status = 'booked' WHERE trip_id = ? AND seat_no IN ('1A','1B')", f.upcoming[0].ID)
+	mustExec(t, cat.DB, "UPDATE trip_seats SET status = 'blocked' WHERE trip_id = ? AND seat_no = '1C'", f.upcoming[0].ID)
+
+	u, err := repository.NewRouteRepository(cat.DB).Usage(ctx, cat.RouteAB.ID, f.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.AllTrips != 7 || u.AllSchedules != 2 {
+		t.Errorf("all trips %d slots %d, want 7 and 2", u.AllTrips, u.AllSchedules)
+	}
+	want := repository.ScheduleUsageRow{PublicID: f.active.PublicID, DepartureTime: "18:00", Weekdays: f.active.Weekdays, BusPlate: cat.Buses[0].PlateNumber}
+	if len(u.ActiveSchedules) != 1 || u.ActiveSchedules[0] != want {
+		t.Errorf("active slots = %+v, want [%+v]", u.ActiveSchedules, want)
+	}
+	if len(u.UpcomingTrips) != len(f.upcoming) {
+		t.Fatalf("upcoming = %+v, want %d trips", u.UpcomingTrips, len(f.upcoming))
+	}
+	for i, tr := range f.upcoming {
+		got := u.UpcomingTrips[i]
+		if got.PublicID != tr.PublicID || !got.DepartureAt.Equal(tr.DepartureAt) {
+			t.Errorf("upcoming[%d] = %+v, want trip %s at %s", i, got, tr.PublicID, tr.DepartureAt)
+		}
+	}
+	if u.UpcomingTrips[0].Booked != 2 || u.UpcomingTrips[1].Booked != 0 {
+		t.Errorf("booked = %d, %d; want 2, 0", u.UpcomingTrips[0].Booked, u.UpcomingTrips[1].Booked)
+	}
+
+	empty, err := repository.NewRouteRepository(cat.DB).Usage(ctx, cat.RouteBA.ID, f.now)
+	if err != nil || empty.AllTrips != 0 || empty.AllSchedules != 0 || empty.ActiveSchedules == nil || empty.UpcomingTrips == nil {
+		t.Errorf("BA usage = %+v, %v; want zero counts and empty (non-nil) lists", empty, err)
+	}
+}
+
+func TestRouteDelete_ReferencedIsErrReferenced(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	cat.Trip(t, cat.RouteAB, time.Date(2030, 1, 10, 3, 0, 0, 0, time.UTC))
+	routes := repository.NewRouteRepository(db)
+	if err := routes.Delete(ctx, cat.RouteAB.ID); !errors.Is(err, repository.ErrReferenced) {
+		t.Fatalf("delete route with a trip: err = %v, want ErrReferenced", err)
+	}
+	if err := routes.Delete(ctx, cat.RouteBA.ID); err != nil {
+		t.Fatalf("delete unused route: %v", err)
+	}
+	if err := routes.Delete(ctx, cat.RouteBA.ID); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("delete again: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestStationDelete_ReferencedIsErrReferenced(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	stations := repository.NewStationRepository(db)
+	if err := stations.Delete(ctx, cat.StationA.ID); !errors.Is(err, repository.ErrReferenced) {
+		t.Fatalf("delete station with routes: err = %v, want ErrReferenced", err)
+	}
+	lone := newStation(t, db, "Lone", nil)
+	if err := stations.Delete(ctx, lone.ID); err != nil {
+		t.Fatalf("delete unused station: %v", err)
+	}
+	if _, err := stations.FindByPublicID(ctx, lone.PublicID); !errors.Is(err, repository.ErrNotFound) {
+		t.Errorf("after delete: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestStationAndRouteUpdate(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	stations := repository.NewStationRepository(db)
+	routes := repository.NewRouteRepository(db)
+
+	s := *cat.StationA
+	before := s.UpdatedAt
+	s.NameTH, s.NameEN, s.Province, s.Address, s.Status = "เอ", ptr("Ay"), "Rayong", "9 New Road", enums.CatalogueStatusInactive
+	if err := stations.Update(ctx, &s); err != nil {
+		t.Fatalf("Update station: %v", err)
+	}
+	got, err := stations.FindByPublicID(ctx, s.PublicID)
+	if err != nil || got.NameTH != "เอ" || got.NameEN == nil || *got.NameEN != "Ay" || got.Province != "Rayong" ||
+		got.Address != "9 New Road" || got.Status != enums.CatalogueStatusInactive || !got.UpdatedAt.After(before) {
+		t.Fatalf("after update = %+v, %v", got, err)
+	}
+	s.NameEN = nil
+	if err := stations.Update(ctx, &s); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = stations.FindByPublicID(ctx, s.PublicID); got.NameEN != nil {
+		t.Errorf("name_en = %v, want cleared", *got.NameEN)
+	}
+	s.NameTH = "B"
+	s.Province = "Chonburi"
+	if err := stations.Update(ctx, &s); !errors.Is(err, repository.ErrStationNameTHTaken) {
+		t.Errorf("update onto B's name: err = %v, want ErrStationNameTHTaken", err)
+	}
+
+	c := newStation(t, db, "C", nil)
+	r := *cat.RouteAB
+	r.DestinationStationID, r.Status = c.ID, enums.CatalogueStatusInactive
+	if err := routes.Update(ctx, &r); err != nil {
+		t.Fatalf("Update route: %v", err)
+	}
+	row, err := routes.FindByID(ctx, r.ID)
+	if err != nil || row.Destination.ID != c.ID || row.Route.Status != enums.CatalogueStatusInactive || !row.Route.UpdatedAt.After(cat.RouteAB.UpdatedAt) {
+		t.Fatalf("route after update = %+v, %v", row, err)
+	}
+	r.OriginStationID, r.DestinationStationID = cat.StationB.ID, cat.StationA.ID
+	if err := routes.Update(ctx, &r); !errors.Is(err, repository.ErrRouteExists) {
+		t.Errorf("update onto BA's pair: err = %v, want ErrRouteExists", err)
+	}
+}
+
+func TestCatalogueLocks(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	stations := repository.NewStationRepository(db)
+	routes := repository.NewRouteRepository(db)
+
+	err := db.InTx(ctx, func(ctx context.Context) error {
+		s, err := stations.FindByPublicIDForUpdate(ctx, cat.StationB.PublicID)
+		if err != nil || s.ID != cat.StationB.ID {
+			t.Errorf("station for update = %+v, %v", s, err)
+		}
+		if _, err := stations.FindByPublicIDForUpdate(ctx, id.New()); !errors.Is(err, repository.ErrNotFound) {
+			t.Errorf("unknown station for update: err = %v", err)
+		}
+		locked, err := stations.LockForShare(ctx, []uint{cat.StationB.ID, cat.StationA.ID})
+		if err != nil || len(locked) != 2 || locked[0].ID != cat.StationA.ID || locked[1].ID != cat.StationB.ID {
+			t.Errorf("LockForShare = %+v, %v; want A, B", locked, err)
+		}
+		if got, err := stations.LockForShare(ctx, nil); err != nil || len(got) != 0 {
+			t.Errorf("LockForShare(nil) = %v, %v", got, err)
+		}
+		for name, find := range map[string]func() (*repository.RouteRow, error){
+			"update":      func() (*repository.RouteRow, error) { return routes.FindByPublicIDForUpdate(ctx, cat.RouteAB.PublicID) },
+			"share":       func() (*repository.RouteRow, error) { return routes.FindByPublicIDForShare(ctx, cat.RouteAB.PublicID) },
+			"share by id": func() (*repository.RouteRow, error) { return routes.FindByIDForShare(ctx, cat.RouteAB.ID) },
+		} {
+			row, err := find()
+			if err != nil || row.Route.ID != cat.RouteAB.ID || row.Origin.ID != cat.StationA.ID || row.Destination.ID != cat.StationB.ID {
+				t.Errorf("route %s = %+v, %v", name, row, err)
+			}
+		}
+		if _, err := routes.FindByPublicIDForUpdate(ctx, id.New()); !errors.Is(err, repository.ErrNotFound) {
+			t.Errorf("unknown route for update: err = %v", err)
+		}
+		if _, err := routes.FindByIDForShare(ctx, 999999); !errors.Is(err, repository.ErrNotFound) {
+			t.Errorf("unknown route for share: err = %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The route row lock is taken on routes only.
+	err = db.InTx(ctx, func(ctx context.Context) error {
+		if _, err := routes.FindByIDForShare(ctx, cat.RouteAB.ID); err != nil {
+			return err
+		}
+		var locks int64
+		err := db.Raw(`SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+			WHERE c.relname = 'routes' AND l.mode = 'RowShareLock'`).Scan(&locks).Error
+		if err != nil || locks == 0 {
+			t.Errorf("RowShareLock on routes = %d, %v; want held", locks, err)
+		}
+		// OF routes: the joined stations are read, not locked.
+		err = db.Raw(`SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+			WHERE c.relname = 'stations' AND l.mode = 'RowShareLock'`).Scan(&locks).Error
+		if err != nil || locks != 0 {
+			t.Errorf("RowShareLock on stations = %d, %v; want none", locks, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
