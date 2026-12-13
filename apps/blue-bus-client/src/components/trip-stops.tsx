@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useTimeLocale } from "@/hooks/use-time-locale";
+import type { TimeLocale } from "@/lib/bangkok-time";
 import { stationName } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { StationRef } from "@/types/trip";
@@ -34,13 +35,14 @@ function Stop({
   station,
   end,
   detail,
+  locale,
 }: {
   label: string;
   station: StationRef;
   end: boolean;
   detail: NonNullable<TripStopsProps["detail"]>;
+  locale: TimeLocale;
 }) {
-  const locale = useTimeLocale();
   const name = stationName(station, locale);
   let body;
   if (detail === "full") {
@@ -119,9 +121,10 @@ export function TripStops({
         station={origin}
         end={false}
         detail={variant === "boarding" ? "inline" : detail}
+        locale={locale}
       />
       {variant === "both" ? (
-        <Stop label={t("dropOff")} station={destination} end detail={detail} />
+        <Stop label={t("dropOff")} station={destination} end detail={detail} locale={locale} />
       ) : null}
     </dl>
   );

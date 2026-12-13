@@ -50,7 +50,8 @@ const stationShape = z.object({
   nameTh: z.string(),
   nameEn: z.string().nullable(),
   province: z.string(),
-  address: z.string(),
+  // Drafts saved before stations carried an address still load.
+  address: z.string().default(""),
 });
 
 const holdShape = z.object({

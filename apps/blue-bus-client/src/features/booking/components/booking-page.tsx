@@ -274,6 +274,7 @@ export function BookingDetails({ booking, receivedAt, onRefetch }: BookingDetail
           </Alert>
         ) : null}
         <section className={CARD}>
+          {/* Expired (never paid) hides the stops; cancelled keeps them for its rebook and own-trip seat actions. */}
           {trip ? <TripCard trip={trip} dense={expired} stops={!expired} /> : null}
           {/* Mobile hides a confirmed booking's passengers (the tickets list them): one rule only. */}
           <div className={cn("h-px bg-line", confirmed && "max-lg:hidden")} />
