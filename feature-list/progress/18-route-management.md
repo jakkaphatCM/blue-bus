@@ -7,7 +7,7 @@ Last updated: 2026-12-13
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done (PR 1) | Admin route list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/routes` with `.Doc`, the rules in `catalogue_rules.go`, and the route `FOR SHARE` lock on slot, generation, one-off trip and trip edit writes, on branch `feat/catalogue-admin-api`. |
+| API | done, PR #43 (open) | Admin route list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/routes` with `.Doc`, the rules in `catalogue_rules.go`, and the route `FOR SHARE` lock on slot, generation, one-off trip and trip edit writes, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
 | Backoffice | not started | |
 
