@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNTS, login } from "./helpers";
+import { ACCOUNTS, deleteCatalogue, login } from "./helpers";
 
 /** Opens the seeded หมอชิต 2 station from the station search and returns its id. */
 async function openMoChit2(page: Page): Promise<string> {
@@ -15,10 +15,19 @@ async function openMoChit2(page: Page): Promise<string> {
 // Features 18 and 19: an Admin adds a station, links it to the network with a
 // route and its return, and retires the new route; a route the timetable still
 // uses cannot be retired. The station name is unique per run, because stations
-// outlive global setup.
+// outlive global setup; afterAll deletes the routes and the station it made.
 test.describe("station and route management", () => {
+  const created: { routeIds: string[]; stationId: string | null } = {
+    routeIds: [],
+    stationId: null,
+  };
+
   test.beforeEach(async ({ page }) => {
     await login(page, ACCOUNTS.admin);
+  });
+
+  test.afterAll(async () => {
+    await deleteCatalogue(created);
   });
 
   test("an admin creates a station, a route with its return, and deactivates the new route", async ({
@@ -39,6 +48,7 @@ test.describe("station and route management", () => {
     await expect(page).toHaveURL(/\/admin\/stations\/[^/?]+$/);
     await expect(page.getByTestId("station-page")).toContainText(name);
     const stationId = new URL(page.url()).pathname.split("/").pop() ?? "";
+    created.stationId = stationId;
 
     await page.goto("/admin/routes");
     await page.getByTestId("route-create-open").click();
@@ -51,7 +61,10 @@ test.describe("station and route management", () => {
     await routeDialog.getByTestId("route-create-submit").click();
     await expect(page).toHaveURL(/\/admin\/routes\/[^/?]+$/);
     const routeUrl = page.url();
+    created.routeIds.push(new URL(routeUrl).pathname.split("/").pop() ?? "");
     await expect(page.getByTestId("route-reverse-link")).toBeVisible();
+    const reverseHref = await page.getByTestId("route-reverse-link").getAttribute("href");
+    created.routeIds.push(reverseHref?.split("/").pop() ?? "");
 
     await page.goto(`/admin/routes?q=${encodeURIComponent(name)}`);
     const rows = page.getByTestId("route-row");
