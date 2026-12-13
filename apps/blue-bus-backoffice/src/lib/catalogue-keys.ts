@@ -1,3 +1,4 @@
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { CatalogueQuery } from "./catalogue-query";
 
 // Query keys of the station and route features. They live here because a route
@@ -20,3 +21,14 @@ export const routeKeys = {
   details: () => [...routeKeys.all, "detail"] as const,
   detail: (id: string) => [...routeKeys.details(), id] as const,
 };
+
+/**
+ * After a delete: the record's detail is marked stale but never refetched (it
+ * would answer 404 and flash "not found" before its page navigates away).
+ * Removing it is no better: the page's still-mounted observer rebuilds and
+ * fetches it.
+ */
+export async function settleDeletedDetail(queryClient: QueryClient, key: QueryKey): Promise<void> {
+  await queryClient.cancelQueries({ queryKey: key, exact: true });
+  await queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+}

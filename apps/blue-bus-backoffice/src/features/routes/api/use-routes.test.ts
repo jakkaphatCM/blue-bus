@@ -1,4 +1,9 @@
-import { keepPreviousData, MutationObserver, QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  MutationObserver,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
 import type { RouteCreated, RouteDetail } from "../types";
@@ -89,13 +94,40 @@ describe("route mutations", () => {
     );
   });
 
-  it("delete drops the detail and refreshes the lists and the stations", async () => {
+  it("delete never refetches the deleted detail but refreshes the reverse, the lists and the stations", async () => {
     const { client, invalidated } = clientWithSpy();
     client.setQueryData(routeKeys.detail("r1"), detail);
+    client.setQueryData(routeKeys.detail("r2"), { ...detail, id: "r2" });
+    const fetches: string[] = [];
+    const observe = (id: string) =>
+      new QueryObserver(client, {
+        queryKey: routeKeys.detail(id),
+        queryFn: () => {
+          fetches.push(id);
+          return Promise.resolve({ ...detail, id });
+        },
+        staleTime: Infinity,
+      }).subscribe(() => undefined);
+    // The deleted route's page is still mounted until it navigates; the reverse's may be too.
+    const stopR1 = observe("r1");
+    const stopR2 = observe("r2");
     await new MutationObserver(client, deleteRouteMutationOptions(client, "r1")).mutate();
     expect(deleteRoute).toHaveBeenCalledWith("r1");
-    expect(client.getQueryData(routeKeys.detail("r1"))).toBeUndefined();
+    expect(fetches).toEqual(["r2"]);
+    expect(client.getQueryData(routeKeys.detail("r1"))).toEqual(detail);
+    expect(client.getQueryState(routeKeys.detail("r1"))?.isInvalidated).toBe(true);
     expect(invalidated()).toEqual(expect.arrayContaining([routeKeys.lists(), stationKeys.all]));
+    stopR1();
+    stopR2();
+  });
+
+  it("a refused delete refetches the route", async () => {
+    vi.mocked(deleteRoute).mockRejectedValue(new Error("409"));
+    const { client, invalidated } = clientWithSpy();
+    await expect(
+      new MutationObserver(client, deleteRouteMutationOptions(client, "r1")).mutate(),
+    ).rejects.toThrow("409");
+    expect(invalidated()).toContainEqual(routeKeys.details());
   });
 });
 

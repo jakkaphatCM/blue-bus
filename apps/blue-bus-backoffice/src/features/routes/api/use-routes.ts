@@ -6,7 +6,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { parseApiError } from "@/lib/api-error";
-import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
+import { routeKeys, settleDeletedDetail, stationKeys } from "@/lib/catalogue-keys";
 import type {
   CatalogueQuery,
   CreateRouteInput,
@@ -144,17 +144,24 @@ export function useSetRouteActive(id: string) {
   return useMutation(setRouteActiveMutationOptions(queryClient, id));
 }
 
-/** A deleted route's detail is dropped, not refetched (it would answer 404). */
+/**
+ * A deleted route's detail is never refetched (`settleDeletedDetail`); the
+ * other route details (its reverse lists it) are, on success and on a refusal.
+ */
 export function deleteRouteMutationOptions(queryClient: QueryClient, id: string) {
+  const deleted = routeKeys.detail(id);
   return {
     mutationFn: () => deleteRoute(id),
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: routeKeys.detail(id) });
-    },
-    onSettled: () =>
+    onSuccess: () => settleDeletedDetail(queryClient, deleted),
+    onSettled: (_data: unknown, error: unknown) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: routeKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: routeKeys.details() }),
+        error
+          ? queryClient.invalidateQueries({ queryKey: routeKeys.details() })
+          : queryClient.invalidateQueries({
+              queryKey: routeKeys.details(),
+              predicate: (query) => query.queryKey[2] !== id,
+            }),
         queryClient.invalidateQueries({ queryKey: stationKeys.all }),
       ]),
   };

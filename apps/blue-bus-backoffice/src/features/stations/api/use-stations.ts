@@ -6,7 +6,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { parseApiError } from "@/lib/api-error";
-import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
+import { routeKeys, settleDeletedDetail, stationKeys } from "@/lib/catalogue-keys";
 import type {
   CatalogueQuery,
   CreateStationInput,
@@ -117,21 +117,11 @@ export function useSetStationActive(id: string) {
   return useMutation(setStationActiveMutationOptions(queryClient, id));
 }
 
-/**
- * A deleted station's detail is marked stale but never refetched (it would
- * answer 404 and flash "not found" before the page navigates away). Removing
- * it would do the same: the page's still-mounted observer rebuilds and fetches it.
- */
+/** A deleted station's detail is never refetched (`settleDeletedDetail`). */
 export function deleteStationMutationOptions(queryClient: QueryClient, id: string) {
   return {
     mutationFn: () => deleteStation(id),
-    onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: stationKeys.detail(id) });
-      await queryClient.invalidateQueries({
-        queryKey: stationKeys.detail(id),
-        refetchType: "none",
-      });
-    },
+    onSuccess: () => settleDeletedDetail(queryClient, stationKeys.detail(id)),
     onError: () => queryClient.invalidateQueries({ queryKey: stationKeys.detail(id) }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: stationKeys.lists() }),
   };
