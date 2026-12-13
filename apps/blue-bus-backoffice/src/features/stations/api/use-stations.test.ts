@@ -1,4 +1,4 @@
-import { MutationObserver, QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, MutationObserver, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
 import type { StationDetail } from "../types";
@@ -7,6 +7,7 @@ import {
   createStationMutationOptions,
   deleteStationMutationOptions,
   setStationActiveMutationOptions,
+  stationListQueryOptions,
   updateStationMutationOptions,
 } from "./use-stations";
 
@@ -94,5 +95,13 @@ describe("station mutations", () => {
     expect(deleteStation).toHaveBeenCalledWith("st1");
     expect(client.getQueryData(stationKeys.detail("st1"))).toBeUndefined();
     expect(invalidated()).toContainEqual(stationKeys.lists());
+  });
+});
+
+describe("station list query", () => {
+  it("keeps the previous rows while a new search or tab loads", () => {
+    expect(stationListQueryOptions({ q: "ข", status: "active" }).placeholderData).toBe(
+      keepPreviousData,
+    );
   });
 });

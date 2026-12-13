@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { parseApiError } from "@/lib/api-error";
 import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
 import type {
@@ -25,15 +31,21 @@ const retryPolicy = (failures: number, error: unknown): boolean => {
   return failures < 1 && (status === 0 || status >= 500);
 };
 
-/** Without a query: every route of both statuses (the form's duplicate check). */
-export function useRouteList(query?: CatalogueQuery) {
-  return useQuery({
+/** A new search or tab keeps the previous rows on screen until its own arrive. */
+export function routeListQueryOptions(query?: CatalogueQuery) {
+  return {
     queryKey: routeKeys.list(query),
     queryFn: () => listRoutes(query),
+    placeholderData: keepPreviousData,
     retry: retryPolicy,
     staleTime: 0,
-    refetchOnMount: "always",
-  });
+    refetchOnMount: "always" as const,
+  };
+}
+
+/** Without a query: every route of both statuses (the form's duplicate check). */
+export function useRouteList(query?: CatalogueQuery) {
+  return useQuery(routeListQueryOptions(query));
 }
 
 /** The active stations for the pickers; shares the station list's active-tab cache entry. */

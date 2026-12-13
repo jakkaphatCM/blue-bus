@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { parseApiError } from "@/lib/api-error";
 import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
 import type {
@@ -24,14 +30,20 @@ const retryPolicy = (failures: number, error: unknown): boolean => {
   return failures < 1 && (status === 0 || status >= 500);
 };
 
-export function useStationList(query: CatalogueQuery) {
-  return useQuery({
+/** A new search or tab keeps the previous rows on screen until its own arrive. */
+export function stationListQueryOptions(query: CatalogueQuery) {
+  return {
     queryKey: stationKeys.list(query),
     queryFn: () => listStations(query),
+    placeholderData: keepPreviousData,
     retry: retryPolicy,
     staleTime: 0,
-    refetchOnMount: "always",
-  });
+    refetchOnMount: "always" as const,
+  };
+}
+
+export function useStationList(query: CatalogueQuery) {
+  return useQuery(stationListQueryOptions(query));
 }
 
 export function useStation(id: string) {

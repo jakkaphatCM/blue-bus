@@ -1,4 +1,4 @@
-import { MutationObserver, QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, MutationObserver, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
 import type { RouteCreated, RouteDetail } from "../types";
@@ -6,6 +6,7 @@ import { createRoute, deleteRoute, setRouteActive, updateRouteStations } from ".
 import {
   createRouteMutationOptions,
   deleteRouteMutationOptions,
+  routeListQueryOptions,
   setRouteActiveMutationOptions,
   updateRouteStationsMutationOptions,
 } from "./use-routes";
@@ -95,5 +96,13 @@ describe("route mutations", () => {
     expect(deleteRoute).toHaveBeenCalledWith("r1");
     expect(client.getQueryData(routeKeys.detail("r1"))).toBeUndefined();
     expect(invalidated()).toEqual(expect.arrayContaining([routeKeys.lists(), stationKeys.all]));
+  });
+});
+
+describe("route list query", () => {
+  it("keeps the previous rows while a new search or tab loads", () => {
+    expect(routeListQueryOptions({ q: "ข", status: "active" }).placeholderData).toBe(
+      keepPreviousData,
+    );
   });
 });

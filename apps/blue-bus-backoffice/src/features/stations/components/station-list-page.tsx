@@ -91,7 +91,12 @@ export function StationListPage({ query }: { query: CatalogueQuery }) {
           className="md:w-90"
         />
       </div>
-      <div aria-live="polite" aria-busy={list.isPending} className="flex flex-col gap-4">
+      {/* The skeleton is for the first load only: a new search or tab keeps the previous rows, dimmed. */}
+      <div
+        aria-live="polite"
+        aria-busy={list.isPending || list.isPlaceholderData}
+        className={cn("flex flex-col gap-4", list.isPlaceholderData && "opacity-60")}
+      >
         {list.isPending ? <Skeleton /> : null}
         {list.isError ? (
           <Alert tone="error">
@@ -103,7 +108,7 @@ export function StationListPage({ query }: { query: CatalogueQuery }) {
             </div>
           </Alert>
         ) : null}
-        {list.data && items.length === 0 ? (
+        {list.data && !list.isPlaceholderData && items.length === 0 ? (
           <div
             data-testid="station-empty"
             className="flex min-h-40 items-center justify-center rounded-card border-2 border-dashed border-divider p-6 text-center text-lead text-muted"
