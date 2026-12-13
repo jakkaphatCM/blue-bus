@@ -1,17 +1,25 @@
 # 19 — Station management
 
 Spec: [features/19-station-management.md](../features/19-station-management.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-13
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | in progress | Schema (`stations`), model, repository and seed done (branch `feat/catalogue-api`). No handlers or routes yet. |
+| API | in progress (PR 1) | Schema, model, repository and seed done. Admin station endpoints, rules and the `address` on station refs are in progress on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
 | Backoffice | not started | |
 
 ## Decisions
+
+Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decisions 1-8 under "Decisions (user)").
+
+- 2026-12-13 (user): features 19 and 18 are built together; buses (17) come next, separately.
+- 2026-12-13 (user): the station address ships in this round on the client and on tickets (STN-01 acceptance).
+- 2026-12-13 (user): the rules were accepted as a set: a station is editable at any time, delete only with no route in any status and no staff home station, reactivation has no precondition.
+- 2026-12-13 (user): backoffice layout is list plus detail page (A); mobile shows cards and sheets.
+- 2026-12-13 (user): province is a fixed list of the 77 provinces, checked on create and when it changes, so an older row outside the list can still have its name or address edited.
 
 - 2026-12-06: No station endpoint yet; the timetable picker reads stations through the read-only `GET /api/v1/admin/routes` (each route carries its origin and destination station).
 
@@ -22,7 +30,7 @@ Last updated: 2026-12-06
 
 ## Open items / next steps
 
-- [ ] STN-03: deactivation rule (what happens to routes and future trips of a station being deactivated).
+- [x] STN-03 (2026-12-13): a station cannot be deactivated while an active route uses it; see the design.
 - [ ] Handlers, routes and OpenAPI for list/create/update.
 
 ## Gotchas
