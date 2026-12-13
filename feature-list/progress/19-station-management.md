@@ -9,7 +9,7 @@ Last updated: 2026-12-13
 | --- | --- | --- |
 | API | done, merged (PR #43) | Admin station list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/stations` with `.Doc`, the rules in `catalogue_rules.go`, `address` on every station ref and the boarding/drop-off row on the ticket PDF, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
-| Backoffice | done (PR 2) | List (tabs, search, table/cards), detail with info, status and the routes through it, create/edit with the province combobox, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
+| Backoffice | done, PR #44 (open) | List (tabs, search, table/cards), detail with info, status and the routes through it, create/edit with the province combobox, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
 
 ## Decisions
 
