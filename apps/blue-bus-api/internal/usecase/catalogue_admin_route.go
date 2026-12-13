@@ -56,7 +56,6 @@ func (u *catalogueAdminUsecase) CreateRoute(ctx context.Context, in RouteInput) 
 	if err != nil {
 		return nil, err
 	}
-	now := u.d.Clock()
 	var out *RouteCreated
 	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
 		originID, destID, err := u.resolveStations(ctx, st)
@@ -66,6 +65,7 @@ func (u *catalogueAdminUsecase) CreateRoute(ctx context.Context, in RouteInput) 
 		if err := u.lockActiveStations(ctx, originID, destID); err != nil {
 			return err
 		}
+		now := u.d.Clock() // after the station locks, for the detail
 		route := &models.Route{
 			PublicID: id.New(), OriginStationID: originID, DestinationStationID: destID, Status: enums.CatalogueStatusActive,
 		}
@@ -111,13 +111,13 @@ func (u *catalogueAdminUsecase) UpdateRouteStations(ctx context.Context, publicI
 	if err != nil {
 		return nil, err
 	}
-	now := u.d.Clock()
 	var out *AdminRouteDetail
 	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
 		row, err := u.d.Routes.FindByPublicIDForUpdate(ctx, publicID)
 		if err != nil {
 			return routeLookupErr(err)
 		}
+		now := u.d.Clock() // after the route lock: a wait must not judge a stale instant
 		usage, err := u.d.Routes.Usage(ctx, row.Route.ID, now)
 		if err != nil {
 			return err
@@ -154,13 +154,13 @@ func (u *catalogueAdminUsecase) SetRouteActive(ctx context.Context, publicID str
 	if active {
 		want = enums.CatalogueStatusActive
 	}
-	now := u.d.Clock()
 	var out *AdminRouteDetail
 	err := u.d.Tx.InTx(ctx, func(ctx context.Context) error {
 		row, err := u.d.Routes.FindByPublicIDForUpdate(ctx, publicID)
 		if err != nil {
 			return routeLookupErr(err)
 		}
+		now := u.d.Clock() // after the route lock: a wait must not judge a stale instant
 		if row.Route.Status != want {
 			if active {
 				if err := u.lockActiveStations(ctx, row.Route.OriginStationID, row.Route.DestinationStationID); err != nil {
@@ -192,12 +192,12 @@ func (u *catalogueAdminUsecase) SetRouteActive(ctx context.Context, publicID str
 // DeleteRoute locks the route FOR UPDATE, then checks RouteHistoryBlock; the
 // foreign keys are the backstop (ErrReferenced reads as has_trips).
 func (u *catalogueAdminUsecase) DeleteRoute(ctx context.Context, publicID string) error {
-	now := u.d.Clock()
 	err := u.d.Tx.InTx(ctx, func(ctx context.Context) error {
 		row, err := u.d.Routes.FindByPublicIDForUpdate(ctx, publicID)
 		if err != nil {
 			return routeLookupErr(err)
 		}
+		now := u.d.Clock() // after the route lock: a wait must not judge a stale instant
 		usage, err := u.d.Routes.Usage(ctx, row.Route.ID, now)
 		if err != nil {
 			return err
