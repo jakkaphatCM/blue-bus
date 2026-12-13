@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { RouteArrow } from "@/components/route-arrow";
 import { ShowAllToggle } from "@/components/show-all-toggle";
 import type { Locale } from "@/lib/format-date";
 import { stationLabel, stationName } from "@/lib/station-label";
@@ -66,7 +67,7 @@ export function StationRoutesCard({ station }: { station: StationDetail }) {
                 className="flex min-h-touch items-center justify-between gap-2.5 py-2.5 text-sm text-ink no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <span className="min-w-0">
-                  {end(route.origin)} → {end(route.destination)}
+                  {end(route.origin)} <RouteArrow /> {end(route.destination)}
                 </span>
                 <StationStatusBadge status={route.status} />
               </Link>

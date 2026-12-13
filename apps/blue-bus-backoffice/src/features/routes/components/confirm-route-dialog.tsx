@@ -5,11 +5,11 @@ import { useId, useRef, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
+import { RouteLabel } from "@/components/route-arrow";
 import { errorMessageKey } from "@/features/auth";
 import { parseApiError, type ApiError } from "@/lib/api-error";
 import { blockReasonKey, catalogueBlockReason } from "@/lib/catalogue-block";
 import type { Locale } from "@/lib/format-date";
-import { routeLabel } from "@/lib/station-label";
 import type { RouteDetail } from "../types";
 import { blockCount } from "../utils/route-status";
 import { Spinner } from "./spinner";
@@ -76,7 +76,11 @@ export function ConfirmRouteDialog({ action, route, onConfirm, onClose }: Confir
       testId={`route-${action}-dialog`}
     >
       <h2 id={titleId} className="text-xl font-bold">
-        {t("title", { name: routeLabel(route.origin, route.destination, locale) })}
+        {t.rich("title", {
+          name: () => (
+            <RouteLabel origin={route.origin} destination={route.destination} locale={locale} />
+          ),
+        })}
       </h2>
       <p id={bodyId} className="text-sm leading-relaxed">
         {t("body")}

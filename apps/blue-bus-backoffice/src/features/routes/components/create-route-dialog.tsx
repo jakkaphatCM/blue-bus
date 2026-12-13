@@ -5,10 +5,10 @@ import { useId, useRef, useState, type Ref } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
+import { RouteLabel } from "@/components/route-arrow";
 import { errorMessageKey } from "@/features/auth";
 import { parseApiError } from "@/lib/api-error";
 import type { Locale } from "@/lib/format-date";
-import { routeLabel } from "@/lib/station-label";
 import { useCreateRoute, useRouteList, useRouteStations } from "../api/use-routes";
 import type { RouteCreated, RouteListItem, RouteStationOption } from "../types";
 import {
@@ -60,7 +60,9 @@ export function CreateRouteFields({
   const origin = stations.find((s) => s.id === values.originId);
   const destination = stations.find((s) => s.id === values.destinationId);
   const preview =
-    origin && destination && !state.sameStation ? routeLabel(destination, origin, locale) : null;
+    origin && destination && !state.sameStation ? (
+      <RouteLabel origin={destination} destination={origin} locale={locale} />
+    ) : null;
 
   return (
     <>
@@ -83,7 +85,7 @@ export function CreateRouteFields({
           <span className="font-semibold">{t("reverseExists")}</span>
           {preview ? (
             <span className="text-caption text-muted">
-              {t("reverseExistsHint", { route: preview })}
+              {t.rich("reverseExistsHint", { route: () => preview })}
             </span>
           ) : null}
         </div>
@@ -103,7 +105,7 @@ export function CreateRouteFields({
             <span>{t("createReverse")}</span>
             {preview ? (
               <span className="text-caption text-muted">
-                {t("reversePreview", { route: preview })}
+                {t.rich("reversePreview", { route: () => preview })}
               </span>
             ) : null}
           </span>

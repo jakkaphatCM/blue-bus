@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/button";
+import { RouteArrow } from "@/components/route-arrow";
 import type { Locale } from "@/lib/format-date";
 import { stationLabel, stationName } from "@/lib/station-label";
 import type { RouteDetail, StationRef } from "../types";
@@ -85,7 +86,8 @@ export function RouteInfoCard({ route }: { route: RouteDetail }) {
                 data-testid="route-reverse-link"
                 className="font-semibold text-brand"
               >
-                {stationName(route.destination, locale)} → {stationName(route.origin, locale)}
+                {stationName(route.destination, locale)} <RouteArrow />{" "}
+                {stationName(route.origin, locale)}
               </Link>
               <RouteStatusBadge status={route.reverse.status} />
             </span>

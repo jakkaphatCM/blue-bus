@@ -62,6 +62,12 @@ describe("StationRoutesCard", () => {
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>แสดงทั้งหมด \(10\)<\/button>/);
   });
 
+  it("draws each route's arrow as an icon and keeps the arrow text for screen readers", () => {
+    const html = render(1);
+    expect(html).toContain('data-testid="route-arrow"');
+    expect(html.replace(/<[^>]+>/g, "")).toContain("หมอชิต 2 → เชียงใหม่ (บขส. 1)");
+  });
+
   it("lists every route without a button when there are 8 or fewer", () => {
     const html = render(8);
     expect(rowCount(html)).toBe(8);

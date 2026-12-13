@@ -1680,9 +1680,9 @@
       "destination": "Destination",
       "choose": "Choose a station",
       "createReverse": "Also add the return route",
-      "reversePreview": "{route} · customers can search a round trip when both directions exist",
+      "reversePreview": "<route></route> · customers can search a round trip when both directions exist",
       "reverseExists": "The return route already exists",
-      "reverseExistsHint": "{route} already exists and will not be added again",
+      "reverseExistsHint": "<route></route> already exists and will not be added again",
       "activeOnly": "Only active stations can be picked.",
       "noStations": "No active stations yet. Add or activate a station first.",
       "stationsLoadError": "Could not load the stations",
@@ -1693,19 +1693,19 @@
     },
     "dialog": {
       "deactivate": {
-        "title": "Deactivate route {name}?",
+        "title": "Deactivate route <name></name>?",
         "body": "Customers will not find this route, and it cannot be picked for new timetable slots or trips. You can activate it again later.",
         "confirm": "Deactivate",
         "cancel": "Cancel"
       },
       "activate": {
-        "title": "Activate route {name}?",
+        "title": "Activate route <name></name>?",
         "body": "This route can be picked for timetable slots and trips again.",
         "confirm": "Activate",
         "cancel": "Cancel"
       },
       "delete": {
-        "title": "Delete route {name}?",
+        "title": "Delete route <name></name>?",
         "body": "This cannot be undone. The return route, if any, is not deleted.",
         "confirm": "Delete route",
         "cancel": "Cancel"

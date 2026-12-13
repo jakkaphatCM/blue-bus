@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
+import { RouteArrow } from "@/components/route-arrow";
 import { parseApiError } from "@/lib/api-error";
 import type { Locale } from "@/lib/format-date";
 import { stationName } from "@/lib/station-label";
@@ -85,12 +86,13 @@ export function RoutePage({ routeId }: { routeId: string }) {
       <div className="-mt-2 flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="min-w-0 text-heading leading-tight font-bold break-words lg:text-title">
-            {stationName(route.origin, locale)} → {stationName(route.destination, locale)}
+            {stationName(route.origin, locale)} <RouteArrow />{" "}
+            {stationName(route.destination, locale)}
           </h1>
           <RouteStatusBadge status={route.status} testId="route-status" />
         </div>
         <span className="text-sm text-muted">
-          {route.origin.province} → {route.destination.province}
+          {route.origin.province} <RouteArrow /> {route.destination.province}
         </span>
       </div>
       {route.status === "active" && !route.usable ? (

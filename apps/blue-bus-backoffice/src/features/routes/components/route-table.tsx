@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { RouteArrow } from "@/components/route-arrow";
 import type { Locale } from "@/lib/format-date";
 import { stationName } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
@@ -84,7 +85,7 @@ export function RouteTable({ items }: { items: RouteListItem[] }) {
                 </Link>
               </td>
               <td aria-hidden="true" className="px-1 py-3 text-muted">
-                →
+                <RouteArrow />
               </td>
               <td className="px-3.5 py-3">
                 <End station={route.destination} locale={locale} />

@@ -68,7 +68,8 @@ describe("CreateRouteFields", () => {
     const html = render({ originId: "s1", destinationId: "s2", createReverse: true });
     expect(html).toContain("สร้างขากลับด้วย");
     expect(tag(html, "route-create-reverse")).toContain('checked=""');
-    expect(html).toContain("ชลบุรี (พัทยา) → กรุงเทพมหานคร (เอกมัย)");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("ชลบุรี (พัทยา) → กรุงเทพมหานคร (เอกมัย)");
+    expect(html).toContain('data-testid="route-arrow"');
     expect(html).not.toContain("มีขากลับแล้ว");
   });
 

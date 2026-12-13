@@ -69,6 +69,11 @@ function renderPanel(r: RouteDetail, onOpen: (d: RouteDialog) => void = () => un
   return wrap(<RouteStatusPanel route={r} onOpen={onOpen} />);
 }
 
+/** The text a reader gets: tags dropped, so the arrow icon's sr-only "→" stays. */
+function text(html: string): string {
+  return html.replace(/<[^>]+>/g, "");
+}
+
 function button(html: string, testId: string): string {
   return new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`).exec(html)?.[0] ?? "";
 }
@@ -155,9 +160,11 @@ describe("RouteInfoCard", () => {
     expect(html).toContain("ถนนมหิดล ตำบลช้างคลาน");
   });
 
-  it("links to the return route", () => {
+  it("links to the return route, drawing the arrow as an icon", () => {
     const html = wrap(<RouteInfoCard route={route} />);
-    expect(html).toMatch(/<a[^>]*href="\/admin\/routes\/r2"[^>]*>อาเขต → หมอชิต 2</);
+    const link = /<a[^>]*href="\/admin\/routes\/r2"[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0] ?? "";
+    expect(text(link)).toBe("อาเขต → หมอชิต 2");
+    expect(link).toContain('data-testid="route-arrow"');
   });
 
   it("says ไม่มี when there is no return route", () => {
@@ -191,6 +198,7 @@ describe("ConfirmRouteDialog", () => {
       />,
     );
     expect(html).toContain('data-testid="route-delete-dialog"');
-    expect(html).toContain("ลบเส้นทาง กรุงเทพมหานคร (หมอชิต 2) → เชียงใหม่ (อาเขต) ไหม");
+    expect(text(html)).toContain("ลบเส้นทาง กรุงเทพมหานคร (หมอชิต 2) → เชียงใหม่ (อาเขต) ไหม");
+    expect(html).toContain('data-testid="route-arrow"');
   });
 });

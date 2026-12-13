@@ -6,12 +6,8 @@ import { auth } from "@/auth";
 import { Providers } from "./providers";
 import "./globals.css";
 
-// No metric-adjusted Arial fallback: glyphs Plex lacks (the arrow "→") then
-// come from system-ui (the stack in globals.css), short as in the mockups,
-// not from Arial's long arrow.
 const plexThai = IBM_Plex_Sans_Thai({
   subsets: ["thai", "latin"],
-  adjustFontFallback: false,
   weight: ["400", "500", "600", "700"],
   variable: "--font-plex-thai",
   display: "swap",
