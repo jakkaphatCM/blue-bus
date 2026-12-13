@@ -12,8 +12,8 @@ import (
 )
 
 // RegisterTripAdminRoutes mounts the Admin timetable, bus and trip endpoints
-// under /api/v1/admin (routes are in RegisterCatalogueAdminRoutes). All of them need a session and the admin
-// role; staff and customers get 403.
+// under /api/v1/admin (routes are in RegisterCatalogueAdminRoutes). All of
+// them need a session and the admin role; staff and customers get 403.
 func RegisterTripAdminRoutes(e *engine.Engine, h *handler.TripAdminHandler, authn *middlewares.Authenticator) {
 	g := e.Group("/api/v1/admin", authn.Require(), middlewares.RequireRoles(enums.RoleAdmin))
 	tags := engine.Tags("admin")

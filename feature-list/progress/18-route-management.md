@@ -7,7 +7,7 @@ Last updated: 2026-12-13
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | in progress (PR 1) | Schema, model, repository and seed done. Admin route endpoints, rules and the route lock on slot, trip and generation writes are in progress on branch `feat/catalogue-admin-api`. |
+| API | done (PR 1) | Admin route list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/routes` with `.Doc`, the rules in `catalogue_rules.go`, and the route `FOR SHARE` lock on slot, generation, one-off trip and trip edit writes, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
 | Backoffice | not started | |
 
@@ -28,14 +28,24 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 
 - [x] RTE-02 (2026-12-13): decided in the design (option B for deactivate; edit and delete need no trip and no slot).
 - [x] RT-01 (2026-12-08, feature 06): no separate check. A route with no reverse returns no return trips, so the RT-05 "no return" state shows with "จองเที่ยวเดียว". The user accepted that instead of an API check.
-- [ ] Handlers, routes and OpenAPI for list/create/update.
+- [x] Handlers, routes and OpenAPI for list/create/update (PR 1, 2026-12-13).
+- [ ] Backoffice route pages (PR 2, `feat/catalogue-admin-backoffice`).
 
 ## Gotchas
 
-- Trip search (`TripRepository.SearchBookable`) hides trips on routes with `status != active` (RTE-02); `BookableTrips` is unchanged, so a trip on an inactive route can still be held by ID. Decide in RTE-02 whether deactivating a route should block holds too.
+- Trip search (`TripRepository.SearchBookable`) hides trips on routes with `status != active`. Resolved in RTE-02: `BookableTrips` stays route-blind, because a route can only be deactivated with no active slot and no upcoming trip, and every write that puts a slot or trip on a route takes it `FOR SHARE` first; an inactive route therefore has no upcoming trip by construction.
+- "Upcoming" includes a `departed` trip whose departure is still ahead (an early depart within the 5m `DepartWindow` can be undone to `scheduled`); `repository.UpcomingRouteTripPredicate` is its only definition, used by the list counts, the detail blockers and the write.
+- Slot update reads the route before the slot lock only for its public ID; the status `checkSave` judges is re-read under the route share lock (slot -> route -> buses). Trip edit takes the requested route `FOR SHARE` even when unchanged.
+- `GET /admin/routes` moved from the timetable router to `catalogue_admin.router.go` and gained `q`, `status`, `counts`, `hasReverse`, `activeScheduleCount`, `upcomingTripCount`; the timetable and trip pickers ignore the new fields.
+- `engine.Data.Counts` (the list's tab totals) is a local addition to the banana-vendored engine; `banana update` may drop it.
 - Stations are referenced `ON DELETE RESTRICT`, so a station with routes cannot be deleted. Deactivating a station does not touch its routes; filter on station status in queries that should hide them.
 
 ## Key files
 
 - `apps/blue-bus-api/migrations/000005_create_routes.up.sql`
 - `apps/blue-bus-api/internal/repository/route.implem.go`
+- `apps/blue-bus-api/internal/repository/catalogue_admin.go` (`UpcomingRouteTripPredicate`, list query)
+- `apps/blue-bus-api/internal/usecase/catalogue_rules.go`
+- `apps/blue-bus-api/internal/usecase/catalogue_admin_route.go`
+- `apps/blue-bus-api/internal/usecase/trip_schedule.implem.go` (route lock in slot writes and generation)
+- `apps/blue-bus-api/routers/catalogue_admin.router.go`

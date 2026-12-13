@@ -7,7 +7,7 @@ Last updated: 2026-12-13
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | in progress (PR 1) | Schema, model, repository and seed done. Admin station endpoints, rules and the `address` on station refs are in progress on branch `feat/catalogue-admin-api`. |
+| API | done (PR 1) | Admin station list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/stations` with `.Doc`, the rules in `catalogue_rules.go`, `address` on every station ref and the boarding/drop-off row on the ticket PDF, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
 | Backoffice | not started | |
 
@@ -31,12 +31,17 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 ## Open items / next steps
 
 - [x] STN-03 (2026-12-13): a station cannot be deactivated while an active route uses it; see the design.
-- [ ] Handlers, routes and OpenAPI for list/create/update.
+- [x] Handlers, routes and OpenAPI for list/create/update (PR 1, 2026-12-13).
+- [ ] Backoffice station pages (PR 2) and the address on the client seat page, booking page and e-ticket (PR 3).
 
 ## Gotchas
 
 - Uniqueness is on `lower(btrim(...))` within a province, so `"พัทยา "` and `"PATTAYA"` clash with existing names in the same province. The seed looks up by the same expression and skips instead of failing.
 - Migration 000011's down fails while two provinces share a station name; rename those first.
+- Province is checked against `shared/thaiprovince/provinces.json` on create and on `PATCH` only when the trimmed value differs from the stored one, so a legacy row outside the list stays editable.
+- Ticket PDF: a station address may be 500 characters. The shrink ladder (`fits` in `internal/ticketpdf/layout.go`) sets the addresses smaller first, then the route and the name; cutting the addresses to a line limit with an ellipsis is only the last-resort step.
+- The public search picker `GET /api/v1/stations` keeps its shape (no `address`); every other station ref carries it.
+- `engine.Data.Counts` (the list's tab totals) is a local addition to the banana-vendored engine; `banana update` may drop it.
 
 ## Key files
 
@@ -44,3 +49,8 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 - `apps/blue-bus-api/migrations/000011_scope_station_names_to_province.up.sql`
 - `apps/blue-bus-api/migrations/000011_scope_station_names_to_province.down.sql`
 - `apps/blue-bus-api/internal/repository/station.implem.go`
+- `apps/blue-bus-api/internal/usecase/catalogue_admin_station.go`
+- `apps/blue-bus-api/internal/usecase/catalogue_admin_validate.go`
+- `apps/blue-bus-api/shared/thaiprovince/`
+- `apps/blue-bus-api/internal/ticketpdf/layout.go` (address row)
+- `apps/blue-bus-api/routers/catalogue_admin.router.go`
