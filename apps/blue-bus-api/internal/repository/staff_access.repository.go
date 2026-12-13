@@ -44,7 +44,7 @@ type StaffAccessRepository interface {
 	// FindStaffByPublicID returns one staff user; a non-staff user is ErrNotFound.
 	FindStaffByPublicID(ctx context.Context, publicID string, from time.Time) (*StaffRow, error)
 	SetPreset(ctx context.Context, userID uint, preset enums.StaffPreset) error
-	// HomeStations returns each user's home stations ordered by province, name_th.
+	// HomeStations returns each user's home stations ordered by province, name_th (ThaiCollate), id.
 	HomeStations(ctx context.Context, userIDs []uint) (map[uint][]HomeStationRow, error)
 	// AddHomeStation and AssignTrip are idempotent.
 	AddHomeStation(ctx context.Context, userID, stationID, by uint, at time.Time) error

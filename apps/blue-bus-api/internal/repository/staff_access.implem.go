@@ -87,7 +87,7 @@ func (r *staffAccessRepository) HomeStations(ctx context.Context, userIDs []uint
 		Joins("JOIN stations ON stations.id = h.station_id").
 		Joins("LEFT JOIN users u ON u.id = h.assigned_by").
 		Where("h.user_id IN ?", userIDs).
-		Order("stations.province, stations.name_th, stations.id").Scan(&rows).Error
+		Order("stations.province " + ThaiCollate + ", stations.name_th " + ThaiCollate + ", stations.id").Scan(&rows).Error
 	if err != nil {
 		return nil, mapErr(err)
 	}
