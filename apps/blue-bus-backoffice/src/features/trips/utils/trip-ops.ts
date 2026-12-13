@@ -134,6 +134,6 @@ const DELETE_REASONS: readonly DeleteBlock[] = ["generated", "has_bookings", "he
 /** `TRIP_NOT_DELETABLE`'s `params.reason`, or null when the error carries none we know. */
 export function deleteBlockedReason(error: ApiError): DeleteBlock | null {
   if (error.code !== "TRIP_NOT_DELETABLE") return null;
-  const reason = error.fields.find((f) => f.field === "TRIP_NOT_DELETABLE")?.params?.reason;
+  const reason = error.fields.find((f) => f.code === "TRIP_NOT_DELETABLE")?.params?.reason;
   return DELETE_REASONS.find((r) => r === reason) ?? null;
 }
