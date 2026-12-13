@@ -9,3 +9,5 @@ export {
   useUpdateStation,
 } from "./api/use-stations";
 export { PROVINCES } from "./utils/provinces";
+export { StationListPage } from "./components/station-list-page";
+export { StationPage } from "./components/station-page";

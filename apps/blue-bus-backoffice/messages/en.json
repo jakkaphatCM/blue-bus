@@ -1496,6 +1496,102 @@
       }
     }
   },
+  "stations": {
+    "title": "Stations",
+    "subtitle": "Deactivated stations are hidden from the customer search.",
+    "create": "Add station",
+    "tabs": {
+      "label": "Station status",
+      "active": "Active ({count})",
+      "inactive": "Deactivated ({count})"
+    },
+    "search": {
+      "label": "Search stations",
+      "placeholder": "Search by station name or province"
+    },
+    "columns": {
+      "station": "Station",
+      "province": "Province",
+      "address": "Address",
+      "activeRoutes": "Active routes",
+      "view": "View"
+    },
+    "card": {
+      "routes": "{count, plural, one {# route} other {# routes}}"
+    },
+    "empty": {
+      "active": "No active stations yet.",
+      "inactive": "No deactivated stations.",
+      "search": "No station matches “{q}”."
+    },
+    "loadError": "Could not load the stations.",
+    "retry": "Try again",
+    "back": "All stations",
+    "status": {
+      "active": "Active",
+      "inactive": "Deactivated"
+    },
+    "notFoundBody": "This station may have been deleted. Pick one from the station list.",
+    "info": {
+      "title": "Station details",
+      "edit": "Edit",
+      "editLabel": "Edit station details",
+      "addressHint": "This address shows on the trip details and on customers' tickets. An edit also shows on tickets already issued."
+    },
+    "routes": {
+      "title": "Routes through this station ({count})",
+      "all": "Go to routes",
+      "empty": "No route uses this station yet."
+    },
+    "statusCard": {
+      "title": "Status",
+      "deactivate": "Deactivate station",
+      "activate": "Activate station",
+      "delete": "Delete station",
+      "cannotDeactivate": "Cannot deactivate: {reason}",
+      "deactivateHint": "A deactivated station is hidden from the customer search and cannot start or end a new route.",
+      "activateHint": "This station is deactivated. Activate it to use it in routes again.",
+      "deleteRule": "Only a station that never had a route and is no staff member's home station can be deleted."
+    },
+    "form": {
+      "createTitle": "Add station",
+      "editTitle": "Edit station",
+      "nameTh": "Name (Thai)",
+      "nameEn": "Name (English)",
+      "optional": "optional",
+      "nameHint": "Leave out the province, e.g. Mo Chit 2",
+      "province": "Province",
+      "provincePlaceholder": "Type to search provinces",
+      "provinceEmpty": "No province matches.",
+      "address": "Address",
+      "submitCreate": "Add station",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "dialog": {
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "body": "The station will be hidden from the customer search. You can activate it again later.",
+        "confirm": "Deactivate",
+        "cancel": "Cancel"
+      },
+      "activate": {
+        "title": "Activate {name}?",
+        "body": "The station can start or end a route again.",
+        "confirm": "Activate",
+        "cancel": "Cancel"
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "body": "A deleted station cannot be restored.",
+        "confirm": "Delete station",
+        "cancel": "Cancel"
+      }
+    },
+    "errors": {
+      "withRefresh": "{message} The page has been updated."
+    }
+  },
   "catalogue": {
     "blockReason": {
       "has_active_routes": "{count, plural, one {# active route still uses} other {# active routes still use}} this station. Deactivate them first.",

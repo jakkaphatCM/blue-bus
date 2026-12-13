@@ -26,8 +26,20 @@ export const NAV_ITEMS: NavItem[] = [
   { subject: "AdminArea", icon: "home", action: "read", labelKey: "nav.home", href: "/admin" },
   { subject: "StaffArea", icon: "home", action: "read", labelKey: "nav.home", href: "/staff" },
   { subject: "Bus", icon: "bus", action: "manage", labelKey: "nav.Bus", href: null },
-  { subject: "Route", icon: "route", action: "manage", labelKey: "nav.Route", href: null },
-  { subject: "Station", icon: "station", action: "manage", labelKey: "nav.Station", href: null },
+  {
+    subject: "Route",
+    icon: "route",
+    action: "manage",
+    labelKey: "nav.Route",
+    href: "/admin/routes",
+  },
+  {
+    subject: "Station",
+    icon: "station",
+    action: "manage",
+    labelKey: "nav.Station",
+    href: "/admin/stations",
+  },
   {
     subject: "Schedule",
     icon: "schedule",

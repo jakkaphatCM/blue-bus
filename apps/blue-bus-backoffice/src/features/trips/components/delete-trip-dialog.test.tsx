@@ -47,9 +47,7 @@ describe("DeleteTripView", () => {
     const error: ApiError = {
       status: 409,
       code: "TRIP_NOT_DELETABLE",
-      fields: [
-        { field: "TRIP_NOT_DELETABLE", code: "TRIP_NOT_DELETABLE", params: { reason: "held" } },
-      ],
+      fields: [{ field: "trip", code: "TRIP_NOT_DELETABLE", params: { reason: "held" } }],
     };
     expect(render(oneOff(), error)).toContain("มีลูกค้ากำลังจองที่นั่งอยู่");
   });
