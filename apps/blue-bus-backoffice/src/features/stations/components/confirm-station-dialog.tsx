@@ -5,13 +5,11 @@ import { useId, useRef, useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
-import { errorMessageKey } from "@/features/auth";
 import { parseApiError, type ApiError } from "@/lib/api-error";
-import { blockReasonKey, catalogueBlockReason } from "@/lib/catalogue-block";
 import type { Locale } from "@/lib/format-date";
 import { stationLabel } from "@/lib/station-label";
 import type { StationDetail } from "../types";
-import { blockCount } from "../utils/station-status";
+import { refusalText } from "../utils/station-status";
 import { Spinner } from "./spinner";
 
 export type StationAction = "deactivate" | "activate" | "delete";
@@ -25,15 +23,14 @@ export interface ConfirmStationDialogProps {
   onClose: () => void;
 }
 
-/** The refusal in words: a catalogue block names its reason, counted on the refetched station. */
 function useRefusalText(error: ApiError | null, station: StationDetail): string | null {
   const t = useTranslations("stations.errors");
   const tRoot = useTranslations();
   if (!error) return null;
-  const reason = catalogueBlockReason(error);
-  if (reason) return tRoot(blockReasonKey(reason), { count: blockCount(station, reason) });
-  const message = tRoot(errorMessageKey(error.code));
-  return error.status === 404 || error.status === 409 ? t("withRefresh", { message }) : message;
+  const text = refusalText(error, station);
+  if (text.kind === "reason") return tRoot(text.key, { count: text.count });
+  const message = tRoot(text.key);
+  return text.refreshed ? t("withRefresh", { message }) : message;
 }
 
 /**

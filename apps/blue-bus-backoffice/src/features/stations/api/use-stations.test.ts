@@ -1,4 +1,9 @@
-import { keepPreviousData, MutationObserver, QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  MutationObserver,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeKeys, stationKeys } from "@/lib/catalogue-keys";
 import type { StationDetail } from "../types";
@@ -88,13 +93,27 @@ describe("station mutations", () => {
     expect(invalidated()).toContainEqual(stationKeys.detail("st1"));
   });
 
-  it("delete drops the detail and refreshes the lists", async () => {
+  it("delete leaves the detail unrefetched (the page is leaving) and refreshes the lists", async () => {
     const { client, invalidated } = clientWithSpy();
     client.setQueryData(stationKeys.detail("st1"), station);
+    const refetch = vi.spyOn(client, "refetchQueries");
+    const observer = new QueryObserver(client, {
+      queryKey: stationKeys.detail("st1"),
+      queryFn: () => Promise.resolve(station),
+      staleTime: Infinity,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
     await new MutationObserver(client, deleteStationMutationOptions(client, "st1")).mutate();
     expect(deleteStation).toHaveBeenCalledWith("st1");
-    expect(client.getQueryData(stationKeys.detail("st1"))).toBeUndefined();
+    // Still cached for the mounted page until it navigates, never refetched (it would 404).
+    expect(client.getQueryData(stationKeys.detail("st1"))).toEqual(station);
+    expect(client.getQueryState(stationKeys.detail("st1"))?.isInvalidated).toBe(true);
+    expect(client.isFetching({ queryKey: stationKeys.detail("st1") })).toBe(0);
+    expect(refetch.mock.calls.map(([f]) => f?.queryKey)).not.toContainEqual(
+      stationKeys.detail("st1"),
+    );
     expect(invalidated()).toContainEqual(stationKeys.lists());
+    unsubscribe();
   });
 });
 
