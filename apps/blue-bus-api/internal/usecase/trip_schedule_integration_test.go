@@ -1231,3 +1231,103 @@ func TestSchedule_DeleteAppliesRulesToOverride(t *testing.T) {
 		t.Errorf("booked hand-edited trip = %+v, want it kept and detached", got)
 	}
 }
+
+// waitForLockWait polls until some backend of the test database waits on a
+// lock, or fails after 10s (see holdEnv.waitForLockWait; needs -p 1).
+func (e *ttEnv) waitForLockWait(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var n int64
+		if err := e.db.Raw(`SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no backend waited on a lock")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// deactivateRouteDuring runs write while a side transaction holds the route
+// switched off but uncommitted. write must wait on the route lock; the side
+// then commits and write's error is returned, so a write that locks the route
+// FOR SHARE sees the route inactive.
+func (e *ttEnv) deactivateRouteDuring(t *testing.T, route *models.Route, write func() error) error {
+	t.Helper()
+	side := e.db.Gorm().Begin()
+	defer side.Rollback()
+	if err := side.Exec("UPDATE routes SET status = 'inactive' WHERE id = ?", route.ID).Error; err != nil {
+		t.Fatalf("side update: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- write() }()
+	e.waitForLockWait(t)
+	if err := side.Commit().Error; err != nil {
+		t.Fatalf("side commit: %v", err)
+	}
+	return <-done
+}
+
+func (e *ttEnv) countSlots(t *testing.T) int64 {
+	t.Helper()
+	var n int64
+	if err := e.db.Gorm().Model(&models.TripSchedule{}).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestScheduleCreate_WaitsForRouteDeactivation(t *testing.T) {
+	e := newTTEnv(t)
+	in := e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true)
+	err := e.deactivateRouteDuring(t, e.cat.RouteAB, func() error {
+		_, _, err := e.uc.Create(context.Background(), e.admin.ID, in)
+		return err
+	})
+	wantAppErr(t, err, apperror.ErrRouteInactive)
+	if n := e.countSlots(t); n != 0 {
+		t.Fatalf("slots = %d, want none", n)
+	}
+}
+
+func TestScheduleUpdate_WaitsForRouteDeactivation(t *testing.T) {
+	e := newTTEnv(t)
+	v, _ := e.create(t, e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", false))
+	on := e.input(e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850", true)
+	err := e.deactivateRouteDuring(t, e.cat.RouteAB, func() error {
+		_, _, err := e.uc.Update(context.Background(), v.PublicID, on)
+		return err
+	})
+	wantAppErr(t, err, apperror.ErrRouteInactive)
+	s := e.slot(t, v.PublicID)
+	if s.Active || len(e.slotTrips(t, s.ID)) != 0 {
+		t.Fatalf("slot active %v with %d trips, want off with none", s.Active, len(e.slotTrips(t, s.ID)))
+	}
+}
+
+// This tests the lock alone: the real route deactivation refuses while an
+// active slot uses the route.
+func TestGenerate_WaitsForRouteDeactivation(t *testing.T) {
+	e := newTTEnv(t)
+	s := e.cat.Schedule(t, e.cat.RouteAB, e.cat.Buses[0], "08:00", 120, everyDay, "850.00", true)
+	var res GenerateResult
+	err := e.deactivateRouteDuring(t, e.cat.RouteAB, func() error {
+		var err error
+		res, err = e.uc.GenerateSchedule(context.Background(), s.ID, ttNow, 14)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Created != 0 || res.Skipped[enums.ScheduleGapRouteInactive] != 14 || res.Failed != 0 {
+		t.Fatalf("result = %+v", res)
+	}
+	if n := len(e.slotTrips(t, s.ID)); n != 0 {
+		t.Fatalf("trips = %d, want none", n)
+	}
+}

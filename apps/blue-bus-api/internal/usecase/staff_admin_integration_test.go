@@ -104,7 +104,7 @@ func TestStaffAdmin_Assign(t *testing.T) {
 		t.Fatalf("assign: %v", err)
 	}
 	if v.Trip.PublicID != trip.PublicID || v.AssignedByName == nil || *v.AssignedByName != "Admin Somsri" ||
-		v.Trip.Origin.PublicID != e.cat.StationA.PublicID {
+		v.Trip.Origin.PublicID != e.cat.StationA.PublicID || v.Trip.Origin.Address != "1 Main Road" {
 		t.Fatalf("view = %+v", v)
 	}
 	again, err := e.uc.AssignTrip(t.Context(), e.admin.ID, e.staff.PublicID, trip.PublicID)
@@ -203,6 +203,37 @@ func TestStaffAdmin_HomeStations(t *testing.T) {
 	if n := e.count(t, "staff_home_stations"); n != 0 {
 		t.Fatalf("rows = %d, want 0", n)
 	}
+}
+
+// deletingAccess deletes the station on its own connection just before the
+// home-station insert, as a DeleteStation committing between the lookup and
+// the insert would.
+type deletingAccess struct {
+	repository.StaffAccessRepository
+	db *repo.DB
+}
+
+func (a deletingAccess) AddHomeStation(ctx context.Context, userID, stationID, by uint, at time.Time) error {
+	if err := a.db.Gorm().Exec("DELETE FROM stations WHERE id = ?", stationID).Error; err != nil {
+		return err
+	}
+	return a.StaffAccessRepository.AddHomeStation(ctx, userID, stationID, by, at)
+}
+
+func TestStaffAdmin_AddHomeStationDeletedConcurrently(t *testing.T) {
+	e := newStaffEnv(t)
+	st := &models.Station{PublicID: id.New(), NameTH: "C", Province: "Chonburi", Address: "2 Main Road", Status: enums.CatalogueStatusActive}
+	if err := repository.NewStationRepository(e.db).Create(t.Context(), st); err != nil {
+		t.Fatal(err)
+	}
+	uc := NewStaffAdminUsecase(StaffAdminDeps{
+		Tx: e.db, Users: repository.NewUserRepository(e.db),
+		Access:   deletingAccess{StaffAccessRepository: repository.NewStaffAccessRepository(e.db), db: e.db},
+		Stations: repository.NewStationRepository(e.db), Trips: repository.NewTripRepository(e.db),
+		Clock: func() time.Time { return staffNow },
+	})
+	_, err := uc.AddHomeStation(t.Context(), e.admin.ID, e.staff.PublicID, st.PublicID)
+	wantAppErr(t, err, apperror.ErrStationNotFound)
 }
 
 func TestStaffAdmin_AssignLocksUser(t *testing.T) {

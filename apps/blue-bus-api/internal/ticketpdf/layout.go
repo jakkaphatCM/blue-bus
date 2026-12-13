@@ -64,20 +64,31 @@ type pageInfo struct {
 
 // fit is one step of the shrink ladder: when a page's content would run into
 // the footer (long station names and passenger names are each allowed 100
-// characters), the route and the name are set smaller until it fits.
-type fit struct{ routeSize, nameMaxSize float64 }
+// characters, a station's address 500), the addresses are set smaller first,
+// then the route and the name. Only when that is not enough are the addresses
+// cut to addressMaxLines (0: no limit), ending in an ellipsis.
+type fit struct {
+	routeSize, nameMaxSize, addressSize float64
+	addressMaxLines                     int
+}
 
-var fits = []fit{{17, 21}, {15, 21}, {13, 18}, {11, 15}, {10, 13}, {9, 11}, {8, 10}}
+var fits = []fit{
+	{17, 21, 14, 0}, {17, 21, 12, 0}, {17, 21, 10, 0}, {17, 21, 8, 0},
+	{15, 21, 8, 0}, {13, 18, 8, 0}, {11, 15, 8, 0}, {10, 13, 8, 0}, {9, 11, 8, 0}, {8, 10, 8, 0},
+	{8, 10, 7, 0}, {8, 10, 6, 0}, {8, 10, 6, 6}, {8, 10, 6, 4}, {8, 10, 6, 2},
+}
 
 // rect is an area on the page in top-down millimetres.
 type rect struct{ x0, y0, x1, y1 float64 }
 
 // pageLayout records where the variable-length parts of a page landed.
 type pageLayout struct {
+	fit           fit  // the shrink-ladder step the page was drawn at
 	leftColumn    rect // the main box's left column, inside its padding
 	passenger     rect
 	tripInner     rect // the trip box, inside its padding
 	route         rect
+	addresses     [2]rect // the boarding and drop-off columns, label and value
 	rightColumn   rect    // the QR or stamp column, from the dashed divider to the box's right edge
 	contentBottom float64 // the bottom of the last note
 	footerRule    float64 // the top of the footer rule
@@ -151,6 +162,27 @@ func wrapped(f *canvas.FontFace, s string, width, lineHeight float64) *canvas.Te
 		opts.LineStretch = lineHeight/(f.Metrics().LineHeight/f.Size) - 1
 	}
 	return canvas.NewTextBox(f, strings.Join(wrapLines(f, s, width), "\n"), 0, 0, canvas.Left, canvas.Top, opts)
+}
+
+// wrappedMax is wrapped cut to at most maxLines lines (0: no limit); a cut
+// text ends in an ellipsis.
+func wrappedMax(f *canvas.FontFace, s string, width, lineHeight float64, maxLines int) *canvas.Text {
+	lines := wrapLines(f, s, width)
+	if maxLines > 0 && len(lines) > maxLines {
+		lines = lines[:maxLines]
+		lines[maxLines-1] = withEllipsis(f, lines[maxLines-1], width)
+	}
+	return wrapped(f, strings.Join(lines, "\n"), width, lineHeight)
+}
+
+// withEllipsis appends "…" to line, dropping clusters from its end until the
+// result fits width.
+func withEllipsis(f *canvas.FontFace, line string, width float64) string {
+	cls := clusters(line)
+	for len(cls) > 0 && f.TextWidth(strings.Join(cls, "")+"…") > width {
+		cls = cls[:len(cls)-1]
+	}
+	return strings.TrimRight(strings.Join(cls, ""), " ") + "…"
 }
 
 // wrapLines breaks s greedily into lines no wider than width. A "\n" in s is
@@ -275,7 +307,7 @@ var footClearance = px(12)
 
 // layoutPage draws the page once at fit f.
 func layoutPage(t Ticket, p pageInfo, fam *canvas.FontFamily, qr *qrcode.QRCode, f fit) (*canvas.Canvas, pageLayout) {
-	var l pageLayout
+	l := pageLayout{fit: f}
 	c := canvas.New(pageW, pageH)
 	ctx := canvas.NewContext(c)
 	ctx.SetCoordSystem(canvas.CartesianIV)
@@ -424,11 +456,36 @@ func drawTrip(w writer, t Ticket, lang Lang, void bool, y float64, f fit, l *pag
 		fh += w.box(wrapped(val, fact[1], colW, 0), fx, ty+fh)
 		factsH = max(factsH, fh)
 	}
-	l.tripInner = rect{x, y + px(1) + tripPadY, x + tripW, ty + factsH}
-	ty += factsH + tripPadY + px(1)
+	ty += factsH + px(12)
+
+	// Boarding and drop-off addresses, side by side under the facts.
+	addrVal := w.face(f.addressSize, ink, canvas.FontRegular)
+	addrW := (tripW - factGapX) / 2
+	addrH := 0.0
+	for i, fact := range addressFacts(t, lang) {
+		fx := x + float64(i)*(addrW+factGapX)
+		ah := w.line(key, fact[0], fx, ty, canvas.Left) + px(1)
+		txt := wrappedMax(addrVal, fact[1], addrW, 1.3, f.addressMaxLines)
+		v := drawnRect(txt, fx, ty+ah)
+		ah += w.box(txt, fx, ty+ah)
+		l.addresses[i] = rect{fx, ty, max(v.x1, fx+key.TextWidth(fact[0])), ty + ah}
+		addrH = max(addrH, ah)
+	}
+	l.tripInner = rect{x, y + px(1) + tripPadY, x + tripW, ty + addrH}
+	ty += addrH + tripPadY + px(1)
 	h := ty - y
 	w.strokePath(marginX+px(0.5), y+px(0.5), px(1), colTripBox, canvas.RoundedRectangle(contentW-px(1), h-px(1), cornerRadius))
 	return h
+}
+
+// addressFacts is the trip box's address row: the boarding point (the
+// origin's address) and the drop-off point (the destination's), each as
+// {label, address}.
+func addressFacts(t Ticket, lang Lang) [2][2]string {
+	return [2][2]string{
+		{label(lang, keyBoarding), t.Origin.Address},
+		{label(lang, keyDropOff), t.Destination.Address},
+	}
 }
 
 // drawQR draws the code's modules, quiet zone included, as one vector path

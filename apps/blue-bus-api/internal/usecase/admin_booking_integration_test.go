@@ -241,7 +241,8 @@ func TestAdminList_Paging(t *testing.T) {
 		it.CustomerName != e.user.Name || it.CustomerEmail != "pay@example.com" || it.MatchedPassenger != nil || it.HasPendingRequest {
 		t.Errorf("item = %+v", it)
 	}
-	if it.Trip.TripPublicID != e.out.PublicID || it.Trip.Origin.Province == "" || it.Trip.Destination.Province == "" {
+	if it.Trip.TripPublicID != e.out.PublicID || it.Trip.Origin.Province == "" || it.Trip.Destination.Province == "" ||
+		it.Trip.Origin.Address != "1 Main Road" || it.Trip.Destination.Address != "1 Main Road" {
 		t.Errorf("item trip = %+v, want the outbound trip with provinces", it.Trip)
 	}
 

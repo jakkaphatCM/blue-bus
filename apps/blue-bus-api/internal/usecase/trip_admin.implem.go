@@ -45,21 +45,6 @@ func (u *tripAdminUsecase) routeMap(ctx context.Context) (map[uint]repository.Ro
 	return m, nil
 }
 
-func (u *tripAdminUsecase) Routes(ctx context.Context) ([]AdminRouteView, error) {
-	rows, err := u.d.Routes.ListAll(ctx)
-	if err != nil {
-		return nil, apperror.Internal(err)
-	}
-	out := make([]AdminRouteView, len(rows))
-	for i, r := range rows {
-		out[i] = AdminRouteView{
-			PublicID: r.Route.PublicID, Origin: stationRef(r.Origin), Destination: stationRef(r.Destination),
-			Status: r.Route.Status, Usable: r.Usable(),
-		}
-	}
-	return out, nil
-}
-
 // slotProbe is a validated SlotProbe.
 type slotProbe struct {
 	slot      timetable.Slot
@@ -349,7 +334,8 @@ func (u *tripAdminUsecase) CreateTrip(ctx context.Context, in CreateTripInput) (
 
 	var out *AdminTripListItem
 	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
-		rr, err := u.d.Routes.FindByPublicID(ctx, in.RouteID)
+		// The route FOR SHARE keeps it usable until the trip is inserted.
+		rr, err := u.d.Routes.FindByPublicIDForShare(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrRouteNotFound

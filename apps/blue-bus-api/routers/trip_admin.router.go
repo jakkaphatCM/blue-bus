@@ -11,9 +11,9 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 )
 
-// RegisterTripAdminRoutes mounts the Admin timetable, route, bus and trip
-// endpoints under /api/v1/admin. All of them need a session and the admin
-// role; staff and customers get 403.
+// RegisterTripAdminRoutes mounts the Admin timetable, bus and trip endpoints
+// under /api/v1/admin (routes are in RegisterCatalogueAdminRoutes). All of
+// them need a session and the admin role; staff and customers get 403.
 func RegisterTripAdminRoutes(e *engine.Engine, h *handler.TripAdminHandler, authn *middlewares.Authenticator) {
 	g := e.Group("/api/v1/admin", authn.Require(), middlewares.RequireRoles(enums.RoleAdmin))
 	tags := engine.Tags("admin")
@@ -72,15 +72,6 @@ func RegisterTripAdminRoutes(e *engine.Engine, h *handler.TripAdminHandler, auth
 		errorOut(http.StatusUnauthorized),
 		errorOut(http.StatusForbidden),
 		errorOut(http.StatusNotFound),
-	)
-	g.GET("/routes", h.Routes).Doc(
-		engine.Summary("List routes"),
-		engine.Description("Every route with origin and destination (province included), ordered by origin province, origin name, destination. "+
-			"status is the route's own; usable also needs both stations active."),
-		tags,
-		engine.Out[responseForm.AdminRouteListEnvelope](http.StatusOK),
-		errorOut(http.StatusUnauthorized),
-		errorOut(http.StatusForbidden),
 	)
 	g.GET("/buses", h.Buses).Doc(
 		engine.Summary("List buses, optionally with availability"),

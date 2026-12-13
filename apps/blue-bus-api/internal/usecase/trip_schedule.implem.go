@@ -109,7 +109,10 @@ func (u *tripScheduleUsecase) Create(ctx context.Context, adminID uint, in Sched
 	}
 	var slot models.TripSchedule
 	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
-		rr, err := u.d.Routes.FindByPublicID(ctx, in.RouteID)
+		// Lock order: route FOR SHARE, then buses. The share lock holds the
+		// route's status until commit, so a deactivation cannot pass between
+		// checkSave and the insert.
+		rr, err := u.d.Routes.FindByPublicIDForShare(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrRouteNotFound
@@ -144,7 +147,8 @@ func (u *tripScheduleUsecase) Update(ctx context.Context, scheduleID string, in 
 	case err != nil:
 		return nil, nil, apperror.Internal(err)
 	}
-	// A slot's route never changes, so it can be read before the lock.
+	// A slot's route never changes, so its public ID can be read before the
+	// lock; the status that checkSave judges is read again under the lock.
 	rr, err := u.d.Routes.FindByID(ctx, found.RouteID)
 	if err != nil {
 		return nil, nil, apperror.Internal(err)
@@ -161,11 +165,12 @@ func (u *tripScheduleUsecase) Update(ctx context.Context, scheduleID string, in 
 		if err != nil {
 			return err
 		}
-		bus, err := u.lockBuses(ctx, in.BusID, cur.BusID)
-		if err != nil {
+		// Lock order: slot, route FOR SHARE, then buses.
+		if rr, err = u.d.Routes.FindByIDForShare(ctx, cur.RouteID); err != nil {
 			return err
 		}
-		if rr, err = u.d.Routes.FindByID(ctx, cur.RouteID); err != nil {
+		bus, err := u.lockBuses(ctx, in.BusID, cur.BusID)
+		if err != nil {
 			return err
 		}
 		if err := u.checkSave(ctx, cur.ID, spec, rr, bus); err != nil {
@@ -592,7 +597,9 @@ func (u *tripScheduleUsecase) generateOne(ctx context.Context, scheduleID uint, 
 			skip = enums.ScheduleGapBusInactive
 			return nil
 		}
-		rr, err := u.d.Routes.FindByID(ctx, s.RouteID)
+		// Slot FOR SHARE, then route FOR SHARE: the route stays usable until
+		// the trip is inserted.
+		rr, err := u.d.Routes.FindByIDForShare(ctx, s.RouteID)
 		if err != nil {
 			return err
 		}

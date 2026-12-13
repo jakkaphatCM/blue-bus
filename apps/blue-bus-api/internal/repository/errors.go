@@ -18,10 +18,13 @@ var (
 	// user is missing, already has a Google account, is not a customer, or is
 	// not active (checked at write time, not at lookup time).
 	ErrLinkRefused = errors.New("repository: google link refused")
-	// ErrStationNameTaken means stations_name_th_key or stations_name_en_key
-	// was violated: the province already has a station with that name (names
-	// compare ignoring case and surrounding spaces).
-	ErrStationNameTaken = errors.New("repository: station name taken")
+	// ErrStationNameTHTaken means stations_name_th_key was violated: the
+	// province already has a station with that Thai name (names compare
+	// ignoring case and surrounding spaces).
+	ErrStationNameTHTaken = errors.New("repository: station name_th taken")
+	// ErrStationNameENTaken means stations_name_en_key was violated: the
+	// province already has a station with that English name.
+	ErrStationNameENTaken = errors.New("repository: station name_en taken")
 	// ErrRouteExists means routes_pair_key was violated.
 	ErrRouteExists = errors.New("repository: route exists")
 	// ErrPlateTaken means buses_plate_number_key was violated.
@@ -74,8 +77,10 @@ func mapErr(err error) error {
 				return ErrEmailTaken
 			case "users_google_sub_key":
 				return ErrGoogleSubTaken
-			case "stations_name_th_key", "stations_name_en_key":
-				return ErrStationNameTaken
+			case "stations_name_th_key":
+				return ErrStationNameTHTaken
+			case "stations_name_en_key":
+				return ErrStationNameENTaken
 			case "routes_pair_key":
 				return ErrRouteExists
 			case "buses_plate_number_key":

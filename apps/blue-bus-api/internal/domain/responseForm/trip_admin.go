@@ -19,7 +19,7 @@ func newAdminRouteRef(r usecase.RouteRef) AdminRouteRefResponse {
 	}
 }
 
-// AdminRouteResponse is a route in GET /api/v1/admin/routes. status is the
+// AdminRouteResponse is a route in the Admin catalogue. status is the
 // route's own status; usable also needs both stations active.
 type AdminRouteResponse struct {
 	ID          string             `json:"id"`
@@ -315,16 +315,6 @@ type SyncOnlyData struct {
 type SyncOnlyEnvelope struct {
 	APIVersion string       `json:"apiVersion" example:"1.0.0"`
 	Data       SyncOnlyData `json:"data"`
-}
-
-type AdminRouteListData struct {
-	Kind  string               `json:"kind" example:"admin.route"`
-	Items []AdminRouteResponse `json:"items"`
-}
-
-type AdminRouteListEnvelope struct {
-	APIVersion string             `json:"apiVersion" example:"1.0.0"`
-	Data       AdminRouteListData `json:"data"`
 }
 
 type AdminBusListData struct {

@@ -51,3 +51,17 @@ func (s TripStatus) Valid() bool {
 	}
 	return false
 }
+
+// CatalogueBlockReason says why a station or route cannot be deactivated,
+// deleted or have its stations changed. It travels as fields[0].params.reason.
+type CatalogueBlockReason string
+
+const (
+	HasActiveRoutes    CatalogueBlockReason = "has_active_routes"
+	HasRoutes          CatalogueBlockReason = "has_routes"
+	HomeStation        CatalogueBlockReason = "home_station"
+	HasActiveSchedules CatalogueBlockReason = "has_active_schedules"
+	HasUpcomingTrips   CatalogueBlockReason = "has_upcoming_trips"
+	HasTrips           CatalogueBlockReason = "has_trips"
+	HasSchedules       CatalogueBlockReason = "has_schedules"
+)

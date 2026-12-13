@@ -459,7 +459,7 @@ func TestQueue(t *testing.T) {
 	first := res.Items[0]
 	if first.PreviousRequests != 1 || first.CustomerEmail != "other@example.com" || first.CustomerName != "Customer" ||
 		first.PassengerCount != 1 || first.Total.StringFixed(2) != "650.00" ||
-		first.FirstLeg.TripPublicID != sooner.PublicID || first.FirstLeg.Origin.Province == "" || first.Reference == "" ||
+		first.FirstLeg.TripPublicID != sooner.PublicID || first.FirstLeg.Origin.Province == "" || first.FirstLeg.Origin.Address != "1 Main Road" || first.Reference == "" ||
 		first.DecidedByName != nil || first.Request.Status != enums.CancellationRequestStatusPending {
 		t.Errorf("first item = %+v", first)
 	}

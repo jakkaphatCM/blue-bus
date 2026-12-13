@@ -138,12 +138,10 @@ type CreateTripInput struct {
 	Price                  string
 }
 
-// TripAdminUsecase serves the Admin's route, bus and trip lists and creates
-// one-off trips. Callers check the Admin role; IDs are public IDs.
+// TripAdminUsecase serves the Admin's bus and trip lists and creates
+// one-off trips (the route list is CatalogueAdminUsecase.ListRoutes).
+// Callers check the Admin role; IDs are public IDs.
 type TripAdminUsecase interface {
-	// Routes lists every route, ordered by origin province, origin name,
-	// destination.
-	Routes(ctx context.Context) ([]AdminRouteView, error)
 	// Buses lists buses ordered by plate, with conflicts when q has a probe.
 	// Setting both probes, or a malformed one, is VALIDATION_FAILED.
 	Buses(ctx context.Context, q BusQuery) ([]AdminBusView, error)

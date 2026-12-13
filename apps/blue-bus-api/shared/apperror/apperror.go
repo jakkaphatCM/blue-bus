@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"time"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 // FieldError describes one invalid field. Code is a stable machine-readable
@@ -127,6 +129,18 @@ var (
 	ErrTripNotCancellable = New(http.StatusConflict, "TRIP_NOT_CANCELLABLE")
 	// ErrTripNotDeletable carries one TripNotDeletable field naming why.
 	ErrTripNotDeletable = New(http.StatusConflict, "TRIP_NOT_DELETABLE")
+
+	// Catalogue admin (stations and routes). ErrStationNameTaken carries one
+	// NameTaken field; the NOT_* refusals and ErrRouteStationsLocked carry one
+	// CatalogueBlocked field naming the reason.
+	ErrStationNameTaken        = New(http.StatusConflict, "STATION_NAME_TAKEN")
+	ErrStationNotDeactivatable = New(http.StatusConflict, "STATION_NOT_DEACTIVATABLE")
+	ErrStationNotDeletable     = New(http.StatusConflict, "STATION_NOT_DELETABLE")
+	ErrRouteExists             = New(http.StatusConflict, "ROUTE_EXISTS")
+	ErrRouteStationInactive    = New(http.StatusConflict, "ROUTE_STATION_INACTIVE")
+	ErrRouteNotDeactivatable   = New(http.StatusConflict, "ROUTE_NOT_DEACTIVATABLE")
+	ErrRouteNotDeletable       = New(http.StatusConflict, "ROUTE_NOT_DELETABLE")
+	ErrRouteStationsLocked     = New(http.StatusConflict, "ROUTE_STATIONS_LOCKED")
 )
 
 // Required reports a missing field.
@@ -270,4 +284,21 @@ func TripNotDeletable(reason string) FieldError {
 // UnknownSeat reports seat numbers the trip does not have (sorted).
 func UnknownSeat(field string, seatNos []string) FieldError {
 	return FieldError{Field: field, Code: "UNKNOWN_SEAT", Params: map[string]any{"seatNos": seatNos}}
+}
+
+// CatalogueBlocked says why a station or route ("station" / "route") cannot
+// be deactivated, deleted or have its stations changed.
+func CatalogueBlocked(field string, reason enums.CatalogueBlockReason) FieldError {
+	return FieldError{Field: field, Code: "CATALOGUE_BLOCKED", Params: map[string]any{"reason": string(reason)}}
+}
+
+// NameTaken reports a name another row already uses.
+func NameTaken(field string) FieldError { return FieldError{Field: field, Code: "NAME_TAKEN"} }
+
+// RouteExists reports a route whose origin and destination pair is taken.
+func RouteExists(field string) FieldError { return FieldError{Field: field, Code: "ROUTE_EXISTS"} }
+
+// StationInactive reports an inactive station where an active one is needed.
+func StationInactive(field string) FieldError {
+	return FieldError{Field: field, Code: "STATION_INACTIVE"}
 }

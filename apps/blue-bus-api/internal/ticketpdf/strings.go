@@ -31,6 +31,8 @@ const (
 	keyDeparture     labelKey = "departure"
 	keyArrival       labelKey = "arrival"
 	keyBus           labelKey = "bus"
+	keyBoarding      labelKey = "boarding"  // the origin station's address
+	keyDropOff       labelKey = "dropOff"   // the destination station's address
 	keyBusLayout     labelKey = "busLayout" // bus type, layout
 	keyStandard      labelKey = "busType.standard"
 	keyVIP           labelKey = "busType.vip"
@@ -43,7 +45,7 @@ var allLabelKeys = []labelKey{
 	keyTitle, keyTicketOf, keyReference, keyIssuedAt,
 	keySeat, keyPassenger, keyStatusAtIssue, keyValid, keyUsed, keyCancelled,
 	keyExpired, keyScanHint, keyVoidHint, keyDeparture, keyArrival, keyBus,
-	keyBusLayout, keyStandard, keyVIP, keyNoteShow, keyNoteScan, keyPageOf,
+	keyBoarding, keyDropOff, keyBusLayout, keyStandard, keyVIP, keyNoteShow, keyNoteScan, keyPageOf,
 }
 
 var labels = map[Lang]map[labelKey]string{
@@ -64,6 +66,8 @@ var labels = map[Lang]map[labelKey]string{
 		keyDeparture:     "ออกเดินทาง",
 		keyArrival:       "ถึงปลายทาง",
 		keyBus:           "รถ",
+		keyBoarding:      "จุดขึ้นรถ",
+		keyDropOff:       "จุดลงรถ",
 		keyBusLayout:     "%s ผัง %s",
 		keyStandard:      "มาตรฐาน",
 		keyVIP:           "VIP",
@@ -88,6 +92,8 @@ var labels = map[Lang]map[labelKey]string{
 		keyDeparture:     "Departs",
 		keyArrival:       "Arrives",
 		keyBus:           "Bus",
+		keyBoarding:      "Boarding point",
+		keyDropOff:       "Drop-off point",
 		keyBusLayout:     "%s layout %s",
 		keyStandard:      "Standard",
 		keyVIP:           "VIP",

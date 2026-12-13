@@ -1,0 +1,82 @@
+package requestForm
+
+import "encoding/json"
+
+// CatalogueAdminListQuery is the query of GET /api/v1/admin/stations and
+// /routes. Documentation only: the usecase validates it.
+type CatalogueAdminListQuery struct {
+	Q      string `query:"q" description:"Trimmed, at most 100 characters; matched anywhere in the station names (Thai, English) and province"`
+	Status string `query:"status" description:"active or inactive; empty lists both" enums:"active,inactive"`
+}
+
+// StationPath is a station in a path.
+type StationPath struct {
+	StationID string `path:"stationId" description:"Station public ID"`
+}
+
+// RoutePath is a route in a path.
+type RoutePath struct {
+	RouteID string `path:"routeId" description:"Route public ID"`
+}
+
+// NullableString is a JSON field that tells absent, null and a string apart:
+// Set is false when the key is absent, Value is nil for null.
+type NullableString struct {
+	Set   bool
+	Value *string
+}
+
+func (n *NullableString) UnmarshalJSON(b []byte) error {
+	n.Set = true
+	if string(b) == "null" {
+		n.Value = nil
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	n.Value = &s
+	return nil
+}
+
+// JSONSchemaBytes documents the field as a nullable string.
+func (NullableString) JSONSchemaBytes() ([]byte, error) {
+	return []byte(`{"type":["string","null"]}`), nil
+}
+
+// CreateStationRequest creates a station. Shape only: the usecase trims and
+// validates every value, so all bad fields come back at once.
+type CreateStationRequest struct {
+	NameTh   string  `json:"nameTh" example:"หมอชิต 2" description:"1 to 100 characters"`
+	NameEn   *string `json:"nameEn,omitempty" example:"Mo Chit 2" description:"Optional, 1 to 100 characters"`
+	Province string  `json:"province" example:"กรุงเทพมหานคร" description:"One of the 77 provinces, in Thai"`
+	Address  string  `json:"address" example:"999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร" description:"1 to 500 characters"`
+}
+
+// UpdateStationRequest edits a station: an absent field is kept. nameEn null
+// clears the English name.
+type UpdateStationRequest struct {
+	StationID string `json:"-" path:"stationId" description:"Station public ID"`
+
+	NameTh   *string        `json:"nameTh,omitempty" example:"หมอชิต 2"`
+	NameEn   NullableString `json:"nameEn" description:"Absent keeps it, null clears it, a string sets it"`
+	Province *string        `json:"province,omitempty" example:"กรุงเทพมหานคร"`
+	Address  *string        `json:"address,omitempty"`
+}
+
+// CreateRouteRequest creates a route; createReverse also creates the
+// opposite direction when it does not exist yet.
+type CreateRouteRequest struct {
+	OriginID      string `json:"originId" description:"Station public ID"`
+	DestinationID string `json:"destinationId" description:"Station public ID, not the origin"`
+	CreateReverse bool   `json:"createReverse"`
+}
+
+// UpdateRouteRequest changes a route's stations.
+type UpdateRouteRequest struct {
+	RouteID string `json:"-" path:"routeId" description:"Route public ID"`
+
+	OriginID      string `json:"originId" description:"Station public ID"`
+	DestinationID string `json:"destinationId" description:"Station public ID, not the origin"`
+}

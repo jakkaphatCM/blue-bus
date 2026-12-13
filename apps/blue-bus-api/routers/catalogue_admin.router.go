@@ -1,0 +1,205 @@
+package routers
+
+import (
+	"net/http"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/responseForm"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
+)
+
+// RegisterCatalogueAdminRoutes mounts the Admin station and route management
+// under /api/v1/admin. All of them need a session and the admin role; staff
+// and customers get 403.
+func RegisterCatalogueAdminRoutes(e *engine.Engine, h *handler.CatalogueAdminHandler, authn *middlewares.Authenticator) {
+	g := e.Group("/api/v1/admin", authn.Require(), middlewares.RequireRoles(enums.RoleAdmin))
+	tags := engine.Tags("admin")
+	errorOut := func(status int) engine.RouteOption { return engine.Out[engine.ErrorResponse](status) }
+
+	const listRules = "Not paginated. q is trimmed, at most 100 characters (TOO_LONG on q) and matched anywhere, case-insensitively; status is active or inactive (INVALID_VALUE), empty lists both. " +
+		"counts {active, inactive} applies q but not status, for the tabs."
+	const refusal = " A refusal is 409 with one fields[] entry {field, code: CATALOGUE_BLOCKED, params.reason}; the first matching reason wins."
+	const stationFields = "Every field is trimmed: nameTh 1 to 100 characters, nameEn absent or 1 to 100, province one of the 77 provinces in Thai, address 1 to 500 " +
+		"(REQUIRED, TOO_LONG, INVALID_VALUE on province; all bad fields at once as VALIDATION_FAILED). " +
+		"A Thai or English name already used by another station in the same province is STATION_NAME_TAKEN (409, field nameTh or nameEn, code NAME_TAKEN)."
+	const routeStations = "originId and destinationId are station public IDs: a missing one is REQUIRED, a destination equal to the origin SAME_AS_ORIGIN (VALIDATION_FAILED), " +
+		"an unknown one STATION_NOT_FOUND (404, field originId or destinationId). Both stations must be active: otherwise ROUTE_STATION_INACTIVE (409, field of the first inactive one, code STATION_INACTIVE). " +
+		"A taken origin/destination pair is ROUTE_EXISTS (409, field destinationId)."
+
+	// Stations.
+	g.GET("/stations", h.ListStations).Doc(
+		engine.Summary("List stations"),
+		engine.Description("Stations ordered by province, Thai name. q matches the Thai name, English name or province. "+
+			"activeRouteCount counts the active routes using the station. "+listRules),
+		tags,
+		engine.In[requestForm.CatalogueAdminListQuery](),
+		engine.Out[responseForm.AdminStationListEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
+	g.POST("/stations", h.CreateStation).Doc(
+		engine.Summary("Create a station"),
+		engine.Description("Creates an active station and returns its detail. "+stationFields),
+		tags,
+		engine.In[requestForm.CreateStationRequest](),
+		engine.Out[responseForm.AdminStationEnvelope](http.StatusCreated),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusConflict),
+	)
+	g.GET("/stations/:stationId", h.GetStation).Doc(
+		engine.Summary("Get a station"),
+		engine.Description("The station with every route using it (any status) and the verdicts: deactivate {allowed, reason has_active_routes, activeRouteCount} "+
+			"and delete {allowed, reason has_routes then home_station, routeCount, homeStaff[]}. An unknown ID is STATION_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.StationPath](),
+		engine.Out[responseForm.AdminStationEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.PATCH("/stations/:stationId", h.UpdateStation).Doc(
+		engine.Summary("Edit a station"),
+		engine.Description("Allowed at any time, in any status. An absent field is kept; nameEn null clears the English name and an empty nameEn is REQUIRED. "+
+			"province is checked against the list only when it changes. "+stationFields+" An unknown ID is STATION_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.UpdateStationRequest](),
+		engine.Out[responseForm.AdminStationEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/stations/:stationId/deactivate", h.DeactivateStation).Doc(
+		engine.Summary("Deactivate a station"),
+		engine.Description("An inactive station is hidden from customer search. Refused while an active route uses it as origin or destination: "+
+			"STATION_NOT_DEACTIVATABLE, reason has_active_routes (deactivate those routes first)."+refusal+
+			" Already inactive is a no-op. An unknown ID is STATION_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.StationPath](),
+		engine.Out[responseForm.AdminStationEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/stations/:stationId/activate", h.ActivateStation).Doc(
+		engine.Summary("Activate a station"),
+		engine.Description("No precondition; its routes stay as they are. Already active is a no-op. An unknown ID is STATION_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.StationPath](),
+		engine.Out[responseForm.AdminStationEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.DELETE("/stations/:stationId", h.DeleteStation).Doc(
+		engine.Summary("Delete a station"),
+		engine.Description("Only for a station nothing refers to: STATION_NOT_DELETABLE with reason has_routes (any route, any status, uses it) "+
+			"or home_station (a staff member has it as a home station)."+refusal+" Answers 204. An unknown ID is STATION_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.StationPath](),
+		engine.Out[any](http.StatusNoContent),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+
+	// Routes.
+	g.GET("/routes", h.ListRoutes).Doc(
+		engine.Summary("List routes"),
+		engine.Description("Every route with origin and destination (province and address included), ordered by origin province, origin name, destination. "+
+			"q matches either station's Thai name, English name or province. status is the route's own; usable also needs both stations active "+
+			"(the timetable picker relies on it, so call it without status to get both). hasReverse says the opposite direction exists; "+
+			"activeScheduleCount counts active timetable slots and upcomingTripCount trips scheduled or departed whose departure is still ahead. "+listRules),
+		tags,
+		engine.In[requestForm.CatalogueAdminListQuery](),
+		engine.Out[responseForm.AdminRouteListEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+	)
+	g.POST("/routes", h.CreateRoute).Doc(
+		engine.Summary("Create a route"),
+		engine.Description("Creates an active route and returns its detail. With createReverse the opposite direction is created in the same transaction when it does not exist yet; "+
+			"reverse.created says whether this call created it (false: it already existed), and reverse is null when there is no reverse route. "+
+			"A taken pair creates nothing, the reverse included. "+routeStations),
+		tags,
+		engine.In[requestForm.CreateRouteRequest](),
+		engine.Out[responseForm.AdminRouteCreatedEnvelope](http.StatusCreated),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.GET("/routes/:routeId", h.GetRoute).Doc(
+		engine.Summary("Get a route"),
+		engine.Description("The route with its reverse {id, status} (null when none), stationsEditable, and the verdicts: "+
+			"deactivate {allowed, reason has_active_schedules then has_upcoming_trips, activeSchedules[], upcomingTrips[]} "+
+			"and delete {allowed, reason has_trips then has_schedules, tripCount, scheduleCount}. An unknown ID is ROUTE_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.RoutePath](),
+		engine.Out[responseForm.AdminRouteEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.PATCH("/routes/:routeId", h.UpdateRoute).Doc(
+		engine.Summary("Change a route's stations"),
+		engine.Description("Only while the route has no trip and no timetable slot (any status), so no ticket or slot changes meaning: "+
+			"otherwise ROUTE_STATIONS_LOCKED, reason has_trips then has_schedules."+refusal+" "+routeStations+" An unknown ID is ROUTE_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.UpdateRouteRequest](),
+		engine.Out[responseForm.AdminRouteEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/routes/:routeId/deactivate", h.DeactivateRoute).Doc(
+		engine.Summary("Deactivate a route"),
+		engine.Description("Refused while the route has an active timetable slot (reason has_active_schedules: turn the slots off first) "+
+			"or an upcoming trip, any status but cancelled with its departure still ahead (reason has_upcoming_trips: cancel or let them run first): "+
+			"ROUTE_NOT_DEACTIVATABLE."+refusal+" Already inactive is a no-op. An unknown ID is ROUTE_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.RoutePath](),
+		engine.Out[responseForm.AdminRouteEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/routes/:routeId/activate", h.ActivateRoute).Doc(
+		engine.Summary("Activate a route"),
+		engine.Description("Needs both stations active: otherwise ROUTE_STATION_INACTIVE (409, field originId or destinationId, code STATION_INACTIVE). "+
+			"Already active is a no-op. An unknown ID is ROUTE_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.RoutePath](),
+		engine.Out[responseForm.AdminRouteEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.DELETE("/routes/:routeId", h.DeleteRoute).Doc(
+		engine.Summary("Delete a route"),
+		engine.Description("Only for a route with no trip and no timetable slot (any status): ROUTE_NOT_DELETABLE with reason has_trips then has_schedules "+
+			"(deactivate it instead)."+refusal+" Answers 204. An unknown ID is ROUTE_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.RoutePath](),
+		engine.Out[any](http.StatusNoContent),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+}

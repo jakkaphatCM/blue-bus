@@ -64,7 +64,9 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 			return err
 		}
 
-		rr, err := u.d.Routes.FindByPublicID(ctx, in.RouteID)
+		// After the seat and trip locks, the requested route FOR SHARE, so a
+		// changed route stays usable until the edit commits.
+		rr, err := u.d.Routes.FindByPublicIDForShare(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrRouteNotFound
@@ -88,9 +90,12 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 			return apperror.Validation(fields...)
 		}
 
-		// A route or bus deactivated after the trip was made does not stop a
-		// time-only edit: only a field that changes must name an active one.
-		if next.RouteID != cur.RouteID && !rr.Usable() {
+		// The route must be usable whenever the edited trip departs after now,
+		// changed or not: route deactivation ignores an overdue scheduled trip,
+		// so a time-only edit must not move one into the future on an
+		// inactive route. A bus deactivated after the trip was made does not
+		// stop an edit: only a changed bus must be active.
+		if next.DepartureAt.After(now) && !rr.Usable() {
 			return apperror.ErrRouteInactive
 		}
 		if next.BusID != cur.BusID && bus.Status != enums.CatalogueStatusActive {

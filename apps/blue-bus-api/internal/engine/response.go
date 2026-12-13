@@ -29,6 +29,8 @@ type Data struct {
 	Item        any         `json:"item,omitempty"`
 	Items       any         `json:"items,omitempty"`
 	Pagination  *Pagination `json:"pagination,omitempty"`
+	// Counts carries per-tab totals next to a list (e.g. active/inactive).
+	Counts any `json:"counts,omitempty"`
 }
 
 // SuccessResponse is the success envelope: {"apiVersion": ..., "data": {...}}.

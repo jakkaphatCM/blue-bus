@@ -25,10 +25,11 @@ type StationRefResponse struct {
 	NameTh   string  `json:"nameTh" example:"หมอชิต 2"`
 	NameEn   *string `json:"nameEn" example:"Mo Chit 2"`
 	Province string  `json:"province" example:"กรุงเทพมหานคร"`
+	Address  string  `json:"address" example:"999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร"`
 }
 
 func newStationRefResponse(s usecase.StationRef) StationRefResponse {
-	return StationRefResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province}
+	return StationRefResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province, Address: s.Address}
 }
 
 // TripResponse is one trip in search results, the seat map and holds.

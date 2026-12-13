@@ -403,7 +403,8 @@ func TestBookingRepo_ListLegs(t *testing.T) {
 		}
 	}
 	l := legs[0]
-	if l.OriginProvince != "Chonburi" || l.DestinationProvince != "Chonburi" || l.OriginNameTH != "A" || l.DestinationNameTH != "B" {
+	if l.OriginProvince != "Chonburi" || l.DestinationProvince != "Chonburi" || l.OriginNameTH != "A" || l.DestinationNameTH != "B" ||
+		l.OriginAddress != "1 Main Road" || l.DestinationAddress != "1 Main Road" {
 		t.Errorf("stations = %+v", l)
 	}
 	if legs[1].OriginNameTH != "B" || l.TripPublicID == "" || l.OriginPublicID == "" || !l.DepartureAt.Equal(now.Add(time.Hour)) {

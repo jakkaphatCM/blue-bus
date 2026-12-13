@@ -1,17 +1,25 @@
 # 19 — Station management
 
 Spec: [features/19-station-management.md](../features/19-station-management.md)
-Last updated: 2026-12-06
+Last updated: 2026-12-13
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | in progress | Schema (`stations`), model, repository and seed done (branch `feat/catalogue-api`). No handlers or routes yet. |
+| API | done, PR #43 (open) | Admin station list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/stations` with `.Doc`, the rules in `catalogue_rules.go`, `address` on every station ref and the boarding/drop-off row on the ticket PDF, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
 | Backoffice | not started | |
 
 ## Decisions
+
+Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decisions 1-8 under "Decisions (user)").
+
+- 2026-12-13 (user): features 19 and 18 are built together; buses (17) come next, separately.
+- 2026-12-13 (user): the station address ships in this round on the client and on tickets (STN-01 acceptance).
+- 2026-12-13 (user): the rules were accepted as a set: a station is editable at any time, delete only with no route in any status and no staff home station, reactivation has no precondition.
+- 2026-12-13 (user): backoffice layout is list plus detail page (A); mobile shows cards and sheets.
+- 2026-12-13 (user): province is a fixed list of the 77 provinces, checked on create and when it changes, so an older row outside the list can still have its name or address edited.
 
 - 2026-12-06: No station endpoint yet; the timetable picker reads stations through the read-only `GET /api/v1/admin/routes` (each route carries its origin and destination station).
 
@@ -22,13 +30,18 @@ Last updated: 2026-12-06
 
 ## Open items / next steps
 
-- [ ] STN-03: deactivation rule (what happens to routes and future trips of a station being deactivated).
-- [ ] Handlers, routes and OpenAPI for list/create/update.
+- [x] STN-03 (2026-12-13): a station cannot be deactivated while an active route uses it; see the design.
+- [x] Handlers, routes and OpenAPI for list/create/update (PR 1, 2026-12-13).
+- [ ] Backoffice station pages (PR 2) and the address on the client seat page, booking page and e-ticket (PR 3).
 
 ## Gotchas
 
 - Uniqueness is on `lower(btrim(...))` within a province, so `"พัทยา "` and `"PATTAYA"` clash with existing names in the same province. The seed looks up by the same expression and skips instead of failing.
 - Migration 000011's down fails while two provinces share a station name; rename those first.
+- Province is checked against `shared/thaiprovince/provinces.json` on create and on `PATCH` only when the trimmed value differs from the stored one, so a legacy row outside the list stays editable.
+- Ticket PDF: a station address may be 500 characters. The shrink ladder (`fits` in `internal/ticketpdf/layout.go`) sets the addresses smaller first, then the route and the name; cutting the addresses to a line limit with an ellipsis is only the last-resort step.
+- The public search picker `GET /api/v1/stations` keeps its shape (no `address`); every other station ref carries it.
+- `engine.Data.Counts` (the list's tab totals) is a local addition to the banana-vendored engine; `banana update` may drop it.
 
 ## Key files
 
@@ -36,3 +49,8 @@ Last updated: 2026-12-06
 - `apps/blue-bus-api/migrations/000011_scope_station_names_to_province.up.sql`
 - `apps/blue-bus-api/migrations/000011_scope_station_names_to_province.down.sql`
 - `apps/blue-bus-api/internal/repository/station.implem.go`
+- `apps/blue-bus-api/internal/usecase/catalogue_admin_station.go`
+- `apps/blue-bus-api/internal/usecase/catalogue_admin_validate.go`
+- `apps/blue-bus-api/shared/thaiprovince/`
+- `apps/blue-bus-api/internal/ticketpdf/layout.go` (address row)
+- `apps/blue-bus-api/routers/catalogue_admin.router.go`

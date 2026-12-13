@@ -3,6 +3,7 @@
 package usecase
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -445,5 +446,22 @@ func TestTripsForDay_Paging(t *testing.T) {
 	cx := page(TripDayQuery{Status: "cancelled", Page: 2, PerPage: 3})
 	if cx.Total != int64(len(cancelled)) || !slices.Equal(ids(cx), cancelled[3:]) {
 		t.Fatalf("cancelled page 2 = %v total %d, want %v of %d", ids(cx), cx.Total, cancelled[3:], len(cancelled))
+	}
+}
+
+func TestCreateTrip_WaitsForRouteDeactivation(t *testing.T) {
+	e := newTAEnv(t)
+	in := CreateTripInput{
+		RouteID: e.cat.RouteAB.PublicID, BusID: e.cat.Buses[0].PublicID,
+		DepartureAt: rfc(bangkok(8, 8, 0)), ArrivalAt: rfc(bangkok(8, 10, 0)), Price: "650",
+	}
+	err := e.deactivateRouteDuring(t, e.cat.RouteAB, func() error {
+		_, err := e.ta.CreateTrip(context.Background(), in)
+		return err
+	})
+	wantAppErr(t, err, apperror.ErrRouteInactive)
+	var n int64
+	if err := e.db.Gorm().Model(&models.Trip{}).Count(&n).Error; err != nil || n != 0 {
+		t.Fatalf("trips = %d, %v; want none", n, err)
 	}
 }

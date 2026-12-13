@@ -1115,20 +1115,23 @@ func TestEditTrip_RollbackSendsNothing(t *testing.T) {
 	}
 }
 
-// Route and bus checks apply only to a field that changes: a time-only shift
-// of a trip whose route and bus were deactivated later is fine.
+// The bus check applies only to a bus that changes: a time-only shift of a
+// trip whose bus was deactivated later is fine. The route must be usable
+// whenever the edited trip departs after now (see
+// TestEditTrip_InactiveRouteOverdueTrip); a changed route to an inactive one
+// is refused.
 func TestEditTrip_InactiveRouteBusOnlyWhenChanged(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour)) // bus 0
 	mustExecUC(t, e.db, "UPDATE buses SET status = 'inactive' WHERE id IN (?, ?)", e.cat.Buses[0].ID, e.cat.Buses[3].ID)
-	mustExecUC(t, e.db, "UPDATE routes SET status = 'inactive' WHERE id IN (?, ?)", e.cat.RouteAB.ID, e.cat.RouteBA.ID)
+	mustExecUC(t, e.db, "UPDATE routes SET status = 'inactive' WHERE id = ?", e.cat.RouteBA.ID)
 	uc := e.tripOps()
 
 	in := e.editOf(t, trip)
 	dep := holdNow.Add(49 * time.Hour)
 	in.DepartureAt, in.ArrivalAt = rfc(dep), rfc(dep.Add(2*time.Hour))
 	if _, err := uc.EditTrip(t.Context(), trip.PublicID, in); err != nil {
-		t.Fatalf("time-only shift on an inactive route and bus: %v", err)
+		t.Fatalf("time-only shift on an inactive bus: %v", err)
 	}
 
 	in = e.editOf(t, trip)
@@ -1145,6 +1148,31 @@ func TestEditTrip_InactiveRouteBusOnlyWhenChanged(t *testing.T) {
 	in.BusID = id.New()
 	_, err = uc.EditTrip(t.Context(), trip.PublicID, in)
 	wantAppErr(t, err, apperror.ErrBusNotFound)
+}
+
+// Route deactivation ignores an overdue scheduled trip (departure <= now), so
+// an edit must not move such a trip into the future on the inactive route:
+// that would leave an upcoming, bookable trip there.
+func TestEditTrip_InactiveRouteOverdueTrip(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(-30*time.Minute))
+	cat := NewCatalogueAdminUsecase(CatalogueAdminDeps{
+		Tx: e.db, Stations: repository.NewStationRepository(e.db), Routes: repository.NewRouteRepository(e.db),
+		Clock: e.clk.Now,
+	})
+	if _, err := cat.SetRouteActive(t.Context(), e.cat.RouteAB.PublicID, false); err != nil {
+		t.Fatalf("deactivate route with an overdue trip: %v", err)
+	}
+	uc := e.tripOps()
+
+	in := e.editOf(t, trip)
+	dep := holdNow.Add(48 * time.Hour)
+	in.DepartureAt, in.ArrivalAt = rfc(dep), rfc(dep.Add(2*time.Hour))
+	_, err := uc.EditTrip(t.Context(), trip.PublicID, in)
+	wantAppErr(t, err, apperror.ErrRouteInactive)
+	if got := e.tripRow(t, trip.ID); !got.DepartureAt.Equal(trip.DepartureAt) || got.ScheduleOverride {
+		t.Errorf("trip changed: %+v", got)
+	}
 }
 
 func wantNotDeletable(t *testing.T, err error, reason string) {
@@ -1329,5 +1357,33 @@ func TestStaffTrips_CarriesOverDeparted(t *testing.T) {
 	_, err := e.tripOps().StaffTrips(t.Context(), sup, "07-12-2026")
 	if err == nil {
 		t.Fatal("malformed date accepted")
+	}
+}
+
+// A route change waits on the requested route's lock, so a deactivation
+// committing meanwhile refuses it.
+func TestEditTrip_WaitsForRouteDeactivation(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	in := e.editOf(t, trip)
+	in.RouteID = e.cat.RouteBA.PublicID
+
+	side := e.db.Gorm().Begin()
+	defer side.Rollback()
+	if err := side.Exec("UPDATE routes SET status = 'inactive' WHERE id = ?", e.cat.RouteBA.ID).Error; err != nil {
+		t.Fatalf("side update: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.tripOps().EditTrip(context.Background(), trip.PublicID, in)
+		done <- err
+	}()
+	e.waitForLockWait(t)
+	if err := side.Commit().Error; err != nil {
+		t.Fatalf("side commit: %v", err)
+	}
+	wantAppErr(t, <-done, apperror.ErrRouteInactive)
+	if got := e.tripRow(t, trip.ID); got.RouteID != e.cat.RouteAB.ID {
+		t.Errorf("route = %d, want unchanged", got.RouteID)
 	}
 }
