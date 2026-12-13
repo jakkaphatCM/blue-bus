@@ -2,18 +2,24 @@ export type BusType = "standard" | "vip";
 export type SeatLayout = "2-2" | "2-1";
 
 /**
- * A station as the API names it. `nameTh`/`nameEn` are the station's own
- * name without the city ("หมอชิต 2"); show it with `province`.
+ * An active station from GET /api/v1/stations: name and province, no
+ * address. `nameTh`/`nameEn` are the station's own name without the city
+ * ("หมอชิต 2"); show it with `province`.
  */
-export interface StationRef {
+export interface Station {
   id: string;
   nameTh: string;
   nameEn: string | null;
   province: string;
 }
 
-/** An active station from GET /api/v1/stations. */
-export type Station = StationRef;
+/**
+ * A station on a trip, seat map, hold, order, booking or ticket: it also
+ * carries the station's address (Thai, as the operator typed it).
+ */
+export interface StationRef extends Station {
+  address: string;
+}
 
 export interface TripSummary {
   id: string;

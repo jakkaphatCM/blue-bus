@@ -53,6 +53,14 @@ describe("BookingDetails", () => {
     for (const word of LEG_WORDS) expect(html).not.toContain(word);
   });
 
+  it("shows the boarding and drop-off points with their addresses in the trip card", () => {
+    const html = render(paidOfRoundTrip());
+    expect(html).toContain(messages.common.stops.boardingPoint);
+    expect(html).toContain(messages.common.stops.dropOffPoint);
+    expect(html).toContain("A road");
+    expect(html).toContain("B road");
+  });
+
   it("sends a pending booking to its order's pay page with the order total (O8)", () => {
     const html = render({
       ...bookingFixture(),
@@ -158,8 +166,20 @@ describe("BookingDetails", () => {
           id: "T2",
           departureAt: "2026-12-12T14:00:00Z",
           arrivalAt: "2026-12-13T00:00:00Z",
-          origin: { id: "S2", nameTh: "อาเขต", nameEn: null, province: "เชียงใหม่" },
-          destination: { id: "S1", nameTh: "หมอชิต 2", nameEn: null, province: "กรุงเทพมหานคร" },
+          origin: {
+            id: "S2",
+            nameTh: "อาเขต",
+            nameEn: null,
+            province: "เชียงใหม่",
+            address: "ถนนมหิดล ตำบลช้างคลาน อำเภอเมืองเชียงใหม่",
+          },
+          destination: {
+            id: "S1",
+            nameTh: "หมอชิต 2",
+            nameEn: null,
+            province: "กรุงเทพมหานคร",
+            address: "999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร",
+          },
         },
       },
       ...over,

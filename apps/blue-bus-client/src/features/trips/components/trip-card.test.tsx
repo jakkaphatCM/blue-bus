@@ -5,7 +5,7 @@ import type { TripSummary } from "@/types/trip";
 import messages from "../../../../messages/th.json";
 import { TripCard, type TripCardProps } from "./trip-card";
 
-const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข" };
+const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข", address: "ก road" };
 const trip: TripSummary = {
   id: "T 1",
   departureAt: "2026-12-13T20:30:00+07:00",

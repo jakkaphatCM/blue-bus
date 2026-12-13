@@ -50,6 +50,7 @@ const stationShape = z.object({
   nameTh: z.string(),
   nameEn: z.string().nullable(),
   province: z.string(),
+  address: z.string(),
 });
 
 const holdShape = z.object({

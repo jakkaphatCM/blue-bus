@@ -5,6 +5,12 @@
     "busType": {
       "standard": "มาตรฐาน",
       "vip": "VIP"
+    },
+    "stops": {
+      "boarding": "ขึ้นรถ",
+      "dropOff": "ลงรถ",
+      "boardingPoint": "จุดขึ้นรถ",
+      "dropOffPoint": "จุดลงรถ"
     }
   },
   "home": {
