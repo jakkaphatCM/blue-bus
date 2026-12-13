@@ -683,11 +683,13 @@ func newRouteUsageFixture(t *testing.T) (routeUsageFixture, context.Context) {
 	soon := trip(0, now.Add(time.Second), enums.TripStatusScheduled) // Review Focus 4
 	departed := trip(0, now.Add(day), enums.TripStatusDeparted)      // early depart, still ahead
 	trip(0, now.Add(2*day), enums.TripStatusCancelled)
-	trip(0, now.Add(3*day), enums.TripStatusCompleted)
+	// A completed trip still ahead counts: an early depart can be completed
+	// and then undone step by step back to scheduled.
+	completed := trip(0, now.Add(3*day), enums.TripStatusCompleted)
 	trip(2, now, enums.TripStatusScheduled) // departs exactly at now: not upcoming
 	trip(3, now.Add(-day), enums.TripStatusScheduled)
 	sameTime := trip(1, now.Add(day), enums.TripStatusScheduled)
-	return routeUsageFixture{cat: cat, now: now, upcoming: []*models.Trip{soon, departed, sameTime}, active: active}, ctx
+	return routeUsageFixture{cat: cat, now: now, upcoming: []*models.Trip{soon, departed, sameTime, completed}, active: active}, ctx
 }
 
 func TestRouteListAdmin(t *testing.T) {
@@ -720,8 +722,8 @@ func TestRouteListAdmin(t *testing.T) {
 	if ab.ActiveScheduleCount != 1 || ba.ActiveScheduleCount != 0 {
 		t.Errorf("active slots AB %d BA %d, want 1 and 0", ab.ActiveScheduleCount, ba.ActiveScheduleCount)
 	}
-	if ab.UpcomingTripCount != 3 || ba.UpcomingTripCount != 0 {
-		t.Errorf("upcoming trips AB %d BA %d, want 3 and 0", ab.UpcomingTripCount, ba.UpcomingTripCount)
+	if ab.UpcomingTripCount != 4 || ba.UpcomingTripCount != 0 {
+		t.Errorf("upcoming trips AB %d BA %d, want 4 and 0", ab.UpcomingTripCount, ba.UpcomingTripCount)
 	}
 
 	mustExec(t, cat.DB, "UPDATE routes SET status = 'inactive' WHERE id = ?", cat.RouteBA.ID)

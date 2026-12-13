@@ -7,11 +7,12 @@ import (
 )
 
 // UpcomingRouteTripPredicate is the only definition of "an upcoming trip on a
-// route": not cancelled or completed, and departing after now. A departed trip
-// whose departure is still ahead (an early depart) counts, because a one-step
-// undo would put it back to scheduled. It qualifies its columns with trips.
-// and needs the named argument now (sql.Named("now", now)).
-const UpcomingRouteTripPredicate = "trips.status IN ('scheduled','departed') AND trips.departure_at > @now"
+// route": not cancelled, and departing after now. A departed or completed trip
+// whose departure is still ahead (an early depart within DepartWindow) counts,
+// because one-step undos (completed -> departed -> scheduled) would put it
+// back to scheduled. It qualifies its columns with trips. and needs the named
+// argument now (sql.Named("now", now)).
+const UpcomingRouteTripPredicate = "trips.status <> 'cancelled' AND trips.departure_at > @now"
 
 // CatalogueQuery filters the admin station and route lists. Q is already
 // trimmed and capped by the caller; empty means no search. A nil Status lists

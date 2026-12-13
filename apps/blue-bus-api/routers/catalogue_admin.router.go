@@ -168,7 +168,7 @@ func RegisterCatalogueAdminRoutes(e *engine.Engine, h *handler.CatalogueAdminHan
 	g.POST("/routes/:routeId/deactivate", h.DeactivateRoute).Doc(
 		engine.Summary("Deactivate a route"),
 		engine.Description("Refused while the route has an active timetable slot (reason has_active_schedules: turn the slots off first) "+
-			"or an upcoming trip, scheduled or departed with its departure still ahead (reason has_upcoming_trips: cancel or let them run first): "+
+			"or an upcoming trip, any status but cancelled with its departure still ahead (reason has_upcoming_trips: cancel or let them run first): "+
 			"ROUTE_NOT_DEACTIVATABLE."+refusal+" Already inactive is a no-op. An unknown ID is ROUTE_NOT_FOUND."),
 		tags,
 		engine.In[requestForm.RoutePath](),
