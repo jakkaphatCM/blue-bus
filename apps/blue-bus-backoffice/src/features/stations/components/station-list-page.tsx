@@ -92,8 +92,11 @@ export function StationListPage({ query }: { query: CatalogueQuery }) {
         />
       </div>
       {/* The skeleton is for the first load only: a new search or tab keeps the previous rows, dimmed. */}
+      {/* Only this summary is live: announcing the whole region would read every row again. */}
+      <p role="status" className="sr-only" data-testid="station-result-count">
+        {list.data && !list.isPlaceholderData ? t("resultCount", { count: items.length }) : ""}
+      </p>
       <div
-        aria-live="polite"
         aria-busy={list.isPending || list.isPlaceholderData}
         className={cn("flex flex-col gap-4", list.isPlaceholderData && "opacity-60")}
       >

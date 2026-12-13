@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ScheduleInput } from "../types";
 import {
   createSchedule,
@@ -20,13 +20,22 @@ export function useSchedules() {
   });
 }
 
-export function useAdminRoutes() {
-  return useQuery({
+/**
+ * Routes for the slot form. Refetched on every mount: a route created or
+ * deactivated on the catalogue pages must show up at once.
+ */
+export function adminRoutesQueryOptions() {
+  return queryOptions({
     queryKey: tripsKeys.routes(),
     queryFn: listAdminRoutes,
     retry: retryPolicy,
     staleTime: 60_000,
+    refetchOnMount: "always",
   });
+}
+
+export function useAdminRoutes() {
+  return useQuery(adminRoutesQueryOptions());
 }
 
 /**

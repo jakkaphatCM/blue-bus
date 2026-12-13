@@ -1526,6 +1526,7 @@
       "inactive": "No deactivated stations.",
       "search": "No station matches “{q}”."
     },
+    "resultCount": "{count, plural, one {# result} other {# results}}",
     "loadError": "Could not load the stations.",
     "retry": "Try again",
     "back": "All stations",
@@ -1630,6 +1631,7 @@
       "inactive": "No inactive routes",
       "search": "No routes match “{q}”"
     },
+    "resultCount": "{count, plural, one {# result} other {# results}}",
     "loadError": "Could not load the routes",
     "retry": "Try again",
     "back": "All routes",

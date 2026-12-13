@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { RouteArrow } from "@/components/route-arrow";
 import type { Locale } from "@/lib/format-date";
-import { stationName } from "@/lib/station-label";
+import { routeLabel, stationName } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
 import type { RouteListItem, StationRef } from "../types";
 import { routeHref } from "../utils/route-form";
@@ -77,8 +77,10 @@ export function RouteTable({ items }: { items: RouteListItem[] }) {
             >
               <td className="px-3.5 py-3">
                 {/* The link covers the whole row (after:inset-0 on the relative <tr>). */}
+                {/* The visible text is the origin only: name both ends for a screen reader. */}
                 <Link
                   href={routeHref(route.id)}
+                  aria-label={routeLabel(route.origin, route.destination, locale)}
                   className="text-ink no-underline after:absolute after:inset-0 after:content-[''] hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                 >
                   <End station={route.origin} locale={locale} />
