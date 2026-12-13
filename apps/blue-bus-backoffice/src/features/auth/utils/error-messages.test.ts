@@ -25,6 +25,19 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey("EMAIL_TAKEN")).toBe("errors.EMAIL_TAKEN");
   });
 
+  it.each([
+    "STATION_NAME_TAKEN",
+    "STATION_NOT_DEACTIVATABLE",
+    "STATION_NOT_DELETABLE",
+    "ROUTE_EXISTS",
+    "ROUTE_STATION_INACTIVE",
+    "ROUTE_NOT_DEACTIVATABLE",
+    "ROUTE_NOT_DELETABLE",
+    "ROUTE_STATIONS_LOCKED",
+  ])("maps the catalogue code %s to its errors key", (code) => {
+    expect(errorMessageKey(code)).toBe(`errors.${code}`);
+  });
+
   it("maps an unknown code to the generic error", () => {
     expect(errorMessageKey("SOMETHING_NEW")).toBe("errors.INTERNAL_SERVER_ERROR");
   });
@@ -34,6 +47,13 @@ describe("fieldErrorMessageKey", () => {
   it("maps a known field code to its fieldErrors key", () => {
     expect(fieldErrorMessageKey("TOO_SHORT")).toBe("fieldErrors.TOO_SHORT");
   });
+
+  it.each(["NAME_TAKEN", "ROUTE_EXISTS", "STATION_INACTIVE", "SAME_AS_ORIGIN"])(
+    "maps the catalogue field code %s to its fieldErrors key",
+    (code) => {
+      expect(fieldErrorMessageKey(code)).toBe(`fieldErrors.${code}`);
+    },
+  );
 
   it("maps an unknown field code to INVALID_VALUE", () => {
     expect(fieldErrorMessageKey("weird")).toBe("fieldErrors.INVALID_VALUE");

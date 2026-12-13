@@ -11,6 +11,21 @@ const FIELD_ERROR_CODES = [
   "INVALID_VALUE",
   "DATE_IN_PAST",
   "SCHEDULE_BUS_CONFLICT",
+  "NAME_TAKEN",
+  "ROUTE_EXISTS",
+  "STATION_INACTIVE",
+  "SAME_AS_ORIGIN",
+] as const;
+
+const CATALOGUE_BLOCK_REASONS = [
+  "has_active_routes",
+  "has_routes",
+  "home_station",
+  "has_active_schedules",
+  "has_upcoming_trips",
+  "has_trips",
+  "has_schedules",
+  "unknown",
 ] as const;
 
 const NAV_SUBJECTS = [
@@ -70,6 +85,13 @@ describe("message catalogs", () => {
     for (const code of FIELD_ERROR_CODES) {
       expect(flatTh[`fieldErrors.${code}`], `th fieldErrors.${code}`).toBeTruthy();
       expect(flatEn[`fieldErrors.${code}`], `en fieldErrors.${code}`).toBeTruthy();
+    }
+  });
+
+  it("every catalogue refusal reason has a sentence", () => {
+    for (const reason of CATALOGUE_BLOCK_REASONS) {
+      expect(flatTh[`catalogue.blockReason.${reason}`], `th ${reason}`).toBeTruthy();
+      expect(flatEn[`catalogue.blockReason.${reason}`], `en ${reason}`).toBeTruthy();
     }
   });
 

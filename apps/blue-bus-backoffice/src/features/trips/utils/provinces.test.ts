@@ -9,7 +9,7 @@ import {
 } from "./provinces";
 
 function st(id: string, province: string, nameTh = "บขส."): StationRef {
-  return { id, nameTh, nameEn: null, province };
+  return { id, nameTh, nameEn: null, province, address: "ถนนทดสอบ" };
 }
 
 function route(id: string, origin: StationRef, destination: StationRef): AdminRoute {

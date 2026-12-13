@@ -12,6 +12,7 @@ const station = (province: string, nameTh: string) => ({
   nameTh,
   nameEn: null,
   province,
+  address: "ถนนทดสอบ",
 });
 
 const item: BookingListItem = {

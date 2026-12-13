@@ -103,7 +103,15 @@
     "SEATS_UNAVAILABLE": "Cannot block: a customer is holding or has booked a seat",
     "TRIP_NOT_DELETABLE": "This trip cannot be deleted",
     "BOOKING_NOT_FOUND": "Booking not found",
-    "EMAIL_TAKEN": "This email already has an account."
+    "EMAIL_TAKEN": "This email already has an account.",
+    "STATION_NAME_TAKEN": "A station with this name already exists in this province",
+    "STATION_NOT_DEACTIVATABLE": "This station cannot be deactivated",
+    "STATION_NOT_DELETABLE": "This station cannot be deleted",
+    "ROUTE_EXISTS": "This route already exists",
+    "ROUTE_STATION_INACTIVE": "The origin or destination station is inactive",
+    "ROUTE_NOT_DEACTIVATABLE": "This route cannot be deactivated",
+    "ROUTE_NOT_DELETABLE": "This route cannot be deleted",
+    "ROUTE_STATIONS_LOCKED": "The origin and destination of this route cannot be changed"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -118,7 +126,11 @@
     "BEFORE_HOLD_DEADLINE": "Departure must be after {time}, because seats are still held or awaiting payment",
     "RETURN_ORDER": "The time conflicts with the return leg of a round-trip booking",
     "UNKNOWN_SEAT": "This seat is not on the trip's seat map",
-    "TRIP_STATUS_STEP": "This step is not available"
+    "TRIP_STATUS_STEP": "This step is not available",
+    "NAME_TAKEN": "This name is already used in this province",
+    "ROUTE_EXISTS": "This route already exists",
+    "STATION_INACTIVE": "This station is inactive",
+    "SAME_AS_ORIGIN": "The destination must differ from the origin"
   },
   "cancellations": {
     "title": "Cancellation requests",
@@ -1482,6 +1494,18 @@
         "bus": "Bus",
         "sold": "Seats sold"
       }
+    }
+  },
+  "catalogue": {
+    "blockReason": {
+      "has_active_routes": "{count, plural, one {# active route still uses} other {# active routes still use}} this station. Deactivate them first.",
+      "has_routes": "This station has {count, plural, one {# route} other {# routes}}, so it cannot be deleted (deactivate it instead).",
+      "home_station": "This station is the home station of {count, plural, one {# staff member} other {# staff members}}. Remove it from their home stations first.",
+      "has_active_schedules": "{count, plural, one {# active timetable slot still uses} other {# active timetable slots still use}} this route. Deactivate them first.",
+      "has_upcoming_trips": "{count, plural, one {# upcoming trip is} other {# upcoming trips are}} still on this route and not cancelled.",
+      "has_trips": "This route already has {count, plural, one {# trip} other {# trips}}.",
+      "has_schedules": "This route has {count, plural, one {# timetable slot} other {# timetable slots}}.",
+      "unknown": "This cannot be done right now."
     }
   }
 }

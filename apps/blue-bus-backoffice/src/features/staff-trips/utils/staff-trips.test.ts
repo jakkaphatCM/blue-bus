@@ -12,7 +12,7 @@ import { staffTrip } from "./test-staff-trip";
 const bkk = staffTrip({ id: "a" });
 const cnx = staffTrip({
   id: "b",
-  origin: { id: "x", nameTh: "อาเขต", nameEn: null, province: "เชียงใหม่" },
+  origin: { id: "x", nameTh: "อาเขต", nameEn: null, province: "เชียงใหม่", address: "ถนนทดสอบ" },
 });
 
 describe("originProvinces", () => {

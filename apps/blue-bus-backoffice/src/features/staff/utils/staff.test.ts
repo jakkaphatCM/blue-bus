@@ -16,6 +16,7 @@ const st = (nameTh: string, province: string, nameEn: string | null = null) => (
   nameTh,
   nameEn,
   province,
+  address: "ถนนทดสอบ",
 });
 
 function trip(over: Partial<PickerTrip> = {}): PickerTrip {

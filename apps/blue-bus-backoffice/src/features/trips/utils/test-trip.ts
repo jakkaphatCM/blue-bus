@@ -5,6 +5,7 @@ const station = (province: string, nameTh: string) => ({
   nameTh,
   nameEn: null,
   province,
+  address: "ถนนทดสอบ",
 });
 
 /** The mockup's trip: 08:00 → 20:00 หมอชิต 2 → ภูเก็ต on จ. 7 ธ.ค. 2569, from a slot, 18/24 sold. */

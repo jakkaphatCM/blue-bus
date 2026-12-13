@@ -1,5 +1,5 @@
 // Mirrors apps/blue-bus-api responseForm (staff.go, admin trip picker).
-import type { StationRef } from "@/lib/station-label";
+import type { StationNameParts, StationRef } from "@/lib/station-label";
 
 export type { StationRef };
 
@@ -62,8 +62,8 @@ export interface PickerTrip extends AdminTrip {
   coveredByHomeStation: boolean;
 }
 
-/** An active station from `GET /api/v1/stations`. */
-export type StationOption = StationRef;
+/** An active station from `GET /api/v1/stations` (the public list has no address). */
+export type StationOption = StationNameParts;
 
 export interface StaffPage {
   items: StaffMember[];

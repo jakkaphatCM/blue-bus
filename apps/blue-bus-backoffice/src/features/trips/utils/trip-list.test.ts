@@ -15,7 +15,13 @@ import {
   tripListHref,
 } from "./trip-list";
 
-const st = (province: string) => ({ id: province, nameTh: "x", nameEn: null, province });
+const st = (province: string) => ({
+  id: province,
+  nameTh: "x",
+  nameEn: null,
+  province,
+  address: "ถนนทดสอบ",
+});
 const route = (id: string, from: string, status: "active" | "inactive" = "active"): AdminRoute => ({
   id,
   origin: st(from),

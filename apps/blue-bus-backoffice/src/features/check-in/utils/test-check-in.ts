@@ -5,8 +5,14 @@ export const trip: CheckInTrip = {
   departureAt: "2026-12-07T01:00:00Z",
   arrivalAt: "2026-12-07T13:00:00Z",
   status: "scheduled",
-  origin: { id: "o", nameTh: "หมอชิต 2", nameEn: "Mo Chit 2", province: "กรุงเทพมหานคร" },
-  destination: { id: "d", nameTh: "บขส. 2", nameEn: null, province: "ภูเก็ต" },
+  origin: {
+    id: "o",
+    nameTh: "หมอชิต 2",
+    nameEn: "Mo Chit 2",
+    province: "กรุงเทพมหานคร",
+    address: "ถนนทดสอบ",
+  },
+  destination: { id: "d", nameTh: "บขส. 2", nameEn: null, province: "ภูเก็ต", address: "ถนนทดสอบ" },
   busPlate: "11-1113 กรุงเทพมหานคร",
 };
 
