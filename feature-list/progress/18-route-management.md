@@ -23,6 +23,7 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 
 - 2026-12-06: A read-only admin list exists for the timetable picker: `GET /api/v1/admin/routes`. No route CRUD yet.
 - 2026-12-02 (C5): One row per direction; no auto-created reverse. `origin <> destination` and the (origin, destination) pair is unique. A route has no name, price, duration or stops (price and times live on the trip). The seed creates both directions of each pair. Round trip = one booking, two legs, one ticket per passenger per leg; that belongs to feature 10, not here.
+- 2026-12-13: the `createReverse` option on route create supersedes C5's "no auto-created reverse": create can add the reverse in the same transaction.
 
 ## Open items / next steps
 
@@ -34,7 +35,7 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 ## Gotchas
 
 - Trip search (`TripRepository.SearchBookable`) hides trips on routes with `status != active`. Resolved in RTE-02: `BookableTrips` stays route-blind, because a route can only be deactivated with no active slot and no upcoming trip, and every write that puts a slot or trip on a route takes it `FOR SHARE` first; an inactive route therefore has no upcoming trip by construction.
-- "Upcoming" includes a `departed` trip whose departure is still ahead (an early depart within the 5m `DepartWindow` can be undone to `scheduled`); `repository.UpcomingRouteTripPredicate` is its only definition, used by the list counts, the detail blockers and the write.
+- "Upcoming" is any non-`cancelled` trip whose departure is still ahead, including `departed` and `completed` (an early depart within the 5m `DepartWindow` can be completed and then undone step by step to `scheduled`); `repository.UpcomingRouteTripPredicate` is its only definition, used by the list counts, the detail blockers and the write. Deactivation ignores an overdue `scheduled` trip, so trip edit refuses `ROUTE_INACTIVE` whenever the edited trip departs after now on an unusable route, changed or not.
 - Slot update reads the route before the slot lock only for its public ID; the status `checkSave` judges is re-read under the route share lock (slot -> route -> buses). Trip edit takes the requested route `FOR SHARE` even when unchanged.
 - `GET /admin/routes` moved from the timetable router to `catalogue_admin.router.go` and gained `q`, `status`, `counts`, `hasReverse`, `activeScheduleCount`, `upcomingTripCount`; the timetable and trip pickers ignore the new fields.
 - `engine.Data.Counts` (the list's tab totals) is a local addition to the banana-vendored engine; `banana update` may drop it.
