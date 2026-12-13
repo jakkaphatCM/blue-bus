@@ -1331,3 +1331,31 @@ func TestStaffTrips_CarriesOverDeparted(t *testing.T) {
 		t.Fatal("malformed date accepted")
 	}
 }
+
+// A route change waits on the requested route's lock, so a deactivation
+// committing meanwhile refuses it.
+func TestEditTrip_WaitsForRouteDeactivation(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(48*time.Hour))
+	in := e.editOf(t, trip)
+	in.RouteID = e.cat.RouteBA.PublicID
+
+	side := e.db.Gorm().Begin()
+	defer side.Rollback()
+	if err := side.Exec("UPDATE routes SET status = 'inactive' WHERE id = ?", e.cat.RouteBA.ID).Error; err != nil {
+		t.Fatalf("side update: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.tripOps().EditTrip(context.Background(), trip.PublicID, in)
+		done <- err
+	}()
+	e.waitForLockWait(t)
+	if err := side.Commit().Error; err != nil {
+		t.Fatalf("side commit: %v", err)
+	}
+	wantAppErr(t, <-done, apperror.ErrRouteInactive)
+	if got := e.tripRow(t, trip.ID); got.RouteID != e.cat.RouteAB.ID {
+		t.Errorf("route = %d, want unchanged", got.RouteID)
+	}
+}

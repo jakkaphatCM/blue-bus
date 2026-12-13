@@ -346,7 +346,8 @@ func (u *tripAdminUsecase) CreateTrip(ctx context.Context, in CreateTripInput) (
 
 	var out *AdminTripListItem
 	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
-		rr, err := u.d.Routes.FindByPublicID(ctx, in.RouteID)
+		// The route FOR SHARE keeps it usable until the trip is inserted.
+		rr, err := u.d.Routes.FindByPublicIDForShare(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrRouteNotFound

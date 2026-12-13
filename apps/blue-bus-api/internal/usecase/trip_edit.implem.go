@@ -64,7 +64,9 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 			return err
 		}
 
-		rr, err := u.d.Routes.FindByPublicID(ctx, in.RouteID)
+		// After the seat and trip locks, the requested route FOR SHARE, so a
+		// changed route stays usable until the edit commits.
+		rr, err := u.d.Routes.FindByPublicIDForShare(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrRouteNotFound
