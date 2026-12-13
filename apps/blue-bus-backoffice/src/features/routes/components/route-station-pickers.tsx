@@ -5,11 +5,11 @@ import { useMemo, type Ref } from "react";
 import { Dropdown } from "@/components/dropdown";
 import { fieldErrorMessageKey } from "@/features/auth";
 import type { Locale } from "@/lib/format-date";
-import type { RouteStationOption } from "../types";
-import { stationOptions, type RouteField } from "../utils/route-form";
+import { stationOptions, type PickerStation, type RouteField } from "../utils/route-form";
 
 export interface RouteStationPickersProps {
-  stations: readonly RouteStationOption[];
+  /** Active stations; a `current` inactive end is shown with "(ปิดใช้งาน)". */
+  stations: readonly PickerStation[];
   originId: string;
   destinationId: string;
   /** `fieldErrors.*` code shown under each picker. */
@@ -74,7 +74,7 @@ function Picker({
   );
 }
 
-/** Origin and destination: the active stations, grouped by province. */
+/** Origin and destination: the active stations (plus an inactive current end), grouped by province. */
 export function RouteStationPickers({
   stations,
   originId,
@@ -86,7 +86,11 @@ export function RouteStationPickers({
 }: RouteStationPickersProps) {
   const t = useTranslations("routes.form");
   const locale = useLocale() as Locale;
-  const options = useMemo(() => stationOptions(stations, locale), [stations, locale]);
+  const inactiveSuffix = t("inactiveSuffix");
+  const options = useMemo(
+    () => stationOptions(stations, locale, inactiveSuffix),
+    [stations, locale, inactiveSuffix],
+  );
   return (
     <>
       <Picker

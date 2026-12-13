@@ -68,6 +68,14 @@ describe("StationRoutesCard", () => {
     expect(html.replace(/<[^>]+>/g, "")).toContain("หมอชิต 2 → เชียงใหม่ (บขส. 1)");
   });
 
+  it("links to the route list searched for this station", () => {
+    expect(render(2)).toMatch(
+      new RegExp(
+        `<a[^>]*href="/admin/routes\\?q=${encodeURIComponent("หมอชิต")}\\+2"[^>]*>ไปหน้าเส้นทาง`,
+      ),
+    );
+  });
+
   it("lists every route without a button when there are 8 or fewer", () => {
     const html = render(8);
     expect(rowCount(html)).toBe(8);

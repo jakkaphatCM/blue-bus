@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { CatalogueStatus } from "@/lib/catalogue-query";
 import {
   routeFormSchema,
   routeFormState,
   routeHref,
+  schedulesHref,
   routeSubmitErrors,
   stationOptions,
+  withCurrentEnds,
 } from "./route-form";
 
 const station = (id: string) => ({ id });
@@ -70,7 +73,7 @@ describe("routeFormState", () => {
   });
 });
 
-const ref = (id: string, nameTh: string, province: string, status = "active") => ({
+const ref = (id: string, nameTh: string, province: string, status: CatalogueStatus = "active") => ({
   id,
   nameTh,
   nameEn: null,
@@ -147,5 +150,49 @@ describe("routeSubmitErrors", () => {
 describe("routeHref", () => {
   it("opens the new route's page", () => {
     expect(routeHref("01JROUTE")).toBe("/admin/routes/01JROUTE");
+  });
+});
+
+describe("withCurrentEnds", () => {
+  const arcade = ref("s1", "อาเขต", "เชียงใหม่");
+  const moChit = ref("s2", "หมอชิต 2", "กรุงเทพมหานคร");
+  const active = [arcade, moChit];
+  const closedEnd = { id: "s9", nameTh: "เก่า", nameEn: null, province: "ลำปาง", address: "ถนน" };
+
+  it("adds an inactive current end missing from the active list, flagged as the current value", () => {
+    const list = withCurrentEnds(active, [moChit, closedEnd]);
+    expect(list.map((s) => [s.id, s.status, s.current ?? false])).toEqual([
+      ["s1", "active", false],
+      ["s2", "active", false],
+      ["s9", "inactive", true],
+    ]);
+  });
+
+  it("keeps the active list as it is when both ends are active", () => {
+    expect(withCurrentEnds(active, [arcade, moChit])).toEqual(active);
+  });
+
+  it("lets the duplicate check see the inactive current end", () => {
+    const list = withCurrentEnds(active, [closedEnd, arcade]);
+    expect(
+      routeFormState(list, "s9", "s1", [route("r1", "s9", "s1"), route("r2", "s1", "s9")], "r1"),
+    ).toEqual({ sameStation: false, exists: false, reverseExists: true });
+  });
+
+  it("is picked and labelled inactive in the options", () => {
+    const options = stationOptions(withCurrentEnds(active, [closedEnd]), "th", "(ปิดใช้งาน)");
+    expect(options).toContainEqual({
+      value: "s9",
+      label: "ลำปาง (เก่า) (ปิดใช้งาน)",
+      group: "ลำปาง",
+    });
+  });
+});
+
+describe("schedulesHref", () => {
+  it("opens the timetable at the route's origin province", () => {
+    expect(schedulesHref("กรุงเทพมหานคร")).toBe(
+      `/admin/schedules?province=${encodeURIComponent("กรุงเทพมหานคร")}`,
+    );
   });
 });

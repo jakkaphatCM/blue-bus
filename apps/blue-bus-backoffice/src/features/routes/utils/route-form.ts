@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { DropdownOption } from "@/components/dropdown";
 import type { ApiError } from "@/lib/api-error";
+import type { CatalogueStatus } from "@/lib/catalogue-query";
 import type { Locale } from "@/lib/format-date";
-import { stationLabel, type StationNameParts } from "@/lib/station-label";
+import { stationLabel, type StationNameParts, type StationRef } from "@/lib/station-label";
 
 interface Pair {
   id: string;
@@ -47,18 +48,52 @@ export function routeFormState(
   };
 }
 
-/** The station pickers: active stations only, by province then name, grouped by province. */
+/** A picker entry: `current` marks a route end kept although it is inactive. */
+export type PickerStation = StationRef & {
+  status: CatalogueStatus;
+  activeRouteCount: number;
+  current?: boolean;
+};
+
+/**
+ * The edit dialog's stations: the active list plus each current end of the
+ * route missing from it (it is inactive), flagged `current`, so its picker
+ * is not blank and `routeFormState` still sees it.
+ */
+export function withCurrentEnds(
+  stations: readonly PickerStation[],
+  ends: readonly StationRef[],
+): PickerStation[] {
+  const known = new Set(stations.map((s) => s.id));
+  const missing: PickerStation[] = ends
+    .filter((end, i) => !known.has(end.id) && ends.findIndex((e) => e.id === end.id) === i)
+    .map((end) => ({ ...end, status: "inactive", activeRouteCount: 0, current: true }));
+  return missing.length === 0 ? [...stations] : [...stations, ...missing];
+}
+
+/**
+ * The station pickers: active stations (plus a `current` inactive end, its
+ * label followed by `inactiveSuffix`), by province then name, grouped by province.
+ */
 export function stationOptions(
-  stations: readonly (StationNameParts & { status?: string })[],
+  stations: readonly (StationNameParts & { status?: string; current?: boolean })[],
   locale: Locale,
+  inactiveSuffix = "",
 ): DropdownOption[] {
   return stations
-    .filter((s) => s.status === undefined || s.status === "active")
+    .filter((s) => s.status === undefined || s.status === "active" || s.current)
     .sort(
       (a, b) =>
         a.province.localeCompare(b.province, "th") || a.nameTh.localeCompare(b.nameTh, "th"),
     )
-    .map((s) => ({ value: s.id, label: stationLabel(s, locale), group: s.province }));
+    .map((s) => ({
+      value: s.id,
+      label:
+        s.current && s.status !== "active" && inactiveSuffix
+          ? `${stationLabel(s, locale)} ${inactiveSuffix}`
+          : stationLabel(s, locale),
+      group: s.province,
+    }));
 }
 
 export const ROUTE_FIELDS = ["originId", "destinationId"] as const;
@@ -88,6 +123,11 @@ export function routeSubmitErrors(error: ApiError): RouteSubmitErrors {
     else allShown = false;
   }
   return { fields, rootCode: allShown ? null : error.code };
+}
+
+/** The timetable opened at the route's origin province (the page reads `?province=`). */
+export function schedulesHref(originProvince: string): string {
+  return `/admin/schedules?${new URLSearchParams({ province: originProvince }).toString()}`;
 }
 
 /** The route's page. */

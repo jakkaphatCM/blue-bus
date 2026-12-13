@@ -1554,7 +1554,7 @@
       "cannotDeactivate": "Cannot deactivate: {reason}",
       "deactivateHint": "A deactivated station is hidden from the customer search and cannot start or end a new route.",
       "activateHint": "This station is deactivated. Activate it to use it in routes again.",
-      "deleteRule": "Only a station that never had a route and is no staff member's home station can be deleted."
+      "deleteRule": "Only a station that no route uses and is no staff member's home station can be deleted."
     },
     "form": {
       "createTitle": "Add station",
@@ -1672,7 +1672,7 @@
       "booked": "{count} booked",
       "noBookings": "No bookings",
       "blockedHint": "Once the timetable slots are off, trips with no bookings are removed for you. A trip with bookings must be cancelled (customers are refunded and emailed).",
-      "deleteRule": "Only a route that never had trips or timetable slots can be deleted.",
+      "deleteRule": "Only a route with no trips and no timetable slots can be deleted.",
       "cannotDelete": "Cannot delete: {reason}"
     },
     "form": {
@@ -1686,6 +1686,7 @@
       "reverseExists": "The return route already exists",
       "reverseExistsHint": "<route></route> already exists and will not be added again",
       "activeOnly": "Only active stations can be picked.",
+      "inactiveSuffix": "(inactive)",
       "noStations": "No active stations yet. Add or activate a station first.",
       "stationsLoadError": "Could not load the stations",
       "retry": "Try again",
@@ -1714,7 +1715,9 @@
       }
     },
     "errors": {
-      "withRefresh": "{message} The page has been updated."
+      "withRefresh": "{message} The page has been updated.",
+      "originInactive": "The origin station {station} is inactive. Activate the station first.",
+      "destinationInactive": "The destination station {station} is inactive. Activate the station first."
     }
   },
   "catalogue": {

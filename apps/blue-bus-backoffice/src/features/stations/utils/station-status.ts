@@ -1,6 +1,7 @@
 import { errorMessageKey } from "@/features/auth";
 import type { ApiError } from "@/lib/api-error";
 import { blockReasonKey, catalogueBlockReason } from "@/lib/catalogue-block";
+import { catalogueQueryHref } from "@/lib/catalogue-query";
 import type { StationDetail, StationRoute } from "../types";
 
 /** The `{count}` of a refusal sentence, read from the station's verdicts. */
@@ -44,4 +45,9 @@ export function refusalText(error: ApiError, station: StationDetail): RefusalTex
     key: errorMessageKey(error.code),
     refreshed: error.status === 404 || error.status === 409,
   };
+}
+
+/** The route list searched for the station's Thai name (`?q=`). */
+export function stationRoutesHref(station: { nameTh: string }): string {
+  return catalogueQueryHref("/admin/routes", { q: station.nameTh, status: "active" });
 }

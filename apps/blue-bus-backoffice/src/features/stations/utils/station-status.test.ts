@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "@/lib/api-error";
 import type { StationDetail } from "../types";
-import { refusalText } from "./station-status";
+import { refusalText, stationRoutesHref } from "./station-status";
 
 // The station as the hooks refetched it after the refusal.
 const station: StationDetail = {
@@ -80,5 +80,13 @@ describe("refusalText", () => {
       key: "errors.INTERNAL_SERVER_ERROR",
       refreshed: false,
     });
+  });
+});
+
+describe("stationRoutesHref", () => {
+  it("searches the route list by the station's Thai name, encoded", () => {
+    expect(stationRoutesHref({ nameTh: "บขส. 2 & ใหม่" })).toBe(
+      `/admin/routes?q=${encodeURIComponent("บขส. 2 & ใหม่").replace(/%20/g, "+")}`,
+    );
   });
 });

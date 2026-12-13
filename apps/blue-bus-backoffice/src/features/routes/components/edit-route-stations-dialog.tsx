@@ -15,6 +15,7 @@ import {
   routeFormSchema,
   routeFormState,
   routeSubmitErrors,
+  withCurrentEnds,
   type RouteField,
   type RouteFormValues,
 } from "../utils/route-form";
@@ -48,7 +49,10 @@ export function EditRouteStationsDialog({
   const [errors, setErrors] = useState<Partial<Record<RouteField, string>>>({});
   const [rootError, setRootError] = useState<ApiError | null>(null);
   const busy = update.isPending;
-  const stationList = stations.data ?? [];
+  // An inactive current end is missing from the active list: keep it pickable so the picker is not blank.
+  const stationList = stations.data
+    ? withCurrentEnds(stations.data, [route.origin, route.destination])
+    : [];
   const state = routeFormState(
     stationList,
     values.originId,

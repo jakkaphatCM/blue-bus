@@ -9,7 +9,7 @@ import type { Locale } from "@/lib/format-date";
 import { stationLabel, stationName } from "@/lib/station-label";
 import { visibleRows } from "@/lib/visible-rows";
 import type { StationDetail, StationRef } from "../types";
-import { routesActiveFirst } from "../utils/station-status";
+import { routesActiveFirst, stationRoutesHref } from "../utils/station-status";
 import { StationStatusBadge } from "./station-status-badge";
 
 /** Routes shown before "แสดงทั้งหมด". */
@@ -46,7 +46,7 @@ export function StationRoutesCard({ station }: { station: StationDetail }) {
           {t("title", { count: routes.length })}
         </h2>
         <Link
-          href="/admin/routes"
+          href={stationRoutesHref(station)}
           className="inline-flex min-h-touch items-center text-sm font-semibold text-brand max-md:hidden"
         >
           {t("all")}

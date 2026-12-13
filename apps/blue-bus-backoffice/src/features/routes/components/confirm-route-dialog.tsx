@@ -8,10 +8,11 @@ import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
 import { RouteLabel } from "@/components/route-arrow";
 import { errorMessageKey } from "@/features/auth";
 import { parseApiError, type ApiError } from "@/lib/api-error";
-import { blockReasonKey, catalogueBlockReason } from "@/lib/catalogue-block";
+import { blockReasonKey } from "@/lib/catalogue-block";
 import type { Locale } from "@/lib/format-date";
+import { stationLabel } from "@/lib/station-label";
 import type { RouteDetail } from "../types";
-import { blockCount } from "../utils/route-status";
+import { routeRefusal } from "../utils/route-status";
 import { Spinner } from "./spinner";
 
 export type RouteAction = "deactivate" | "activate" | "delete";
@@ -25,15 +26,22 @@ export interface ConfirmRouteDialogProps {
   onClose: () => void;
 }
 
-/** The refusal in words: a catalogue block names its reason, counted on the refetched route. */
-function useRefusalText(error: ApiError | null, route: RouteDetail): string | null {
+/** The refusal in words: a catalogue block names its reason, an inactive station names its end. */
+function useRefusalText(error: ApiError | null, route: RouteDetail, locale: Locale): string | null {
   const t = useTranslations("routes.errors");
   const tRoot = useTranslations();
   if (!error) return null;
-  const reason = catalogueBlockReason(error);
-  if (reason) return tRoot(blockReasonKey(reason), { count: blockCount(route, reason) });
-  const message = tRoot(errorMessageKey(error.code));
-  return error.status === 404 || error.status === 409 ? t("withRefresh", { message }) : message;
+  const refusal = routeRefusal(error, route);
+  switch (refusal.kind) {
+    case "block":
+      return tRoot(blockReasonKey(refusal.reason), { count: refusal.count });
+    case "stationInactive":
+      return t(`${refusal.end}Inactive`, { station: stationLabel(refusal.station, locale) });
+    case "code": {
+      const message = tRoot(errorMessageKey(refusal.code));
+      return refusal.refreshed ? t("withRefresh", { message }) : message;
+    }
+  }
 }
 
 /**
@@ -49,7 +57,7 @@ export function ConfirmRouteDialog({ action, route, onConfirm, onClose }: Confir
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const errorText = useRefusalText(error, route);
+  const errorText = useRefusalText(error, route, locale);
   // Refused (409) or gone (404): sending it again cannot help. A network error may retry.
   const refused = error !== null && (error.status === 404 || error.status === 409);
 

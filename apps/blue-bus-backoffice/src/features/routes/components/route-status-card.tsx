@@ -11,6 +11,7 @@ import { formatDateTime, type Locale } from "@/lib/format-date";
 import { visibleRows } from "@/lib/visible-rows";
 import { useDeleteRoute, useSetRouteActive } from "../api/use-routes";
 import type { RouteDetail } from "../types";
+import { schedulesHref } from "../utils/route-form";
 import { blockCount, scheduleLine } from "../utils/route-status";
 import { ConfirmRouteDialog, type RouteAction } from "./confirm-route-dialog";
 
@@ -67,7 +68,7 @@ function DeactivateBlockers({ route }: { route: RouteDetail }) {
                 </li>
               ))}
             </ul>
-            <Link href="/admin/schedules" className={LINK}>
+            <Link href={schedulesHref(route.origin.province)} className={LINK}>
               {t("schedulesLink")} ›
             </Link>
           </div>

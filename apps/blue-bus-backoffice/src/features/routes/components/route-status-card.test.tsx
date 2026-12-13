@@ -86,13 +86,16 @@ describe("RouteStatusPanel", () => {
     expect(html).not.toContain("ปิดใช้งานไม่ได้");
   });
 
-  it("lists each active slot as time · weekdays · plate, with a link to the timetable", () => {
+  it("lists each active slot as time · weekdays · plate, with a link to the origin province's timetable", () => {
     const html = renderPanel(blocked);
     expect(html).toContain("ปิดใช้งานไม่ได้ จัดการรายการเหล่านี้ก่อน:");
     expect(html).toContain("ตารางเดินรถที่เปิดอยู่ (2)");
     expect(html).toContain("08:00 · ทุกวัน · 11-1101");
     expect(html).toContain("13:30 · จ.–ศ. · 10-1004");
-    expect(html).toMatch(/<a[^>]*href="\/admin\/schedules"[^>]*>ไปหน้าตารางเดินรถ/);
+    expect(html).toContain(
+      `href="/admin/schedules?province=${encodeURIComponent("กรุงเทพมหานคร")}"`,
+    );
+    expect(html).toMatch(/<a[^>]*href="\/admin\/schedules\?province=[^"]*"[^>]*>ไปหน้าตารางเดินรถ/);
     expect(button(html, "route-deactivate")).toContain('disabled=""');
   });
 
@@ -160,10 +163,10 @@ describe("RouteInfoCard", () => {
     expect(html).toContain("ถนนมหิดล ตำบลช้างคลาน");
   });
 
-  it("links to the return route, drawing the arrow as an icon", () => {
+  it("links to the return route with both provinces, drawing the arrow as an icon", () => {
     const html = wrap(<RouteInfoCard route={route} />);
     const link = /<a[^>]*href="\/admin\/routes\/r2"[^>]*>[\s\S]*?<\/a>/.exec(html)?.[0] ?? "";
-    expect(text(link)).toBe("อาเขต → หมอชิต 2");
+    expect(text(link)).toBe("เชียงใหม่ (อาเขต) → กรุงเทพมหานคร (หมอชิต 2)");
     expect(link).toContain('data-testid="route-arrow"');
   });
 
