@@ -24,7 +24,7 @@ const (
 	KindAdminBusUsage     = "admin.busUsage"
 )
 
-// TripAdminHandler maps the Admin timetable, route, bus and trip endpoints
+// TripAdminHandler maps the Admin timetable, bus and trip endpoints
 // onto their usecases. Routes behind it require the admin role.
 type TripAdminHandler struct {
 	schedules usecase.TripScheduleUsecase
@@ -100,20 +100,6 @@ func (h *TripAdminHandler) DeleteSchedule(c *engine.Context) {
 		return
 	}
 	c.OK(engine.Data{Kind: KindAdminScheduleSync, Item: responseForm.SyncOnlyResponse{Sync: responseForm.NewSyncResponse(rep)}})
-}
-
-// Routes answers GET /api/v1/admin/routes.
-func (h *TripAdminHandler) Routes(c *engine.Context) {
-	views, err := h.admin.Routes(c.Request.Context())
-	if err != nil {
-		response.WriteError(c, err)
-		return
-	}
-	out := make([]responseForm.AdminRouteResponse, len(views))
-	for i, v := range views {
-		out[i] = responseForm.NewAdminRouteResponse(v)
-	}
-	c.OK(engine.Data{Kind: KindAdminRoute, Items: out})
 }
 
 // parseWeekdays parses a comma-separated list of ISO weekday numbers.

@@ -59,6 +59,7 @@ func newServeCmd() *cobra.Command {
 					handler.NewAdminDashboardHandler,
 					handler.NewStaffAdminHandler,
 					handler.NewTripAdminHandler,
+					handler.NewCatalogueAdminHandler,
 					handler.NewTripOpsHandler,
 					handler.NewCheckInHandler,
 				),
@@ -78,6 +79,7 @@ func newServeCmd() *cobra.Command {
 					routers.RegisterAdminDashboardRoutes,
 					routers.RegisterStaffAdminRoutes,
 					routers.RegisterTripAdminRoutes,
+					routers.RegisterCatalogueAdminRoutes,
 					routers.RegisterTripOpsRoutes,
 					routers.RegisterTripStatusRoutes,
 					routers.RegisterStaffTripRoutes,
@@ -162,6 +164,8 @@ func coreProviders() fx.Option {
 		usecase.NewTripScheduleUsecase,
 		newTripAdminDeps,
 		usecase.NewTripAdminUsecase,
+		newCatalogueAdminDeps,
+		usecase.NewCatalogueAdminUsecase,
 		newTripOpsDeps,
 		usecase.NewTripOpsUsecase,
 		newCheckInDeps,
@@ -235,6 +239,13 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 	routes repository.RouteRepository, schedules repository.TripScheduleRepository,
 	access repository.StaffAccessRepository, c clock.Clock) usecase.TripAdminDeps {
 	return usecase.TripAdminDeps{Tx: tx, Trips: trips, Buses: buses, Routes: routes, Schedules: schedules, Access: access, Clock: c}
+}
+
+// newCatalogueAdminDeps builds the station and route admin usecase's
+// dependencies.
+func newCatalogueAdminDeps(tx usecase.TxRunner, stations repository.StationRepository, routes repository.RouteRepository,
+	c clock.Clock) usecase.CatalogueAdminDeps {
+	return usecase.CatalogueAdminDeps{Tx: tx, Stations: stations, Routes: routes, Clock: c}
 }
 
 // newCheckInDeps builds the check-in usecase's dependencies.

@@ -45,18 +45,6 @@ func (u *tripAdminUsecase) routeMap(ctx context.Context) (map[uint]repository.Ro
 	return m, nil
 }
 
-func (u *tripAdminUsecase) Routes(ctx context.Context) ([]AdminRouteView, error) {
-	rows, err := u.d.Routes.ListAll(ctx)
-	if err != nil {
-		return nil, apperror.Internal(err)
-	}
-	out := make([]AdminRouteView, len(rows))
-	for i, r := range rows {
-		out[i] = adminRouteView(r)
-	}
-	return out, nil
-}
-
 // slotProbe is a validated SlotProbe.
 type slotProbe struct {
 	slot      timetable.Slot
