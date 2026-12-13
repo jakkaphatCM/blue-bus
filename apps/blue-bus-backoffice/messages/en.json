@@ -1,7 +1,9 @@
 {
   "common": {
     "appName": "Blue Bus Backoffice",
-    "tagline": "Management console for admins and staff"
+    "tagline": "Management console for admins and staff",
+    "showAll": "Show all ({count})",
+    "showLess": "Show less"
   },
   "nav": {
     "title": "Backoffice",
@@ -103,7 +105,15 @@
     "SEATS_UNAVAILABLE": "Cannot block: a customer is holding or has booked a seat",
     "TRIP_NOT_DELETABLE": "This trip cannot be deleted",
     "BOOKING_NOT_FOUND": "Booking not found",
-    "EMAIL_TAKEN": "This email already has an account."
+    "EMAIL_TAKEN": "This email already has an account.",
+    "STATION_NAME_TAKEN": "A station with this name already exists in this province",
+    "STATION_NOT_DEACTIVATABLE": "This station cannot be deactivated",
+    "STATION_NOT_DELETABLE": "This station cannot be deleted",
+    "ROUTE_EXISTS": "This route already exists",
+    "ROUTE_STATION_INACTIVE": "The origin or destination station is inactive",
+    "ROUTE_NOT_DEACTIVATABLE": "This route cannot be deactivated",
+    "ROUTE_NOT_DELETABLE": "This route cannot be deleted",
+    "ROUTE_STATIONS_LOCKED": "The origin and destination of this route cannot be changed"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -118,7 +128,11 @@
     "BEFORE_HOLD_DEADLINE": "Departure must be after {time}, because seats are still held or awaiting payment",
     "RETURN_ORDER": "The time conflicts with the return leg of a round-trip booking",
     "UNKNOWN_SEAT": "This seat is not on the trip's seat map",
-    "TRIP_STATUS_STEP": "This step is not available"
+    "TRIP_STATUS_STEP": "This step is not available",
+    "NAME_TAKEN": "This name is already used in this province",
+    "ROUTE_EXISTS": "This route already exists",
+    "STATION_INACTIVE": "This station is inactive",
+    "SAME_AS_ORIGIN": "The destination must differ from the origin"
   },
   "cancellations": {
     "title": "Cancellation requests",
@@ -1482,6 +1496,240 @@
         "bus": "Bus",
         "sold": "Seats sold"
       }
+    }
+  },
+  "stations": {
+    "title": "Stations",
+    "subtitle": "Deactivated stations are hidden from the customer search.",
+    "create": "Add station",
+    "tabs": {
+      "label": "Station status",
+      "active": "Active ({count})",
+      "inactive": "Deactivated ({count})"
+    },
+    "search": {
+      "label": "Search stations",
+      "placeholder": "Search by station name or province"
+    },
+    "columns": {
+      "station": "Station",
+      "province": "Province",
+      "address": "Address",
+      "activeRoutes": "Active routes",
+      "view": "View"
+    },
+    "card": {
+      "routes": "{count, plural, one {# route} other {# routes}}"
+    },
+    "empty": {
+      "active": "No active stations yet.",
+      "inactive": "No deactivated stations.",
+      "search": "No station matches “{q}”."
+    },
+    "resultCount": "{count, plural, one {# result} other {# results}}",
+    "loadError": "Could not load the stations.",
+    "retry": "Try again",
+    "back": "All stations",
+    "status": {
+      "active": "Active",
+      "inactive": "Deactivated"
+    },
+    "notFoundBody": "This station may have been deleted. Pick one from the station list.",
+    "info": {
+      "title": "Station details",
+      "edit": "Edit",
+      "editLabel": "Edit station details",
+      "addressHint": "This address shows on the trip details and on customers' tickets. An edit also shows on tickets already issued."
+    },
+    "routes": {
+      "title": "Routes through this station ({count})",
+      "all": "Go to routes",
+      "empty": "No route uses this station yet."
+    },
+    "statusCard": {
+      "title": "Status",
+      "deactivate": "Deactivate station",
+      "activate": "Activate station",
+      "delete": "Delete station",
+      "cannotDeactivate": "Cannot deactivate: {reason}",
+      "deactivateHint": "A deactivated station is hidden from the customer search and cannot start or end a new route.",
+      "activateHint": "This station is deactivated. Activate it to use it in routes again.",
+      "deleteRule": "Only a station that no route uses and is no staff member's home station can be deleted."
+    },
+    "form": {
+      "createTitle": "Add station",
+      "editTitle": "Edit station",
+      "nameTh": "Name (Thai)",
+      "nameEn": "Name (English)",
+      "optional": "optional",
+      "nameHint": "Leave out the province, e.g. Mo Chit 2",
+      "province": "Province",
+      "provincePlaceholder": "Type to search provinces",
+      "provinceEmpty": "No province matches.",
+      "address": "Address",
+      "submitCreate": "Add station",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "dialog": {
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "body": "The station will be hidden from the customer search. You can activate it again later.",
+        "confirm": "Deactivate",
+        "cancel": "Cancel"
+      },
+      "activate": {
+        "title": "Activate {name}?",
+        "body": "The station can start or end a route again.",
+        "confirm": "Activate",
+        "cancel": "Cancel"
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "body": "A deleted station cannot be restored.",
+        "confirm": "Delete station",
+        "cancel": "Cancel"
+      }
+    },
+    "errors": {
+      "withRefresh": "{message} The page has been updated."
+    }
+  },
+  "routes": {
+    "title": "Routes",
+    "subtitle": "Each route runs one way. Customers can search a round trip only when the return route exists too.",
+    "create": "Add route",
+    "tabs": {
+      "label": "Route status",
+      "active": "Active ({count})",
+      "inactive": "Inactive ({count})"
+    },
+    "search": {
+      "label": "Search routes",
+      "placeholder": "Search a station or province"
+    },
+    "columns": {
+      "origin": "Origin",
+      "destination": "Destination",
+      "reverse": "Return",
+      "schedules": "Active timetable slots",
+      "upcomingTrips": "Upcoming trips",
+      "view": "View"
+    },
+    "reverseBadge": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "card": {
+      "schedules": "Timetable {count}",
+      "upcomingTrips": "Upcoming trips {count}",
+      "hasReverse": "Has return",
+      "noReverse": "No return route yet"
+    },
+    "empty": {
+      "active": "No active routes yet",
+      "inactive": "No inactive routes",
+      "search": "No routes match “{q}”"
+    },
+    "resultCount": "{count, plural, one {# result} other {# results}}",
+    "loadError": "Could not load the routes",
+    "retry": "Try again",
+    "back": "All routes",
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "notFoundBody": "This route may have been deleted. Go back and pick one from the route list.",
+    "unusable": "The origin or destination station is inactive, so customers cannot find this route until the station is active again.",
+    "info": {
+      "title": "Route details",
+      "origin": "Origin",
+      "destination": "Destination",
+      "reverse": "Return",
+      "noReverse": "None",
+      "noReverseHint": "Customers cannot search a round trip on this route until the return route is added.",
+      "editStations": "Edit",
+      "editStationsLabel": "Edit the origin or destination",
+      "editableHint": "The origin and destination can still change, because this route has no trips and no timetable slots.",
+      "locked": {
+        "has_trips": "The origin and destination cannot change, because this route already has trips. For a different route, add a new one and deactivate this one.",
+        "has_schedules": "The origin and destination cannot change, because this route already has timetable slots. For a different route, add a new one and deactivate this one.",
+        "unknown": "The origin and destination of this route cannot change."
+      }
+    },
+    "statusCard": {
+      "title": "Status",
+      "deactivate": "Deactivate route",
+      "activate": "Activate route",
+      "delete": "Delete route",
+      "deactivateHint": "Once deactivated, customers cannot find this route, and it cannot be picked for new timetable slots or trips.",
+      "activateHint": "This route is inactive. Activate it to pick it for timetable slots and trips again (both stations must be active).",
+      "cannotDeactivate": "Cannot deactivate. Deal with these first:",
+      "cannotDeactivateReason": "Cannot deactivate: {reason}",
+      "schedulesTitle": "Active timetable slots ({count})",
+      "schedulesLink": "Go to the timetable",
+      "tripsTitle": "Upcoming trips not cancelled ({count})",
+      "booked": "{count} booked",
+      "noBookings": "No bookings",
+      "blockedHint": "Once the timetable slots are off, trips with no bookings are removed for you. A trip with bookings must be cancelled (customers are refunded and emailed).",
+      "deleteRule": "Only a route with no trips and no timetable slots can be deleted.",
+      "cannotDelete": "Cannot delete: {reason}"
+    },
+    "form": {
+      "createTitle": "Add route",
+      "editTitle": "Edit the origin or destination",
+      "origin": "Origin",
+      "destination": "Destination",
+      "choose": "Choose a station",
+      "createReverse": "Also add the return route",
+      "reversePreview": "<route></route> · customers can search a round trip when both directions exist",
+      "reverseExists": "The return route already exists",
+      "reverseExistsHint": "<route></route> already exists and will not be added again",
+      "activeOnly": "Only active stations can be picked.",
+      "inactiveSuffix": "(inactive)",
+      "noStations": "No active stations yet. Add or activate a station first.",
+      "stationsLoadError": "Could not load the stations",
+      "retry": "Try again",
+      "submitCreate": "Add route",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "dialog": {
+      "deactivate": {
+        "title": "Deactivate route <name></name>?",
+        "body": "Customers will not find this route, and it cannot be picked for new timetable slots or trips. You can activate it again later.",
+        "confirm": "Deactivate",
+        "cancel": "Cancel"
+      },
+      "activate": {
+        "title": "Activate route <name></name>?",
+        "body": "This route can be picked for timetable slots and trips again.",
+        "confirm": "Activate",
+        "cancel": "Cancel"
+      },
+      "delete": {
+        "title": "Delete route <name></name>?",
+        "body": "This cannot be undone. The return route, if any, is not deleted.",
+        "confirm": "Delete route",
+        "cancel": "Cancel"
+      }
+    },
+    "errors": {
+      "withRefresh": "{message} The page has been updated.",
+      "originInactive": "The origin station {station} is inactive. Activate the station first.",
+      "destinationInactive": "The destination station {station} is inactive. Activate the station first."
+    }
+  },
+  "catalogue": {
+    "blockReason": {
+      "has_active_routes": "{count, plural, one {# active route still uses} other {# active routes still use}} this station. Deactivate them first.",
+      "has_routes": "This station has {count, plural, one {# route} other {# routes}}, so it cannot be deleted (deactivate it instead).",
+      "home_station": "This station is the home station of {count, plural, one {# staff member} other {# staff members}}. Remove it from their home stations first.",
+      "has_active_schedules": "{count, plural, one {# active timetable slot still uses} other {# active timetable slots still use}} this route. Deactivate them first.",
+      "has_upcoming_trips": "{count, plural, one {# upcoming trip is} other {# upcoming trips are}} still on this route and not cancelled.",
+      "has_trips": "This route already has {count, plural, one {# trip} other {# trips}}.",
+      "has_schedules": "This route has {count, plural, one {# timetable slot} other {# timetable slots}}.",
+      "unknown": "This cannot be done right now."
     }
   }
 }

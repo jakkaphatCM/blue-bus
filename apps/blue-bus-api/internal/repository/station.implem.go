@@ -43,7 +43,7 @@ func (r *stationRepository) Rename(ctx context.Context, s *models.Station, nameT
 
 func (r *stationRepository) ListActive(ctx context.Context) ([]models.Station, error) {
 	out, err := r.stations.Find(ctx, func(q *gorm.DB) *gorm.DB {
-		return q.Where("status = ?", enums.CatalogueStatusActive).Order("name_th, id")
+		return q.Where("status = ?", enums.CatalogueStatusActive).Order("name_th " + ThaiCollate + ", id")
 	})
 	return out, mapErr(err)
 }
@@ -88,7 +88,7 @@ func (r *stationRepository) ListAdmin(ctx context.Context, q CatalogueQuery) ([]
 		models.Station
 		ActiveRouteCount int `gorm:"column:active_route_count"`
 	}
-	if err := query.Order("stations.province, stations.name_th, stations.id").Scan(&scans).Error; err != nil {
+	if err := query.Order("stations.province " + ThaiCollate + ", stations.name_th " + ThaiCollate + ", stations.id").Scan(&scans).Error; err != nil {
 		return nil, StatusCounts{}, mapErr(err)
 	}
 	out := make([]StationListRow, len(scans))

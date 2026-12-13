@@ -18,8 +18,20 @@ const EMPTY: BookingFilters = {
 const trip = {
   id: "t1",
   departureAt: "2026-12-12T01:30:00Z",
-  origin: { id: "a", nameTh: "หมอชิต 2", nameEn: null, province: "กรุงเทพมหานคร" },
-  destination: { id: "b", nameTh: "บขส. 2", nameEn: null, province: "เชียงใหม่" },
+  origin: {
+    id: "a",
+    nameTh: "หมอชิต 2",
+    nameEn: null,
+    province: "กรุงเทพมหานคร",
+    address: "ถนนทดสอบ",
+  },
+  destination: {
+    id: "b",
+    nameTh: "บขส. 2",
+    nameEn: null,
+    province: "เชียงใหม่",
+    address: "ถนนทดสอบ",
+  },
 };
 
 const render = (filters: BookingFilters, selectedTrip: typeof trip | null = null) =>

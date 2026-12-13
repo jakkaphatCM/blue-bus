@@ -35,7 +35,8 @@ type TripScheduleRepository interface {
 	// ListActiveByBus returns the bus's active slots ordered by id.
 	ListActiveByBus(ctx context.Context, busID uint) ([]models.TripSchedule, error)
 	// ListAll returns every slot (optionally of one route) with route and
-	// bus, ordered by origin province, origin name, destination name,
+	// bus, ordered by origin province, origin name, destination name (Thai
+	// dictionary order, ThaiCollate),
 	// departure_time, id.
 	ListAll(ctx context.Context, routeID *uint) ([]ScheduleRow, error)
 }

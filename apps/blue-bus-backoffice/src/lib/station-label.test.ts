@@ -6,6 +6,7 @@ const station = (nameTh: string, province: string, nameEn: string | null = null)
   nameTh,
   nameEn,
   province,
+  address: "ถนนกำแพงเพชร 2",
 });
 
 describe("stationLabel", () => {

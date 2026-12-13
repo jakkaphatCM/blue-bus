@@ -3,6 +3,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  queryOptions,
   type QueryClient,
 } from "@tanstack/react-query";
 import { parseApiError } from "@/lib/api-error";
@@ -94,15 +95,23 @@ export function useTripsForDay(date: string, staffId: string, enabled = true) {
   });
 }
 
-/** Active stations; rarely change. */
-export function useStations(enabled = true) {
-  return useQuery({
+/**
+ * Active stations for the home-station picker. Refetched on every mount: a
+ * station created or deactivated on the catalogue pages must show up at once.
+ */
+export function stationsQueryOptions(enabled: boolean) {
+  return queryOptions({
     queryKey: staffKeys.stations(),
     queryFn: listStations,
     enabled,
     retry: retryPolicy,
     staleTime: 5 * 60_000,
+    refetchOnMount: "always",
   });
+}
+
+export function useStations(enabled = true) {
+  return useQuery(stationsQueryOptions(enabled));
 }
 
 function invalidateStaff(queryClient: QueryClient, id: string): Promise<unknown> {

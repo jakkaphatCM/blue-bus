@@ -75,7 +75,8 @@ func (r *tripScheduleRepository) ListAll(ctx context.Context, routeID *uint) ([]
 	}
 	var schedules []models.TripSchedule
 	err := q.Select("trip_schedules.*").
-		Order("o.province, o.name_th, d.name_th, trip_schedules.departure_time, trip_schedules.id").
+		Order("o.province " + ThaiCollate + ", o.name_th " + ThaiCollate + ", d.name_th " + ThaiCollate +
+			", trip_schedules.departure_time, trip_schedules.id").
 		Find(&schedules).Error
 	if err != nil {
 		return nil, mapErr(err)

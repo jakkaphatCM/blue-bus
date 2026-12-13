@@ -8,6 +8,8 @@ describe("visibleNavItems", () => {
     const items = visibleNavItems(createAbilityFor({ role: "admin" }));
     expect(items.map((i) => i.href)).toEqual([
       "/admin",
+      "/admin/routes",
+      "/admin/stations",
       "/admin/schedules",
       "/admin/trips",
       "/admin/bookings",
@@ -23,6 +25,15 @@ describe("visibleNavItems", () => {
     const staff = visibleNavItems(createAbilityFor({ role: "staff" })).map((i) => i.labelKey);
     expect(staff).not.toContain("nav.Schedule");
     expect(staff).not.toContain("nav.Trip");
+  });
+
+  it("admin sees the routes and the stations, staff sees neither", () => {
+    const admin = visibleNavItems(createAbilityFor({ role: "admin" }));
+    expect(admin.find((i) => i.subject === "Route")?.href).toBe("/admin/routes");
+    expect(admin.find((i) => i.subject === "Station")?.href).toBe("/admin/stations");
+    const staff = visibleNavItems(createAbilityFor({ role: "staff" })).map((i) => i.subject);
+    expect(staff).not.toContain("Route");
+    expect(staff).not.toContain("Station");
   });
 
   it("admin sees the bookings, staff does not", () => {

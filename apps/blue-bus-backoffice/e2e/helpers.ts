@@ -182,6 +182,37 @@ async function api<T>(
   return ((await response.json()) as Envelope<T>).data;
 }
 
+/**
+ * Deletes what a catalogue spec created, as the Admin: the routes first (a
+ * station with routes cannot be deleted), then the station. A row already
+ * gone (404) is fine, so a failed test can still clean up what it got to.
+ */
+export async function deleteCatalogue({
+  routeIds,
+  stationId,
+}: {
+  routeIds: readonly string[];
+  stationId: string | null;
+}): Promise<void> {
+  const session = await api<{ accessToken: string }>("POST", "/api/v1/auth/login", {
+    body: { email: ACCOUNTS.admin.email, password: ACCOUNTS.admin.password, app: "backoffice" },
+  });
+  const token = session.item.accessToken;
+  const paths = [
+    ...routeIds.filter(Boolean).map((id) => `/api/v1/admin/routes/${encodeURIComponent(id)}`),
+    ...(stationId ? [`/api/v1/admin/stations/${encodeURIComponent(stationId)}`] : []),
+  ];
+  for (const path of paths) {
+    const response = await fetch(`${API_URL}${path}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`DELETE ${path}: HTTP ${String(response.status)} ${await response.text()}`);
+    }
+  }
+}
+
 const bangkokDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Bangkok",
   year: "numeric",

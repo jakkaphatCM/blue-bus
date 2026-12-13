@@ -186,7 +186,7 @@ describe("deleteBlockedReason", () => {
   const conflict = (reason: unknown) => ({
     status: 409,
     code: "TRIP_NOT_DELETABLE",
-    fields: [{ field: "TRIP_NOT_DELETABLE", code: "TRIP_NOT_DELETABLE", params: { reason } }],
+    fields: [{ field: "trip", code: "TRIP_NOT_DELETABLE", params: { reason } }],
   });
 
   it("reads the reason of a TRIP_NOT_DELETABLE conflict", () => {

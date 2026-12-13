@@ -932,3 +932,160 @@ func TestCatalogueLocks(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Thai dictionary order: a leading vowel (เ แ โ ใ ไ) is skipped when sorting,
+// so เชียงราย sorts under ช after ชลบุรี and before ตาก (code point order puts
+// it after every consonant).
+func TestCatalogue_ThaiDictionaryOrder(t *testing.T) {
+	db, ctx := setup(t)
+	stations := repository.NewStationRepository(db)
+	routes := repository.NewRouteRepository(db)
+	mk := func(province, name string) *models.Station {
+		t.Helper()
+		s := &models.Station{PublicID: id.New(), NameTH: name, Province: province, Address: "a",
+			Status: enums.CatalogueStatusActive}
+		if err := stations.Create(ctx, s); err != nil {
+			t.Fatalf("create %s %s: %v", province, name, err)
+		}
+		return s
+	}
+	cr := mk("เชียงราย", "เชียงราย")
+	cb := mk("ชลบุรี", "ชลบุรี")
+	bkk := mk("กรุงเทพมหานคร", "กรุงเทพ")
+	tak := mk("ตาก", "ตาก")
+	want := []uint{bkk.ID, cb.ID, cr.ID, tak.ID}
+
+	rows, _, err := stations.ListAdmin(ctx, repository.CatalogueQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stationIDs(rows); !sameIDs(got, want) {
+		t.Errorf("ListAdmin = %v, want %v (กรุงเทพมหานคร, ชลบุรี, เชียงราย, ตาก)", got, want)
+	}
+
+	active, err := stations.ListActive(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]uint, len(active))
+	for i, s := range active {
+		got[i] = s.ID
+	}
+	if !sameIDs(got, want) {
+		t.Errorf("ListActive = %v, want %v", got, want)
+	}
+
+	// Routes: origin province first, then destination name.
+	for _, pair := range [][2]uint{{cr.ID, cb.ID}, {cb.ID, cr.ID}, {cb.ID, bkk.ID}, {bkk.ID, cr.ID}, {bkk.ID, cb.ID}, {cb.ID, tak.ID}, {tak.ID, cb.ID}} {
+		if _, err := newRoute(t, db, pair[0], pair[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	routeOrder := func(rows []repository.RouteRow) [][2]uint {
+		out := make([][2]uint, len(rows))
+		for i, r := range rows {
+			out[i] = [2]uint{r.Route.OriginStationID, r.Route.DestinationStationID}
+		}
+		return out
+	}
+	wantRoutes := [][2]uint{{bkk.ID, cb.ID}, {bkk.ID, cr.ID}, {cb.ID, bkk.ID}, {cb.ID, cr.ID}, {cb.ID, tak.ID},
+		{cr.ID, cb.ID}, {tak.ID, cb.ID}}
+	all, err := routes.ListAll(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := routeOrder(all); !equalPairs(got, wantRoutes) {
+		t.Errorf("ListAll = %v, want %v", got, wantRoutes)
+	}
+	usage, err := stations.Usage(ctx, cb.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantUsage := [][2]uint{{bkk.ID, cb.ID}, {cb.ID, bkk.ID}, {cb.ID, cr.ID}, {cb.ID, tak.ID}, {cr.ID, cb.ID}, {tak.ID, cb.ID}}
+	if got := routeOrder(usage.Routes); !equalPairs(got, wantUsage) {
+		t.Errorf("Usage routes = %v, want %v", got, wantUsage)
+	}
+}
+
+func equalPairs(a, b [][2]uint) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// The timetable list and staff home stations use the same Thai dictionary
+// order (ThaiCollate) as the station and route lists.
+func TestThaiDictionaryOrder_SchedulesAndHomeStations(t *testing.T) {
+	db, ctx := setup(t)
+	cat := testsupport.NewCatalogue(t, db)
+	stations := repository.NewStationRepository(db)
+	mk := func(name string) *models.Station {
+		t.Helper()
+		s := &models.Station{PublicID: id.New(), NameTH: name, Province: name, Address: "a",
+			Status: enums.CatalogueStatusActive}
+		if err := stations.Create(ctx, s); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+		return s
+	}
+	kk, cr, tak := mk("ขอนแก่น"), mk("เชียงราย"), mk("ตาก")
+	route := func(from, to *models.Station) *models.Route {
+		t.Helper()
+		r, err := newRoute(t, db, from.ID, to.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	// Code point order would put origin เชียงราย after ตาก and destination
+	// เชียงราย after ตาก.
+	takKK := cat.Schedule(t, route(tak, kk), cat.Buses[0], "06:00", 60, []int{1}, "100.00", true)
+	crTak := cat.Schedule(t, route(cr, tak), cat.Buses[0], "07:00", 60, []int{1}, "100.00", true)
+	kkTak := cat.Schedule(t, route(kk, tak), cat.Buses[0], "08:00", 60, []int{1}, "100.00", true)
+	kkCR := cat.Schedule(t, route(kk, cr), cat.Buses[0], "09:00", 60, []int{1}, "100.00", true)
+	crKK := cat.Schedule(t, route(cr, kk), cat.Buses[0], "10:00", 60, []int{1}, "100.00", true)
+	want := []uint{kkCR.ID, kkTak.ID, crKK.ID, crTak.ID, takKK.ID}
+	mine := map[uint]bool{}
+	for _, id := range want {
+		mine[id] = true
+	}
+
+	all, err := repository.NewTripScheduleRepository(db).ListAll(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []uint
+	for _, row := range all {
+		if mine[row.Schedule.ID] {
+			got = append(got, row.Schedule.ID)
+		}
+	}
+	if !sameIDs(got, want) {
+		t.Errorf("schedules ListAll = %v, want %v (ขอนแก่น→เชียงราย, ขอนแก่น→ตาก, เชียงราย→ขอนแก่น, เชียงราย→ตาก, ตาก→ขอนแก่น)", got, want)
+	}
+
+	staff := newStaff(t, db, "order@x.test", "Order", enums.StaffPresetChecker)
+	access := repository.NewStaffAccessRepository(db)
+	for _, s := range []*models.Station{tak, cr, kk} {
+		if err := access.AddHomeStation(ctx, staff.ID, s.ID, staff.ID, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	homes, err := access.HomeStations(ctx, []uint{staff.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	for _, h := range homes[staff.ID] {
+		got = append(got, h.Station.ID)
+	}
+	if want := []uint{kk.ID, cr.ID, tak.ID}; !sameIDs(got, want) {
+		t.Errorf("HomeStations = %v, want %v (ขอนแก่น, เชียงราย, ตาก)", got, want)
+	}
+}
