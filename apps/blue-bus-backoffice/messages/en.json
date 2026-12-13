@@ -1592,6 +1592,127 @@
       "withRefresh": "{message} The page has been updated."
     }
   },
+  "routes": {
+    "title": "Routes",
+    "subtitle": "Each route runs one way. Customers can search a round trip only when the return route exists too.",
+    "create": "Add route",
+    "tabs": {
+      "label": "Route status",
+      "active": "Active ({count})",
+      "inactive": "Inactive ({count})"
+    },
+    "search": {
+      "label": "Search routes",
+      "placeholder": "Search a station or province"
+    },
+    "columns": {
+      "origin": "Origin",
+      "destination": "Destination",
+      "reverse": "Return",
+      "schedules": "Active timetable slots",
+      "upcomingTrips": "Upcoming trips",
+      "view": "View"
+    },
+    "reverseBadge": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "card": {
+      "schedules": "Timetable {count}",
+      "upcomingTrips": "Upcoming trips {count}",
+      "hasReverse": "Has return",
+      "noReverse": "No return route yet"
+    },
+    "empty": {
+      "active": "No active routes yet",
+      "inactive": "No inactive routes",
+      "search": "No routes match “{q}”"
+    },
+    "loadError": "Could not load the routes",
+    "retry": "Try again",
+    "back": "All routes",
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "notFoundBody": "This route may have been deleted. Go back and pick one from the route list.",
+    "unusable": "The origin or destination station is inactive, so customers cannot find this route until the station is active again.",
+    "info": {
+      "title": "Route details",
+      "origin": "Origin",
+      "destination": "Destination",
+      "reverse": "Return",
+      "noReverse": "None",
+      "noReverseHint": "Customers cannot search a round trip on this route until the return route is added.",
+      "editStations": "Edit",
+      "editStationsLabel": "Edit the origin or destination",
+      "editableHint": "The origin and destination can still change, because this route has no trips and no timetable slots.",
+      "locked": {
+        "has_trips": "The origin and destination cannot change, because this route already has trips. For a different route, add a new one and deactivate this one.",
+        "has_schedules": "The origin and destination cannot change, because this route already has timetable slots. For a different route, add a new one and deactivate this one.",
+        "unknown": "The origin and destination of this route cannot change."
+      }
+    },
+    "statusCard": {
+      "title": "Status",
+      "deactivate": "Deactivate route",
+      "activate": "Activate route",
+      "delete": "Delete route",
+      "deactivateHint": "Once deactivated, customers cannot find this route, and it cannot be picked for new timetable slots or trips.",
+      "activateHint": "This route is inactive. Activate it to pick it for timetable slots and trips again (both stations must be active).",
+      "cannotDeactivate": "Cannot deactivate. Deal with these first:",
+      "cannotDeactivateReason": "Cannot deactivate: {reason}",
+      "schedulesTitle": "Active timetable slots ({count})",
+      "schedulesLink": "Go to the timetable",
+      "tripsTitle": "Upcoming trips not cancelled ({count})",
+      "booked": "{count} booked",
+      "noBookings": "No bookings",
+      "blockedHint": "Once the timetable slots are off, trips with no bookings are removed for you. A trip with bookings must be cancelled (customers are refunded and emailed).",
+      "deleteRule": "Only a route that never had trips or timetable slots can be deleted.",
+      "cannotDelete": "Cannot delete: {reason}"
+    },
+    "form": {
+      "createTitle": "Add route",
+      "editTitle": "Edit the origin or destination",
+      "origin": "Origin",
+      "destination": "Destination",
+      "choose": "Choose a station",
+      "createReverse": "Also add the return route",
+      "reversePreview": "{route} · customers can search a round trip when both directions exist",
+      "reverseExists": "The return route already exists",
+      "reverseExistsHint": "{route} already exists and will not be added again",
+      "activeOnly": "Only active stations can be picked.",
+      "noStations": "No active stations yet. Add or activate a station first.",
+      "stationsLoadError": "Could not load the stations",
+      "retry": "Try again",
+      "submitCreate": "Add route",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "dialog": {
+      "deactivate": {
+        "title": "Deactivate route {name}?",
+        "body": "Customers will not find this route, and it cannot be picked for new timetable slots or trips. You can activate it again later.",
+        "confirm": "Deactivate",
+        "cancel": "Cancel"
+      },
+      "activate": {
+        "title": "Activate route {name}?",
+        "body": "This route can be picked for timetable slots and trips again.",
+        "confirm": "Activate",
+        "cancel": "Cancel"
+      },
+      "delete": {
+        "title": "Delete route {name}?",
+        "body": "This cannot be undone. The return route, if any, is not deleted.",
+        "confirm": "Delete route",
+        "cancel": "Cancel"
+      }
+    },
+    "errors": {
+      "withRefresh": "{message} The page has been updated."
+    }
+  },
   "catalogue": {
     "blockReason": {
       "has_active_routes": "{count, plural, one {# active route still uses} other {# active routes still use}} this station. Deactivate them first.",

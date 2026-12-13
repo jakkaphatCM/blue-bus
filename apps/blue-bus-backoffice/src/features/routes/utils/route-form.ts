@@ -1,3 +1,9 @@
+import { z } from "zod";
+import type { DropdownOption } from "@/components/dropdown";
+import type { ApiError } from "@/lib/api-error";
+import type { Locale } from "@/lib/format-date";
+import { stationLabel, type StationNameParts } from "@/lib/station-label";
+
 interface Pair {
   id: string;
   origin: { id: string };
@@ -39,4 +45,63 @@ export function routeFormState(
     exists: has(originId, destinationId),
     reverseExists: has(destinationId, originId),
   };
+}
+
+/** The station pickers: active stations only, by province then name, grouped by province. */
+export function stationOptions(
+  stations: readonly (StationNameParts & { status?: string })[],
+  locale: Locale,
+): DropdownOption[] {
+  return stations
+    .filter((s) => s.status === undefined || s.status === "active")
+    .sort(
+      (a, b) =>
+        a.province.localeCompare(b.province, "th") || a.nameTh.localeCompare(b.nameTh, "th"),
+    )
+    .map((s) => ({ value: s.id, label: stationLabel(s, locale), group: s.province }));
+}
+
+export const ROUTE_FIELDS = ["originId", "destinationId"] as const;
+export type RouteField = (typeof ROUTE_FIELDS)[number];
+
+/** Both pickers are required; the client-side hints (`routeFormState`) add the rest. */
+export const routeFormSchema = z.object({
+  originId: z.string().min(1, "REQUIRED"),
+  destinationId: z.string().min(1, "REQUIRED"),
+});
+export type RouteFormValues = z.infer<typeof routeFormSchema>;
+
+export interface RouteSubmitErrors {
+  /** `fieldErrors.*` code per picker. */
+  fields: Partial<Record<RouteField, string>>;
+  /** Top-level API code for the dialog's alert, or null when every error has a picker. */
+  rootCode: string | null;
+}
+
+/** Where a failed save lands: under its picker (`ROUTE_EXISTS`, `SAME_AS_ORIGIN`, …), else in the alert. */
+export function routeSubmitErrors(error: ApiError): RouteSubmitErrors {
+  const fields: Partial<Record<RouteField, string>> = {};
+  let allShown = error.fields.length > 0;
+  for (const { field, code } of error.fields) {
+    const target = ROUTE_FIELDS.find((name) => name === field);
+    if (target) fields[target] = code;
+    else allShown = false;
+  }
+  return { fields, rootCode: allShown ? null : error.code };
+}
+
+/** The route's page. */
+export function routeHref(id: string): string {
+  return `/admin/routes/${id}`;
+}
+
+/** The destination's hint from the client-side checks, after any server or schema error. */
+export function destinationHint(
+  error: string | undefined,
+  state: { sameStation: boolean; exists: boolean },
+): string | undefined {
+  if (error) return error;
+  if (state.sameStation) return "SAME_AS_ORIGIN";
+  if (state.exists) return "ROUTE_EXISTS";
+  return undefined;
 }
