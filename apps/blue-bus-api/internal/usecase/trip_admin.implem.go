@@ -52,10 +52,7 @@ func (u *tripAdminUsecase) Routes(ctx context.Context) ([]AdminRouteView, error)
 	}
 	out := make([]AdminRouteView, len(rows))
 	for i, r := range rows {
-		out[i] = AdminRouteView{
-			PublicID: r.Route.PublicID, Origin: stationRef(r.Origin), Destination: stationRef(r.Destination),
-			Status: r.Route.Status, Usable: r.Usable(),
-		}
+		out[i] = adminRouteView(r)
 	}
 	return out, nil
 }
