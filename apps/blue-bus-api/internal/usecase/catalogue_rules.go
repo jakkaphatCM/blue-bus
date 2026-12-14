@@ -47,3 +47,18 @@ func RouteHistoryBlock(trips, schedules int) (enums.CatalogueBlockReason, bool) 
 	}
 	return "", false
 }
+
+// BusLayoutBlock guards a bus's seat layout (and so its seat rows): no trip of
+// any status may use the bus, because trips copy the layout when created.
+func BusLayoutBlock(trips int) (enums.CatalogueBlockReason, bool) {
+	if trips > 0 {
+		return enums.HasTrips, true
+	}
+	return "", false
+}
+
+// BusDeleteBlock guards bus delete: no trip (any status) and no slot (any
+// status). The order is deliberately the same as RouteHistoryBlock.
+func BusDeleteBlock(trips, schedules int) (enums.CatalogueBlockReason, bool) {
+	return RouteHistoryBlock(trips, schedules)
+}

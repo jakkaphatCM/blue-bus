@@ -40,3 +40,34 @@ func TestCatalogueRules(t *testing.T) {
 		})
 	}
 }
+
+func TestBusLayoutBlock(t *testing.T) {
+	if r, blocked := BusLayoutBlock(0); blocked || r != "" {
+		t.Errorf("0 trips: got (%q, %v), want (\"\", false)", r, blocked)
+	}
+	if r, blocked := BusLayoutBlock(1); !blocked || r != enums.HasTrips {
+		t.Errorf("1 trip: got (%q, %v), want (%q, true)", r, blocked, enums.HasTrips)
+	}
+}
+
+func TestBusDeleteBlock(t *testing.T) {
+	cases := []struct {
+		name             string
+		trips, schedules int
+		want             enums.CatalogueBlockReason
+		blocked          bool
+	}{
+		{"none", 0, 0, "", false},
+		{"trips", 1, 0, enums.HasTrips, true},
+		{"schedules", 0, 1, enums.HasSchedules, true},
+		{"both", 2, 3, enums.HasTrips, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r, blocked := BusDeleteBlock(c.trips, c.schedules)
+			if r != c.want || blocked != c.blocked {
+				t.Errorf("got (%q, %v), want (%q, %v)", r, blocked, c.want, c.blocked)
+			}
+		})
+	}
+}
