@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repo"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
@@ -26,6 +28,8 @@ type seedEnv struct {
 	trips    repository.TripRepository
 	uc       SeedUsecase
 	gen      TripScheduleUsecase
+	store    *testsupport.FakeStore
+	images   repository.BusImageRepository
 }
 
 // seedSlotCount is len(seed.Slots()): two per service.
@@ -52,7 +56,12 @@ func newSeedEnv(t *testing.T) *seedEnv {
 		Buses: e.buses, Routes: e.routes, Clock: func() time.Time { return bangkok(2, 0, 0) },
 	})
 	e.gen = generator
-	e.uc = NewSeedUsecase(db, e.stations, e.routes, e.buses, e.trips, schedules, generator)
+	// Storage is down unless a test brings it up, so catalogue tests see no images.
+	e.store = testsupport.NewFakeStore("http://store.test/bucket")
+	e.store.FailAll = true
+	e.images = repository.NewBusImageRepository(db)
+	e.uc = NewSeedUsecase(db, e.stations, e.routes, e.buses, e.trips, schedules, generator,
+		e.store, e.images, repository.NewObjectDeletionRepository(db), zap.NewNop())
 	return e
 }
 
@@ -571,5 +580,96 @@ func TestSeed_DaysOutOfRange(t *testing.T) {
 		if c := e.count(t, table); c != 0 {
 			t.Errorf("%s = %d, want 0", table, c)
 		}
+	}
+}
+
+func (e *seedEnv) busImageCounts(t *testing.T) map[string]int {
+	t.Helper()
+	var rows []struct {
+		Plate string
+		N     int
+	}
+	if err := e.db.Raw(`SELECT b.plate_number AS plate, count(*) AS n FROM bus_images i
+JOIN buses b ON b.id = i.bus_id GROUP BY b.plate_number`).Scan(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]int{}
+	for _, r := range rows {
+		out[r.Plate] = r.N
+	}
+	return out
+}
+
+func TestSeed_AddsBusImagesOnce(t *testing.T) {
+	e := newSeedEnv(t)
+	e.store.FailAll = false
+	in := SeedInput{Now: bangkok(2, 0, 0), Days: 1}
+	got, err := e.uc.SeedCatalogue(t.Context(), in)
+	if err != nil || got.BusImagesAdded != 9 {
+		t.Fatalf("first run = %+v, %v; want 9 images", got, err)
+	}
+	got, err = e.uc.SeedCatalogue(t.Context(), in)
+	if err != nil || got.BusImagesAdded != 0 {
+		t.Fatalf("second run = %+v, %v; want 0 images", got, err)
+	}
+	counts := e.busImageCounts(t)
+	want := map[string]int{NormalizePlate("11-1101 กรุงเทพมหานคร"): 3, NormalizePlate("11-1102 กรุงเทพมหานคร"): 3, NormalizePlate("11-1103 กรุงเทพมหานคร"): 3}
+	if len(counts) != 3 {
+		t.Fatalf("counts = %v, want %v", counts, want)
+	}
+	for p, n := range want {
+		if counts[p] != n {
+			t.Errorf("%s images = %d, want %d", p, counts[p], n)
+		}
+	}
+	if len(e.store.Objects) != 9 {
+		t.Errorf("objects = %d, want 9", len(e.store.Objects))
+	}
+	for k, o := range e.store.Objects {
+		if o.Meta.ContentType != "image/png" || o.Meta.CacheControl == "" {
+			t.Errorf("%s meta = %+v", k, o.Meta)
+		}
+	}
+}
+
+func TestSeed_KeepsAdminImages(t *testing.T) {
+	e := newSeedEnv(t)
+	in := SeedInput{Now: bangkok(2, 0, 0), Days: 1}
+	if _, err := e.uc.SeedCatalogue(t.Context(), in); err != nil { // storage down: catalogue only
+		t.Fatal(err)
+	}
+	bus, err := e.buses.FindByPlate(t.Context(), NormalizePlate("11-1101 กรุงเทพมหานคร"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.images.Insert(t.Context(), &models.BusImage{BusID: bus.ID, Position: 1,
+		ObjectKey: "bus-images/" + bus.PublicID + "/admin.jpg", ContentType: "image/jpeg", SizeBytes: 10}); err != nil {
+		t.Fatal(err)
+	}
+	e.store.FailAll = false
+	got, err := e.uc.SeedCatalogue(t.Context(), in)
+	if err != nil || got.BusImagesAdded != 6 {
+		t.Fatalf("run = %+v, %v; want 6 images", got, err)
+	}
+	counts := e.busImageCounts(t)
+	if counts[bus.PlateNumber] != 1 {
+		t.Errorf("admin bus images = %d, want 1 (untouched)", counts[bus.PlateNumber])
+	}
+	if len(e.store.Objects) != 6 {
+		t.Errorf("objects = %d, want 6", len(e.store.Objects))
+	}
+}
+
+func TestSeed_StoreDownStillSucceeds(t *testing.T) {
+	e := newSeedEnv(t) // store is down
+	got, err := e.uc.SeedCatalogue(t.Context(), SeedInput{Now: bangkok(2, 0, 0), Days: 1})
+	if err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if got.BusesCreated != 35 || got.BusImagesAdded != 0 {
+		t.Errorf("result = %+v", got)
+	}
+	if n := e.count(t, "bus_images"); n != 0 {
+		t.Errorf("bus_images = %d, want 0", n)
 	}
 }

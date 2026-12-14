@@ -4,6 +4,9 @@ import (
 	"context"
 	"time"
 
+	"go.uber.org/zap"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 )
 
@@ -22,7 +25,7 @@ type SeedInput struct {
 // so on).
 type SeedResult struct {
 	StationsCreated, StationsRenamed, RoutesCreated, BusesCreated, BusesRenamed,
-	SchedulesCreated, TripsAdopted, TripsCreated, TripsSkipped int
+	SchedulesCreated, TripsAdopted, TripsCreated, TripsSkipped, BusImagesAdded int
 }
 
 // SeedUsecase loads the demo catalogue and timetable slots, then generates
@@ -40,11 +43,16 @@ type seedUsecase struct {
 	trips     repository.TripRepository
 	schedules repository.TripScheduleRepository
 	generator TripScheduleUsecase
+	store     objectstore.Store
+	images    repository.BusImageRepository
+	deletions repository.ObjectDeletionRepository
+	log       *zap.Logger
 }
 
 func NewSeedUsecase(tx TxRunner, stations repository.StationRepository, routes repository.RouteRepository,
 	buses repository.BusRepository, trips repository.TripRepository, schedules repository.TripScheduleRepository,
-	generator TripScheduleUsecase) SeedUsecase {
+	generator TripScheduleUsecase, store objectstore.Store, images repository.BusImageRepository,
+	deletions repository.ObjectDeletionRepository, log *zap.Logger) SeedUsecase {
 	return &seedUsecase{tx: tx, stations: stations, routes: routes, buses: buses, trips: trips,
-		schedules: schedules, generator: generator}
+		schedules: schedules, generator: generator, store: store, images: images, deletions: deletions, log: log}
 }

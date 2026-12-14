@@ -57,6 +57,8 @@ func (u *seedUsecase) SeedCatalogue(ctx context.Context, in SeedInput) (SeedResu
 	if err := u.generate(ctx, scheduleIDs, in, &res); err != nil {
 		return SeedResult{}, err
 	}
+	// Storage must never fail the catalogue (TECH-12): the image step only warns.
+	u.seedBusImages(ctx, in.Now, &res)
 	return res, nil
 }
 
