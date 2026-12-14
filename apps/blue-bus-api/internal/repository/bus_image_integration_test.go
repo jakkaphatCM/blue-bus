@@ -164,31 +164,31 @@ func TestObjectDeletions_ClaimSkipsLeasedAndFuture(t *testing.T) {
 	if err := r.Enqueue(ctx, []string{"future"}, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	got, err := r.ClaimDue(ctx, now, lease, 5, 10)
+	got, err := r.ClaimDue(ctx, now, lease, 10)
 	if err != nil || len(got) != 1 || got[0].ObjectKey != "due" || got[0].Attempts != 1 || got[0].LeasedUntil == nil {
 		t.Fatalf("claim 1 = %+v, %v", got, err)
 	}
-	if again, _ := r.ClaimDue(ctx, now.Add(time.Second), lease, 5, 10); len(again) != 0 {
+	if again, _ := r.ClaimDue(ctx, now.Add(time.Second), lease, 10); len(again) != 0 {
 		t.Fatalf("leased row claimed: %+v", again)
 	}
-	after, _ := r.ClaimDue(ctx, now.Add(lease+time.Second), lease, 5, 10)
+	after, _ := r.ClaimDue(ctx, now.Add(lease+time.Second), lease, 10)
 	if len(after) != 1 || after[0].Attempts != 2 {
 		t.Fatalf("after lease = %+v", after)
 	}
-	if err := r.Retry(ctx, after[0].ID, now.Add(2*time.Hour)); err != nil {
+	if err := r.Retry(ctx, after[0].ID, *after[0].LeasedUntil, now.Add(2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := r.ClaimDue(ctx, now.Add(30*time.Minute), lease, 5, 10); len(got) != 0 {
+	if got, _ := r.ClaimDue(ctx, now.Add(30*time.Minute), lease, 10); len(got) != 0 {
 		t.Fatalf("retried row claimed early: %+v", got)
 	}
 	if err := r.DueNow(ctx, "due", now.Add(45*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	got, _ = r.ClaimDue(ctx, now.Add(45*time.Minute), lease, 5, 10)
+	got, _ = r.ClaimDue(ctx, now.Add(45*time.Minute), lease, 10)
 	if len(got) != 1 {
 		t.Fatalf("after DueNow = %+v", got)
 	}
-	if err := r.Done(ctx, got[0].ID); err != nil {
+	if err := r.Done(ctx, got[0].ID, *got[0].LeasedUntil); err != nil {
 		t.Fatal(err)
 	}
 	var n int64
@@ -198,21 +198,66 @@ func TestObjectDeletions_ClaimSkipsLeasedAndFuture(t *testing.T) {
 	}
 }
 
-func TestObjectDeletions_MaxAttempts(t *testing.T) {
+// OBJ-05: a row is never abandoned, whatever its attempts.
+func TestObjectDeletions_ClaimHasNoAttemptCap(t *testing.T) {
 	db, ctx := setup(t)
 	r := repository.NewObjectDeletionRepository(db)
 	now := time.Now().Truncate(time.Millisecond)
 	if err := r.Enqueue(ctx, []string{"k"}, now); err != nil {
 		t.Fatal(err)
 	}
-	for i := 1; i <= 3; i++ {
-		got, err := r.ClaimDue(ctx, now.Add(time.Duration(i)*time.Hour), time.Minute, 3, 10)
-		if err != nil || len(got) != 1 {
+	for i := 1; i <= 15; i++ {
+		got, err := r.ClaimDue(ctx, now.Add(time.Duration(i)*time.Hour), time.Minute, 10)
+		if err != nil || len(got) != 1 || got[0].Attempts != i {
 			t.Fatalf("claim %d = %+v, %v", i, got, err)
 		}
 	}
-	if got, _ := r.ClaimDue(ctx, now.Add(10*time.Hour), time.Minute, 3, 10); len(got) != 0 {
-		t.Fatalf("row at max attempts claimed: %+v", got)
+}
+
+// A row re-enqueued while a worker holds its claim (a stray guard on a
+// linked key, then that image deleted) is reset, and the worker's Done and
+// Retry on its old lease leave it alone, so it is claimed again and the
+// object deleted.
+func TestObjectDeletions_ReenqueueWhileClaimedSurvives(t *testing.T) {
+	db, ctx := setup(t)
+	r := repository.NewObjectDeletionRepository(db)
+	now := time.Now().Truncate(time.Millisecond)
+	if _, err := r.Guard(ctx, "k", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Enqueue(ctx, []string{"r"}, now); err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := r.ClaimDue(ctx, now, time.Minute, 10)
+	if err != nil || len(claimed) != 2 {
+		t.Fatalf("claim = %+v, %v", claimed, err)
+	}
+	later := now.Add(time.Second)
+	if err := r.Enqueue(ctx, []string{"k", "r"}, later); err != nil {
+		t.Fatal(err)
+	}
+	var rows []models.ObjectDeletion
+	if err := db.Conn(ctx).Order("object_key").Find(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.Attempts != 0 || row.LeasedUntil != nil || !row.NextAt.Equal(now) {
+			t.Fatalf("re-enqueued row = %+v, want attempts 0, no lease, next_at kept at %v", row, now)
+		}
+	}
+	byKey := map[string]models.ObjectDeletion{}
+	for _, c := range claimed {
+		byKey[c.ObjectKey] = c
+	}
+	if err := r.Done(ctx, byKey["k"].ID, *byKey["k"].LeasedUntil); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Retry(ctx, byKey["r"].ID, *byKey["r"].LeasedUntil, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	again, err := r.ClaimDue(ctx, later, time.Minute, 10)
+	if err != nil || len(again) != 2 {
+		t.Fatalf("after a stale Done/Retry, claim = %+v, %v; want both rows due again", again, err)
 	}
 }
 

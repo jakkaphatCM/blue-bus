@@ -7,8 +7,10 @@ import (
 
 // Object deletion limits: at most ObjectDeletionBatch rows are claimed per
 // tick and deleted one after another, each delete bounded by
-// ObjectDeleteTimeout, and a row is given up after ObjectDeletionMaxAttempts
-// claims. ObjectDeletionLease must exceed
+// ObjectDeleteTimeout. A row is never given up (a removed image must not
+// stay public): from ObjectDeletionMaxAttempts claims on, every failure is
+// logged at error and retried at the last backoff step. ObjectDeletionLease
+// must exceed
 // ObjectDeletionBatch*ObjectDeleteTimeout so a claimed row stays leased until
 // the whole batch is done.
 const (

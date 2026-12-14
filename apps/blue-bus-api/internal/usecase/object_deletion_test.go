@@ -38,7 +38,7 @@ func (m *memDeletions) Cancel(context.Context, string) error                   {
 func (m *memDeletions) CancelGuard(context.Context, string, time.Time) error   { panic("unused") }
 func (m *memDeletions) DueNow(context.Context, string, time.Time) error        { panic("unused") }
 
-func (m *memDeletions) ClaimDue(_ context.Context, now time.Time, lease time.Duration, maxAttempts, batch int) ([]models.ObjectDeletion, error) {
+func (m *memDeletions) ClaimDue(_ context.Context, now time.Time, lease time.Duration, batch int) ([]models.ObjectDeletion, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []models.ObjectDeletion
@@ -46,7 +46,7 @@ func (m *memDeletions) ClaimDue(_ context.Context, now time.Time, lease time.Dur
 		if len(out) == batch {
 			break
 		}
-		if !r.NextAt.After(now) && (r.LeasedUntil == nil || !r.LeasedUntil.After(now)) && r.Attempts < maxAttempts {
+		if !r.NextAt.After(now) && (r.LeasedUntil == nil || !r.LeasedUntil.After(now)) {
 			r.Attempts++
 			lu := now.Add(lease)
 			r.LeasedUntil = &lu
@@ -56,11 +56,11 @@ func (m *memDeletions) ClaimDue(_ context.Context, now time.Time, lease time.Dur
 	return out, nil
 }
 
-func (m *memDeletions) Done(_ context.Context, id uint) error {
+func (m *memDeletions) Done(_ context.Context, id uint, leasedUntil time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, r := range m.rows {
-		if r.ID == id {
+		if r.ID == id && r.LeasedUntil != nil && r.LeasedUntil.Equal(leasedUntil) {
 			m.rows = append(m.rows[:i], m.rows[i+1:]...)
 			return nil
 		}
@@ -68,11 +68,11 @@ func (m *memDeletions) Done(_ context.Context, id uint) error {
 	return nil
 }
 
-func (m *memDeletions) Retry(_ context.Context, id uint, next time.Time) error {
+func (m *memDeletions) Retry(_ context.Context, id uint, leasedUntil, next time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, r := range m.rows {
-		if r.ID == id {
+		if r.ID == id && r.LeasedUntil != nil && r.LeasedUntil.Equal(leasedUntil) {
 			r.NextAt, r.LeasedUntil = next, nil
 		}
 	}
@@ -164,28 +164,38 @@ func TestDeleteDue_RetriesWithBackoff(t *testing.T) {
 	}
 }
 
-func TestDeleteDue_GivesUpAfterMax(t *testing.T) {
+// OBJ-05: a row is never abandoned. Past ObjectDeletionMaxAttempts it keeps
+// retrying at the last backoff step, logging at error on every failure.
+func TestDeleteDue_NeverGivesUp(t *testing.T) {
 	q, st, now := &memDeletions{}, testsupport.NewFakeStore("http://img.test"), odNow
 	st.FailAll = true
 	row := q.add("a", odNow)
 	uc, logs := newODUC(q, nil, st, &now)
 
-	for i := 1; i <= ObjectDeletionMaxAttempts; i++ {
+	const tries = ObjectDeletionMaxAttempts + 3
+	for i := 1; i <= tries; i++ {
 		now = row.NextAt
 		if _, err := uc.DeleteDue(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		if row.Attempts != i {
-			t.Fatalf("attempts = %d, want %d", row.Attempts, i)
+			t.Fatalf("attempt %d: attempts = %d (row claimed? %v)", i, row.Attempts, row.LeasedUntil == nil)
+		}
+		if i >= len(ObjectDeletionBackoff) && !row.NextAt.Equal(now.Add(time.Hour)) {
+			t.Fatalf("attempt %d: next_at = %v, want the last step (60m) after %v", i, row.NextAt, now)
 		}
 	}
-	if logs.FilterLevelExact(zap.ErrorLevel).Len() != 1 {
-		t.Errorf("error logs = %d, want 1", logs.FilterLevelExact(zap.ErrorLevel).Len())
+	if got, want := logs.FilterLevelExact(zap.ErrorLevel).Len(), tries-ObjectDeletionMaxAttempts+1; got != want {
+		t.Errorf("error logs = %d, want %d (one per failure from attempt %d on)", got, want, ObjectDeletionMaxAttempts)
 	}
-	now = now.Add(24 * time.Hour)
-	_, _ = uc.DeleteDue(t.Context())
-	if len(q.rows) != 1 || row.Attempts != ObjectDeletionMaxAttempts {
-		t.Errorf("row dropped or claimed past the cap: %+v", row)
+	if got, want := logs.FilterLevelExact(zap.WarnLevel).Len(), ObjectDeletionMaxAttempts-1; got != want {
+		t.Errorf("warn logs = %d, want %d", got, want)
+	}
+	st.FailAll = false
+	st.Seed("a", []byte("x"), "image/jpeg")
+	now = row.NextAt
+	if n, _ := uc.DeleteDue(t.Context()); n != 1 || len(q.rows) != 0 {
+		t.Fatalf("recovered = %d, rows %d; want the row done", n, len(q.rows))
 	}
 }
 
@@ -198,6 +208,6 @@ func TestDeleteDue_ClaimError(t *testing.T) {
 
 type failingClaim struct{ memDeletions }
 
-func (*failingClaim) ClaimDue(context.Context, time.Time, time.Duration, int, int) ([]models.ObjectDeletion, error) {
+func (*failingClaim) ClaimDue(context.Context, time.Time, time.Duration, int) ([]models.ObjectDeletion, error) {
 	return nil, errors.New("db down")
 }

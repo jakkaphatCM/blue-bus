@@ -24,7 +24,7 @@ func NewObjectDeletionUsecase(r repository.ObjectDeletionRepository, images repo
 }
 
 func (u *objectDeletionUsecase) DeleteDue(ctx context.Context) (int, error) {
-	rows, err := u.repo.ClaimDue(ctx, u.clock(), ObjectDeletionLease, ObjectDeletionMaxAttempts, ObjectDeletionBatch)
+	rows, err := u.repo.ClaimDue(ctx, u.clock(), ObjectDeletionLease, ObjectDeletionBatch)
 	if err != nil {
 		return 0, err
 	}
@@ -33,6 +33,10 @@ func (u *objectDeletionUsecase) DeleteDue(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			return removed, nil
 		}
+		if row.LeasedUntil == nil { // ClaimDue always sets it
+			continue
+		}
+		lease := *row.LeasedUntil
 		// An attach can leave a guard row on a key that is linked by now:
 		// keep the object and drop the row.
 		linked, err := u.images.ExistsByKey(ctx, row.ObjectKey)
@@ -44,19 +48,23 @@ func (u *objectDeletionUsecase) DeleteDue(ctx context.Context) (int, error) {
 				return removed, nil
 			}
 			fields := []zap.Field{zap.String("key", row.ObjectKey), zap.Int("attempt", row.Attempts), zap.Error(err)}
+			// Never abandoned: past the max it keeps retrying at the last
+			// backoff step, at error level on every failure.
 			if row.Attempts >= ObjectDeletionMaxAttempts {
-				u.log.Error("object deletion given up", fields...)
+				u.log.Error("object deletion keeps failing", fields...)
 			} else {
 				u.log.Warn("object deletion failed", fields...)
 			}
 			idx := min(row.Attempts-1, len(ObjectDeletionBackoff)-1)
 			idx = max(idx, 0)
-			if rerr := u.repo.Retry(ctx, row.ID, u.clock().Add(ObjectDeletionBackoff[idx])); rerr != nil && ctx.Err() == nil {
+			if rerr := u.repo.Retry(ctx, row.ID, lease, u.clock().Add(ObjectDeletionBackoff[idx])); rerr != nil && ctx.Err() == nil {
 				u.log.Error("reschedule object deletion", zap.String("key", row.ObjectKey), zap.Error(rerr))
 			}
 			continue
 		}
-		if err := u.repo.Done(ctx, row.ID); err != nil {
+		// Done on this claim's lease only: a row re-enqueued meanwhile (its
+		// image deleted after the link check) survives and is claimed again.
+		if err := u.repo.Done(ctx, row.ID, lease); err != nil {
 			if ctx.Err() == nil {
 				u.log.Error("drop object deletion row", zap.String("key", row.ObjectKey), zap.Error(err))
 			}

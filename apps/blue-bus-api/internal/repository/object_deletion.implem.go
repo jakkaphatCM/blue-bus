@@ -26,7 +26,8 @@ func (r *objectDeletionRepository) Enqueue(ctx context.Context, keys []string, a
 	for _, k := range keys {
 		err := r.db.Conn(ctx).Exec(`
 INSERT INTO object_deletions (object_key, next_at) VALUES (?, ?)
-ON CONFLICT (object_key) DO UPDATE SET next_at = LEAST(object_deletions.next_at, EXCLUDED.next_at)`, k, at).Error
+ON CONFLICT (object_key) DO UPDATE
+SET next_at = LEAST(object_deletions.next_at, EXCLUDED.next_at), attempts = 0, leased_until = NULL`, k, at).Error
 		if err != nil {
 			return mapErr(err)
 		}
@@ -57,30 +58,32 @@ func (r *objectDeletionRepository) DueNow(ctx context.Context, key string, now t
 	return mapErr(r.db.Conn(ctx).Exec(`UPDATE object_deletions SET next_at = ? WHERE object_key = ?`, now, key).Error)
 }
 
-func (r *objectDeletionRepository) ClaimDue(ctx context.Context, now time.Time, lease time.Duration, maxAttempts, batch int) ([]models.ObjectDeletion, error) {
+func (r *objectDeletionRepository) ClaimDue(ctx context.Context, now time.Time, lease time.Duration, batch int) ([]models.ObjectDeletion, error) {
 	var out []models.ObjectDeletion
 	err := r.db.Conn(ctx).Raw(`
 UPDATE object_deletions
 SET leased_until = ?, attempts = attempts + 1
 WHERE id IN (
   SELECT id FROM object_deletions
-  WHERE next_at <= ? AND (leased_until IS NULL OR leased_until <= ?) AND attempts < ?
+  WHERE next_at <= ? AND (leased_until IS NULL OR leased_until <= ?)
   ORDER BY next_at, id
   LIMIT ?
   FOR UPDATE SKIP LOCKED
 )
-RETURNING *`, now.Add(lease), now, now, maxAttempts, batch).Scan(&out).Error
+RETURNING *`, now.Add(lease), now, now, batch).Scan(&out).Error
 	if err != nil {
 		return nil, mapErr(err)
 	}
 	return out, nil
 }
 
-func (r *objectDeletionRepository) Done(ctx context.Context, id uint) error {
-	return mapErr(r.db.Conn(ctx).Exec(`DELETE FROM object_deletions WHERE id = ?`, id).Error)
+func (r *objectDeletionRepository) Done(ctx context.Context, id uint, leasedUntil time.Time) error {
+	return mapErr(r.db.Conn(ctx).Exec(
+		`DELETE FROM object_deletions WHERE id = ? AND leased_until = ?`, id, leasedUntil).Error)
 }
 
-func (r *objectDeletionRepository) Retry(ctx context.Context, id uint, next time.Time) error {
+func (r *objectDeletionRepository) Retry(ctx context.Context, id uint, leasedUntil, next time.Time) error {
 	return mapErr(r.db.Conn(ctx).Exec(
-		`UPDATE object_deletions SET next_at = ?, leased_until = NULL WHERE id = ?`, next, id).Error)
+		`UPDATE object_deletions SET next_at = ?, leased_until = NULL WHERE id = ? AND leased_until = ?`,
+		next, id, leasedUntil).Error)
 }
