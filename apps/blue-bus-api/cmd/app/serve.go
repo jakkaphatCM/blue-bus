@@ -131,6 +131,8 @@ func coreProviders() fx.Option {
 		repository.NewStationRepository,
 		repository.NewRouteRepository,
 		repository.NewBusRepository,
+		repository.NewBusImageRepository,
+		repository.NewObjectDeletionRepository,
 		repository.NewTripRepository,
 		repository.NewTripSeatRepository,
 		repository.NewTripScheduleRepository,

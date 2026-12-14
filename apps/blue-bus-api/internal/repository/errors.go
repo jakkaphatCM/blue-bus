@@ -51,6 +51,8 @@ var (
 	// ErrScheduleDayTaken means trips_schedule_day_key was violated: the slot
 	// already has a trip for that service date.
 	ErrScheduleDayTaken = errors.New("repository: schedule already has a trip that day")
+	// ErrImageKeyTaken means bus_images_object_key_key was violated.
+	ErrImageKeyTaken = errors.New("repository: image key taken")
 )
 
 const (
@@ -89,6 +91,8 @@ func mapErr(err error) error {
 				return ErrTicketCheckedIn
 			case "trips_schedule_day_key":
 				return ErrScheduleDayTaken
+			case "bus_images_object_key_key":
+				return ErrImageKeyTaken
 			}
 		case pgExclusionViolation:
 			if pgErr.ConstraintName == "trips_bus_no_overlap" {
