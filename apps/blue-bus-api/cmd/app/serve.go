@@ -90,6 +90,7 @@ func newServeCmd() *cobra.Command {
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
 					worker.RunEmailOutbox,
+					worker.RunObjectDeletions,
 					worker.RunTripGenerator,
 					realtime.RunListener,
 
@@ -156,6 +157,7 @@ func coreProviders() fx.Option {
 		usecase.NewPaymentUsecase,
 		usecase.NewEmailOutboxUsecase,
 		usecase.NewEmailEnqueuer,
+		usecase.NewObjectDeletionUsecase,
 		newTicketDeps,
 		usecase.NewTicketUsecase,
 		usecase.NewSeatStreamUsecase,
