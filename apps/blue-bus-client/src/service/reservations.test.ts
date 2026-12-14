@@ -14,8 +14,20 @@ const TRIP: TripSummary = {
   price: "550.00",
   busType: "standard",
   layout: "2-2",
-  origin: { id: "S1", nameTh: "หมอชิต 2", nameEn: null, province: "กรุงเทพมหานคร" },
-  destination: { id: "S2", nameTh: "อาเขต", nameEn: null, province: "เชียงใหม่" },
+  origin: {
+    id: "S1",
+    nameTh: "หมอชิต 2",
+    nameEn: null,
+    province: "กรุงเทพมหานคร",
+    address: "999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร",
+  },
+  destination: {
+    id: "S2",
+    nameTh: "อาเขต",
+    nameEn: null,
+    province: "เชียงใหม่",
+    address: "ถนนมหิดล ตำบลช้างคลาน อำเภอเมืองเชียงใหม่",
+  },
   seatsLeft: 4,
   capacity: 4,
 };

@@ -70,6 +70,23 @@ describe("draft storage", () => {
     expect(store.has(KEY)).toBe(true);
   });
 
+  it("loads a draft saved before stations carried an address", () => {
+    saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
+    const draft = storedDraft() as {
+      hold: {
+        legs: { trip: { origin: Record<string, unknown>; destination: Record<string, unknown> } }[];
+      };
+    };
+    for (const leg of draft.hold.legs) {
+      delete leg.trip.origin.address;
+      delete leg.trip.destination.address;
+    }
+    store.set(KEY, JSON.stringify(draft));
+    const loaded = loadDraft({ userId: U1, tripKey: "T1", now: T0 });
+    expect(loaded?.values).toEqual(valuesFixture());
+    expect(loaded?.hold.legs[0]?.trip.origin.address).toBe("");
+  });
+
   it("removes a draft without a user", () => {
     saveDraft(holdFixture("T1"), valuesFixture(), U1, T0);
     const draft = storedDraft();

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
+import { TripStops } from "@/components/trip-stops";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock, formatTripDate, formatTripDay } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
@@ -206,6 +207,13 @@ export function ETicketCard({ card, reference }: { card: TicketCardData; referen
           {/* Mobile breaks before the arrow (M1); desktop keeps one line (D1). */}
           <br className="lg:hidden" /> → {stationLabel(trip.destination, locale)}
         </span>
+        <TripStops
+          origin={trip.origin}
+          destination={trip.destination}
+          variant="both"
+          detail="address"
+          className={cn(dim && "text-faint")}
+        />
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
           <Fact label={t("departure")} value={departs} dim={dim} />
           <Fact label={t("arrival")} value={arrives} dim={dim} />

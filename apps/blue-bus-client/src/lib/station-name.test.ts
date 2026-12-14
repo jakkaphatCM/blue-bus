@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { StationRef } from "@/types/trip";
+import type { Station } from "@/types/trip";
 import { stationLabel, stationName } from "./station-name";
 
-const MOCHIT: StationRef = {
+const MOCHIT: Station = {
   id: "s1",
   nameTh: "หมอชิต 2",
   nameEn: "Mo Chit 2",
   province: "กรุงเทพมหานคร",
 };
-const PHUKET: StationRef = { id: "s2", nameTh: "บขส. 2", nameEn: null, province: "ภูเก็ต" };
+const PHUKET: Station = { id: "s2", nameTh: "บขส. 2", nameEn: null, province: "ภูเก็ต" };
 
 describe("stationName", () => {
   it("uses the Thai name in Thai", () => {

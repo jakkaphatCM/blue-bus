@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { buttonVariants } from "@/components/button";
 import { LegChip, type LegTone } from "@/components/leg-chip";
+import { TripStops } from "@/components/trip-stops";
 import { useErrorText } from "@/hooks/use-error-text";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
@@ -96,8 +97,9 @@ function BusTypeBadge({ map }: { map: SeatMapData }) {
 }
 
 /**
- * Mobile trip card: times, price per seat, route, date and bus. A round
- * trip's leg starts with its chip (`leg`).
+ * Mobile trip card: times, price per seat, route, date and bus, then the
+ * boarding stop (the drop-off waits for the desktop aside: the seat map must
+ * come into view fast). A round trip's leg starts with its chip (`leg`).
  */
 export function TripInfoCard({
   map,
@@ -139,11 +141,17 @@ export function TripInfoCard({
         {formatTripDate(trip.departureAt, locale)} ·{" "}
         {t("busSeats", { type: tType(trip.busType), capacity: trip.capacity })}
       </span>
+      <TripStops
+        origin={trip.origin}
+        destination={trip.destination}
+        variant="boarding"
+        className="mt-2"
+      />
     </section>
   );
 }
 
-/** Desktop trip card in the aside: route, departure, arrival, bus. */
+/** Desktop trip card in the aside: route, departure, arrival, bus, both stops. */
 export function TripDetails({ map }: { map: SeatMapData }) {
   const t = useTranslations("seats");
   const locale = useTimeLocale();
@@ -186,6 +194,8 @@ export function TripDetails({ map }: { map: SeatMapData }) {
           <BusTypeBadge map={map} /> {t("busDetail", { capacity: trip.capacity, left })}
         </dd>
       </dl>
+      <div className="h-px bg-line" />
+      <TripStops origin={trip.origin} destination={trip.destination} variant="both" />
     </section>
   );
 }

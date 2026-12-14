@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TripSummary } from "@/types/trip";
 import { hasSelectableReturn, returnCardState, selectedReturn } from "./return-choice";
 
-const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข" };
+const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข", address: "ก road" };
 function trip(over: Partial<TripSummary>): TripSummary {
   return {
     id: "T",

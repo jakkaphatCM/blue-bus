@@ -5,6 +5,12 @@
     "busType": {
       "standard": "Standard",
       "vip": "VIP"
+    },
+    "stops": {
+      "boarding": "Boarding",
+      "dropOff": "Drop-off",
+      "boardingPoint": "Boarding point",
+      "dropOffPoint": "Drop-off point"
     }
   },
   "home": {

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
+import { TripStops } from "@/components/trip-stops";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { dayOffset, formatClock, formatTripDate } from "@/lib/bangkok-time";
 import { stationLabel } from "@/lib/station-name";
@@ -67,6 +68,11 @@ export interface TripCardProps {
   showBusOnMobile?: boolean;
   /** M4: date and times on one muted line on mobile. */
   dense?: boolean;
+  /**
+   * The boarding and drop-off stops with their addresses (STN-01): a dotted
+   * list on mobile, two columns from lg.
+   */
+  stops?: boolean;
 }
 
 /**
@@ -80,6 +86,7 @@ export function TripCard({
   legLabel,
   showBusOnMobile = false,
   dense = false,
+  stops = false,
 }: TripCardProps) {
   const t = useTranslations("booking");
   const text = useTripText();
@@ -113,6 +120,15 @@ export function TripCard({
         {showBusOnMobile ? (
           <span className="text-caption text-muted">{text.busType(trip)}</span>
         ) : null}
+        {stops ? (
+          <TripStops
+            origin={trip.origin}
+            destination={trip.destination}
+            variant="both"
+            detail="inline"
+            className="mt-2.5"
+          />
+        ) : null}
       </div>
       <div className="hidden flex-col gap-3 lg:flex">
         <span className="text-caption text-muted">{legLabel ?? t("tripCaption")}</span>
@@ -135,6 +151,9 @@ export function TripCard({
             <dd className="font-semibold">{text.bus(trip)}</dd>
           </div>
         </dl>
+        {stops ? (
+          <TripStops origin={trip.origin} destination={trip.destination} variant="columns" />
+        ) : null}
       </div>
     </>
   );

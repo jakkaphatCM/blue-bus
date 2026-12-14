@@ -458,7 +458,13 @@ describe("operatorAttemptUndecided", () => {
 });
 
 describe("withOrderActions", () => {
-  const station = (id: string) => ({ id, nameTh: id, nameEn: null, province: id });
+  const station = (id: string) => ({
+    id,
+    nameTh: id,
+    nameEn: null,
+    province: id,
+    address: `${id} road`,
+  });
   const cancelledTrip = (id: string, departureAt: string, from: string, to: string) => ({
     id,
     departureAt,
