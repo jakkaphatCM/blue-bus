@@ -80,13 +80,13 @@ describe("BusListPage", () => {
     const html = render({ q: "11", status: "active", type: "vip" });
     expect(tag(html, "bus-type-all")).toContain('href="/admin/buses?q=11"');
     expect(tag(html, "bus-type-standard")).toContain('href="/admin/buses?q=11&amp;type=standard"');
-    expect(tag(html, "bus-type-vip")).toContain('aria-current="page"');
+    expect(tag(html, "bus-type-vip")).toContain('aria-current="true"');
     expect(tag(html, "bus-type-all")).not.toContain("aria-current");
   });
 
   it("marks ทุกประเภท when no type is chosen", () => {
     const html = render({ q: "", status: "active" });
-    expect(tag(html, "bus-type-all")).toContain('aria-current="page"');
+    expect(tag(html, "bus-type-all")).toContain('aria-current="true"');
   });
 
   it("lists plate, type, layout, seats and both counts, each row linking to its bus", () => {

@@ -15,6 +15,7 @@ import { useCreateBus, useUpdateBus } from "../api/use-buses";
 import type { BusDetail, BusPatch, BusType } from "../types";
 import {
   BUS_FIELDS,
+  BUS_SHOWN_FIELDS,
   busFormErrorFromApi,
   busFormSchema,
   PLATE_MAX,
@@ -115,7 +116,7 @@ export function BusFormDialog({ mode, bus, initialValues, onClose, onSaved }: Bu
         onSaved(await create.mutateAsync(values));
       }
     } catch (raw) {
-      const result = busFormErrorFromApi(parseApiError(raw));
+      const result = busFormErrorFromApi(parseApiError(raw), BUS_SHOWN_FIELDS[mode]);
       for (const field of BUS_FIELDS) {
         const code = result.fields[field];
         if (code) setError(field, { type: "server", message: code });
@@ -159,10 +160,21 @@ export function BusFormDialog({ mode, bus, initialValues, onClose, onSaved }: Bu
               disabled={busy}
               onChange={field.onChange}
               onBlur={field.onBlur}
+              aria-invalid={errors.type ? true : undefined}
+              aria-describedby={errors.type ? "bus-form-type-error" : undefined}
               className="h-11"
             />
           )}
         />
+        {errors.type ? (
+          <p
+            id="bus-form-type-error"
+            data-testid="field-error-type"
+            className="text-caption text-danger"
+          >
+            {fieldError("type")}
+          </p>
+        ) : null}
       </div>
       {editing ? null : (
         <>
@@ -200,16 +212,25 @@ export function BusFormDialog({ mode, bus, initialValues, onClose, onSaved }: Bu
                   }}
                   onBlur={field.onBlur}
                   aria-invalid={errors.rowCount ? true : undefined}
+                  aria-describedby={
+                    errors.rowCount ? "bus-form-row-count-error" : "bus-form-row-count-hint"
+                  }
                   className="h-11"
                 />
               )}
             />
             {errors.rowCount ? (
-              <p data-testid="field-error-rowCount" className="text-caption text-danger">
+              <p
+                id="bus-form-row-count-error"
+                data-testid="field-error-rowCount"
+                className="text-caption text-danger"
+              >
                 {fieldError("rowCount")}
               </p>
             ) : (
-              <p className="text-caption text-muted max-lg:hidden">{t("rowCountHint")}</p>
+              <p id="bus-form-row-count-hint" className="text-caption text-muted max-lg:hidden">
+                {t("rowCountHint")}
+              </p>
             )}
           </div>
           <p className="text-caption leading-normal text-muted max-lg:hidden">

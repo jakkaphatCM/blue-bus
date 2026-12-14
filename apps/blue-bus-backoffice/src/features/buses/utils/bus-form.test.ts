@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "@/lib/api-error";
-import { busFormErrorFromApi, busFormSchema, busHref } from "./bus-form";
+import { BUS_SHOWN_FIELDS, busFormErrorFromApi, busFormSchema, busHref } from "./bus-form";
 
 const valid = { plate: "11-1101", type: "vip", layout: "2-1", rowCount: 8 } as const;
 
@@ -37,7 +37,10 @@ const apiError = (code: string, fields: ApiError["fields"]): ApiError => ({
 describe("busFormErrorFromApi", () => {
   it("puts BUS_PLATE_TAKEN under the plate", () => {
     expect(
-      busFormErrorFromApi(apiError("BUS_PLATE_TAKEN", [{ field: "plate", code: "PLATE_TAKEN" }])),
+      busFormErrorFromApi(
+        apiError("BUS_PLATE_TAKEN", [{ field: "plate", code: "PLATE_TAKEN" }]),
+        BUS_SHOWN_FIELDS.edit,
+      ),
     ).toEqual({ fields: { plate: "PLATE_TAKEN" }, rootCode: null });
   });
 
@@ -45,8 +48,36 @@ describe("busFormErrorFromApi", () => {
     expect(
       busFormErrorFromApi(
         apiError("BUS_LAYOUT_LOCKED", [{ field: "bus", code: "CATALOGUE_BLOCKED" }]),
+        BUS_SHOWN_FIELDS.create,
       ),
     ).toEqual({ fields: {}, rootCode: "BUS_LAYOUT_LOCKED" });
+  });
+
+  it("puts a type error under the type in both modes", () => {
+    const error = apiError("VALIDATION_FAILED", [{ field: "type", code: "INVALID_VALUE" }]);
+    for (const shown of [BUS_SHOWN_FIELDS.create, BUS_SHOWN_FIELDS.edit]) {
+      expect(busFormErrorFromApi(error, shown)).toEqual({
+        fields: { type: "INVALID_VALUE" },
+        rootCode: null,
+      });
+    }
+  });
+
+  it("sends an error on a field the mode does not render to the alert", () => {
+    const layout = apiError("VALIDATION_FAILED", [{ field: "layout", code: "INVALID_VALUE" }]);
+    expect(busFormErrorFromApi(layout, BUS_SHOWN_FIELDS.create)).toEqual({
+      fields: {},
+      rootCode: "VALIDATION_FAILED",
+    });
+    const rows = apiError("VALIDATION_FAILED", [{ field: "rowCount", code: "INVALID_VALUE" }]);
+    expect(busFormErrorFromApi(rows, BUS_SHOWN_FIELDS.create)).toEqual({
+      fields: { rowCount: "INVALID_VALUE" },
+      rootCode: null,
+    });
+    expect(busFormErrorFromApi(rows, BUS_SHOWN_FIELDS.edit)).toEqual({
+      fields: {},
+      rootCode: "VALIDATION_FAILED",
+    });
   });
 });
 

@@ -39,12 +39,22 @@ export interface BusSubmitErrors {
   rootCode: string | null;
 }
 
-/** Where a failed save lands: `BUS_PLATE_TAKEN` under the plate, anything else in the alert. */
-export function busFormErrorFromApi(error: ApiError): BusSubmitErrors {
+/** The fields each mode renders an error under; the layout radios have none. */
+export const BUS_SHOWN_FIELDS = {
+  create: ["plate", "type", "rowCount"],
+  edit: ["plate", "type"],
+} as const satisfies Record<"create" | "edit", readonly BusField[]>;
+
+/**
+ * Where a failed save lands: an error on a field the dialog renders (`shown`)
+ * goes under it (`BUS_PLATE_TAKEN` under the plate); anything else, a field
+ * the dialog does not render included, goes to the alert.
+ */
+export function busFormErrorFromApi(error: ApiError, shown: readonly BusField[]): BusSubmitErrors {
   const fields: Partial<Record<BusField, string>> = {};
   let allShown = error.fields.length > 0;
   for (const { field, code } of error.fields) {
-    const target = BUS_FIELDS.find((name) => name === field);
+    const target = shown.find((name) => name === field);
     if (target) fields[target] = code;
     else allShown = false;
   }

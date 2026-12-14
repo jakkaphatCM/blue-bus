@@ -70,6 +70,12 @@ describe("BusFormDialog (create)", () => {
     expect(text(html)).toContain("รวม 40 ที่นั่ง");
     expect(html).not.toContain('data-testid="field-error-');
   });
+
+  it("describes the row dropdown by its hint", () => {
+    const html = render({ mode: "create" });
+    expect(html).toMatch(/aria-describedby="bus-form-row-count-hint"/);
+    expect(html).toMatch(/<p id="bus-form-row-count-hint"[^>]*>1–15 แถว<\/p>/);
+  });
 });
 
 describe("BusFormDialog (edit)", () => {

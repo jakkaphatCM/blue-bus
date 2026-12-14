@@ -60,7 +60,8 @@ function TypeChips({ query }: { query: BusListQuery }) {
               status: query.status,
               ...(type === "all" ? {} : { type }),
             })}
-            aria-current={current ? "page" : undefined}
+            // The tab is the page; a chip only marks the current filter.
+            aria-current={current ? "true" : undefined}
             data-testid={`bus-type-${type}`}
             className={cn(
               "flex min-h-9 items-center rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap no-underline hover:no-underline",
