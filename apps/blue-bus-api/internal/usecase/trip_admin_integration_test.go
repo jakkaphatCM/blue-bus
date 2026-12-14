@@ -68,7 +68,7 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 	for _, tc := range probes {
 		t.Run(tc.name, func(t *testing.T) {
 			p := tc.p
-			got, err := e.ta.Buses(ctx, BusQuery{Slot: &p})
+			got, _, err := e.ta.Buses(ctx, BusQuery{Slot: &p})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -101,14 +101,14 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 
 	t.Run("exclude hides the slot itself", func(t *testing.T) {
 		p := SlotProbe{DepartureTime: "09:00", DurationMinutes: 120, Weekdays: []int{2}, ExcludeScheduleID: existing.PublicID}
-		got, err := e.ta.Buses(ctx, BusQuery{Slot: &p})
+		got, _, err := e.ta.Buses(ctx, BusQuery{Slot: &p})
 		if err != nil || len(findBus(t, got, bus).SlotConflicts) != 0 {
 			t.Fatalf("got %+v, err %v", got, err)
 		}
 	})
 
 	t.Run("no probe leaves conflicts nil", func(t *testing.T) {
-		got, err := e.ta.Buses(ctx, BusQuery{})
+		got, _, err := e.ta.Buses(ctx, BusQuery{})
 		if err != nil || len(got) != 4 {
 			t.Fatalf("got %d, err %v", len(got), err)
 		}
@@ -132,12 +132,12 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 			"zero trip":     {Trip: &TripProbe{}},
 			"reversed trip": {Trip: &TripProbe{DepartureAt: trip.ArrivalAt, ArrivalAt: trip.DepartureAt}},
 		} {
-			_, err := e.ta.Buses(ctx, q)
+			_, _, err := e.ta.Buses(ctx, q)
 			if ae := asAppError(t, err); ae.Code != "VALIDATION_FAILED" {
 				t.Errorf("%s: err = %v", name, err)
 			}
 		}
-		_, err := e.ta.Buses(ctx, BusQuery{Trip: &TripProbe{}})
+		_, _, err := e.ta.Buses(ctx, BusQuery{Trip: &TripProbe{}})
 		if ae := asAppError(t, err); len(ae.Fields) != 2 || ae.Fields[0].Field != "departureAt" || ae.Fields[0].Code != "REQUIRED" ||
 			ae.Fields[1].Field != "arrivalAt" || ae.Fields[1].Code != "REQUIRED" {
 			t.Errorf("zero trip probe fields = %+v", ae.Fields)
@@ -147,7 +147,7 @@ func TestBuses_SlotProbeMatchesSave(t *testing.T) {
 	t.Run("status filter", func(t *testing.T) {
 		e.exec(t, "UPDATE buses SET status = 'inactive' WHERE id = ?", e.cat.Buses[3].ID)
 		active := enums.CatalogueStatusActive
-		got, err := e.ta.Buses(ctx, BusQuery{Status: &active})
+		got, _, err := e.ta.Buses(ctx, BusQuery{Status: &active})
 		if err != nil || len(got) != 3 {
 			t.Fatalf("got %d, err %v", len(got), err)
 		}
@@ -164,7 +164,7 @@ func TestBuses_TripProbe(t *testing.T) {
 	e.cat.Trip(t, e.cat.RouteAB, bangkok(8, 14, 0), func(tr *models.Trip) { tr.BusID = bus.ID }) // touches 14:00 end
 
 	probe := func(dep, arr time.Time) AdminBusView {
-		got, err := e.ta.Buses(ctx, BusQuery{Trip: &TripProbe{DepartureAt: dep, ArrivalAt: arr}})
+		got, _, err := e.ta.Buses(ctx, BusQuery{Trip: &TripProbe{DepartureAt: dep, ArrivalAt: arr}})
 		if err != nil {
 			t.Fatal(err)
 		}

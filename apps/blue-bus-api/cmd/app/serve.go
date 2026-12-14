@@ -241,11 +241,16 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 	return usecase.TripAdminDeps{Tx: tx, Trips: trips, Buses: buses, Routes: routes, Schedules: schedules, Access: access, Clock: c}
 }
 
-// newCatalogueAdminDeps builds the station and route admin usecase's
-// dependencies.
+// newCatalogueAdminDeps builds the station, route and bus admin usecase's
+// dependencies. The trip schedule usecase generates a bus's slots after
+// activation; it does not depend on the catalogue admin usecase.
 func newCatalogueAdminDeps(tx usecase.TxRunner, stations repository.StationRepository, routes repository.RouteRepository,
-	c clock.Clock) usecase.CatalogueAdminDeps {
-	return usecase.CatalogueAdminDeps{Tx: tx, Stations: stations, Routes: routes, Clock: c}
+	buses repository.BusRepository, schedules repository.TripScheduleRepository, generator usecase.TripScheduleUsecase,
+	c clock.Clock, log *zap.Logger) usecase.CatalogueAdminDeps {
+	return usecase.CatalogueAdminDeps{
+		Tx: tx, Stations: stations, Routes: routes, Buses: buses, Schedules: schedules, Generator: generator,
+		Clock: c, Log: log,
+	}
 }
 
 // newCheckInDeps builds the check-in usecase's dependencies.

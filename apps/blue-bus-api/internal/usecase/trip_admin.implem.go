@@ -28,7 +28,7 @@ func routeRefOf(r repository.RouteRow) RouteRef {
 func busView(b models.Bus) AdminBusView {
 	return AdminBusView{
 		PublicID: b.PublicID, Plate: b.PlateNumber, Type: b.BusType, Layout: b.LayoutTemplate,
-		Capacity: b.Capacity, Status: b.Status,
+		RowCount: b.RowCount, Capacity: b.Capacity, Status: b.Status,
 	}
 }
 
@@ -80,20 +80,30 @@ func validateProbes(q BusQuery) (*slotProbe, error) {
 	return nil, nil
 }
 
-func (u *tripAdminUsecase) Buses(ctx context.Context, q BusQuery) ([]AdminBusView, error) {
+func (u *tripAdminUsecase) Buses(ctx context.Context, q BusQuery) ([]AdminBusView, repository.StatusCounts, error) {
+	q, err := validateBusList(q)
+	if err != nil {
+		return nil, repository.StatusCounts{}, err
+	}
 	sp, err := validateProbes(q)
 	if err != nil {
-		return nil, err
+		return nil, repository.StatusCounts{}, err
 	}
+	now := u.d.Clock()
 	var out []AdminBusView
+	var counts repository.StatusCounts
 	err = u.d.Tx.InReadSnapshot(ctx, func(ctx context.Context) error {
-		buses, err := u.d.Buses.ListAll(ctx, q.Status)
+		rows, c, err := u.d.Buses.ListAdmin(ctx, repository.BusListQuery{Q: q.Q, Status: q.Status, Type: q.Type}, now)
 		if err != nil {
 			return err
 		}
-		out = make([]AdminBusView, len(buses))
-		for i, b := range buses {
-			out[i] = busView(b)
+		counts = c
+		buses := make([]models.Bus, len(rows))
+		out = make([]AdminBusView, len(rows))
+		for i, r := range rows {
+			buses[i] = r.Bus
+			out[i] = busView(r.Bus)
+			out[i].ActiveScheduleCount, out[i].UpcomingTripCount = r.ActiveScheduleCount, r.UpcomingTripCount
 		}
 		if len(buses) == 0 || (sp == nil && q.Trip == nil) {
 			return nil
@@ -137,9 +147,9 @@ func (u *tripAdminUsecase) Buses(ctx context.Context, q BusQuery) ([]AdminBusVie
 		return nil
 	})
 	if err != nil {
-		return nil, keepAppError(err)
+		return nil, repository.StatusCounts{}, keepAppError(err)
 	}
-	return out, nil
+	return out, counts, nil
 }
 
 // slotConflicts lists the bus's active slots that overlap the probe, by the

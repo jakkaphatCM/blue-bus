@@ -141,6 +141,13 @@ var (
 	ErrRouteNotDeactivatable   = New(http.StatusConflict, "ROUTE_NOT_DEACTIVATABLE")
 	ErrRouteNotDeletable       = New(http.StatusConflict, "ROUTE_NOT_DELETABLE")
 	ErrRouteStationsLocked     = New(http.StatusConflict, "ROUTE_STATIONS_LOCKED")
+
+	// Bus admin (feature 17). ErrBusPlateTaken carries one PlateTaken field;
+	// ErrBusLayoutLocked and ErrBusNotDeletable carry one CatalogueBlocked
+	// field on "bus" naming the reason.
+	ErrBusPlateTaken   = New(http.StatusConflict, "BUS_PLATE_TAKEN")
+	ErrBusLayoutLocked = New(http.StatusConflict, "BUS_LAYOUT_LOCKED")
+	ErrBusNotDeletable = New(http.StatusConflict, "BUS_NOT_DELETABLE")
 )
 
 // Required reports a missing field.
@@ -286,14 +293,18 @@ func UnknownSeat(field string, seatNos []string) FieldError {
 	return FieldError{Field: field, Code: "UNKNOWN_SEAT", Params: map[string]any{"seatNos": seatNos}}
 }
 
-// CatalogueBlocked says why a station or route ("station" / "route") cannot
-// be deactivated, deleted or have its stations changed.
+// CatalogueBlocked says why a station, route or bus ("station" / "route" /
+// "bus") cannot be deactivated, deleted, have its stations changed or (a
+// bus) have its layout changed.
 func CatalogueBlocked(field string, reason enums.CatalogueBlockReason) FieldError {
 	return FieldError{Field: field, Code: "CATALOGUE_BLOCKED", Params: map[string]any{"reason": string(reason)}}
 }
 
 // NameTaken reports a name another row already uses.
 func NameTaken(field string) FieldError { return FieldError{Field: field, Code: "NAME_TAKEN"} }
+
+// PlateTaken reports a plate number another bus already uses.
+func PlateTaken(field string) FieldError { return FieldError{Field: field, Code: "PLATE_TAKEN"} }
 
 // RouteExists reports a route whose origin and destination pair is taken.
 func RouteExists(field string) FieldError { return FieldError{Field: field, Code: "ROUTE_EXISTS"} }

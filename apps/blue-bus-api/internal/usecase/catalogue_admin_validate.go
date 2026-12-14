@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -16,6 +17,7 @@ const (
 	stationNameMaxRunes    = 100
 	stationAddressMaxRunes = 500
 	catalogueQMaxRunes     = 100
+	busPlateMaxRunes       = 50
 )
 
 // checkText trims *v in place and reports an empty or too long value.
@@ -133,4 +135,92 @@ func validateRouteStations(in RouteStationsInput) (RouteStationsInput, error) {
 		return RouteStationsInput{}, apperror.Validation(fields...)
 	}
 	return in, nil
+}
+
+// checkPlate normalizes *v (NormalizePlate) and reports an empty or too long
+// plate.
+func checkPlate(fields []apperror.FieldError, v *string) []apperror.FieldError {
+	*v = NormalizePlate(*v)
+	switch {
+	case *v == "":
+		return append(fields, apperror.Required("plate"))
+	case utf8.RuneCountInString(*v) > busPlateMaxRunes:
+		return append(fields, apperror.TooLong("plate", busPlateMaxRunes))
+	}
+	return fields
+}
+
+func checkBusType(fields []apperror.FieldError, v string) []apperror.FieldError {
+	if !enums.BusType(v).Valid() {
+		return append(fields, apperror.InvalidValue("type"))
+	}
+	return fields
+}
+
+func checkLayout(fields []apperror.FieldError, v string) []apperror.FieldError {
+	if !enums.LayoutTemplate(v).Valid() {
+		return append(fields, apperror.InvalidValue("layout"))
+	}
+	return fields
+}
+
+func checkRowCount(fields []apperror.FieldError, v int) []apperror.FieldError {
+	if v < seatlayout.MinRows || v > seatlayout.MaxRows {
+		return append(fields, apperror.InvalidValue("rowCount"))
+	}
+	return fields
+}
+
+// validateBusInput normalizes the plate and reports every problem at once.
+func validateBusInput(in BusInput) (BusInput, error) {
+	var fields []apperror.FieldError
+	fields = checkPlate(fields, &in.Plate)
+	fields = checkBusType(fields, in.Type)
+	fields = checkLayout(fields, in.Layout)
+	fields = checkRowCount(fields, in.RowCount)
+	if len(fields) > 0 {
+		return BusInput{}, apperror.Validation(fields...)
+	}
+	return in, nil
+}
+
+// validateBusPatch checks the given fields like validateBusInput; the plate
+// is normalized in a copy, so the caller's patch is untouched.
+func validateBusPatch(p BusPatch) (BusPatch, error) {
+	var fields []apperror.FieldError
+	if p.Plate != nil {
+		v := *p.Plate
+		fields = checkPlate(fields, &v)
+		p.Plate = &v
+	}
+	if p.Type != nil {
+		fields = checkBusType(fields, *p.Type)
+	}
+	if p.Layout != nil {
+		fields = checkLayout(fields, *p.Layout)
+	}
+	if p.RowCount != nil {
+		fields = checkRowCount(fields, *p.RowCount)
+	}
+	if len(fields) > 0 {
+		return BusPatch{}, apperror.Validation(fields...)
+	}
+	return p, nil
+}
+
+// validateBusList checks the bus list's search and type filter; Q is
+// trimmed and capped like the other catalogue lists.
+func validateBusList(q BusQuery) (BusQuery, error) {
+	var fields []apperror.FieldError
+	q.Q = strings.TrimSpace(q.Q)
+	if utf8.RuneCountInString(q.Q) > catalogueQMaxRunes {
+		fields = append(fields, apperror.TooLong("q", catalogueQMaxRunes))
+	}
+	if q.Type != nil && !q.Type.Valid() {
+		fields = append(fields, apperror.InvalidValue("type"))
+	}
+	if len(fields) > 0 {
+		return BusQuery{}, apperror.Validation(fields...)
+	}
+	return q, nil
 }

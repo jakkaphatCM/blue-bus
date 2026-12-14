@@ -176,7 +176,7 @@ func (h *TripAdminHandler) Buses(c *engine.Context) {
 		response.WriteError(c, apperror.Validation(errs...))
 		return
 	}
-	views, err := h.admin.Buses(c.Request.Context(), q)
+	views, _, err := h.admin.Buses(c.Request.Context(), q)
 	if err != nil {
 		response.WriteError(c, err)
 		return
