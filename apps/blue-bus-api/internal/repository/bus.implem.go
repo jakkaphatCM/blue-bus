@@ -134,6 +134,13 @@ func (r *busRepository) ListAdmin(ctx context.Context, q BusListQuery, now time.
 	return out, counts, nil
 }
 
+// routeEndsCols selects RouteEndsRow from the stations aliased o (origin)
+// and d (destination).
+const routeEndsCols = `o.public_id AS origin_public_id, o.name_th AS origin_name_th, o.name_en AS origin_name_en,
+			o.province AS origin_province, o.address AS origin_address,
+			d.public_id AS destination_public_id, d.name_th AS destination_name_th, d.name_en AS destination_name_en,
+			d.province AS destination_province, d.address AS destination_address`
+
 func (r *busRepository) Usage(ctx context.Context, busID uint, now time.Time) (BusUsage, error) {
 	u := BusUsage{ActiveSchedules: []BusScheduleUsageRow{}, UpcomingTrips: []BusUpcomingTripRow{}}
 	conn := r.db.Conn(ctx)
@@ -147,8 +154,7 @@ func (r *busRepository) Usage(ctx context.Context, busID uint, now time.Time) (B
 	}
 	u.AllTrips, u.AllSchedules = totals.AllTrips, totals.AllSchedules
 	err = conn.Raw(`SELECT s.public_id, to_char(s.departure_time, 'HH24:MI') AS departure_time, s.weekdays,
-			o.name_th AS origin_name, o.province AS origin_province,
-			d.name_th AS destination_name, d.province AS destination_province
+			`+routeEndsCols+`
 		FROM trip_schedules s
 		JOIN routes ro ON ro.id = s.route_id
 		JOIN stations o ON o.id = ro.origin_station_id
@@ -158,9 +164,8 @@ func (r *busRepository) Usage(ctx context.Context, busID uint, now time.Time) (B
 	if err != nil {
 		return BusUsage{}, mapErr(err)
 	}
-	err = conn.Raw(`SELECT trips.public_id, trips.departure_at,
-			o.name_th AS origin_name, o.province AS origin_province,
-			d.name_th AS destination_name, d.province AS destination_province,
+	err = conn.Raw(`SELECT trips.id AS trip_id, trips.public_id, trips.departure_at, trips.status,
+			`+routeEndsCols+`,
 			(SELECT count(*) FROM trip_seats ts WHERE ts.trip_id = trips.id AND ts.status = 'booked') AS booked,
 			(SELECT count(*) FROM booking_items bi WHERE bi.trip_id = trips.id) AS booking_rows
 		FROM trips

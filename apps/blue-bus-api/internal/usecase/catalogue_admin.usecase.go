@@ -157,11 +157,22 @@ type BusSeatView struct {
 	Row, Col int
 }
 
+// BusDetailSchedule is an active timetable slot of the bus. DepartureTime is
+// "HH:MM" Bangkok.
+type BusDetailSchedule struct {
+	PublicID, DepartureTime string
+	Weekdays                int16
+	Origin, Destination     StationRef
+}
+
 // BusDetailTrip is an upcoming trip of the bus. Movable means the trip has
 // no booking row, so trip edit may still move it to another bus.
 type BusDetailTrip struct {
-	repository.BusUpcomingTripRow
-	Movable bool
+	PublicID            string
+	DepartureAt         time.Time
+	Origin, Destination StationRef
+	Booked              int
+	Movable             bool
 }
 
 // BusLayoutVerdict says whether the seat layout may change; TripCount counts
@@ -191,7 +202,7 @@ type AdminBusDetail struct {
 	Capacity        int
 	Status          enums.CatalogueStatus
 	Seats           []BusSeatView
-	ActiveSchedules []repository.BusScheduleUsageRow
+	ActiveSchedules []BusDetailSchedule
 	UpcomingTrips   []BusDetailTrip
 	LayoutVerdict   BusLayoutVerdict
 	Delete          BusDeleteVerdict

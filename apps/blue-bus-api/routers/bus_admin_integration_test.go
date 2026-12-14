@@ -75,6 +75,39 @@ func TestBusAdminRoutes_CRUD(t *testing.T) {
 	}
 }
 
+// TestBusAdminRoutes_DetailStationRefs checks the slots and trips of the bus
+// detail name their stations with the standard station ref (id, names,
+// province, address).
+func TestBusAdminRoutes_DetailStationRefs(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	bus := h.cat.Buses[0]
+	h.cat.Schedule(t, h.cat.RouteAB, bus, "08:00", 120, []int{1, 2, 3, 4, 5, 6, 7}, "650.00", true)
+	h.cat.Trip(t, h.cat.RouteAB, seatNow.Add(48*time.Hour), func(tr *models.Trip) { tr.BusID = bus.ID })
+
+	r := h.do(http.MethodGet, busesBase+"/"+bus.PublicID, admin, nil)
+	if r.Status != http.StatusOK {
+		t.Fatalf("get = %d %s", r.Status, r.Raw)
+	}
+	for _, k := range []string{"activeSchedules", "upcomingTrips"} {
+		list, _ := r.Body.Data.Item[k].([]any)
+		if len(list) == 0 {
+			t.Fatalf("%s = %v", k, r.Body.Data.Item[k])
+		}
+		row, _ := list[0].(map[string]any)
+		for end, st := range map[string]*models.Station{"origin": h.cat.StationA, "destination": h.cat.StationB} {
+			ref, _ := row[end].(map[string]any)
+			if ref["id"] != st.PublicID || ref["nameTh"] != st.NameTH || ref["province"] != st.Province ||
+				ref["address"] != st.Address {
+				t.Errorf("%s[0].%s = %v", k, end, ref)
+			}
+			if _, ok := ref["nameEn"]; !ok {
+				t.Errorf("%s[0].%s lacks nameEn: %v", k, end, ref)
+			}
+		}
+	}
+}
+
 func TestBusAdminRoutes_ErrorShapes(t *testing.T) {
 	h := newHoldHarness(t)
 	admin := h.token("admin@example.com", enums.RoleAdmin)

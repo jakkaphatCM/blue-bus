@@ -271,19 +271,13 @@ type BusSeatResponse struct {
 	Col    int    `json:"col"`
 }
 
-// BusStationResponse names an end of a route in the bus detail.
-type BusStationResponse struct {
-	Name     string `json:"name" example:"หมอชิต 2"`
-	Province string `json:"province" example:"กรุงเทพมหานคร"`
-}
-
 // BusScheduleResponse is an active slot that uses the bus.
 type BusScheduleResponse struct {
 	ID            string             `json:"id"`
 	DepartureTime string             `json:"departureTime" example:"08:00"`
 	Weekdays      []int              `json:"weekdays" example:"[1,2,3,4,5]" description:"ISO weekday numbers, 1 (Monday) to 7"`
-	Origin        BusStationResponse `json:"origin"`
-	Destination   BusStationResponse `json:"destination"`
+	Origin        StationRefResponse `json:"origin"`
+	Destination   StationRefResponse `json:"destination"`
 }
 
 // BusUpcomingTripResponse is an upcoming trip of the bus. movable means the
@@ -291,8 +285,8 @@ type BusScheduleResponse struct {
 type BusUpcomingTripResponse struct {
 	ID          string             `json:"id"`
 	DepartureAt string             `json:"departureAt" example:"2026-12-03T01:00:00Z"`
-	Origin      BusStationResponse `json:"origin"`
-	Destination BusStationResponse `json:"destination"`
+	Origin      StationRefResponse `json:"origin"`
+	Destination StationRefResponse `json:"destination"`
 	Booked      int                `json:"booked"`
 	Movable     bool               `json:"movable"`
 }
@@ -340,17 +334,15 @@ func NewAdminBusDetailResponse(v usecase.AdminBusDetail) AdminBusDetailResponse 
 	for i, s := range v.ActiveSchedules {
 		scheds[i] = BusScheduleResponse{
 			ID: s.PublicID, DepartureTime: s.DepartureTime, Weekdays: timetable.Weekdays(s.Weekdays).ISO(),
-			Origin:      BusStationResponse{Name: s.OriginName, Province: s.OriginProvince},
-			Destination: BusStationResponse{Name: s.DestinationName, Province: s.DestinationProvince},
+			Origin: newStationRefResponse(s.Origin), Destination: newStationRefResponse(s.Destination),
 		}
 	}
 	trips := make([]BusUpcomingTripResponse, len(v.UpcomingTrips))
 	for i, t := range v.UpcomingTrips {
 		trips[i] = BusUpcomingTripResponse{
 			ID: t.PublicID, DepartureAt: formatTime(t.DepartureAt),
-			Origin:      BusStationResponse{Name: t.OriginName, Province: t.OriginProvince},
-			Destination: BusStationResponse{Name: t.DestinationName, Province: t.DestinationProvince},
-			Booked:      t.Booked, Movable: t.Movable,
+			Origin: newStationRefResponse(t.Origin), Destination: newStationRefResponse(t.Destination),
+			Booked: t.Booked, Movable: t.Movable,
 		}
 	}
 	return AdminBusDetailResponse{

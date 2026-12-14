@@ -132,6 +132,11 @@ func TestGetBus_Verdicts(t *testing.T) {
 		d.Delete.ScheduleCount != 1 || len(d.ActiveSchedules) != 1 {
 		t.Fatalf("with a slot: layout %+v, delete %+v, slots %d", d.LayoutVerdict, d.Delete, len(d.ActiveSchedules))
 	}
+	a := StationRef{PublicID: e.cat.StationA.PublicID, NameTH: "A", Province: "Chonburi", Address: "1 Main Road"}
+	b := StationRef{PublicID: e.cat.StationB.PublicID, NameTH: "B", Province: "Chonburi", Address: "1 Main Road"}
+	if s := d.ActiveSchedules[0]; s.Origin != a || s.Destination != b || s.DepartureTime != "08:00" {
+		t.Fatalf("slot = %+v, want station refs %+v -> %+v", s, a, b)
+	}
 
 	e.tripOn(t, bus, bangkok(1, 8, 0), enums.TripStatusCancelled)
 	d, err = e.bus.GetBus(ctx, bus.PublicID)
@@ -153,6 +158,9 @@ func TestGetBus_Verdicts(t *testing.T) {
 	if len(d.UpcomingTrips) != 2 || d.UpcomingTrips[0].PublicID != booked.PublicID || d.UpcomingTrips[0].Movable ||
 		d.UpcomingTrips[0].Booked != 1 || d.UpcomingTrips[1].PublicID != free.PublicID || !d.UpcomingTrips[1].Movable {
 		t.Fatalf("upcoming = %+v", d.UpcomingTrips)
+	}
+	if tr := d.UpcomingTrips[0]; tr.Origin != a || tr.Destination != b {
+		t.Fatalf("trip stations = %+v -> %+v, want %+v -> %+v", tr.Origin, tr.Destination, a, b)
 	}
 	if d.Delete.TripCount != 3 || d.LayoutVerdict.TripCount != 3 {
 		t.Errorf("counts: layout %+v, delete %+v", d.LayoutVerdict, d.Delete)

@@ -242,9 +242,20 @@ func (u *catalogueAdminUsecase) busDetail(ctx context.Context, b models.Bus, now
 	for i, s := range rows {
 		seats[i] = BusSeatView{SeatNo: s.SeatNo, Row: s.RowNo, Col: s.ColNo}
 	}
+	scheds := make([]BusDetailSchedule, len(usage.ActiveSchedules))
+	for i, s := range usage.ActiveSchedules {
+		origin, dest := routeEnds(s.RouteEndsRow)
+		scheds[i] = BusDetailSchedule{
+			PublicID: s.PublicID, DepartureTime: s.DepartureTime, Weekdays: s.Weekdays, Origin: origin, Destination: dest,
+		}
+	}
 	trips := make([]BusDetailTrip, len(usage.UpcomingTrips))
 	for i, t := range usage.UpcomingTrips {
-		trips[i] = BusDetailTrip{BusUpcomingTripRow: t, Movable: t.BookingRows == 0}
+		origin, dest := routeEnds(t.RouteEndsRow)
+		trips[i] = BusDetailTrip{
+			PublicID: t.PublicID, DepartureAt: t.DepartureAt, Origin: origin, Destination: dest,
+			Booked: t.Booked, Movable: t.BookingRows == 0,
+		}
 	}
 	layout := BusLayoutVerdict{Allowed: true, TripCount: usage.AllTrips}
 	if reason, blocked := BusLayoutBlock(usage.AllTrips); blocked {
@@ -257,9 +268,20 @@ func (u *catalogueAdminUsecase) busDetail(ctx context.Context, b models.Bus, now
 	return &AdminBusDetail{
 		PublicID: b.PublicID, Plate: b.PlateNumber, Type: b.BusType, Layout: b.LayoutTemplate,
 		RowCount: b.RowCount, Capacity: b.Capacity, Status: b.Status,
-		Seats: seats, ActiveSchedules: usage.ActiveSchedules, UpcomingTrips: trips,
+		Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
 		LayoutVerdict: layout, Delete: del,
 	}, nil
+}
+
+// routeEnds builds the standard station refs of a route's two ends.
+func routeEnds(r repository.RouteEndsRow) (origin, destination StationRef) {
+	return StationRef{
+			PublicID: r.OriginPublicID, NameTH: r.OriginNameTH, NameEN: r.OriginNameEN,
+			Province: r.OriginProvince, Address: r.OriginAddress,
+		}, StationRef{
+			PublicID: r.DestinationPublicID, NameTH: r.DestinationNameTH, NameEN: r.DestinationNameEN,
+			Province: r.DestinationProvince, Address: r.DestinationAddress,
+		}
 }
 
 func busLookupErr(err error) error {

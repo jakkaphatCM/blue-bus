@@ -114,12 +114,21 @@ func TestBusUsage_SplitsMovableTrips(t *testing.T) {
 		u.UpcomingTrips[1].BookingRows != 0 || u.UpcomingTrips[1].Booked != 0 {
 		t.Errorf("booking rows/booked = %+v", u.UpcomingTrips)
 	}
-	if u.UpcomingTrips[0].OriginName != "A" || u.UpcomingTrips[0].DestinationName != "B" ||
-		u.UpcomingTrips[0].OriginProvince != "Chonburi" {
-		t.Errorf("stations = %+v", u.UpcomingTrips[0])
-	}
 	if len(u.ActiveSchedules) != 2 || u.ActiveSchedules[0].DepartureTime != "06:30" || u.ActiveSchedules[1].DepartureTime != "18:00" {
-		t.Errorf("slots = %+v", u.ActiveSchedules)
+		t.Fatalf("slots = %+v", u.ActiveSchedules)
+	}
+	// Both lists carry full station refs (public ID, names, province, address).
+	for name, ends := range map[string]repository.RouteEndsRow{
+		"trip": u.UpcomingTrips[0].RouteEndsRow, "slot": u.ActiveSchedules[0].RouteEndsRow,
+	} {
+		if ends.OriginPublicID != cat.StationA.PublicID || ends.OriginNameTH != "A" || ends.OriginProvince != "Chonburi" ||
+			ends.OriginAddress != "1 Main Road" || ends.DestinationPublicID != cat.StationB.PublicID ||
+			ends.DestinationNameTH != "B" || ends.DestinationProvince != "Chonburi" || ends.DestinationAddress != "1 Main Road" {
+			t.Errorf("%s stations = %+v", name, ends)
+		}
+	}
+	if u.UpcomingTrips[0].TripID != withBooking.ID || u.UpcomingTrips[0].Status != enums.TripStatusScheduled {
+		t.Errorf("trip id/status = %+v", u.UpcomingTrips[0])
 	}
 	if u.AllTrips != 3 || u.AllSchedules != 3 {
 		t.Errorf("totals = %d trips, %d slots, want 3 and 3", u.AllTrips, u.AllSchedules)

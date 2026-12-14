@@ -22,20 +22,37 @@ type BusListRow struct {
 	ActiveScheduleCount, UpcomingTripCount int
 }
 
+// RouteEndsRow is a route's origin and destination as station ref columns
+// (public ID, names, province, address), the columns routeEndsCols selects.
+type RouteEndsRow struct {
+	OriginPublicID      string  `gorm:"column:origin_public_id"`
+	OriginNameTH        string  `gorm:"column:origin_name_th"`
+	OriginNameEN        *string `gorm:"column:origin_name_en"`
+	OriginProvince      string  `gorm:"column:origin_province"`
+	OriginAddress       string  `gorm:"column:origin_address"`
+	DestinationPublicID string  `gorm:"column:destination_public_id"`
+	DestinationNameTH   string  `gorm:"column:destination_name_th"`
+	DestinationNameEN   *string `gorm:"column:destination_name_en"`
+	DestinationProvince string  `gorm:"column:destination_province"`
+	DestinationAddress  string  `gorm:"column:destination_address"`
+}
+
 // BusScheduleUsageRow is an active timetable slot of a bus.
 type BusScheduleUsageRow struct {
-	PublicID, DepartureTime                                          string // "HH:MM" Bangkok
-	Weekdays                                                         int16
-	OriginName, OriginProvince, DestinationName, DestinationProvince string
+	PublicID, DepartureTime string // "HH:MM" Bangkok
+	Weekdays                int16
+	RouteEndsRow
 }
 
 // BusUpcomingTripRow is an upcoming trip of a bus.
 type BusUpcomingTripRow struct {
-	PublicID                                                         string
-	DepartureAt                                                      time.Time
-	OriginName, OriginProvince, DestinationName, DestinationProvince string
-	Booked                                                           int // booked trip_seats
-	BookingRows                                                      int // booking_items rows; 0 = the bus can be changed in trip edit
+	TripID      uint `gorm:"column:trip_id"`
+	PublicID    string
+	DepartureAt time.Time
+	Status      enums.TripStatus
+	RouteEndsRow
+	Booked      int // booked trip_seats
+	BookingRows int // booking_items rows
 }
 
 // BusUsage is what still uses a bus.
