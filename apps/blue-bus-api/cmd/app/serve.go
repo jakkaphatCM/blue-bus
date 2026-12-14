@@ -9,6 +9,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/database"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/httpserver"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/realtime"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
@@ -117,6 +118,7 @@ func coreProviders() fx.Option {
 		newHoldDeps,
 		newBookingDeps,
 		newPaymentDeps,
+		objectstore.NewS3Store, // no network call at startup
 
 		// third-party
 		mailer.NewSMTPMailer,
