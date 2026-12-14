@@ -448,12 +448,66 @@ func raceAttach(t *testing.T, e *imgEnv, bus *models.Bus, ins [2]BusImageAttachI
 	return errs
 }
 
+// raceSameUpload runs two attaches of one upload at once behind a start
+// barrier while the bus is held FOR UPDATE. Only the attach whose guard
+// inserts may copy and queue on the lock; the other must be refused before
+// Copy, while the lock is still held. It then releases the lock.
+func raceSameUpload(t *testing.T, e *imgEnv, bus *models.Bus, in BusImageAttachInput) [2]error {
+	t.Helper()
+	release := holdBus(t, e, bus)
+	start := make(chan struct{})
+	type result struct {
+		i   int
+		err error
+	}
+	results := make(chan result, 2)
+	for i := range 2 {
+		go func() {
+			<-start
+			_, err := e.uc.AttachBusImage(context.Background(), bus.PublicID, in)
+			results <- result{i, err}
+		}()
+	}
+	close(start)
+	var errs [2]error
+	select {
+	case r := <-results: // the loser, refused while the bus is still locked
+		errs[r.i] = r.err
+		if r.err == nil {
+			t.Fatal("an attach succeeded while the bus was held FOR UPDATE")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("neither attach was refused before the bus lock")
+	}
+	waitLockWaiters(t, e, 1)
+	release()
+	select {
+	case r := <-results:
+		errs[r.i] = r.err
+	case <-time.After(10 * time.Second):
+		t.Fatal("the winner did not finish after the lock was released")
+	}
+	return errs
+}
+
+func (e *imgEnv) copyCalls() int {
+	e.store.Lock()
+	defer e.store.Unlock()
+	n := 0
+	for _, c := range e.store.Calls {
+		if c == "Copy" {
+			n++
+		}
+	}
+	return n
+}
+
 func TestAttach_SameUploadTwiceConcurrently(t *testing.T) {
 	e := newImgEnv(t)
 	bus := e.createBus(t, "40-0006", "2-2", 10)
 	up := e.seedUpload(bus, imgBody(pngSig, 68), "image/png")
 	in := BusImageAttachInput{UploadID: up}
-	errs := raceAttach(t, e, bus, [2]BusImageAttachInput{in, in})
+	errs := raceSameUpload(t, e, bus, in)
 
 	var ok, lost int
 	for _, err := range errs {
@@ -476,6 +530,9 @@ func TestAttach_SameUploadTwiceConcurrently(t *testing.T) {
 		t.Fatal("the linked public object was deleted")
 	}
 	e.wantNoDeletion(t, key)
+	if n := e.copyCalls(); n != 1 {
+		t.Fatalf("Copy calls = %d, want 1: the losing attach must not copy", n)
+	}
 }
 
 // A double-clicked replace: without the linked-key check under the lock, the
@@ -487,7 +544,7 @@ func TestAttach_SameReplaceTwiceConcurrently(t *testing.T) {
 	imgs := e.addImages(t, bus, 1)
 	up := e.seedUpload(bus, imgBody(pngSig, 68), "image/png")
 	in := BusImageAttachInput{UploadID: up, ReplaceImageID: &imgs[0].PublicID}
-	errs := raceAttach(t, e, bus, [2]BusImageAttachInput{in, in})
+	errs := raceSameUpload(t, e, bus, in)
 
 	if (errs[0] == nil) == (errs[1] == nil) {
 		t.Fatalf("errs = %v, want exactly one success", errs)
@@ -504,6 +561,57 @@ func TestAttach_SameReplaceTwiceConcurrently(t *testing.T) {
 	}
 	e.wantNoDeletion(t, key)
 	e.wantDueNow(t, imgs[0].ObjectKey)
+	if n := e.copyCalls(); n != 1 {
+		t.Fatalf("Copy calls = %d, want 1: the losing attach must not copy", n)
+	}
+}
+
+// A re-attach of an upload already linked, its staging object still there,
+// must neither guard the live key nor overwrite its object.
+func TestAttach_RelinkAlreadyLinkedNoCopy(t *testing.T) {
+	e := newImgEnv(t)
+	bus := e.createBus(t, "40-0020", "2-2", 10)
+	body := imgBody(pngSig, 68)
+	up := e.seedUpload(bus, body, "image/png")
+	in := BusImageAttachInput{UploadID: up}
+	if _, err := e.uc.AttachBusImage(t.Context(), bus.PublicID, in); err != nil {
+		t.Fatal(err)
+	}
+	e.store.Seed(StagingKey(bus.PublicID, up), body, "image/png")
+	_, err := e.uc.AttachBusImage(t.Context(), bus.PublicID, in)
+	wantCode(t, err, "BUS_IMAGE_UPLOAD_NOT_FOUND")
+	if n := e.copyCalls(); n != 1 {
+		t.Fatalf("Copy calls = %d, want 1: the re-attach overwrote the live object", n)
+	}
+	key := PublicImageKey(bus.PublicID, up, "png")
+	e.wantNoDeletion(t, key)
+	if n := len(e.imageRows(t, bus)); n != 1 {
+		t.Fatalf("images = %d, want 1", n)
+	}
+}
+
+// An upload whose key is already queued for deletion (a settled, refused
+// attach) must not be copied again: the worker may be deleting it.
+func TestAttach_QueuedKeyRefused(t *testing.T) {
+	e := newImgEnv(t)
+	bus := e.createBus(t, "40-0021", "2-2", 10)
+	up := e.seedUpload(bus, imgBody(pngSig, 68), "image/png")
+	key := PublicImageKey(bus.PublicID, up, "png")
+	queued := ttNow.Add(-time.Hour)
+	if err := repository.NewObjectDeletionRepository(e.db).Enqueue(t.Context(), []string{key}, queued); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.uc.AttachBusImage(t.Context(), bus.PublicID, BusImageAttachInput{UploadID: up})
+	wantCode(t, err, "BUS_IMAGE_UPLOAD_NOT_FOUND")
+	if n := e.copyCalls(); n != 0 {
+		t.Fatalf("Copy calls = %d, want 0", n)
+	}
+	if at, ok := e.deletionAt(t, key); !ok || !at.Equal(queued) {
+		t.Fatalf("deletion = %v (exists %v), want next_at unchanged at %v", at, ok, queued)
+	}
+	if n := len(e.imageRows(t, bus)); n != 0 {
+		t.Fatalf("images = %d, want 0", n)
+	}
 }
 
 func TestAttach_LimitRace(t *testing.T) {
@@ -768,6 +876,11 @@ type logImages struct {
 	log *callLog
 }
 
+func (i logImages) ExistsByKey(ctx context.Context, key string) (bool, error) {
+	i.log.add("db:images.ExistsByKey")
+	return i.BusImageRepository.ExistsByKey(ctx, key)
+}
+
 func (i logImages) Insert(ctx context.Context, img *models.BusImage) error {
 	i.log.add("db:images.Insert")
 	return i.BusImageRepository.Insert(ctx, img)
@@ -793,7 +906,7 @@ func (d logDeletions) Enqueue(ctx context.Context, keys []string, at time.Time) 
 	return d.ObjectDeletionRepository.Enqueue(ctx, keys, at)
 }
 
-func (d logDeletions) Guard(ctx context.Context, key string, at time.Time) error {
+func (d logDeletions) Guard(ctx context.Context, key string, at time.Time) (bool, error) {
 	d.log.add("db:deletions.Guard")
 	return d.ObjectDeletionRepository.Guard(ctx, key, at)
 }
@@ -850,8 +963,8 @@ func TestImageWrites_NoStoreCallUnderLock(t *testing.T) {
 			_, err := e.uc.AttachBusImage(ctx, bus.PublicID, BusImageAttachInput{UploadID: e.seedUpload(bus, imgBody(pngSig, 68), "image/png")})
 			return err
 		}, []string{
-			"store:Head", "store:ReadHead", "db:deletions.Guard", "store:Copy",
-			"tx:begin", "db:bus-lock", "db:images.Insert", "db:deletions.Cancel", "tx:end",
+			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "store:Copy",
+			"tx:begin", "db:bus-lock", "db:images.ExistsByKey", "db:images.Insert", "db:deletions.Cancel", "tx:end",
 			"store:Delete",
 		}},
 		{"replace", func() error {
@@ -861,8 +974,8 @@ func TestImageWrites_NoStoreCallUnderLock(t *testing.T) {
 			})
 			return err
 		}, []string{
-			"store:Head", "store:ReadHead", "db:deletions.Guard", "store:Copy",
-			"tx:begin", "db:bus-lock", "db:images.ReplaceObject", "db:deletions.Enqueue", "db:deletions.Cancel", "tx:end",
+			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "store:Copy",
+			"tx:begin", "db:bus-lock", "db:images.ExistsByKey", "db:images.ReplaceObject", "db:deletions.Enqueue", "db:deletions.Cancel", "tx:end",
 			"store:Delete",
 		}},
 		{"limit refusal", func() error {
@@ -881,8 +994,8 @@ func TestImageWrites_NoStoreCallUnderLock(t *testing.T) {
 			}
 			return nil
 		}, []string{
-			"store:Head", "store:ReadHead", "db:deletions.Guard", "store:Copy",
-			"tx:begin", "db:bus-lock", "tx:end",
+			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "store:Copy",
+			"tx:begin", "db:bus-lock", "db:images.ExistsByKey", "tx:end",
 			"db:deletions.DueNow",
 		}},
 		{"delete", func() error {

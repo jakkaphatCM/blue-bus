@@ -34,10 +34,14 @@ ON CONFLICT (object_key) DO UPDATE SET next_at = LEAST(object_deletions.next_at,
 	return nil
 }
 
-func (r *objectDeletionRepository) Guard(ctx context.Context, key string, at time.Time) error {
-	return mapErr(r.db.Conn(ctx).Exec(
+func (r *objectDeletionRepository) Guard(ctx context.Context, key string, at time.Time) (bool, error) {
+	res := r.db.Conn(ctx).Exec(
 		`INSERT INTO object_deletions (object_key, next_at) VALUES (?, ?) ON CONFLICT (object_key) DO NOTHING`,
-		key, at).Error)
+		key, at)
+	if res.Error != nil {
+		return false, mapErr(res.Error)
+	}
+	return res.RowsAffected == 1, nil
 }
 
 func (r *objectDeletionRepository) Cancel(ctx context.Context, key string) error {

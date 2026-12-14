@@ -132,14 +132,14 @@ func TestObjectDeletions_GuardKeepsEarliest(t *testing.T) {
 	db, ctx := setup(t)
 	r := repository.NewObjectDeletionRepository(db)
 	now := time.Now().Truncate(time.Millisecond)
-	if err := r.Guard(ctx, "k", now.Add(time.Hour)); err != nil {
-		t.Fatal(err)
+	if inserted, err := r.Guard(ctx, "k", now.Add(time.Hour)); err != nil || !inserted {
+		t.Fatalf("first guard = %v, %v; want inserted", inserted, err)
 	}
 	if err := r.Enqueue(ctx, []string{"k"}, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Guard(ctx, "k", now.Add(2*time.Hour)); err != nil {
-		t.Fatal(err)
+	if inserted, err := r.Guard(ctx, "k", now.Add(2*time.Hour)); err != nil || inserted {
+		t.Fatalf("guard on a queued key = %v, %v; want not inserted", inserted, err)
 	}
 	var rows []models.ObjectDeletion
 	if err := db.Conn(ctx).Find(&rows).Error; err != nil || len(rows) != 1 || !rows[0].NextAt.Equal(now) {

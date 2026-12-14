@@ -22,7 +22,9 @@ import (
 // is made (an object_deletions row due at now + BusImageGuardDelay, its own
 // statement) and the guard is cancelled in the transaction that links the
 // copy, so a public object is always either linked or guarded, whatever the
-// commit outcome.
+// commit outcome. Only the attach whose Guard inserted the row may Copy: an
+// existing row means another attach owns the key or it is queued for
+// deletion, and that attach is refused before it touches the public object.
 
 // BusImageUploadInput declares the file the browser is about to upload.
 // ReplaceImageID names one of the bus's images the upload will replace.
@@ -157,8 +159,25 @@ func (u *catalogueAdminUsecase) stageBusImage(ctx context.Context, busPublicID, 
 	}
 
 	key := PublicImageKey(b.PublicID, uploadID, ext)
-	if err := u.d.Deletions.Guard(ctx, key, u.d.Clock().Add(BusImageGuardDelay)); err != nil {
+	// Early refusal only (no lock): an upload already linked must not get a
+	// fresh guard or have its live object overwritten by Copy. The check under
+	// the bus lock stays authoritative.
+	linked, err := u.d.Images.ExistsByKey(ctx, key)
+	if err != nil {
 		return stagedImage{}, err
+	}
+	if linked {
+		return stagedImage{}, apperror.ErrBusImageUploadNotFound
+	}
+	// A row that already exists owns the key: another attach of this upload
+	// is in flight, or the upload is settled (queued for deletion). Copying
+	// now could race the worker's delete, so refuse before Copy.
+	inserted, err := u.d.Deletions.Guard(ctx, key, u.d.Clock().Add(BusImageGuardDelay))
+	if err != nil {
+		return stagedImage{}, err
+	}
+	if !inserted {
+		return stagedImage{}, apperror.ErrBusImageUploadNotFound
 	}
 	if err := u.d.Store.Copy(ctx, staging, key, BusImageMeta(info.ContentType)); err != nil {
 		return stagedImage{}, uploadErr(err) // the guard deletes a partial copy

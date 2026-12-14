@@ -12,8 +12,9 @@ import (
 type ObjectDeletionRepository interface {
 	// Enqueue upserts rows, keeping the earlier next_at on conflict.
 	Enqueue(ctx context.Context, keys []string, at time.Time) error
-	// Guard inserts a row for key, doing nothing when one exists.
-	Guard(ctx context.Context, key string, at time.Time) error
+	// Guard inserts a row for key, doing nothing when one exists; inserted
+	// reports whether this call wrote the row.
+	Guard(ctx context.Context, key string, at time.Time) (inserted bool, err error)
 	// Cancel deletes the row for key; no row is fine.
 	Cancel(ctx context.Context, key string) error
 	// DueNow sets next_at = now for key.
