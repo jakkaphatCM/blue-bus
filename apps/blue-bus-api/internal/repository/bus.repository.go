@@ -2,11 +2,48 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
+
+// BusListQuery filters the admin bus list.
+type BusListQuery struct {
+	Q      string                 // trimmed, capped by the caller; "" = no search
+	Status *enums.CatalogueStatus // nil = both
+	Type   *enums.BusType         // nil = both
+}
+
+// BusListRow is a bus with its usage counts.
+type BusListRow struct {
+	models.Bus
+	ActiveScheduleCount, UpcomingTripCount int
+}
+
+// BusScheduleUsageRow is an active timetable slot of a bus.
+type BusScheduleUsageRow struct {
+	PublicID, DepartureTime                                          string // "HH:MM" Bangkok
+	Weekdays                                                         int16
+	OriginName, OriginProvince, DestinationName, DestinationProvince string
+}
+
+// BusUpcomingTripRow is an upcoming trip of a bus.
+type BusUpcomingTripRow struct {
+	PublicID                                                         string
+	DepartureAt                                                      time.Time
+	OriginName, OriginProvince, DestinationName, DestinationProvince string
+	Booked                                                           int // booked trip_seats
+	BookingRows                                                      int // booking_items rows; 0 = the bus can be changed in trip edit
+}
+
+// BusUsage is what still uses a bus.
+type BusUsage struct {
+	ActiveSchedules        []BusScheduleUsageRow // ordered departure_time, id
+	UpcomingTrips          []BusUpcomingTripRow  // ordered departure_at, id; UpcomingTripPredicate
+	AllTrips, AllSchedules int
+}
 
 // BusRepository reads and writes buses and their generated seat rows.
 type BusRepository interface {
@@ -37,4 +74,25 @@ type BusRepository interface {
 	// FindByPublicIDForUpdate locks the bus row FOR UPDATE and returns it, or
 	// ErrNotFound. Call it only with a ctx from InTx.
 	FindByPublicIDForUpdate(ctx context.Context, publicID string) (*models.Bus, error)
+	// ListAdmin lists buses ordered by plate (Thai collation), id. The counts
+	// apply Q and Type but not Status. now judges the upcoming trips.
+	ListAdmin(ctx context.Context, q BusListQuery, now time.Time) ([]BusListRow, StatusCounts, error)
+	// Usage returns the bus's active slots, upcoming trips and totals.
+	Usage(ctx context.Context, busID uint, now time.Time) (BusUsage, error)
+	// Seats returns the bus's seats ordered by row_no, col_no.
+	Seats(ctx context.Context, busID uint) ([]models.BusSeat, error)
+	// UpdateInfo writes plate_number, bus_type and updated_at. A plate clash
+	// returns ErrPlateTaken.
+	UpdateInfo(ctx context.Context, b *models.Bus) error
+	// ReplaceSeats swaps the bus's bus_seats for seats and writes
+	// layout_template, row_count (both taken from b, which the caller sets
+	// first) and capacity = len(seats); b.Capacity is updated in memory. It
+	// joins the caller's transaction. An empty seats slice returns ErrNoSeats;
+	// a seat still used by a trip returns ErrReferenced.
+	ReplaceSeats(ctx context.Context, b *models.Bus, seats []seatlayout.Seat) error
+	// SetStatus writes the bus's status.
+	SetStatus(ctx context.Context, id uint, s enums.CatalogueStatus) error
+	// Delete removes the bus (its seats cascade). ErrNotFound when no row
+	// matches; ErrReferenced when a trip or slot still uses it.
+	Delete(ctx context.Context, id uint) error
 }
