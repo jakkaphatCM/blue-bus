@@ -249,7 +249,7 @@ func RegisterCatalogueAdminRoutes(e *engine.Engine, h *handler.CatalogueAdminHan
 	)
 	g.POST("/buses/:busId/deactivate", h.DeactivateBus).Doc(
 		engine.Summary("Deactivate a bus"),
-		engine.Description("Never refused: an inactive bus takes no new slot or trip, while its existing slots and trips stay as they are. "+
+		engine.Description("Never refused: an inactive bus takes no new active slot or trip, while its existing slots and trips stay as they are. "+
 			"Already inactive is a no-op. An unknown ID is BUS_NOT_FOUND."),
 		tags,
 		engine.In[requestForm.BusPath](),

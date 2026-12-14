@@ -176,7 +176,9 @@ func (u *catalogueAdminUsecase) SetBusActive(ctx context.Context, publicID strin
 	if err != nil {
 		return nil, keepAppError(err)
 	}
-	if len(slots) > 0 && u.generateSlots(ctx, slots) > 0 {
+	// Generation runs after the commit, so a client that disconnects now must
+	// not cancel it: the status already changed.
+	if len(slots) > 0 && u.generateSlots(context.WithoutCancel(ctx), slots) > 0 {
 		// The detail read in the transaction predates the new trips.
 		if fresh, err := u.GetBus(ctx, publicID); err == nil {
 			out = fresh
@@ -218,6 +220,12 @@ func (u *catalogueAdminUsecase) DeleteBus(ctx context.Context, publicID string) 
 		}
 		switch err := u.d.Buses.Delete(ctx, b.ID); {
 		case errors.Is(err, repository.ErrReferenced):
+			// Backstop only: under the bus FOR UPDATE every insert of a trip
+			// or slot waits (it locks the bus KEY SHARE or NO KEY UPDATE, and
+			// the FK check takes KEY SHARE anyway), so the counts above are
+			// final and this cannot happen in practice. The failed
+			// DELETE aborts the transaction, so the usage cannot be re-read
+			// to pick the reason; has_trips is the first rule.
 			return catalogueRefusal(apperror.ErrBusNotDeletable, "bus", enums.HasTrips)
 		case err != nil:
 			return busLookupErr(err)
