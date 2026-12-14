@@ -118,7 +118,7 @@ func (u *catalogueAdminUsecase) UpdateBus(ctx context.Context, publicID string, 
 		if layoutChange {
 			seats, err := seatlayout.Generate(layout, rows)
 			if err != nil {
-				return err
+				return apperror.Internal(err)
 			}
 			b.LayoutTemplate, b.RowCount = layout, rows
 			switch err := u.d.Buses.ReplaceSeats(ctx, b, seats); {

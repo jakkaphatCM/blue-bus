@@ -3,6 +3,8 @@
 package usecase
 
 import (
+	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -353,5 +355,40 @@ func TestListBuses_QTypeCounts(t *testing.T) {
 	got, _, err = e.ta.Buses(ctx, BusQuery{Q: "10-3001"})
 	if err != nil || len(got) != 1 || got[0].PublicID != bus.PublicID {
 		t.Fatalf("exact q = %+v, %v", got, err)
+	}
+}
+
+// failingGenerator is a BusSlotGenerator whose every run fails.
+type failingGenerator struct{ calls int }
+
+func (g *failingGenerator) GenerateSchedule(context.Context, uint, time.Time, int) (GenerateResult, error) {
+	g.calls++
+	return GenerateResult{}, errors.New("generation failed")
+}
+
+func TestSetBusActive_GeneratorFailureNotReturned(t *testing.T) {
+	e := newBusEnv(t)
+	ctx := t.Context()
+	gen := &failingGenerator{}
+	uc := NewCatalogueAdminUsecase(CatalogueAdminDeps{
+		Tx: e.db, Stations: repository.NewStationRepository(e.db), Routes: repository.NewRouteRepository(e.db),
+		Buses: e.buses, Schedules: e.schedules, Generator: gen,
+		Clock: func() time.Time { return ttNow },
+	})
+	bus := e.createBus(t, "20-0013", "2-2", 10)
+	e.cat.Schedule(t, e.cat.RouteAB, bus, "08:00", 120, everyDay, "650.00", true)
+	if _, err := uc.SetBusActive(ctx, bus.PublicID, false); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := uc.SetBusActive(ctx, bus.PublicID, true)
+	if err != nil {
+		t.Fatalf("activate returned the generation failure: %v", err)
+	}
+	if d.Status != enums.CatalogueStatusActive || gen.calls != 1 {
+		t.Fatalf("status %s, generator calls %d", d.Status, gen.calls)
+	}
+	if got := e.busModel(t, bus.PublicID); got.Status != enums.CatalogueStatusActive {
+		t.Fatalf("stored status = %s", got.Status)
 	}
 }
