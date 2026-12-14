@@ -1,14 +1,14 @@
 # 19 — Station management
 
 Spec: [features/19-station-management.md](../features/19-station-management.md)
-Last updated: 2026-12-13
+Last updated: 2026-12-14
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | done, merged (PR #43) | Admin station list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/stations` with `.Doc`, the rules in `catalogue_rules.go`, `address` on every station ref and the boarding/drop-off row on the ticket PDF, on branch `feat/catalogue-admin-api`. |
-| Client | n/a | |
+| Client | done (PR 3) | Boarding and drop-off addresses (`src/components/trip-stops.tsx`): seat page aside both, mobile seat card boarding only, booking page (not expired bookings) and e-ticket both. `Station` (search picker, no address) is split from `StationRef` (with address). |
 | Backoffice | done, PR #44 (open) | List (tabs, search, table/cards), detail with info, status and the routes through it, create/edit with the province combobox, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
 
 ## Decisions
@@ -17,6 +17,7 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 
 - 2026-12-13 (user): features 19 and 18 are built together; buses (17) come next, separately.
 - 2026-12-13 (user): the station address ships in this round on the client and on tickets (STN-01 acceptance).
+- 2026-12-14: a checkout draft stored before stations carried an address still loads (`address` defaults to "" in the draft schema), so customers mid-checkout at deploy keep their typed details; the address is never read from the draft.
 - 2026-12-13 (user): the rules were accepted as a set: a station is editable at any time, delete only with no route in any status and no staff home station, reactivation has no precondition.
 - 2026-12-13 (user): backoffice layout is list plus detail page (A); mobile shows cards and sheets.
 - 2026-12-13 (user): province is a fixed list of the 77 provinces, checked on create and when it changes, so an older row outside the list can still have its name or address edited.
@@ -38,7 +39,7 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 - [x] STN-03 (2026-12-13): a station cannot be deactivated while an active route uses it; see the design.
 - [x] Handlers, routes and OpenAPI for list/create/update (PR 1, 2026-12-13).
 - [x] Backoffice station pages (PR 2, 2026-12-13).
-- [ ] The address on the client seat page, booking page and e-ticket (PR 3).
+- [x] The address on the client seat page, booking page and e-ticket (PR 3).
 
 ## Gotchas
 
