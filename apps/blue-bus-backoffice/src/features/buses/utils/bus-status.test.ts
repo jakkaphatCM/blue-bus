@@ -28,15 +28,24 @@ describe("splitUpcomingTrips", () => {
 describe("block keys", () => {
   it("names the layout lock", () => {
     expect(layoutLockKey({ allowed: false, reason: "has_trips", tripCount: 2 })).toBe(
-      "catalogue.blockReason.has_trips",
+      "buses.blockReason.has_trips",
     );
     expect(layoutLockKey({ allowed: true, reason: null, tripCount: 0 })).toBeNull();
+  });
+
+  it("falls back to the unknown sentence", () => {
+    expect(layoutLockKey({ allowed: false, reason: null, tripCount: 0 })).toBe(
+      "buses.blockReason.unknown",
+    );
+    expect(deleteBlockKey({ allowed: false, reason: null, tripCount: 0, scheduleCount: 0 })).toBe(
+      "buses.blockReason.unknown",
+    );
   });
 
   it("names the delete block", () => {
     expect(
       deleteBlockKey({ allowed: false, reason: "has_schedules", tripCount: 0, scheduleCount: 1 }),
-    ).toBe("catalogue.blockReason.has_schedules");
+    ).toBe("buses.blockReason.has_schedules");
     expect(
       deleteBlockKey({ allowed: true, reason: null, tripCount: 0, scheduleCount: 0 }),
     ).toBeNull();
