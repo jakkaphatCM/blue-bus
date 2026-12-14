@@ -174,12 +174,30 @@ func (u *catalogueAdminUsecase) stageBusImage(ctx context.Context, busPublicID, 
 	}
 	// A row that already exists owns the key: another attach of this upload
 	// is in flight, or the upload is settled (queued for deletion). Copying
-	// now could race the worker's delete, so refuse before Copy.
-	inserted, err := u.d.Deletions.Guard(ctx, key, u.d.Clock().Add(BusImageGuardDelay))
+	// now could race the worker's delete, so refuse before Copy. The time is
+	// truncated to the column's microseconds so CancelGuard can match it.
+	guardAt := u.d.Clock().Add(BusImageGuardDelay).Truncate(time.Microsecond)
+	inserted, err := u.d.Deletions.Guard(ctx, key, guardAt)
 	if err != nil {
 		return stagedImage{}, err
 	}
 	if !inserted {
+		return stagedImage{}, apperror.ErrBusImageUploadNotFound
+	}
+	// Re-check after the Guard: an attach of the same upload may have linked
+	// the key and cancelled its guard after the check above, so this Guard
+	// inserted on a live key. Copy would overwrite the linked object, so
+	// refuse and drop the guard just written (the key is linked: it must not
+	// stay queued). CancelGuard keeps the row if a delete of that image has
+	// merged into it since.
+	linked, err = u.d.Images.ExistsByKey(ctx, key)
+	if err != nil {
+		return stagedImage{}, err
+	}
+	if linked {
+		if err := u.d.Deletions.CancelGuard(ctx, key, guardAt); err != nil {
+			u.d.Log.Warn("bus image: cancel guard on a linked key", zap.String("key", key), zap.Error(err))
+		}
 		return stagedImage{}, apperror.ErrBusImageUploadNotFound
 	}
 	if err := u.d.Store.Copy(ctx, staging, key, info.ETag, BusImageMeta(info.ContentType)); err != nil {

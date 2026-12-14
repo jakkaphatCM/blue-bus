@@ -17,6 +17,9 @@ type ObjectDeletionRepository interface {
 	Guard(ctx context.Context, key string, at time.Time) (inserted bool, err error)
 	// Cancel deletes the row for key; no row is fine.
 	Cancel(ctx context.Context, key string) error
+	// CancelGuard deletes the row for key only while it is still the guard
+	// Guard wrote (next_at = at); a row an Enqueue merged into since is kept.
+	CancelGuard(ctx context.Context, key string, at time.Time) error
 	// DueNow sets next_at = now for key.
 	DueNow(ctx context.Context, key string, now time.Time) error
 	// ClaimDue leases up to batch due rows (FOR UPDATE SKIP LOCKED) and

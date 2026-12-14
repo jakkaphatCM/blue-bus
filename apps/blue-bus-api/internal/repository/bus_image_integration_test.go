@@ -215,3 +215,32 @@ func TestObjectDeletions_MaxAttempts(t *testing.T) {
 		t.Fatalf("row at max attempts claimed: %+v", got)
 	}
 }
+
+// CancelGuard drops only the guard row as written: a row an Enqueue merged
+// into (the key's image deleted since) stays queued.
+func TestObjectDeletions_CancelGuardKeepsMergedRow(t *testing.T) {
+	db, ctx := setup(t)
+	r := repository.NewObjectDeletionRepository(db)
+	now := time.Now().Truncate(time.Microsecond)
+	guard := now.Add(15 * time.Minute)
+	for _, k := range []string{"plain", "merged"} {
+		if inserted, err := r.Guard(ctx, k, guard); err != nil || !inserted {
+			t.Fatalf("guard %s = %v, %v", k, inserted, err)
+		}
+	}
+	if err := r.Enqueue(ctx, []string{"merged"}, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"plain", "merged", "missing"} {
+		if err := r.CancelGuard(ctx, k, guard); err != nil {
+			t.Fatalf("CancelGuard %s: %v", k, err)
+		}
+	}
+	var keys []string
+	if err := db.Conn(ctx).Model(&models.ObjectDeletion{}).Order("object_key").Pluck("object_key", &keys).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 1 || keys[0] != "merged" {
+		t.Fatalf("rows = %v, want only the merged row", keys)
+	}
+}

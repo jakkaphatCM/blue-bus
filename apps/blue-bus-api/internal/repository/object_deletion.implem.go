@@ -48,6 +48,11 @@ func (r *objectDeletionRepository) Cancel(ctx context.Context, key string) error
 	return mapErr(r.db.Conn(ctx).Exec(`DELETE FROM object_deletions WHERE object_key = ?`, key).Error)
 }
 
+func (r *objectDeletionRepository) CancelGuard(ctx context.Context, key string, at time.Time) error {
+	return mapErr(r.db.Conn(ctx).Exec(
+		`DELETE FROM object_deletions WHERE object_key = ? AND next_at = ?`, key, at).Error)
+}
+
 func (r *objectDeletionRepository) DueNow(ctx context.Context, key string, now time.Time) error {
 	return mapErr(r.db.Conn(ctx).Exec(`UPDATE object_deletions SET next_at = ? WHERE object_key = ?`, now, key).Error)
 }

@@ -35,6 +35,7 @@ func (m *memDeletions) add(key string, at time.Time) *models.ObjectDeletion {
 func (m *memDeletions) Enqueue(context.Context, []string, time.Time) error     { panic("unused") }
 func (m *memDeletions) Guard(context.Context, string, time.Time) (bool, error) { panic("unused") }
 func (m *memDeletions) Cancel(context.Context, string) error                   { panic("unused") }
+func (m *memDeletions) CancelGuard(context.Context, string, time.Time) error   { panic("unused") }
 func (m *memDeletions) DueNow(context.Context, string, time.Time) error        { panic("unused") }
 
 func (m *memDeletions) ClaimDue(_ context.Context, now time.Time, lease time.Duration, maxAttempts, batch int) ([]models.ObjectDeletion, error) {

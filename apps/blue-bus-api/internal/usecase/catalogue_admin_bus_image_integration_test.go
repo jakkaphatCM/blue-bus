@@ -749,6 +749,58 @@ func TestAttach_UploadSwappedAfterSniff(t *testing.T) {
 	}
 }
 
+// hookImages runs afterExists once, right after the first ExistsByKey
+// returns, so a test can interleave another attach at that point.
+type hookImages struct {
+	repository.BusImageRepository
+	afterExists *func()
+}
+
+func (i hookImages) ExistsByKey(ctx context.Context, key string) (bool, error) {
+	ok, err := i.BusImageRepository.ExistsByKey(ctx, key)
+	if f := *i.afterExists; f != nil {
+		*i.afterExists = nil
+		f()
+	}
+	return ok, err
+}
+
+// Attach B's unlocked ExistsByKey runs before attach A commits; A then links
+// the key and cancels its guard, so B's Guard inserts. B must re-check the
+// link after its Guard and refuse before Copy: copying would overwrite the
+// live object with unchecked bytes. B's own guard is cancelled (the key is
+// linked, it must not stay queued).
+func TestAttach_LinkedBetweenCheckAndGuard(t *testing.T) {
+	var hook func()
+	e := newImgEnvWith(t, func(d *CatalogueAdminDeps) {
+		d.Images = hookImages{BusImageRepository: d.Images, afterExists: &hook}
+	})
+	bus := e.createBus(t, "40-0024", "2-2", 10)
+	body := imgBody(pngSig, 68)
+	up := e.seedUpload(bus, body, "image/png")
+	in := BusImageAttachInput{UploadID: up}
+	hook = func() { // inside B, after its pre-Guard check saw "not linked"
+		if _, err := e.uc.AttachBusImage(t.Context(), bus.PublicID, in); err != nil {
+			t.Errorf("attach A: %v", err)
+		}
+		e.store.Seed(StagingKey(bus.PublicID, up), body, "image/png") // the browser's PUT again
+	}
+
+	_, err := e.uc.AttachBusImage(t.Context(), bus.PublicID, in)
+	wantCode(t, err, "BUS_IMAGE_UPLOAD_NOT_FOUND")
+	if n := e.copyCalls(); n != 1 {
+		t.Fatalf("Copy calls = %d, want 1: B copied over the linked object", n)
+	}
+	key := PublicImageKey(bus.PublicID, up, "png")
+	if rows := e.imageRows(t, bus); len(rows) != 1 || rows[0].ObjectKey != key {
+		t.Fatalf("rows = %+v, want A's image on %s", rows, key)
+	}
+	if !e.hasObject(key) {
+		t.Fatal("the linked object is gone")
+	}
+	e.wantNoDeletion(t, key)
+}
+
 func TestAttach_CrashAfterCopyLeavesGuard(t *testing.T) {
 	e := newImgEnv(t)
 	bus := e.createBus(t, "40-0011", "2-2", 10)
@@ -1004,7 +1056,7 @@ func TestImageWrites_NoStoreCallUnderLock(t *testing.T) {
 			_, err := e.uc.AttachBusImage(ctx, bus.PublicID, BusImageAttachInput{UploadID: e.seedUpload(bus, imgBody(pngSig, 68), "image/png")})
 			return err
 		}, []string{
-			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "store:Copy",
+			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "db:images.ExistsByKey", "store:Copy",
 			"tx:begin", "db:bus-lock", "db:images.ExistsByKey", "db:images.Insert", "db:deletions.Cancel", "tx:end",
 			"store:Delete",
 		}},
@@ -1015,7 +1067,7 @@ func TestImageWrites_NoStoreCallUnderLock(t *testing.T) {
 			})
 			return err
 		}, []string{
-			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "store:Copy",
+			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "db:images.ExistsByKey", "store:Copy",
 			"tx:begin", "db:bus-lock", "db:images.ExistsByKey", "db:images.ReplaceObject", "db:deletions.Enqueue", "db:deletions.Cancel", "tx:end",
 			"store:Delete",
 		}},
@@ -1035,7 +1087,7 @@ func TestImageWrites_NoStoreCallUnderLock(t *testing.T) {
 			}
 			return nil
 		}, []string{
-			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "store:Copy",
+			"store:Head", "store:ReadHead", "db:images.ExistsByKey", "db:deletions.Guard", "db:images.ExistsByKey", "store:Copy",
 			"tx:begin", "db:bus-lock", "db:images.ExistsByKey", "tx:end",
 			"db:deletions.DueNow",
 		}},
