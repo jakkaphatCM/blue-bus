@@ -34,6 +34,9 @@ describe("errorMessageKey", () => {
     "ROUTE_NOT_DEACTIVATABLE",
     "ROUTE_NOT_DELETABLE",
     "ROUTE_STATIONS_LOCKED",
+    "BUS_PLATE_TAKEN",
+    "BUS_LAYOUT_LOCKED",
+    "BUS_NOT_DELETABLE",
   ])("maps the catalogue code %s to its errors key", (code) => {
     expect(errorMessageKey(code)).toBe(`errors.${code}`);
   });
@@ -48,7 +51,7 @@ describe("fieldErrorMessageKey", () => {
     expect(fieldErrorMessageKey("TOO_SHORT")).toBe("fieldErrors.TOO_SHORT");
   });
 
-  it.each(["NAME_TAKEN", "ROUTE_EXISTS", "STATION_INACTIVE", "SAME_AS_ORIGIN"])(
+  it.each(["NAME_TAKEN", "ROUTE_EXISTS", "STATION_INACTIVE", "SAME_AS_ORIGIN", "PLATE_TAKEN"])(
     "maps the catalogue field code %s to its fieldErrors key",
     (code) => {
       expect(fieldErrorMessageKey(code)).toBe(`fieldErrors.${code}`);

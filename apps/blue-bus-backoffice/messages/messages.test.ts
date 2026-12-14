@@ -15,6 +15,7 @@ const FIELD_ERROR_CODES = [
   "ROUTE_EXISTS",
   "STATION_INACTIVE",
   "SAME_AS_ORIGIN",
+  "PLATE_TAKEN",
 ] as const;
 
 const CATALOGUE_BLOCK_REASONS = [
@@ -27,6 +28,8 @@ const CATALOGUE_BLOCK_REASONS = [
   "has_schedules",
   "unknown",
 ] as const;
+
+const BUS_BLOCK_REASONS = ["has_trips", "has_schedules", "unknown"] as const;
 
 const NAV_SUBJECTS = [
   "Bus",
@@ -92,6 +95,13 @@ describe("message catalogs", () => {
     for (const reason of CATALOGUE_BLOCK_REASONS) {
       expect(flatTh[`catalogue.blockReason.${reason}`], `th ${reason}`).toBeTruthy();
       expect(flatEn[`catalogue.blockReason.${reason}`], `en ${reason}`).toBeTruthy();
+    }
+  });
+
+  it("every bus refusal reason has a sentence", () => {
+    for (const reason of BUS_BLOCK_REASONS) {
+      expect(flatTh[`buses.blockReason.${reason}`], `th ${reason}`).toBeTruthy();
+      expect(flatEn[`buses.blockReason.${reason}`], `en ${reason}`).toBeTruthy();
     }
   });
 
