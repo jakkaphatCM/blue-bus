@@ -223,6 +223,39 @@ func (h *CatalogueAdminHandler) DeleteBus(c *engine.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// PresignBusImage answers POST /api/v1/admin/buses/:busId/images/uploads.
+func (h *CatalogueAdminHandler) PresignBusImage(c *engine.Context) {
+	var req requestForm.BusImageUploadBody
+	if !bind(c, &req) {
+		return
+	}
+	up, err := h.uc.PresignBusImage(c.Request.Context(), c.Param("busId"), usecase.BusImageUploadInput{
+		ContentType: req.ContentType, Size: req.Size, ReplaceImageID: req.ReplaceImageID,
+	})
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindBusImageUpload, Item: responseForm.NewBusImageUploadResponse(*up)})
+}
+
+// AttachBusImage answers POST /api/v1/admin/buses/:busId/images.
+func (h *CatalogueAdminHandler) AttachBusImage(c *engine.Context) {
+	var req requestForm.BusImageAttachBody
+	if !bind(c, &req) {
+		return
+	}
+	h.writeBus(c, http.StatusOK)(h.uc.AttachBusImage(c.Request.Context(), c.Param("busId"), usecase.BusImageAttachInput{
+		UploadID: req.UploadID, ReplaceImageID: req.ReplaceImageID,
+	}))
+}
+
+// DeleteBusImage answers DELETE /api/v1/admin/buses/:busId/images/:imageId
+// with the updated bus detail.
+func (h *CatalogueAdminHandler) DeleteBusImage(c *engine.Context) {
+	h.writeBus(c, http.StatusOK)(h.uc.DeleteBusImage(c.Request.Context(), c.Param("busId"), c.Param("imageId")))
+}
+
 // writeBus returns a writer for a bus detail result with status.
 func (h *CatalogueAdminHandler) writeBus(c *engine.Context, status int) func(*usecase.AdminBusDetail, error) {
 	return func(v *usecase.AdminBusDetail, err error) {

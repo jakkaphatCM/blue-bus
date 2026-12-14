@@ -121,6 +121,17 @@ func (u *catalogueUsecase) SeatMap(ctx context.Context, tripPublicID string) (*S
 		return nil, apperror.Internal(err)
 	}
 
+	// Only the DB is read here; store.PublicURL is a pure string join, so a
+	// storage outage cannot touch the seat map.
+	imgRows, err := u.images.ListByBus(ctx, row.BusID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	images := make([]BusImageView, len(imgRows))
+	for i, img := range imgRows {
+		images[i] = BusImageView{PublicID: img.PublicID, URL: u.store.PublicURL(img.ObjectKey), Position: int(img.Position)}
+	}
+
 	trip := tripSummary(row)
 	// Count from the seats returned so the summary and the map agree even if
 	// a seat changed between the two reads.
@@ -138,6 +149,7 @@ func (u *catalogueUsecase) SeatMap(ctx context.Context, tripPublicID string) (*S
 		AisleAfterCol: tmpl.Left - 1,
 		Seats:         seats,
 		ServerTime:    now,
+		BusImages:     images,
 	}, nil
 }
 

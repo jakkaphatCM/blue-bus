@@ -122,6 +122,14 @@ func TestWriteError_5xxAppErrorHidesCause(t *testing.T) {
 	}
 }
 
+// STORAGE_UNAVAILABLE is the only 5xx whose code reaches the client.
+func TestWriteError_StorageUnavailableKeepsItsCode(t *testing.T) {
+	w := serveErr(t, fmt.Errorf("x: %w", apperror.ErrStorageUnavailable))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), `"code":"STORAGE_UNAVAILABLE"`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
 func TestWriteError_RetryAfter(t *testing.T) {
 	w := serveErr(t, apperror.RateLimited(90200*time.Millisecond))
 	if w.Code != 429 || w.Header().Get("Retry-After") != "91" ||

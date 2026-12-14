@@ -38,7 +38,9 @@ func WriteError(c *engine.Context, err error) {
 		c.InternalError(err)
 		return
 	}
-	if ae.Status >= http.StatusInternalServerError {
+	// STORAGE_UNAVAILABLE is the one 5xx the client is told by code (so the
+	// UI can say "storage is down, retry"); every other 5xx stays opaque.
+	if ae.Status >= http.StatusInternalServerError && ae.Code != apperror.ErrStorageUnavailable.Code {
 		c.InternalError(err)
 		return
 	}

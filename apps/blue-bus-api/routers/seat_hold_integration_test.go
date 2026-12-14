@@ -49,6 +49,8 @@ func newSeatHarness(t *testing.T) *seatHarness {
 		repository.NewStationRepository(db),
 		repository.NewTripRepository(db),
 		repository.NewTripSeatRepository(db),
+		repository.NewBusImageRepository(db),
+		testsupport.NewFakeStore("http://img.test"),
 		now,
 	)
 	e := httpserver.NewEngine(&config.Config{AppEnv: "development"}, zap.NewNop())
@@ -166,7 +168,8 @@ func TestSeatMap_NoStoreHeader(t *testing.T) {
 // holdHarness adds auth and the hold routes to the catalogue harness.
 type holdHarness struct {
 	*seatHarness
-	auth usecase.AuthUsecase
+	auth  usecase.AuthUsecase
+	store *testsupport.FakeStore
 }
 
 func newHoldHarness(t *testing.T) *holdHarness {
@@ -206,7 +209,12 @@ func newHoldHarness(t *testing.T) *holdHarness {
 		Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
 		Tickets: repository.NewTicketRepository(db), Clock: now, CallbackDelay: 2 * time.Second, Log: log,
 	})
+	store := testsupport.NewFakeStore("http://img.test")
 	e := httpserver.NewEngine(cfg, log)
+	routers.RegisterCatalogueRoutes(e, handler.NewCatalogueHandler(usecase.NewCatalogueUsecase(
+		repository.NewStationRepository(db), repository.NewTripRepository(db), repository.NewTripSeatRepository(db),
+		repository.NewBusImageRepository(db), store, now,
+	)))
 	authn := middlewares.NewAuthenticator(jwt, auth)
 	routers.RegisterHoldRoutes(e, handler.NewHoldHandler(holds), authn)
 	routers.RegisterOrderRoutes(e, handler.NewOrderHandler(usecase.NewOrderUsecase(bookingDeps)), authn)
@@ -239,7 +247,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	routers.RegisterCatalogueAdminRoutes(e, handler.NewCatalogueAdminHandler(usecase.NewCatalogueAdminUsecase(usecase.CatalogueAdminDeps{
 		Tx: db, Stations: repository.NewStationRepository(db), Routes: routeRepo, Buses: busRepo, Schedules: schedules,
 		Trips: tripRepo, Generator: scheduleUC, Images: repository.NewBusImageRepository(db),
-		Deletions: repository.NewObjectDeletionRepository(db), Store: testsupport.NewFakeStore("http://img.test"),
+		Deletions: repository.NewObjectDeletionRepository(db), Store: store,
 		Clock: now, Log: log,
 	})), authn)
 	tripOps := handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
@@ -260,6 +268,7 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	return &holdHarness{
 		seatHarness: &seatHarness{t: t, db: db, h: e, cat: testsupport.NewCatalogue(t, db)},
 		auth:        auth,
+		store:       store,
 	}
 }
 
