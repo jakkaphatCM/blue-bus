@@ -3,6 +3,8 @@ package usecase
 import (
 	"net/http"
 	"time"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 )
 
 // Bus image rules: the only definitions of the limits, types and object keys.
@@ -15,7 +17,18 @@ const (
 	// BusImageGuardDelay is how long an upload is protected from deletion
 	// before its deletion guard row falls due.
 	BusImageGuardDelay = 15 * time.Minute
+	// BusImageSniffBytes is how much of an upload is read to sniff its type
+	// (all http.DetectContentType looks at).
+	BusImageSniffBytes int64 = 512
 )
+
+// BusImageMeta is the metadata a public image is stored with: its sniffed
+// type, cacheable for an hour, shown inline.
+func BusImageMeta(contentType string) objectstore.PutMeta {
+	return objectstore.PutMeta{
+		ContentType: contentType, CacheControl: "public, max-age=3600", ContentDisposition: "inline",
+	}
+}
 
 // BusImageExt maps an accepted content type to its public key extension.
 func BusImageExt(contentType string) (string, bool) {

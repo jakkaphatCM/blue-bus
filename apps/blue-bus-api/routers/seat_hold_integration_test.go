@@ -238,7 +238,9 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	), authn)
 	routers.RegisterCatalogueAdminRoutes(e, handler.NewCatalogueAdminHandler(usecase.NewCatalogueAdminUsecase(usecase.CatalogueAdminDeps{
 		Tx: db, Stations: repository.NewStationRepository(db), Routes: routeRepo, Buses: busRepo, Schedules: schedules,
-		Trips: tripRepo, Generator: scheduleUC, Clock: now, Log: log,
+		Trips: tripRepo, Generator: scheduleUC, Images: repository.NewBusImageRepository(db),
+		Deletions: repository.NewObjectDeletionRepository(db), Store: testsupport.NewFakeStore("http://img.test"),
+		Clock: now, Log: log,
 	})), authn)
 	tripOps := handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
 		Tx: db, Trips: tripRepo, Routes: routeRepo, Buses: busRepo, Holds: repository.NewHoldRepository(db), Seats: repository.NewTripSeatRepository(db),

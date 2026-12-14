@@ -218,6 +218,16 @@ func (u *catalogueAdminUsecase) DeleteBus(ctx context.Context, publicID string) 
 		if reason, blocked := BusDeleteBlock(usage.AllTrips, usage.AllSchedules); blocked {
 			return catalogueRefusal(apperror.ErrBusNotDeletable, "bus", reason)
 		}
+		// The image rows cascade with the bus; their objects go to the
+		// deletion queue in this transaction, so they are queued only if the
+		// bus is really deleted.
+		keys, err := u.d.Images.KeysByBus(ctx, b.ID)
+		if err != nil {
+			return err
+		}
+		if err := u.d.Deletions.Enqueue(ctx, keys, now); err != nil {
+			return err
+		}
 		switch err := u.d.Buses.Delete(ctx, b.ID); {
 		case errors.Is(err, repository.ErrReferenced):
 			// Backstop only: under the bus FOR UPDATE every insert of a trip
@@ -281,11 +291,19 @@ func (u *catalogueAdminUsecase) busDetail(ctx context.Context, b models.Bus, now
 	if reason, blocked := BusDeleteBlock(usage.AllTrips, usage.AllSchedules); blocked {
 		del.Allowed, del.Reason = false, &reason
 	}
+	imgRows, err := u.d.Images.ListByBus(ctx, b.ID)
+	if err != nil {
+		return nil, err
+	}
+	images := make([]BusImageView, len(imgRows))
+	for i, img := range imgRows {
+		images[i] = BusImageView{PublicID: img.PublicID, URL: u.d.Store.PublicURL(img.ObjectKey), Position: int(img.Position)}
+	}
 	return &AdminBusDetail{
 		PublicID: b.PublicID, Plate: b.PlateNumber, Type: b.BusType, Layout: b.LayoutTemplate,
 		RowCount: b.RowCount, Capacity: b.Capacity, Status: b.Status,
 		Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
-		LayoutVerdict: layout, Delete: del,
+		LayoutVerdict: layout, Delete: del, Images: images,
 	}, nil
 }
 

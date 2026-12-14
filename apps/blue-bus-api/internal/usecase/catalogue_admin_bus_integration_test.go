@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/testsupport"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
@@ -34,6 +35,8 @@ func newBusEnv(t *testing.T) *busEnv {
 		bus: NewCatalogueAdminUsecase(CatalogueAdminDeps{
 			Tx: e.db, Stations: repository.NewStationRepository(e.db), Routes: repository.NewRouteRepository(e.db),
 			Buses: buses, Schedules: e.schedules, Trips: e.trips, Generator: e.uc,
+			Images: repository.NewBusImageRepository(e.db), Deletions: repository.NewObjectDeletionRepository(e.db),
+			Store: testsupport.NewFakeStore("http://img.test"),
 			Clock: func() time.Time { return ttNow },
 		}),
 	}
@@ -430,6 +433,8 @@ func TestSetBusActive_GeneratorFailureNotReturned(t *testing.T) {
 	uc := NewCatalogueAdminUsecase(CatalogueAdminDeps{
 		Tx: e.db, Stations: repository.NewStationRepository(e.db), Routes: repository.NewRouteRepository(e.db),
 		Buses: e.buses, Schedules: e.schedules, Trips: e.trips, Generator: gen,
+		Images: repository.NewBusImageRepository(e.db), Deletions: repository.NewObjectDeletionRepository(e.db),
+		Store: testsupport.NewFakeStore("http://img.test"),
 		Clock: func() time.Time { return ttNow },
 	})
 	bus := e.createBus(t, "20-0013", "2-2", 10)

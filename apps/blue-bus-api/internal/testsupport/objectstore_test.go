@@ -75,3 +75,13 @@ func TestFakeStore_Behaviour(t *testing.T) {
 		t.Errorf("PublicURL = %q", got)
 	}
 }
+
+func TestFakeStore_ReadHeadRejectsNonPositive(t *testing.T) {
+	f := NewFakeStore("http://img.test")
+	f.Seed("k", []byte("abc"), "image/png")
+	for _, n := range []int64{0, -1} {
+		if _, err := f.ReadHead(t.Context(), "k", n); err == nil {
+			t.Errorf("ReadHead(%d) = nil error, want a refusal like the adapter", n)
+		}
+	}
+}

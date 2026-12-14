@@ -5,11 +5,24 @@ import (
 	"errors"
 	"time"
 
+	"go.uber.org/zap"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/id"
 )
+
+// Bus image writes (attach, replace, delete) lock the buses row FOR UPDATE
+// alone (FindByPublicIDForUpdate), read now after it, and then touch only
+// bus_images and object_deletions. No store call is made while that
+// transaction is open: every store call (Head, ReadHead, Copy, the staging
+// Delete) runs before InTx or after it returns. A copy is guarded before it
+// is made (an object_deletions row due at now + BusImageGuardDelay, its own
+// statement) and the guard is cancelled in the transaction that links the
+// copy, so a public object is always either linked or guarded, whatever the
+// commit outcome.
 
 // BusImageUploadInput declares the file the browser is about to upload.
 // ReplaceImageID names one of the bus's images the upload will replace.
@@ -62,9 +75,7 @@ func (u *catalogueAdminUsecase) PresignBusImage(ctx context.Context, busPublicID
 			return nil, keepAppError(err)
 		}
 		if n >= BusImageMax {
-			e := *apperror.ErrBusImageLimit
-			e.Fields = []apperror.FieldError{apperror.LimitReached("images", BusImageMax)}
-			return nil, &e
+			return nil, busImageLimitErr()
 		}
 	}
 
@@ -74,6 +85,195 @@ func (u *catalogueAdminUsecase) PresignBusImage(ctx context.Context, busPublicID
 		return nil, keepAppError(storeErr(err))
 	}
 	return &BusImageUpload{UploadID: uploadID, URL: p.URL, Headers: p.Headers, ExpiresAt: now.Add(BusImageUploadTTL)}, nil
+}
+
+// BusImageAttachInput names a finished upload. ReplaceImageID names one of
+// the bus's images to replace in place; nil adds a new slot.
+type BusImageAttachInput struct {
+	UploadID       string
+	ReplaceImageID *string
+}
+
+// stagedImage is an upload verified and copied to its public key, guarded but
+// not yet linked.
+type stagedImage struct {
+	staging, key, contentType string
+	size                      int64
+}
+
+// AttachBusImage verifies the upload and copies it to its public key with no
+// lock held, then links it under the bus lock (see the file comment).
+func (u *catalogueAdminUsecase) AttachBusImage(ctx context.Context, busPublicID string, in BusImageAttachInput) (*AdminBusDetail, error) {
+	staged, err := u.stageBusImage(ctx, busPublicID, in.UploadID)
+	if err != nil {
+		return nil, keepAppError(err)
+	}
+	if err := u.linkBusImage(ctx, busPublicID, staged, in.ReplaceImageID); err != nil {
+		var ae *apperror.AppError
+		if errors.As(err, &ae) && ae.Code != apperror.ErrBusImageUploadNotFound.Code {
+			// Refused (limit, replace target gone, bus gone): the copy is
+			// not linked, so let the worker delete it now. The upload-taken
+			// case leaves the guard alone: the key belongs to a linked image.
+			if derr := u.d.Deletions.DueNow(ctx, staged.key, u.d.Clock()); derr != nil {
+				u.d.Log.Warn("bus image: mark refused copy due", zap.String("key", staged.key), zap.Error(derr))
+			}
+		}
+		// Any other error (the commit outcome may be unknown) keeps the guard,
+		// which deletes the copy later unless the link committed.
+		return nil, keepAppError(err)
+	}
+	if err := u.d.Store.Delete(ctx, staged.staging); err != nil {
+		u.d.Log.Warn("bus image: delete staging object", zap.String("key", staged.staging), zap.Error(err))
+	}
+	return u.GetBus(ctx, busPublicID)
+}
+
+// stageBusImage runs the attach steps before the bus lock: it checks the
+// staging object's size, stored type and sniffed bytes, writes the guard row,
+// then copies the object to its public key. It takes no lock.
+func (u *catalogueAdminUsecase) stageBusImage(ctx context.Context, busPublicID, uploadID string) (stagedImage, error) {
+	b, err := u.d.Buses.FindByPublicID(ctx, busPublicID)
+	if err != nil {
+		return stagedImage{}, busLookupErr(err)
+	}
+	if !id.Valid(uploadID) { // the key is built from it: never let a client shape it
+		return stagedImage{}, apperror.ErrBusImageUploadNotFound
+	}
+	staging := StagingKey(b.PublicID, uploadID)
+	info, err := u.d.Store.Head(ctx, staging)
+	if err != nil {
+		return stagedImage{}, uploadErr(err)
+	}
+	ext, ok := BusImageExt(info.ContentType)
+	if !ok || info.Size < 1 || info.Size > BusImageMaxBytes {
+		return stagedImage{}, u.rejectUpload(ctx, staging)
+	}
+	head, err := u.d.Store.ReadHead(ctx, staging, BusImageSniffBytes)
+	if err != nil {
+		return stagedImage{}, uploadErr(err)
+	}
+	if sniffed, ok := SniffImage(head); !ok || sniffed != info.ContentType {
+		return stagedImage{}, u.rejectUpload(ctx, staging)
+	}
+
+	key := PublicImageKey(b.PublicID, uploadID, ext)
+	if err := u.d.Deletions.Guard(ctx, key, u.d.Clock().Add(BusImageGuardDelay)); err != nil {
+		return stagedImage{}, err
+	}
+	if err := u.d.Store.Copy(ctx, staging, key, BusImageMeta(info.ContentType)); err != nil {
+		return stagedImage{}, uploadErr(err) // the guard deletes a partial copy
+	}
+	return stagedImage{staging: staging, key: key, contentType: info.ContentType, size: info.Size}, nil
+}
+
+// linkBusImage links a staged copy under the bus lock and cancels its guard
+// in the same transaction.
+func (u *catalogueAdminUsecase) linkBusImage(ctx context.Context, busPublicID string, s stagedImage, replaceID *string) error {
+	return u.d.Tx.InTx(ctx, func(ctx context.Context) error {
+		b, err := u.d.Buses.FindByPublicIDForUpdate(ctx, busPublicID)
+		if err != nil {
+			return busLookupErr(err)
+		}
+		now := u.d.Clock() // after the bus lock: a wait must not judge a stale instant
+		taken, err := u.d.Images.ExistsByKey(ctx, s.key)
+		if err != nil {
+			return err
+		}
+		if taken { // a repeated or racing attach of the same upload
+			return apperror.ErrBusImageUploadNotFound
+		}
+		if replaceID != nil {
+			img, err := u.d.Images.FindForBus(ctx, b.ID, *replaceID)
+			if err != nil {
+				return busImageLookupErr(err)
+			}
+			oldKey := img.ObjectKey
+			img.ObjectKey, img.ContentType, img.SizeBytes = s.key, s.contentType, int(s.size)
+			if err := u.d.Images.ReplaceObject(ctx, img); err != nil {
+				return imageKeyErr(busImageLookupErr(err))
+			}
+			if err := u.d.Deletions.Enqueue(ctx, []string{oldKey}, now); err != nil {
+				return err
+			}
+		} else {
+			// Under the bus lock the count is final; positions stay compact,
+			// so the next slot is count + 1 (the (bus_id, position) constraint
+			// is deferred and would only fire at commit).
+			n, err := u.d.Images.Count(ctx, b.ID)
+			if err != nil {
+				return err
+			}
+			if n >= BusImageMax {
+				return busImageLimitErr()
+			}
+			img := &models.BusImage{
+				BusID: b.ID, Position: int16(n + 1), ObjectKey: s.key, ContentType: s.contentType, SizeBytes: int(s.size),
+			}
+			if err := u.d.Images.Insert(ctx, img); err != nil {
+				return imageKeyErr(err)
+			}
+		}
+		return u.d.Deletions.Cancel(ctx, s.key)
+	})
+}
+
+// DeleteBusImage deletes the row, compacts the later positions and queues the
+// object, all under the bus lock; the worker deletes the object later.
+func (u *catalogueAdminUsecase) DeleteBusImage(ctx context.Context, busPublicID, imagePublicID string) (*AdminBusDetail, error) {
+	err := u.d.Tx.InTx(ctx, func(ctx context.Context) error {
+		b, err := u.d.Buses.FindByPublicIDForUpdate(ctx, busPublicID)
+		if err != nil {
+			return busLookupErr(err)
+		}
+		now := u.d.Clock() // after the bus lock
+		img, err := u.d.Images.FindForBus(ctx, b.ID, imagePublicID)
+		if err != nil {
+			return busImageLookupErr(err)
+		}
+		if err := u.d.Images.DeleteAndCompact(ctx, img); err != nil {
+			return busImageLookupErr(err)
+		}
+		return u.d.Deletions.Enqueue(ctx, []string{img.ObjectKey}, now)
+	})
+	if err != nil {
+		return nil, keepAppError(err)
+	}
+	return u.GetBus(ctx, busPublicID)
+}
+
+// rejectUpload deletes a staging object that is not an accepted image (best
+// effort) and returns BUS_IMAGE_INVALID.
+func (u *catalogueAdminUsecase) rejectUpload(ctx context.Context, staging string) error {
+	if err := u.d.Store.Delete(ctx, staging); err != nil {
+		u.d.Log.Warn("bus image: delete rejected upload", zap.String("key", staging), zap.Error(err))
+	}
+	e := *apperror.ErrBusImageInvalid
+	e.Fields = []apperror.FieldError{apperror.ContentMismatch("file")}
+	return &e
+}
+
+func busImageLimitErr() error {
+	e := *apperror.ErrBusImageLimit
+	e.Fields = []apperror.FieldError{apperror.LimitReached("images", BusImageMax)}
+	return &e
+}
+
+// uploadErr maps a missing staging object to BUS_IMAGE_UPLOAD_NOT_FOUND and
+// an unreachable store to STORAGE_UNAVAILABLE.
+func uploadErr(err error) error {
+	if errors.Is(err, objectstore.ErrNotFound) {
+		return apperror.ErrBusImageUploadNotFound
+	}
+	return storeErr(err)
+}
+
+// imageKeyErr maps a key already linked (a racing attach of the same upload)
+// to BUS_IMAGE_UPLOAD_NOT_FOUND.
+func imageKeyErr(err error) error {
+	if errors.Is(err, repository.ErrImageKeyTaken) {
+		return apperror.ErrBusImageUploadNotFound
+	}
+	return err
 }
 
 // busImageLookupErr maps a missing image of the bus to BUS_IMAGE_NOT_FOUND.

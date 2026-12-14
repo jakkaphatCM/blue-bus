@@ -89,6 +89,9 @@ func (f *FakeStore) Head(_ context.Context, key string) (objectstore.ObjectInfo,
 }
 
 func (f *FakeStore) ReadHead(_ context.Context, key string, n int64) ([]byte, error) {
+	if n <= 0 {
+		return nil, fmt.Errorf("fake store: ReadHead n must be positive, got %d", n)
+	}
 	err := f.begin("ReadHead")
 	defer f.Unlock()
 	if err != nil {

@@ -1,6 +1,7 @@
 package id_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/oklog/ulid/v2"
@@ -15,5 +16,16 @@ func TestID_New_IsULID(t *testing.T) {
 	}
 	if _, err := ulid.Parse(v); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestID_Valid(t *testing.T) {
+	if !id.Valid(id.New()) {
+		t.Error("Valid(New()) = false")
+	}
+	for _, s := range []string{"", "../../bus-images/x", "01ARZ3NDEKTSV4RRFFQ69G5FA", strings.ToLower(id.New()), id.New() + "/x"} {
+		if id.Valid(s) {
+			t.Errorf("Valid(%q) = true", s)
+		}
 	}
 }
