@@ -113,7 +113,10 @@
     "ROUTE_STATION_INACTIVE": "The origin or destination station is inactive",
     "ROUTE_NOT_DEACTIVATABLE": "This route cannot be deactivated",
     "ROUTE_NOT_DELETABLE": "This route cannot be deleted",
-    "ROUTE_STATIONS_LOCKED": "The origin and destination of this route cannot be changed"
+    "ROUTE_STATIONS_LOCKED": "The origin and destination of this route cannot be changed",
+    "BUS_PLATE_TAKEN": "A bus with this plate already exists",
+    "BUS_LAYOUT_LOCKED": "The seat layout of this bus cannot be changed",
+    "BUS_NOT_DELETABLE": "This bus cannot be deleted"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -132,7 +135,8 @@
     "NAME_TAKEN": "This name is already used in this province",
     "ROUTE_EXISTS": "This route already exists",
     "STATION_INACTIVE": "This station is inactive",
-    "SAME_AS_ORIGIN": "The destination must differ from the origin"
+    "SAME_AS_ORIGIN": "The destination must differ from the origin",
+    "PLATE_TAKEN": "This plate is already used"
   },
   "cancellations": {
     "title": "Cancellation requests",
@@ -1718,6 +1722,158 @@
       "withRefresh": "{message} The page has been updated.",
       "originInactive": "The origin station {station} is inactive. Activate the station first.",
       "destinationInactive": "The destination station {station} is inactive. Activate the station first."
+    }
+  },
+  "buses": {
+    "title": "Buses",
+    "subtitle": "Plate, type and seat layout of each bus",
+    "create": "Add bus",
+    "tabs": {
+      "label": "Bus status",
+      "active": "Active ({count})",
+      "inactive": "Inactive ({count})"
+    },
+    "search": {
+      "label": "Search buses",
+      "placeholder": "Search a plate"
+    },
+    "typeFilter": {
+      "label": "Bus type",
+      "all": "All types"
+    },
+    "type": {
+      "standard": "Standard",
+      "vip": "VIP"
+    },
+    "columns": {
+      "plate": "Plate",
+      "type": "Type",
+      "layout": "Layout",
+      "seats": "Seats",
+      "schedules": "Active timetable slots",
+      "upcomingTrips": "Upcoming trips",
+      "view": "View"
+    },
+    "layoutValue": "{layout} · {rows, plural, one {# row} other {# rows}}",
+    "preview": {
+      "label": "Seat layout {layout} · {rows, plural, one {# row} other {# rows}}",
+      "front": "Front",
+      "aisle": "Aisle"
+    },
+    "card": {
+      "seats": "{count, plural, one {# seat} other {# seats}}",
+      "schedules": "Timetable {count}",
+      "upcomingTrips": "Upcoming trips {count}",
+      "unused": "Not used yet"
+    },
+    "empty": {
+      "active": "No active buses yet",
+      "inactive": "No inactive buses",
+      "search": "No buses match “{q}”",
+      "filtered": "No buses of this type"
+    },
+    "resultCount": "{count, plural, one {# result} other {# results}}",
+    "loadError": "Could not load the buses",
+    "retry": "Try again",
+    "back": "All buses",
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "notFoundBody": "This bus may have been deleted. Go back and pick one from the bus list.",
+    "form": {
+      "createTitle": "Add bus",
+      "editTitle": "Edit details",
+      "plate": "Plate",
+      "platePlaceholder": "10-1001 กรุงเทพมหานคร",
+      "type": "Bus type",
+      "layout": "Seat layout",
+      "layoutHint": {
+        "2-2": "4 seats per row",
+        "2-1": "3 seats per row"
+      },
+      "rowCount": "Rows",
+      "rowCountValue": "{count, plural, one {# row} other {# rows}}",
+      "rowCountHint": "1–15 rows",
+      "layoutLockedHint": "The seat layout can change until the bus has its first trip. After that only the plate and type can change.",
+      "previewTitle": "Seat layout preview",
+      "total": "Total",
+      "seatsUnit": "seats",
+      "submitCreate": "Add bus",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "info": {
+      "title": "Bus details",
+      "edit": "Edit",
+      "plate": "Plate",
+      "type": "Type",
+      "layout": "Seat layout",
+      "layoutValue": "{layout} · {rows, plural, one {# row} other {# rows}} · {seats, plural, one {# seat} other {# seats}}",
+      "editLayout": "Edit seat layout",
+      "layoutEditableHint": "The layout can change until this bus has its first trip.",
+      "layoutLocked": "The seat layout cannot change, because this bus already has {count, plural, one {# trip} other {# trips}}. For a new layout, add a new bus and move the timetable slots to it.",
+      "layoutLockedShort": "The layout cannot change: this bus has trips"
+    },
+    "layoutDialog": {
+      "title": "Edit seat layout",
+      "seatChange": "From {from} to {to} seats · the existing seats are all recreated",
+      "previewTitle": "New layout preview",
+      "save": "Save layout",
+      "cancel": "Cancel"
+    },
+    "statusCard": {
+      "title": "Status",
+      "inUse": "This bus is still in use. If you deactivate it:",
+      "inUseInactive": "This bus is inactive. The trips below still use it.",
+      "unused": "No timetable slot or trip uses this bus yet.",
+      "schedulesTitle": "Active timetable slots ({count}) · no new trips will be created",
+      "schedulesTitleInactive": "Active timetable slots ({count}) · days not created show as “Bus inactive”",
+      "schedulesLink": "Go to the timetable",
+      "bookedTitle": "Trips with bookings ({count}) · still run with this bus",
+      "bookedNote": "If the bus cannot be used, the trip must be cancelled (customers are refunded and emailed).",
+      "movableTitle": "Trips with no bookings ({count}) · can move to another bus",
+      "booked": "{count} booked",
+      "editTrip": "Edit trip",
+      "viewTrip": "View trip",
+      "moreTrips": "+ {count} more",
+      "deactivate": "Deactivate bus",
+      "activate": "Activate bus",
+      "inactiveHint": "This bus is inactive. Activate it to use it for timetable slots and new trips again; its active timetable slots then create the missing trips right away.",
+      "delete": "Delete bus",
+      "deleteRule": "Only a bus that has never had a trip or a timetable slot can be deleted.",
+      "cannotDelete": "Cannot delete. {reason}"
+    },
+    "blockReason": {
+      "has_trips": "This bus already has {count, plural, one {# trip} other {# trips}}.",
+      "has_trips_any": "This bus already has trips.",
+      "has_schedules": "This bus has {count, plural, one {# timetable slot} other {# timetable slots}}.",
+      "has_schedules_any": "This bus has timetable slots.",
+      "unknown": "This cannot be done right now."
+    },
+    "dialog": {
+      "deactivate": {
+        "title": "Deactivate bus <name></name>?",
+        "body": "This bus cannot be used for timetable slots or new trips.",
+        "schedules": "{count, plural, one {<b>#</b> active timetable slot stops} other {<b>#</b> active timetable slots stop}} creating new trips. Days that were not created show as \"Bus inactive\" on the timetable page.",
+        "booked": "{count, plural, one {<b>#</b> trip with bookings still runs} other {<b>#</b> trips with bookings still run}} with this bus. If the bus cannot be used, cancel the trips one by one (customers are refunded and emailed).",
+        "movable": "{count, plural, one {<b>#</b> trip} other {<b>#</b> trips}} with no bookings can move to another bus on the trip edit page.",
+        "reversible": "You can activate it again at any time.",
+        "confirm": "Deactivate",
+        "cancel": "Cancel"
+      },
+      "activate": {
+        "title": "Activate bus <name></name>?",
+        "body": "This bus can be used for timetable slots and new trips again. Its active timetable slots create the missing trips right away.",
+        "confirm": "Activate",
+        "cancel": "Cancel"
+      },
+      "delete": {
+        "title": "Delete bus <name></name>?",
+        "body": "This cannot be undone.",
+        "confirm": "Delete bus",
+        "cancel": "Cancel"
+      }
     }
   },
   "catalogue": {

@@ -44,6 +44,9 @@ export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "ROUTE_NOT_DEACTIVATABLE",
   "ROUTE_NOT_DELETABLE",
   "ROUTE_STATIONS_LOCKED",
+  "BUS_PLATE_TAKEN",
+  "BUS_LAYOUT_LOCKED",
+  "BUS_NOT_DELETABLE",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -64,6 +67,7 @@ const FIELD_ERROR_CODES = new Set([
   "ROUTE_EXISTS",
   "STATION_INACTIVE",
   "SAME_AS_ORIGIN",
+  "PLATE_TAKEN",
 ]);
 
 export function errorMessageKey(code: string): string {

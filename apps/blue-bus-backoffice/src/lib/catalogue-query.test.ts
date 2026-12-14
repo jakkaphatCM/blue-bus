@@ -24,6 +24,13 @@ describe("parseCatalogueQuery", () => {
     const emoji = parseCatalogueQuery({ q: "😀".repeat(101) }).q;
     expect(Array.from(emoji)).toHaveLength(100);
   });
+
+  it("reads the bus type, leaving it out when absent or unknown", () => {
+    expect(parseCatalogueQuery({ type: "vip" })).toEqual({ q: "", status: "active", type: "vip" });
+    expect(parseCatalogueQuery({ type: "standard" }).type).toBe("standard");
+    expect("type" in parseCatalogueQuery({})).toBe(false);
+    expect("type" in parseCatalogueQuery({ type: "luxury" })).toBe(false);
+  });
 });
 
 describe("catalogueQueryHref", () => {
@@ -42,6 +49,15 @@ describe("catalogueQueryHref", () => {
   it("drops a search that is only spaces", () => {
     expect(catalogueQueryHref("/admin/stations", { q: "   ", status: "active" })).toBe(
       "/admin/stations",
+    );
+  });
+
+  it("keeps the bus type next to the search and the tab", () => {
+    expect(catalogueQueryHref("/admin/buses", { q: "11", status: "inactive", type: "vip" })).toBe(
+      "/admin/buses?q=11&status=inactive&type=vip",
+    );
+    expect(catalogueQueryHref("/admin/buses", { q: "", status: "active", type: "standard" })).toBe(
+      "/admin/buses?type=standard",
     );
   });
 });

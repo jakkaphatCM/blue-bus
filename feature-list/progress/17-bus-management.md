@@ -9,7 +9,7 @@ Last updated: 2026-12-14
 | --- | --- | --- |
 | API | done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (PR #46, branch `feat/bus-api`). Rules and lock order in CLAUDE.md "Bus management". |
 | Client | n/a | |
-| Backoffice | not started | |
+| Backoffice | done | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (PR #47, branch `feat/bus-backoffice`). E2E `e2e/buses.spec.ts`. |
 
 ## Decisions
 
@@ -17,6 +17,8 @@ Last updated: 2026-12-14
 - 2026-12-14 (BUS-05, deactivate): never refused, warn only. Slots and trips of the bus stay; generation leaves `bus_inactive` gaps. Rejected: blocking on active slots or upcoming trips.
 - 2026-12-14 (BUS-05, delete, option 1): refused if any trip (any status) or any slot (any status) references the bus, as for routes; `has_trips` before `has_schedules`.
 - 2026-12-14 (review): the detail's `movable` means trip edit would accept a bus change now (scheduled, no booking row, no live hold), reusing `EditLocksFor` and `Activity`, so the page never offers a move trip edit refuses. Rejected: "no booking row" alone (it missed live holds and departed trips).
+- 2026-12-14 (PR 2 review): an inactive bus's detail still lists its active slots and upcoming trips (same two groups, movable rows link to trip edit, booked rows to the trip page) so the breakdown flow (deactivate, then move or cancel trips) works from that page. Not in the mockup; shown to the user in the screenshots.
+- 2026-12-14 (PR 2): the "มีผู้จอง N" chip shows only when N > 0, because `movable` is also false for a live hold, an unpaid order or a departed trip.
 - 2026-12-14: plate and type are editable (plate stays unique and normalized). Activating a bus generates its active slots at once, outside the transaction; a failure is only logged, the hourly worker catches up.
 - 2026-12-06: Read-only admin lists exist for the timetable pickers: `GET /api/v1/admin/buses` (now with `q`, `type`, `status`, `counts`) and `GET /api/v1/admin/buses/usage`.
 - 2026-12-02 (C2): Seats are real `bus_seats` rows generated from template plus row count, so later tables can reference them by FK. Seats have no ULID; the API identifies a seat by trip public ID + `seat_no`. The layout belongs to the bus, so a trip's seat map is its bus's seats.
@@ -27,9 +29,11 @@ Last updated: 2026-12-14
 
 - [ ] BUS-04: images wait for feature 26.
 - [ ] Later: swap the bus of a trip that already has sold seats (today a bus change on a trip with bookings is refused; layouts are locked once trips exist).
-- [ ] Backoffice screens (PR 2, `feat/bus-backoffice`).
+- [ ] Wording to align with the user: the bus page says "รถปิดใช้งาน", the timetable gap label "รถถูกปิดใช้งาน"; the inactive intro reads "เที่ยวด้านล่าง…" even when only slots remain.
 
 ## Gotchas
+
+- Backoffice: bus mutations do not invalidate the trips feature's bus picker (`tripsKeys.buses`); features cannot import each other and the picker refetches on mount (`staleTime: 0`).
 
 - Postgres regex `\s` does not match NBSP, so the plate CHECK accepts a plate containing U+00A0. Go's `strings.Fields` does split on it, so normalize in Go before insert and do not rely on the CHECK alone.
 

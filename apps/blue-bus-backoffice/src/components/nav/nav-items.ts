@@ -25,7 +25,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { subject: "AdminArea", icon: "home", action: "read", labelKey: "nav.home", href: "/admin" },
   { subject: "StaffArea", icon: "home", action: "read", labelKey: "nav.home", href: "/staff" },
-  { subject: "Bus", icon: "bus", action: "manage", labelKey: "nav.Bus", href: null },
+  { subject: "Bus", icon: "bus", action: "manage", labelKey: "nav.Bus", href: "/admin/buses" },
   {
     subject: "Route",
     icon: "route",

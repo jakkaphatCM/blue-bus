@@ -213,6 +213,21 @@ export async function deleteCatalogue({
   }
 }
 
+/** Deletes a bus a spec created, as the Admin; a bus already gone (404) is fine. */
+export async function deleteBus(busId: string): Promise<void> {
+  const session = await api<{ accessToken: string }>("POST", "/api/v1/auth/login", {
+    body: { email: ACCOUNTS.admin.email, password: ACCOUNTS.admin.password, app: "backoffice" },
+  });
+  const path = `/api/v1/admin/buses/${encodeURIComponent(busId)}`;
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${session.item.accessToken}` },
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`DELETE ${path}: HTTP ${String(response.status)} ${await response.text()}`);
+  }
+}
+
 const bangkokDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Bangkok",
   year: "numeric",
