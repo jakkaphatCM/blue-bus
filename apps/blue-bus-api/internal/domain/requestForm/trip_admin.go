@@ -34,7 +34,9 @@ type ScheduleListQuery struct {
 // only: the handler parses it so every bad value is a field error. Give the
 // slot parameters or the trip parameters, never both.
 type AdminBusesQuery struct {
+	Q                 string `query:"q" description:"Trimmed, at most 100 characters; matched anywhere in the plate, case-insensitively"`
 	Status            string `query:"status" description:"Optional bus status filter" enums:"active,inactive"`
+	Type              string `query:"type" description:"Optional bus type filter" enums:"standard,vip"`
 	DepartureTime     string `query:"departureTime" description:"Slot mode: HH:MM (Asia/Bangkok)" example:"08:00"`
 	DurationMinutes   int    `query:"durationMinutes" description:"Slot mode: 1 to 1439"`
 	Weekdays          string `query:"weekdays" description:"Slot mode: comma-separated ISO weekdays" example:"1,2,3"`

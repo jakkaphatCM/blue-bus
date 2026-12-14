@@ -189,19 +189,24 @@ type TripConflictResponse struct {
 // AdminBusResponse is a bus in the Admin pickers. slotConflicts is present in
 // slot mode and tripConflicts in trip mode, null otherwise.
 type AdminBusResponse struct {
-	ID            string                 `json:"id"`
-	Plate         string                 `json:"plate" example:"10-1003 กรุงเทพมหานคร"`
-	Type          string                 `json:"type" enums:"standard,vip" example:"standard"`
-	Layout        string                 `json:"layout" enums:"2-2,2-1" example:"2-2"`
-	Capacity      int                    `json:"capacity" example:"40"`
-	Status        string                 `json:"status" enums:"active,inactive" example:"active"`
-	SlotConflicts []SlotConflictResponse `json:"slotConflicts"`
-	TripConflicts []TripConflictResponse `json:"tripConflicts"`
+	ID       string `json:"id"`
+	Plate    string `json:"plate" example:"10-1003 กรุงเทพมหานคร"`
+	Type     string `json:"type" enums:"standard,vip" example:"standard"`
+	Layout   string `json:"layout" enums:"2-2,2-1" example:"2-2"`
+	RowCount int    `json:"rowCount" example:"10"`
+	Capacity int    `json:"capacity" example:"40"`
+	Status   string `json:"status" enums:"active,inactive" example:"active"`
+	// ActiveScheduleCount and UpcomingTripCount are set by the bus list only.
+	ActiveScheduleCount int                    `json:"activeScheduleCount"`
+	UpcomingTripCount   int                    `json:"upcomingTripCount"`
+	SlotConflicts       []SlotConflictResponse `json:"slotConflicts"`
+	TripConflicts       []TripConflictResponse `json:"tripConflicts"`
 }
 
 func NewAdminBusResponse(v usecase.AdminBusView) AdminBusResponse {
 	out := AdminBusResponse{
-		ID: v.PublicID, Plate: v.Plate, Type: string(v.Type), Layout: string(v.Layout), Capacity: v.Capacity, Status: string(v.Status),
+		ID: v.PublicID, Plate: v.Plate, Type: string(v.Type), Layout: string(v.Layout), RowCount: v.RowCount, Capacity: v.Capacity, Status: string(v.Status),
+		ActiveScheduleCount: v.ActiveScheduleCount, UpcomingTripCount: v.UpcomingTripCount,
 	}
 	if v.SlotConflicts != nil {
 		out.SlotConflicts = make([]SlotConflictResponse, len(v.SlotConflicts))
@@ -318,8 +323,9 @@ type SyncOnlyEnvelope struct {
 }
 
 type AdminBusListData struct {
-	Kind  string             `json:"kind" example:"admin.bus"`
-	Items []AdminBusResponse `json:"items"`
+	Kind   string                  `json:"kind" example:"admin.bus"`
+	Items  []AdminBusResponse      `json:"items"`
+	Counts CatalogueCountsResponse `json:"counts"`
 }
 
 type AdminBusListEnvelope struct {

@@ -202,4 +202,83 @@ func RegisterCatalogueAdminRoutes(e *engine.Engine, h *handler.CatalogueAdminHan
 		errorOut(http.StatusNotFound),
 		errorOut(http.StatusConflict),
 	)
+
+	// Buses. The list is GET /admin/buses in trip_admin.router.go; /buses/usage
+	// is a static segment, which gin matches before /buses/:busId.
+	const busFields = "plate is normalized (trimmed, spaces collapsed): empty is REQUIRED, over 50 characters TOO_LONG; type is standard or vip and layout 2-2 or 2-1 (INVALID_VALUE); " +
+		"rowCount is 1 to 15 (INVALID_VALUE); all bad fields at once as VALIDATION_FAILED. A plate already used by another bus is BUS_PLATE_TAKEN (409, field plate, code PLATE_TAKEN). " +
+		"The seat count is 4 per row for 2-2 and 3 per row for 2-1."
+	const busLayoutRule = "layout and rowCount change only while no trip of any status has used the bus: otherwise BUS_LAYOUT_LOCKED, reason has_trips."
+	g.POST("/buses", h.CreateBus).Doc(
+		engine.Summary("Create a bus"),
+		engine.Description("Creates an active bus with the seats of its layout and returns its detail. "+busFields),
+		tags,
+		engine.In[requestForm.BusCreateBody](),
+		engine.Out[responseForm.AdminBusEnvelope](http.StatusCreated),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusConflict),
+	)
+	g.GET("/buses/:busId", h.GetBus).Doc(
+		engine.Summary("Get a bus"),
+		engine.Description("The bus with its seats (seatNo, row, col), its active timetable slots (weekdays as ISO numbers 1 to 7), its upcoming trips "+
+			"(movable: no booking row, so trip edit may still move it to another bus) and the verdicts: "+
+			"layoutVerdict {allowed, reason has_trips, tripCount} and delete {allowed, reason has_trips then has_schedules, tripCount, scheduleCount}. "+
+			"Deactivation is never refused, so it has no verdict. An unknown ID is BUS_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BusPath](),
+		engine.Out[responseForm.AdminBusEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.PATCH("/buses/:busId", h.UpdateBus).Doc(
+		engine.Summary("Edit a bus"),
+		engine.Description("An absent field is kept; plate and type may change at any time, in any status. "+busLayoutRule+refusal+" A layout change rebuilds the seats. "+
+			busFields+" An unknown ID is BUS_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BusPatchBody](),
+		engine.Out[responseForm.AdminBusEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
+	g.POST("/buses/:busId/deactivate", h.DeactivateBus).Doc(
+		engine.Summary("Deactivate a bus"),
+		engine.Description("Never refused: an inactive bus takes no new slot or trip, while its existing slots and trips stay as they are. "+
+			"Already inactive is a no-op. An unknown ID is BUS_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BusPath](),
+		engine.Out[responseForm.AdminBusEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.POST("/buses/:busId/activate", h.ActivateBus).Doc(
+		engine.Summary("Activate a bus"),
+		engine.Description("No precondition. After the status commits, the trips of the bus's active timetable slots are generated for the window (best effort: a failure is logged, not returned), "+
+			"so the detail in the response is read after that commit and may list upcoming trips the activation just generated. "+
+			"Already active is a no-op. An unknown ID is BUS_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BusPath](),
+		engine.Out[responseForm.AdminBusEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
+	g.DELETE("/buses/:busId", h.DeleteBus).Doc(
+		engine.Summary("Delete a bus"),
+		engine.Description("Only for a bus no trip (any status) and no timetable slot (any status) refers to: BUS_NOT_DELETABLE with reason has_trips then has_schedules "+
+			"(deactivate it instead)."+refusal+" Its seats are removed with it. Answers 204. An unknown ID is BUS_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BusPath](),
+		engine.Out[any](http.StatusNoContent),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+	)
 }
