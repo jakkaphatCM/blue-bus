@@ -87,3 +87,17 @@ func (r *busRepository) LockNoKeyUpdate(ctx context.Context, ids []uint) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Bus{}).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).
 		Where("id IN ?", ids).Order("id").Pluck("id", &locked).Error)
 }
+
+func (r *busRepository) LockKeyShare(ctx context.Context, id uint) (*models.Bus, error) {
+	b, err := r.buses.First(ctx, func(q *gorm.DB) *gorm.DB {
+		return q.Clauses(clause.Locking{Strength: "KEY SHARE"}).Where("id = ?", id)
+	})
+	return b, mapErr(err)
+}
+
+func (r *busRepository) FindByPublicIDForUpdate(ctx context.Context, publicID string) (*models.Bus, error) {
+	b, err := r.buses.First(ctx, func(q *gorm.DB) *gorm.DB {
+		return q.Clauses(clause.Locking{Strength: "UPDATE"}).Where("public_id = ?", publicID)
+	})
+	return b, mapErr(err)
+}

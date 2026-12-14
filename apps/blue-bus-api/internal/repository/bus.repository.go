@@ -31,4 +31,10 @@ type BusRepository interface {
 	// LockNoKeyUpdate locks the bus rows FOR NO KEY UPDATE in id order. Call
 	// it only with a ctx from InTx.
 	LockNoKeyUpdate(ctx context.Context, ids []uint) error
+	// LockKeyShare locks one bus row FOR KEY SHARE and returns it, or
+	// ErrNotFound. Call it only with a ctx from InTx.
+	LockKeyShare(ctx context.Context, id uint) (*models.Bus, error)
+	// FindByPublicIDForUpdate locks the bus row FOR UPDATE and returns it, or
+	// ErrNotFound. Call it only with a ctx from InTx.
+	FindByPublicIDForUpdate(ctx context.Context, publicID string) (*models.Bus, error)
 }
