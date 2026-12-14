@@ -52,7 +52,7 @@ type BusUpcomingTripRow struct {
 	Status      enums.TripStatus
 	RouteEndsRow
 	Booked      int // booked trip_seats
-	BookingRows int // booking_items rows
+	BookingRows int // booking_items rows; any locks the bus in trip edit
 }
 
 // BusUsage is what still uses a bus.

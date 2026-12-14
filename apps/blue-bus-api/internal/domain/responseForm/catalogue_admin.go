@@ -280,8 +280,9 @@ type BusScheduleResponse struct {
 	Destination   StationRefResponse `json:"destination"`
 }
 
-// BusUpcomingTripResponse is an upcoming trip of the bus. movable means the
-// trip has no booking row, so trip edit may still move it to another bus.
+// BusUpcomingTripResponse is an upcoming trip of the bus. movable means trip
+// edit would accept a bus change now: the trip is scheduled with no booking
+// row and no live seat hold.
 type BusUpcomingTripResponse struct {
 	ID          string             `json:"id"`
 	DepartureAt string             `json:"departureAt" example:"2026-12-03T01:00:00Z"`

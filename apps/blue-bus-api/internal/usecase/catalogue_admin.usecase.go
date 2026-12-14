@@ -165,8 +165,9 @@ type BusDetailSchedule struct {
 	Origin, Destination     StationRef
 }
 
-// BusDetailTrip is an upcoming trip of the bus. Movable means the trip has
-// no booking row, so trip edit may still move it to another bus.
+// BusDetailTrip is an upcoming trip of the bus. Movable means trip edit would
+// accept a bus change now: the trip is scheduled and EditLocksFor leaves the
+// bus unlocked (no booking row and no live hold).
 type BusDetailTrip struct {
 	PublicID            string
 	DepartureAt         time.Time
@@ -254,6 +255,8 @@ type CatalogueAdminDeps struct {
 	Routes    repository.RouteRepository
 	Buses     repository.BusRepository
 	Schedules repository.TripScheduleRepository
+	// Trips judges the bus detail's movable trips (Activity).
+	Trips     repository.TripRepository
 	Generator BusSlotGenerator
 	Clock     clock.Clock
 	Log       *zap.Logger

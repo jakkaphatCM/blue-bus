@@ -223,7 +223,7 @@ func RegisterCatalogueAdminRoutes(e *engine.Engine, h *handler.CatalogueAdminHan
 	g.GET("/buses/:busId", h.GetBus).Doc(
 		engine.Summary("Get a bus"),
 		engine.Description("The bus with its seats (seatNo, row, col), its active timetable slots (weekdays as ISO numbers 1 to 7) and its upcoming trips "+
-			"(movable: no booking row, so trip edit may still move it to another bus), each naming origin and destination as station refs "+
+			"(movable: trip edit would accept a bus change now, i.e. the trip is scheduled with no booking row and no live seat hold), each naming origin and destination as station refs "+
 			"(id, nameTh, nameEn, province, address), and the verdicts: "+
 			"layoutVerdict {allowed, reason has_trips, tripCount} and delete {allowed, reason has_trips then has_schedules, tripCount, scheduleCount}. "+
 			"Deactivation is never refused, so it has no verdict. An unknown ID is BUS_NOT_FOUND."),

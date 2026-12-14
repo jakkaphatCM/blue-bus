@@ -249,12 +249,20 @@ func (u *catalogueAdminUsecase) busDetail(ctx context.Context, b models.Bus, now
 			PublicID: s.PublicID, DepartureTime: s.DepartureTime, Weekdays: s.Weekdays, Origin: origin, Destination: dest,
 		}
 	}
+	ids := make([]uint, len(usage.UpcomingTrips))
+	for i, t := range usage.UpcomingTrips {
+		ids[i] = t.TripID
+	}
+	act, err := u.d.Trips.Activity(ctx, ids, now)
+	if err != nil {
+		return nil, err
+	}
 	trips := make([]BusDetailTrip, len(usage.UpcomingTrips))
 	for i, t := range usage.UpcomingTrips {
 		origin, dest := routeEnds(t.RouteEndsRow)
 		trips[i] = BusDetailTrip{
 			PublicID: t.PublicID, DepartureAt: t.DepartureAt, Origin: origin, Destination: dest,
-			Booked: t.Booked, Movable: t.BookingRows == 0,
+			Booked: t.Booked, Movable: busMovable(t, act[t.TripID]),
 		}
 	}
 	layout := BusLayoutVerdict{Allowed: true, TripCount: usage.AllTrips}
@@ -271,6 +279,13 @@ func (u *catalogueAdminUsecase) busDetail(ctx context.Context, b models.Bus, now
 		Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
 		LayoutVerdict: layout, Delete: del,
 	}, nil
+}
+
+// busMovable reports whether trip edit would accept moving the trip to
+// another bus: it edits only a scheduled trip, and EditLocksFor locks the bus
+// on live business (a live hold included) or any booking row.
+func busMovable(t repository.BusUpcomingTripRow, a repository.TripActivity) bool {
+	return t.Status == enums.TripStatusScheduled && !EditLocksFor(a.Live, t.BookingRows > 0).Bus
 }
 
 // routeEnds builds the standard station refs of a route's two ends.

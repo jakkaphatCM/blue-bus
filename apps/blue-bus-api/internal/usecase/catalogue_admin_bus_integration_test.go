@@ -33,7 +33,7 @@ func newBusEnv(t *testing.T) *busEnv {
 		buses: buses,
 		bus: NewCatalogueAdminUsecase(CatalogueAdminDeps{
 			Tx: e.db, Stations: repository.NewStationRepository(e.db), Routes: repository.NewRouteRepository(e.db),
-			Buses: buses, Schedules: e.schedules, Generator: e.uc,
+			Buses: buses, Schedules: e.schedules, Trips: e.trips, Generator: e.uc,
 			Clock: func() time.Time { return ttNow },
 		}),
 	}
@@ -169,6 +169,49 @@ func TestGetBus_Verdicts(t *testing.T) {
 	_, err = e.bus.GetBus(ctx, "01ARZ3NDEKTSV4RRFFQ69G5FAV")
 	if ae := asAppError(t, err); ae.Code != "BUS_NOT_FOUND" {
 		t.Fatalf("unknown bus: %v", err)
+	}
+}
+
+// TestGetBus_MovableMatchesTripEdit pins movable to what trip edit accepts:
+// a bus change on each listed trip succeeds exactly when the detail said
+// movable. A live hold or a status other than scheduled refuses the move; a
+// hold whose deadline equals now is not live.
+func TestGetBus_MovableMatchesTripEdit(t *testing.T) {
+	e := newBusEnv(t)
+	ctx := t.Context()
+	bus := e.createBus(t, "20-0020", "2-2", 10)
+	other := e.createBus(t, "20-0021", "2-2", 10)
+
+	free := e.tripOn(t, bus, bangkok(8, 12, 0), enums.TripStatusScheduled)
+	held := e.tripOn(t, bus, bangkok(9, 12, 0), enums.TripStatusScheduled)
+	e.holdSeat(t, *held, ttNow.Add(5*time.Minute))
+	lapsed := e.tripOn(t, bus, bangkok(10, 12, 0), enums.TripStatusScheduled)
+	e.holdSeat(t, *lapsed, ttNow)
+	departed := e.tripOn(t, bus, bangkok(11, 12, 0), enums.TripStatusDeparted)
+
+	d, err := e.bus.GetBus(ctx, bus.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{free.PublicID: true, held.PublicID: false, lapsed.PublicID: true, departed.PublicID: false}
+	if len(d.UpcomingTrips) != len(want) {
+		t.Fatalf("upcoming = %+v", d.UpcomingTrips)
+	}
+	for _, tr := range d.UpcomingTrips {
+		if tr.Movable != want[tr.PublicID] {
+			t.Errorf("trip %s movable = %v, want %v", tr.PublicID, tr.Movable, want[tr.PublicID])
+		}
+	}
+
+	ops := e.tripOpsWith(e.trips)
+	for _, trip := range []*models.Trip{free, held, lapsed, departed} {
+		_, err := ops.EditTrip(ctx, trip.PublicID, EditTripInput{
+			RouteID: e.cat.RouteAB.PublicID, BusID: other.PublicID,
+			DepartureAt: rfc(trip.DepartureAt), ArrivalAt: rfc(trip.ArrivalAt), Price: trip.Price.StringFixed(2),
+		})
+		if (err == nil) != want[trip.PublicID] {
+			t.Errorf("trip %s: move to another bus err = %v, movable said %v", trip.PublicID, err, want[trip.PublicID])
+		}
 	}
 }
 
@@ -380,7 +423,7 @@ func TestSetBusActive_GeneratorFailureNotReturned(t *testing.T) {
 	gen := &failingGenerator{}
 	uc := NewCatalogueAdminUsecase(CatalogueAdminDeps{
 		Tx: e.db, Stations: repository.NewStationRepository(e.db), Routes: repository.NewRouteRepository(e.db),
-		Buses: e.buses, Schedules: e.schedules, Generator: gen,
+		Buses: e.buses, Schedules: e.schedules, Trips: e.trips, Generator: gen,
 		Clock: func() time.Time { return ttNow },
 	})
 	bus := e.createBus(t, "20-0013", "2-2", 10)
