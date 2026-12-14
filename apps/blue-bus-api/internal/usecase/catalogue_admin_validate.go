@@ -208,11 +208,13 @@ func validateBusPatch(p BusPatch) (BusPatch, error) {
 	return p, nil
 }
 
-// validateBusList checks the bus list's search and type filter; Q is
-// trimmed and capped like the other catalogue lists.
+// validateBusList checks the bus list's search and type filter. Q is
+// normalized like a stored plate (NormalizePlate: trimmed, every whitespace
+// run, NBSP included, collapsed to one space), so a pasted plate matches, and
+// then capped like the other catalogue lists.
 func validateBusList(q BusQuery) (BusQuery, error) {
 	var fields []apperror.FieldError
-	q.Q = strings.TrimSpace(q.Q)
+	q.Q = NormalizePlate(q.Q)
 	if utf8.RuneCountInString(q.Q) > catalogueQMaxRunes {
 		fields = append(fields, apperror.TooLong("q", catalogueQMaxRunes))
 	}

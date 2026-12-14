@@ -75,7 +75,7 @@ func RegisterTripAdminRoutes(e *engine.Engine, h *handler.TripAdminHandler, auth
 	)
 	g.GET("/buses", h.Buses).Doc(
 		engine.Summary("List buses, optionally with availability"),
-		engine.Description("Buses ordered by plate. q is trimmed, at most 100 characters (TOO_LONG on q) and matched anywhere in the plate, case-insensitively; status filters active or inactive and type standard or vip (INVALID_VALUE on an unknown value). "+
+		engine.Description("Buses ordered by plate. q is normalized like a plate (trimmed, whitespace runs, NBSP included, collapsed to one space), at most 100 characters (TOO_LONG on q) and matched anywhere in the plate, case-insensitively; status filters active or inactive and type standard or vip (INVALID_VALUE on an unknown value). "+
 			"Each bus carries rowCount, activeScheduleCount (active timetable slots) and upcomingTripCount; counts {active, inactive} applies q and type but not status, for the tabs. Two optional availability probes reuse the save-time rules, so the picker and the save never disagree. "+
 			"Slot mode (departureTime, durationMinutes, weekdays as comma-separated ISO numbers, optional excludeScheduleId) adds slotConflicts[]: the bus's other active slots that overlap, by the SCHEDULE_BUS_CONFLICT rule. "+
 			"Trip mode (departureAt and arrivalAt, RFC 3339, optional excludeTripId) adds tripConflicts[]: non-cancelled trips overlapping [departureAt, arrivalAt), by the trips_bus_no_overlap rule; the excluded trip (the one being edited) is never listed. "+

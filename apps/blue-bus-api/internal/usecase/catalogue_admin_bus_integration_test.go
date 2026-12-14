@@ -407,6 +407,12 @@ func TestListBuses_QTypeCounts(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].PublicID != bus.PublicID {
 		t.Fatalf("exact q = %+v, %v", got, err)
 	}
+	// A pasted plate with NBSP and doubled spaces matches the normalized one.
+	spaced := e.createBus(t, "20-0030 กรุงเทพมหานคร", "2-2", 10)
+	got, _, err = e.ta.Buses(ctx, BusQuery{Q: "20-0030\u00a0\u00a0 กรุงเทพ"})
+	if err != nil || len(got) != 1 || got[0].PublicID != spaced.PublicID {
+		t.Fatalf("spaced q = %+v, %v", got, err)
+	}
 }
 
 // failingGenerator is a BusSlotGenerator whose every run fails.

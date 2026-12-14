@@ -157,6 +157,24 @@ func TestValidateCatalogueList(t *testing.T) {
 	}
 }
 
+// TestValidateBusList_NormalizesQ checks q is normalized like a stored plate
+// (NormalizePlate), so a pasted plate with double spaces or NBSP matches, and
+// the length cap applies to the normalized value.
+func TestValidateBusList_NormalizesQ(t *testing.T) {
+	q, err := validateBusList(BusQuery{Q: "\u00a0 11-1101\u00a0\u00a0กรุงเทพมหานคร\t "})
+	if err != nil || q.Q != "11-1101 กรุงเทพมหานคร" {
+		t.Fatalf("got %q, %v", q.Q, err)
+	}
+	q, err = validateBusList(BusQuery{Q: strings.Repeat("ก", 50) + "    " + strings.Repeat("ก", 49)})
+	if err != nil || len([]rune(q.Q)) != 100 {
+		t.Fatalf("100 runes after normalizing: %q, %v", q.Q, err)
+	}
+	_, err = validateBusList(BusQuery{Q: strings.Repeat("ก", 50) + " " + strings.Repeat("ก", 50)})
+	if got := validationCodes(t, err); !reflect.DeepEqual(got, []string{"q:TOO_LONG"}) {
+		t.Fatalf("fields = %v", got)
+	}
+}
+
 func TestValidateBusInput(t *testing.T) {
 	valid := BusInput{Plate: "10-1001 กรุงเทพมหานคร", Type: "standard", Layout: "2-1", RowCount: 8}
 
