@@ -24,6 +24,9 @@ export const API_ENV = {
   TICKET_QR_SECRET: "e2e-only-ticket-qr-secret-not-for-prod-000001",
   PAYMENT_CALLBACK_SECRET: "e2e-only-payment-callback-secret-not-for-prod-0001",
   PAYMENT_CALLBACK_URL: `${API_URL}/api/v1/payments/callback`,
+  // Its own bucket (created by minio-init); the other STORAGE_* come from .env.
+  STORAGE_BUCKET: "bluebus-e2e-bo",
+  STORAGE_PUBLIC_BASE_URL: "http://localhost:9000/bluebus-e2e-bo",
 };
 
 export const BACKOFFICE_ENV = {

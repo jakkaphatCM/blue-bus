@@ -122,6 +122,14 @@ func TestWriteError_5xxAppErrorHidesCause(t *testing.T) {
 	}
 }
 
+// STORAGE_UNAVAILABLE is the only 5xx whose code reaches the client.
+func TestWriteError_StorageUnavailableKeepsItsCode(t *testing.T) {
+	w := serveErr(t, fmt.Errorf("x: %w", apperror.ErrStorageUnavailable))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), `"code":"STORAGE_UNAVAILABLE"`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
 func TestWriteError_RetryAfter(t *testing.T) {
 	w := serveErr(t, apperror.RateLimited(90200*time.Millisecond))
 	if w.Code != 429 || w.Header().Get("Retry-After") != "91" ||
@@ -133,5 +141,27 @@ func TestWriteError_RetryAfter(t *testing.T) {
 	}
 	if got := serveErr(t, apperror.ErrInvalidCredentials).Header().Get("Retry-After"); got != "" {
 		t.Fatalf("Retry-After on a 401 = %q, want none", got)
+	}
+}
+
+// A storage outage keeps its cause for the access log (c.Errors) but sends
+// only the code.
+func TestWriteError_StorageUnavailableRecordsCause(t *testing.T) {
+	ae := *apperror.ErrStorageUnavailable
+	ae.Err = errors.New("objectstore: unavailable: dial tcp 10.0.0.9:9000: connection refused")
+	var logged string
+	r := engine.New()
+	r.GET("/e", func(c *engine.Context) {
+		response.WriteError(c, fmt.Errorf("attach: %w", &ae))
+		logged = c.Errors.String()
+	})
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/e", nil))
+	want := `{"apiVersion":"1.0.0","error":{"code":"STORAGE_UNAVAILABLE"}}`
+	if w.Code != http.StatusServiceUnavailable || w.Body.String() != want {
+		t.Fatalf("%d %s, want 503 %s", w.Code, w.Body, want)
+	}
+	if !strings.Contains(logged, "connection refused") {
+		t.Fatalf("c.Errors = %q, want the cause recorded", logged)
 	}
 }

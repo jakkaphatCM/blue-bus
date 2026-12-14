@@ -22,6 +22,8 @@ func isolate(t *testing.T) {
 		"JWT_ACCESS_SECRET", "GOOGLE_CLIENT_ID", "ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL",
 		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL", "SEAT_HOLD_SWEEP_INTERVAL",
 		"TICKET_QR_SECRET", "PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL", "EMAIL_OUTBOX_POLL_INTERVAL",
+		"STORAGE_ENDPOINT", "STORAGE_REGION", "STORAGE_BUCKET", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY",
+		"STORAGE_PUBLIC_BASE_URL", "STORAGE_PATH_STYLE",
 	} {
 		t.Setenv(k, "")
 	}
@@ -46,6 +48,7 @@ func TestLoad_AuthDefaults(t *testing.T) {
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 	t.Setenv("TICKET_QR_SECRET", testTicketSecret)
+	setStorage(t)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +76,7 @@ func TestLoad_ParsesDurations(t *testing.T) {
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 	t.Setenv("TICKET_QR_SECRET", testTicketSecret)
+	setStorage(t)
 	t.Setenv("ACCESS_TOKEN_TTL", "90m")
 	cfg, err := Load()
 	if err != nil {
@@ -83,7 +87,7 @@ func TestLoad_ParsesDurations(t *testing.T) {
 	}
 }
 
-// valid sets every required auth variable to an accepted value.
+// valid sets every required auth and storage variable to an accepted value.
 func valid(t *testing.T) {
 	t.Helper()
 	isolate(t)
@@ -91,6 +95,74 @@ func valid(t *testing.T) {
 	t.Setenv("GOOGLE_CLIENT_ID", "g")
 	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 	t.Setenv("TICKET_QR_SECRET", testTicketSecret)
+	setStorage(t)
+}
+
+// setStorage sets every required storage variable.
+func setStorage(t *testing.T) {
+	t.Helper()
+	for k, v := range storageEnv {
+		t.Setenv(k, v)
+	}
+}
+
+var storageEnv = map[string]string{
+	"STORAGE_ENDPOINT":        "http://localhost:9000",
+	"STORAGE_BUCKET":          "bluebus",
+	"STORAGE_ACCESS_KEY":      "ak",
+	"STORAGE_SECRET_KEY":      "sk",
+	"STORAGE_PUBLIC_BASE_URL": "http://localhost:9000/bluebus",
+}
+
+func TestLoad_RequiresStorage(t *testing.T) {
+	for name := range storageEnv {
+		t.Run(name, func(t *testing.T) {
+			valid(t)
+			t.Setenv(name, "")
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), "missing required env") || !strings.Contains(err.Error(), name) {
+				t.Fatalf("err = %v, want missing required env naming %s", err, name)
+			}
+		})
+	}
+}
+
+func TestLoad_StorageDefaults(t *testing.T) {
+	valid(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := StorageConfig{
+		Endpoint:      "http://localhost:9000",
+		Region:        "us-east-1",
+		Bucket:        "bluebus",
+		AccessKey:     "ak",
+		SecretKey:     "sk",
+		PublicBaseURL: "http://localhost:9000/bluebus",
+		PathStyle:     true,
+	}
+	if cfg.Storage != want {
+		t.Errorf("Storage = %+v, want %+v", cfg.Storage, want)
+	}
+}
+
+func TestLoad_StoragePathStyle(t *testing.T) {
+	valid(t)
+	t.Setenv("STORAGE_PATH_STYLE", "false")
+	t.Setenv("STORAGE_REGION", "ap-southeast-1")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Storage.PathStyle || cfg.Storage.Region != "ap-southeast-1" {
+		t.Errorf("Storage = %+v, want PathStyle false and region ap-southeast-1", cfg.Storage)
+	}
+
+	t.Setenv("STORAGE_PATH_STYLE", "sometimes")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "STORAGE_PATH_STYLE") {
+		t.Fatalf("err = %v, want a STORAGE_PATH_STYLE error", err)
+	}
 }
 
 func TestLoad_RejectsShortJWTSecret(t *testing.T) {
@@ -162,6 +234,7 @@ func TestLoad_SeatHoldTTL(t *testing.T) {
 			t.Setenv("GOOGLE_CLIENT_ID", "g")
 			t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
 			t.Setenv("TICKET_QR_SECRET", testTicketSecret)
+			setStorage(t)
 			t.Setenv("SEAT_HOLD_TTL", tt.value)
 			cfg, err := Load()
 			if tt.wantErr {

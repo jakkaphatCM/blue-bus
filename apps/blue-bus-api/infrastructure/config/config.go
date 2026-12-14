@@ -56,6 +56,19 @@ type Config struct {
 	MailFrom string
 
 	GoogleClientID string
+
+	Storage StorageConfig
+}
+
+// StorageConfig is the S3-compatible object store (MinIO locally).
+type StorageConfig struct {
+	Endpoint      string
+	Region        string
+	Bucket        string
+	AccessKey     string
+	SecretKey     string
+	PublicBaseURL string // an object's public URL is PublicBaseURL + "/" + key
+	PathStyle     bool   // http://host/bucket/key; MinIO needs true
 }
 
 const (
@@ -127,6 +140,16 @@ func Load() (*Config, error) {
 		MailFrom: env("MAIL_FROM", "Blue Bus <no-reply@bluebus.local>"),
 
 		GoogleClientID: os.Getenv("GOOGLE_CLIENT_ID"),
+
+		Storage: StorageConfig{
+			Endpoint:      os.Getenv("STORAGE_ENDPOINT"),
+			Region:        env("STORAGE_REGION", "us-east-1"),
+			Bucket:        os.Getenv("STORAGE_BUCKET"),
+			AccessKey:     os.Getenv("STORAGE_ACCESS_KEY"),
+			SecretKey:     os.Getenv("STORAGE_SECRET_KEY"),
+			PublicBaseURL: os.Getenv("STORAGE_PUBLIC_BASE_URL"),
+			PathStyle:     true,
+		},
 	}
 
 	var missing []string
@@ -139,6 +162,12 @@ func Load() (*Config, error) {
 		"PAYMENT_CALLBACK_SECRET": cfg.PaymentCallbackSecret,
 		"TICKET_QR_SECRET":        cfg.TicketQRSecret,
 		"GOOGLE_CLIENT_ID":        cfg.GoogleClientID,
+
+		"STORAGE_ENDPOINT":        cfg.Storage.Endpoint,
+		"STORAGE_BUCKET":          cfg.Storage.Bucket,
+		"STORAGE_ACCESS_KEY":      cfg.Storage.AccessKey,
+		"STORAGE_SECRET_KEY":      cfg.Storage.SecretKey,
+		"STORAGE_PUBLIC_BASE_URL": cfg.Storage.PublicBaseURL,
 	} {
 		if v == "" {
 			missing = append(missing, name)
@@ -147,6 +176,14 @@ func Load() (*Config, error) {
 	sort.Strings(missing)
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("config: missing required env: %s", strings.Join(missing, ", "))
+	}
+
+	if v := os.Getenv("STORAGE_PATH_STYLE"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("config: STORAGE_PATH_STYLE: %w", err)
+		}
+		cfg.Storage.PathStyle = b
 	}
 
 	switch {

@@ -22,6 +22,7 @@ const (
 	KindAdminRoute        = "admin.route"
 	KindAdminBus          = "admin.bus"
 	KindAdminBusUsage     = "admin.busUsage"
+	KindBusImageUpload    = "bus.imageUpload"
 )
 
 // TripAdminHandler maps the Admin timetable, bus and trip endpoints

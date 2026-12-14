@@ -270,6 +270,48 @@ func RegisterCatalogueAdminRoutes(e *engine.Engine, h *handler.CatalogueAdminHan
 		errorOut(http.StatusForbidden),
 		errorOut(http.StatusNotFound),
 	)
+	const imageRules = "Types image/jpeg, image/png and image/webp, 1 byte to 5 MiB (5242880), at most 3 images per bus. " +
+		"Failures: BUS_IMAGE_LIMIT 409 (field images, code LIMIT_REACHED), BUS_IMAGE_NOT_FOUND 404, STORAGE_UNAVAILABLE 503; an unknown bus is BUS_NOT_FOUND."
+	g.POST("/buses/:busId/images/uploads", h.PresignBusImage).Doc(
+		engine.Summary("Presign a bus image upload"),
+		engine.Description("Signs a 5 minute PUT to a staging object; the browser uploads the file there with the returned headers unchanged, then calls the attach route with uploadId. "+
+			"replaceImageId names the image the upload will replace (allowed at 3 images); null adds one. A wrong type or size is VALIDATION_FAILED (UNSUPPORTED_TYPE, TOO_LARGE, INVALID_VALUE). "+imageRules),
+		tags,
+		engine.In[requestForm.BusImageUploadBody](),
+		engine.Out[responseForm.BusImageUploadEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+		errorOut(http.StatusServiceUnavailable),
+	)
+	g.POST("/buses/:busId/images", h.AttachBusImage).Doc(
+		engine.Summary("Attach an uploaded bus image"),
+		engine.Description("Verifies the uploaded object by its real bytes, publishes it and links it to the bus (or replaces replaceImageId in place), then returns the bus detail. "+
+			"An upload that is not an accepted image is BUS_IMAGE_INVALID 422 (field file, code CONTENT_MISMATCH); an unknown, expired or already used uploadId is BUS_IMAGE_UPLOAD_NOT_FOUND 409. "+imageRules),
+		tags,
+		engine.In[requestForm.BusImageAttachBody](),
+		engine.Out[responseForm.AdminBusEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+		errorOut(http.StatusConflict),
+		errorOut(http.StatusUnprocessableEntity),
+		errorOut(http.StatusServiceUnavailable),
+	)
+	g.DELETE("/buses/:busId/images/:imageId", h.DeleteBusImage).Doc(
+		engine.Summary("Delete a bus image"),
+		engine.Description("Removes the image, moves the later ones up a slot and returns the updated bus detail (200, not 204). Its object is deleted afterwards by a background worker. "+
+			"An unknown image is BUS_IMAGE_NOT_FOUND; an unknown bus is BUS_NOT_FOUND."),
+		tags,
+		engine.In[requestForm.BusImagePath](),
+		engine.Out[responseForm.AdminBusEnvelope](http.StatusOK),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusForbidden),
+		errorOut(http.StatusNotFound),
+	)
 	g.DELETE("/buses/:busId", h.DeleteBus).Doc(
 		engine.Summary("Delete a bus"),
 		engine.Description("Only for a bus no trip (any status) and no timetable slot (any status) refers to: BUS_NOT_DELETABLE with reason has_trips then has_schedules "+

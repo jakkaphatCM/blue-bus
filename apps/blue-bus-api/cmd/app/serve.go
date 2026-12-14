@@ -9,6 +9,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/database"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/httpserver"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/realtime"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
@@ -89,6 +90,7 @@ func newServeCmd() *cobra.Command {
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
 					worker.RunEmailOutbox,
+					worker.RunObjectDeletions,
 					worker.RunTripGenerator,
 					realtime.RunListener,
 
@@ -117,6 +119,7 @@ func coreProviders() fx.Option {
 		newHoldDeps,
 		newBookingDeps,
 		newPaymentDeps,
+		objectstore.NewS3Store, // no network call at startup
 
 		// third-party
 		mailer.NewSMTPMailer,
@@ -129,6 +132,8 @@ func coreProviders() fx.Option {
 		repository.NewStationRepository,
 		repository.NewRouteRepository,
 		repository.NewBusRepository,
+		repository.NewBusImageRepository,
+		repository.NewObjectDeletionRepository,
 		repository.NewTripRepository,
 		repository.NewTripSeatRepository,
 		repository.NewTripScheduleRepository,
@@ -152,6 +157,7 @@ func coreProviders() fx.Option {
 		usecase.NewPaymentUsecase,
 		usecase.NewEmailOutboxUsecase,
 		usecase.NewEmailEnqueuer,
+		usecase.NewObjectDeletionUsecase,
 		newTicketDeps,
 		usecase.NewTicketUsecase,
 		usecase.NewSeatStreamUsecase,
@@ -246,10 +252,11 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 // activation; it does not depend on the catalogue admin usecase.
 func newCatalogueAdminDeps(tx usecase.TxRunner, stations repository.StationRepository, routes repository.RouteRepository,
 	buses repository.BusRepository, schedules repository.TripScheduleRepository, trips repository.TripRepository,
-	generator usecase.TripScheduleUsecase, c clock.Clock, log *zap.Logger) usecase.CatalogueAdminDeps {
+	generator usecase.TripScheduleUsecase, images repository.BusImageRepository,
+	deletions repository.ObjectDeletionRepository, store objectstore.Store, c clock.Clock, log *zap.Logger) usecase.CatalogueAdminDeps {
 	return usecase.CatalogueAdminDeps{
 		Tx: tx, Stations: stations, Routes: routes, Buses: buses, Schedules: schedules, Trips: trips, Generator: generator,
-		Clock: c, Log: log,
+		Images: images, Deletions: deletions, Store: store, Clock: c, Log: log,
 	}
 }
 

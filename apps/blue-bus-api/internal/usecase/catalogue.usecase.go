@@ -6,6 +6,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
@@ -55,6 +56,8 @@ type SeatMapView struct {
 	AisleAfterCol int
 	Seats         []repository.SeatStateRow
 	ServerTime    time.Time
+	// BusImages are the bus photos in position order, never nil.
+	BusImages []BusImageView
 }
 
 // SearchTripsInput is the raw one-way search: station public IDs and a
@@ -76,10 +79,12 @@ type catalogueUsecase struct {
 	stations repository.StationRepository
 	trips    repository.TripRepository
 	seats    repository.TripSeatRepository
+	images   repository.BusImageRepository
+	store    objectstore.Store
 	now      clock.Clock
 }
 
 func NewCatalogueUsecase(stations repository.StationRepository, trips repository.TripRepository,
-	seats repository.TripSeatRepository, now clock.Clock) CatalogueUsecase {
-	return &catalogueUsecase{stations: stations, trips: trips, seats: seats, now: now}
+	seats repository.TripSeatRepository, images repository.BusImageRepository, store objectstore.Store, now clock.Clock) CatalogueUsecase {
+	return &catalogueUsecase{stations: stations, trips: trips, seats: seats, images: images, store: store, now: now}
 }

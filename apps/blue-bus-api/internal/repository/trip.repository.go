@@ -158,6 +158,7 @@ type TripSearch struct {
 // number of seats available at now.
 type TripSummaryRow struct {
 	TripID              uint `gorm:"column:trip_id"`
+	BusID               uint `gorm:"column:bus_id"`
 	PublicID            string
 	DepartureAt         time.Time
 	ArrivalAt           time.Time

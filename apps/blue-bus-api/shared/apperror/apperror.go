@@ -148,6 +148,14 @@ var (
 	ErrBusPlateTaken   = New(http.StatusConflict, "BUS_PLATE_TAKEN")
 	ErrBusLayoutLocked = New(http.StatusConflict, "BUS_LAYOUT_LOCKED")
 	ErrBusNotDeletable = New(http.StatusConflict, "BUS_NOT_DELETABLE")
+
+	// Bus images. ErrBusImageLimit carries one LimitReached field on
+	// "images", ErrBusImageInvalid one ContentMismatch field on "file".
+	ErrBusImageLimit          = New(http.StatusConflict, "BUS_IMAGE_LIMIT")
+	ErrBusImageNotFound       = New(http.StatusNotFound, "BUS_IMAGE_NOT_FOUND")
+	ErrBusImageUploadNotFound = New(http.StatusConflict, "BUS_IMAGE_UPLOAD_NOT_FOUND")
+	ErrBusImageInvalid        = New(http.StatusUnprocessableEntity, "BUS_IMAGE_INVALID")
+	ErrStorageUnavailable     = New(http.StatusServiceUnavailable, "STORAGE_UNAVAILABLE")
 )
 
 // Required reports a missing field.
@@ -312,4 +320,24 @@ func RouteExists(field string) FieldError { return FieldError{Field: field, Code
 // StationInactive reports an inactive station where an active one is needed.
 func StationInactive(field string) FieldError {
 	return FieldError{Field: field, Code: "STATION_INACTIVE"}
+}
+
+// UnsupportedType reports a content type that is not an accepted image type.
+func UnsupportedType(field string) FieldError {
+	return FieldError{Field: field, Code: "UNSUPPORTED_TYPE"}
+}
+
+// TooLarge reports a size over max bytes.
+func TooLarge(field string, max int64) FieldError {
+	return FieldError{Field: field, Code: "TOO_LARGE", Params: map[string]any{"max": max}}
+}
+
+// LimitReached reports a collection already holding max items.
+func LimitReached(field string, max int) FieldError {
+	return FieldError{Field: field, Code: "LIMIT_REACHED", Params: map[string]any{"max": max}}
+}
+
+// ContentMismatch reports a file whose bytes are not the declared image type.
+func ContentMismatch(field string) FieldError {
+	return FieldError{Field: field, Code: "CONTENT_MISMATCH"}
 }

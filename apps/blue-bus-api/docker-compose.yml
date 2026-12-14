@@ -27,5 +27,59 @@ services:
       timeout: 3s
       retries: 15
 
+  # S3-compatible object storage for bus images. Chainguard images: the
+  # official minio/minio images no longer pull. They run as nonroot (65532);
+  # the image's /data is world-writable, so the named volume is too.
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:a5d54a78afeaed84a5e8b58e68bb19257945156cecf1ed3bf463e9301a514ac4
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY:-bluebus}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY:-bluebus-minio-secret}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      # No curl or wget in the image: a raw HTTP request through bash.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *' 200 '* ]]"
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # One-shot: creates the dev and E2E buckets with public read on bus-images/*
+  # only (no listing) and a 1-day expiry on staging/. Idempotent; run with
+  # `docker compose run --rm minio-init` (task db:up does).
+  minio-init:
+    image: cgr.dev/chainguard/minio-client@sha256:2af66a1a935a66ef8d43fbe544fe0eaf3602599b22d34a7dd00ace3826bfd5a7
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY:-bluebus}
+      MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY:-bluebus-minio-secret}
+      MC_CONFIG_DIR: /tmp/mc
+    # The image has bash but no sh.
+    entrypoint: ["/usr/bin/bash", "-euo", "pipefail", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        for b in bluebus bluebus-e2e bluebus-e2e-bo; do
+          mc mb --ignore-existing "local/$$b"
+          printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::%s/bus-images/*"]}]}' "$$b" > /tmp/policy.json
+          mc anonymous set-json /tmp/policy.json "local/$$b"
+          # rule add is not idempotent (each call adds a rule): add it once.
+          rules="$$(mc ilm rule ls --json "local/$$b" 2>/dev/null || true)"
+          if [[ "$$rules" != *'"staging/"'* ]]; then
+            mc ilm rule add --prefix staging/ --expire-days 1 "local/$$b"
+          fi
+        done
+
 volumes:
   pgdata:
+  miniodata:

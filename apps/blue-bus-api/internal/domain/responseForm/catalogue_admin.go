@@ -324,6 +324,42 @@ type AdminBusDetailResponse struct {
 	UpcomingTrips   []BusUpcomingTripResponse `json:"upcomingTrips"`
 	LayoutVerdict   BusLayoutVerdictResponse  `json:"layoutVerdict"`
 	Delete          BusDeleteVerdictResponse  `json:"delete"`
+	Images          []BusImageResponse        `json:"images" description:"Photos in position order (1 to 3); [] when none"`
+}
+
+// BusImageResponse is one bus photo: its anonymous URL and slot.
+type BusImageResponse struct {
+	ID       string `json:"id"`
+	URL      string `json:"url"`
+	Position int    `json:"position" example:"1"`
+}
+
+// BusImageUploadResponse is a signed upload: PUT the file to URL with Headers
+// unchanged before ExpiresAt, then attach UploadID.
+type BusImageUploadResponse struct {
+	UploadID  string            `json:"uploadId"`
+	URL       string            `json:"url"`
+	Method    string            `json:"method" example:"PUT"`
+	Headers   map[string]string `json:"headers"`
+	ExpiresAt string            `json:"expiresAt" example:"2026-12-02T18:35:00Z"`
+}
+
+type BusImageUploadData struct {
+	Kind string                 `json:"kind" example:"bus.imageUpload"`
+	Item BusImageUploadResponse `json:"item"`
+}
+
+type BusImageUploadEnvelope struct {
+	APIVersion string             `json:"apiVersion" example:"1.0.0"`
+	Data       BusImageUploadData `json:"data"`
+}
+
+func NewBusImageUploadResponse(u usecase.BusImageUpload) BusImageUploadResponse {
+	headers := u.Headers
+	if headers == nil {
+		headers = map[string]string{}
+	}
+	return BusImageUploadResponse{UploadID: u.UploadID, URL: u.URL, Method: "PUT", Headers: headers, ExpiresAt: formatTime(u.ExpiresAt)}
 }
 
 func NewAdminBusDetailResponse(v usecase.AdminBusDetail) AdminBusDetailResponse {
@@ -346,6 +382,10 @@ func NewAdminBusDetailResponse(v usecase.AdminBusDetail) AdminBusDetailResponse 
 			Booked: t.Booked, Movable: t.Movable,
 		}
 	}
+	images := make([]BusImageResponse, len(v.Images))
+	for i, im := range v.Images {
+		images[i] = BusImageResponse{ID: im.PublicID, URL: im.URL, Position: im.Position}
+	}
 	return AdminBusDetailResponse{
 		ID: v.PublicID, Plate: v.Plate, Type: string(v.Type), Layout: string(v.Layout), RowCount: v.RowCount,
 		Capacity: v.Capacity, Status: string(v.Status), Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
@@ -355,6 +395,7 @@ func NewAdminBusDetailResponse(v usecase.AdminBusDetail) AdminBusDetailResponse 
 		Delete: BusDeleteVerdictResponse{
 			Allowed: v.Delete.Allowed, Reason: reasonString(v.Delete.Reason), TripCount: v.Delete.TripCount, ScheduleCount: v.Delete.ScheduleCount,
 		},
+		Images: images,
 	}
 }
 

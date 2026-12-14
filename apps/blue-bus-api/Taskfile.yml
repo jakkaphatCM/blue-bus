@@ -4,9 +4,11 @@ dotenv: ['.env']
 
 tasks:
   db:up:
-    desc: Start local Postgres and Mailpit and wait until they are ready
+    desc: Start local Postgres, Mailpit and MinIO, wait until they are ready, then create the buckets
     cmds:
-      - docker compose up -d --wait postgres mailpit
+      - docker compose up -d --wait postgres mailpit minio
+      # a one-shot cannot be --wait-ed: run it to completion
+      - docker compose run --rm minio-init
 
   db:down:
     desc: Stop local Postgres (data is kept in the pgdata volume)

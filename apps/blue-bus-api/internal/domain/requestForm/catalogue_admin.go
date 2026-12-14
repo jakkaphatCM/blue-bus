@@ -86,6 +86,29 @@ type BusPath struct {
 	BusID string `path:"busId" description:"Bus public ID"`
 }
 
+// BusImagePath is a bus image in a path.
+type BusImagePath struct {
+	BusID   string `path:"busId" description:"Bus public ID"`
+	ImageID string `path:"imageId" description:"Bus image public ID"`
+}
+
+// BusImageUploadBody declares the file the browser is about to upload.
+type BusImageUploadBody struct {
+	BusID string `json:"-" path:"busId" description:"Bus public ID"`
+
+	ContentType    string  `json:"contentType" enums:"image/jpeg,image/png,image/webp" example:"image/jpeg"`
+	Size           int64   `json:"size" description:"File size in bytes, 1 to 5242880" example:"350000"`
+	ReplaceImageID *string `json:"replaceImageId" description:"Public ID of the bus image this upload replaces; null adds a new one"`
+}
+
+// BusImageAttachBody names a finished upload.
+type BusImageAttachBody struct {
+	BusID string `json:"-" path:"busId" description:"Bus public ID"`
+
+	UploadID       string  `json:"uploadId" description:"uploadId from the presign answer"`
+	ReplaceImageID *string `json:"replaceImageId" description:"Public ID of the bus image to replace in place; null adds a new one"`
+}
+
 // BusCreateBody creates a bus. Shape only: the usecase normalizes the plate
 // and validates every value, so all bad fields come back at once.
 type BusCreateBody struct {

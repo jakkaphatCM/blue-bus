@@ -74,19 +74,30 @@ type SeatResponse struct {
 
 // SeatMapResponse is a trip's live seat map.
 type SeatMapResponse struct {
-	Trip          TripResponse   `json:"trip"`
-	Bookable      bool           `json:"bookable" description:"False when the trip exists but seats cannot be held now"`
-	Layout        string         `json:"layout" enum:"2-2,2-1" example:"2-2"`
-	Rows          int            `json:"rows" example:"10"`
-	AisleAfterCol int            `json:"aisleAfterCol" example:"1" description:"0-based column after which the aisle runs"`
-	Seats         []SeatResponse `json:"seats"`
-	ServerTime    string         `json:"serverTime" example:"2026-12-02T18:30:00Z"`
+	Trip          TripResponse           `json:"trip"`
+	Bookable      bool                   `json:"bookable" description:"False when the trip exists but seats cannot be held now"`
+	Layout        string                 `json:"layout" enum:"2-2,2-1" example:"2-2"`
+	Rows          int                    `json:"rows" example:"10"`
+	AisleAfterCol int                    `json:"aisleAfterCol" example:"1" description:"0-based column after which the aisle runs"`
+	Seats         []SeatResponse         `json:"seats"`
+	ServerTime    string                 `json:"serverTime" example:"2026-12-02T18:30:00Z"`
+	BusImages     []SeatMapImageResponse `json:"busImages" description:"Photos of the bus in position order; [] when it has none"`
+}
+
+// SeatMapImageResponse is one bus photo on the public seat map.
+type SeatMapImageResponse struct {
+	ID  string `json:"id"`
+	URL string `json:"url" description:"Anonymous URL of the photo"`
 }
 
 func NewSeatMapResponse(v *usecase.SeatMapView) SeatMapResponse {
 	seats := make([]SeatResponse, len(v.Seats))
 	for i, s := range v.Seats {
 		seats[i] = SeatResponse{SeatNo: s.SeatNo, Row: s.RowNo, Col: s.ColNo, Status: string(s.State), Version: s.Version}
+	}
+	images := make([]SeatMapImageResponse, len(v.BusImages))
+	for i, im := range v.BusImages {
+		images[i] = SeatMapImageResponse{ID: im.PublicID, URL: im.URL}
 	}
 	return SeatMapResponse{
 		Trip:          NewTripResponse(v.Trip),
@@ -96,6 +107,7 @@ func NewSeatMapResponse(v *usecase.SeatMapView) SeatMapResponse {
 		AisleAfterCol: v.AisleAfterCol,
 		Seats:         seats,
 		ServerTime:    formatTime(v.ServerTime),
+		BusImages:     images,
 	}
 }
 

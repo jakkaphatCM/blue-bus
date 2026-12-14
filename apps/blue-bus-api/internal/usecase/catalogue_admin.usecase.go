@@ -6,6 +6,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
@@ -207,6 +208,15 @@ type AdminBusDetail struct {
 	UpcomingTrips   []BusDetailTrip
 	LayoutVerdict   BusLayoutVerdict
 	Delete          BusDeleteVerdict
+	// Images are the bus's photos by position; empty, never nil.
+	Images []BusImageView
+}
+
+// BusImageView is one bus photo: its anonymous URL and slot (1..3).
+type BusImageView struct {
+	PublicID string
+	URL      string
+	Position int
 }
 
 // BusSlotGenerator generates one slot's trips (TripScheduleUsecase). It must
@@ -245,6 +255,17 @@ type CatalogueAdminUsecase interface {
 	// its commit.
 	SetBusActive(ctx context.Context, id string, active bool) (*AdminBusDetail, error)
 	DeleteBus(ctx context.Context, id string) error
+
+	// PresignBusImage validates the declared type and size and signs a
+	// short-lived upload to a staging key. It takes no lock and touches no
+	// table; an unused upload leaves nothing behind.
+	PresignBusImage(ctx context.Context, busPublicID string, in BusImageUploadInput) (*BusImageUpload, error)
+	// AttachBusImage verifies an upload, copies it to its public key and
+	// links it to the bus (a new slot, or in place of ReplaceImageID).
+	AttachBusImage(ctx context.Context, busPublicID string, in BusImageAttachInput) (*AdminBusDetail, error)
+	// DeleteBusImage removes the image, moves the later ones up a slot and
+	// queues its object for deletion.
+	DeleteBusImage(ctx context.Context, busPublicID, imagePublicID string) (*AdminBusDetail, error)
 }
 
 // CatalogueAdminDeps are the catalogue admin usecase's collaborators. Log
@@ -258,6 +279,10 @@ type CatalogueAdminDeps struct {
 	// Trips judges the bus detail's movable trips (Activity).
 	Trips     repository.TripRepository
 	Generator BusSlotGenerator
+	// Images, Deletions and Store serve the bus image operations.
+	Images    repository.BusImageRepository
+	Deletions repository.ObjectDeletionRepository
+	Store     objectstore.Store
 	Clock     clock.Clock
 	Log       *zap.Logger
 }

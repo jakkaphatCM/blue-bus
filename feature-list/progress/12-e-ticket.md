@@ -1,7 +1,7 @@
 # 12 — E-ticket
 
 Spec: [features/12-e-ticket.md](../features/12-e-ticket.md)
-Last updated: 2026-12-11
+Last updated: 2026-12-14
 
 ## Status
 
@@ -15,7 +15,7 @@ Last updated: 2026-12-11
 
 Design: `.context/plans/2026-12-05-01-e-ticket-design.md`.
 
-- E1: the PDF is rendered on every download, nothing stored — storage needs object storage, which feature 26 brings for bus images and ticket PDFs together.
+- E1: the PDF is rendered on every download, nothing stored. Feature 26 now exists but covers bus images only (scope A, 2026-12-14), so this still holds.
 - E2: `tdewolff/canvas` with text drawn as glyph outlines — `go-pdf/fpdf` loses Thai stacked marks, and canvas's own PDF writer ignores glyph offsets. Cost: PDF text cannot be selected or copied.
 - E3: one ticket at a time with a pager and counter, opening on the first ticket of the earliest leg that has not departed (all departed: the first ticket).
 - E4: a `valid` ticket shows a ticking clock and a moving band so a screenshot is obvious; `cancelled` is greyed with no QR; `used` keeps its QR without the band; `expired` has no QR. The band stops under reduced motion, the clock keeps ticking.
@@ -27,7 +27,7 @@ Design: `.context/plans/2026-12-05-01-e-ticket-design.md`.
 
 ## Open items / next steps
 
-- [ ] TKT-05 PDF storage and presigned links: feature 26.
+- [ ] TKT-05 PDF storage and presigned links: stays out (2026-12-14, scope A of feature 26, user decision). Feature 26 shipped object storage for bus images only; the PDF is still rendered on every download (E1), because the user scoped feature 26 to bus images (a stored PDF would also go stale after a cancellation, E5). Revisit if rendering load or shareable links become a real need.
 - [ ] TKT-06 state changes (set `cancelled`, `used`, `expired`): 15 (booking cancel), 20 (trip cancel/complete), 25 (check-in). This feature only displays the status a row has.
 - [ ] Verification endpoint (scan): feature 13, calls `ticketqr.Verify` then reads the ticket.
 - [x] Backoffice PDF button for Admin: feature 21 (2026-12-11).

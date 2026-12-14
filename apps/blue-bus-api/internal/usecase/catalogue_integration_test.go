@@ -34,6 +34,8 @@ func newCatalogueEnv(t *testing.T) *catalogueEnv {
 		repository.NewStationRepository(db),
 		repository.NewTripRepository(db),
 		repository.NewTripSeatRepository(db),
+		repository.NewBusImageRepository(db),
+		testsupport.NewFakeStore("http://img.test"),
 		func() time.Time { return catalogueNow },
 	)
 	return &catalogueEnv{db: db, cat: testsupport.NewCatalogue(t, db), uc: uc}
