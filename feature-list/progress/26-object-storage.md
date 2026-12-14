@@ -7,7 +7,7 @@ Last updated: 2026-12-14
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done (PR 1, branch `feat/bus-images-api`) | MinIO in compose, S3 adapter, presign, attach, delete, deletion queue and worker, seat map `busImages`, seed images. Rules in CLAUDE.md "Bus images". |
+| API | done (PR #48, branch `feat/bus-images-api`) | MinIO in compose, S3 adapter, presign, attach, delete, deletion queue and worker, seat map `busImages`, seed images. Rules in CLAUDE.md "Bus images". |
 | Client | not started | Gallery and viewer on the seat page: PR 2 (`feat/bus-images-ui`, after PR 1 merges). |
 | Backoffice | not started | "รูปรถ" card on the bus page: PR 2. |
 

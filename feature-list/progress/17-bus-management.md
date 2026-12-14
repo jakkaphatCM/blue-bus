@@ -7,7 +7,7 @@ Last updated: 2026-12-14
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, BUS-04 done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (PR #46, branch `feat/bus-api`). Rules and lock order in CLAUDE.md "Bus management". BUS-04 images (upload, replace, remove, up to 3 per bus) on `feat/bus-images-api`, rules in CLAUDE.md "Bus images". |
+| API | done, BUS-04 done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (PR #46, branch `feat/bus-api`). Rules and lock order in CLAUDE.md "Bus management". BUS-04 images (upload, replace, remove, up to 3 per bus) in PR #48 (branch `feat/bus-images-api`), rules in CLAUDE.md "Bus images". |
 | Client | n/a | Customers see bus images on the seat page (feature 26, PR 2). |
 | Backoffice | done, BUS-04 pending | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (PR #47, branch `feat/bus-backoffice`). E2E `e2e/buses.spec.ts`. |
 
