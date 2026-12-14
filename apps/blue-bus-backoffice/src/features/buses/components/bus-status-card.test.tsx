@@ -37,6 +37,35 @@ describe("BusStatusPanel", () => {
     expect(text(html)).toContain("มีผู้จอง 12");
   });
 
+  it("links each booked row to its trip page, not to the trip edit", () => {
+    const rows = panel().match(/data-testid="bus-booked-trip"[\s\S]*?<\/li>/g) ?? [];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatch(/<a[^>]*href="\/admin\/trips\/t\d+"[^>]*>ดูเที่ยว ›/);
+      expect(row).not.toContain("แก้ไขเที่ยว");
+    }
+  });
+
+  it("leaves out มีผู้จอง on a trip that cannot move but has no booked seat", () => {
+    const [first] = busInUse.upcomingTrips;
+    if (!first) throw new Error("fixture");
+    const held = { ...first, id: "t99", booked: 0, movable: false };
+    const html = panel({ ...busInUse, upcomingTrips: [held] });
+    const row = /data-testid="bus-booked-trip"[\s\S]*?<\/li>/.exec(html)?.[0] ?? "";
+    expect(row).toContain("ดูเที่ยว");
+    expect(row).not.toContain("มีผู้จอง");
+  });
+
+  it("shows only the slot count on a bus with slots and no trip", () => {
+    const html = panel({ ...busInUse, upcomingTrips: [] });
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>แสดงทั้งหมด \(1\)<\/button>/);
+  });
+
+  it("keeps the booked note with the rows on a narrow screen", () => {
+    const html = panel();
+    expect(html).toMatch(/<p class="[^"]*max-md:hidden[^"]*">ถ้ารถใช้ไม่ได้/);
+  });
+
   it("says a booked trip must be cancelled if the bus cannot run", () => {
     const html = panel();
     const booked = /data-testid="bus-booked-trips"[\s\S]*?data-testid="bus-movable-trips"/.exec(
@@ -49,7 +78,8 @@ describe("BusStatusPanel", () => {
     const html = panel();
     expect(text(html)).toContain("+ อีก 1 เที่ยว");
     expect(text(html)).toContain("+ อีก 9 เที่ยว");
-    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>แสดงทั้งหมด \(14\)<\/button>/);
+    // 1 slot + 14 trips: the slots are hidden on a narrow screen too.
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>แสดงทั้งหมด \(15\)<\/button>/);
   });
 
   it("says nothing uses an unused bus", () => {
@@ -73,6 +103,27 @@ describe("BusStatusPanel", () => {
     const html = panel(unusedBus);
     expect(button(html, "bus-delete")).not.toContain('disabled=""');
     expect(html).not.toContain('data-testid="bus-delete-blocked"');
+  });
+
+  it("keeps the slots and trips of an inactive bus, with the trip links", () => {
+    const html = panel({ ...busInUse, status: "inactive" });
+    expect(text(html)).toContain("รถคันนี้ปิดใช้งานแล้ว เที่ยวด้านล่างยังใช้รถคันนี้อยู่");
+    expect(text(html)).not.toContain("รถคันนี้ยังถูกใช้อยู่ ถ้าปิดใช้งาน:");
+    expect(text(html)).toContain("ตารางเดินรถที่เปิดอยู่ (1) · วันที่ไม่ได้สร้างจะขึ้นว่า รถปิดใช้งาน");
+    expect(text(html)).toContain("เที่ยวที่มีผู้จอง (3) · วิ่งด้วยรถคันนี้ตามเดิม");
+    const movable = html.match(/data-testid="bus-movable-trip"[\s\S]*?<\/li>/g) ?? [];
+    expect(movable).toHaveLength(2);
+    for (const row of movable) {
+      expect(row).toMatch(/<a[^>]*href="\/admin\/trips\/t\d+"[^>]*>แก้ไขเที่ยว/);
+    }
+    expect(text(html)).toContain("ตารางเดินรถที่เปิดอยู่จะสร้างเที่ยวในวันที่ขาดไปทันที");
+    expect(button(html, "bus-activate")).not.toBe("");
+  });
+
+  it("lists nothing on an inactive bus nothing uses", () => {
+    const html = panel({ ...unusedBus, status: "inactive" });
+    expect(html).not.toContain('data-testid="bus-in-use"');
+    expect(button(html, "bus-activate")).not.toBe("");
   });
 
   it("offers เปิดใช้งานรถ on an inactive bus instead of the deactivation", () => {

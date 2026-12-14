@@ -1,3 +1,4 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { API_ERROR_CODES } from "@/features/auth/server";
 import en from "./en.json";
@@ -133,5 +134,17 @@ describe("message catalogs", () => {
   it("the undo copy matches between the trip page and the staff home", () => {
     expect(flatEn["trips.page.status.undo.scheduled"]).toBe(flatEn["staffTrips.undo.scheduled"]);
     expect(flatTh["trips.page.status.undo.scheduled"]).toBe(flatTh["staffTrips.undo.scheduled"]);
+  });
+
+  it("the English bus sentences pluralize their counts and read as sentences", () => {
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("buses.preview.label", { layout: "2-1", rows: 1 })).toBe("Seat layout 2-1 · 1 row");
+    expect(t("buses.info.layoutLocked", { count: 1 })).toContain("already has 1 trip.");
+    expect(t("buses.info.layoutLocked", { count: 65 })).toContain("already has 65 trips.");
+    expect(
+      t("buses.statusCard.cannotDelete", {
+        reason: t("buses.blockReason.has_trips", { count: 65 }),
+      }),
+    ).toBe("Cannot delete. This bus already has 65 trips.");
   });
 });

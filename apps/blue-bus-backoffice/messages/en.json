@@ -1756,7 +1756,7 @@
     },
     "layoutValue": "{layout} · {rows, plural, one {# row} other {# rows}}",
     "preview": {
-      "label": "Seat layout {layout} · {rows} rows",
+      "label": "Seat layout {layout} · {rows, plural, one {# row} other {# rows}}",
       "front": "Front",
       "aisle": "Aisle"
     },
@@ -1812,7 +1812,7 @@
       "layoutValue": "{layout} · {rows, plural, one {# row} other {# rows}} · {seats, plural, one {# seat} other {# seats}}",
       "editLayout": "Edit seat layout",
       "layoutEditableHint": "The layout can change until this bus has its first trip.",
-      "layoutLocked": "The seat layout cannot change, because this bus already has trips ({count}). For a new layout, add a new bus and move the timetable slots to it.",
+      "layoutLocked": "The seat layout cannot change, because this bus already has {count, plural, one {# trip} other {# trips}}. For a new layout, add a new bus and move the timetable slots to it.",
       "layoutLockedShort": "The layout cannot change: this bus has trips"
     },
     "layoutDialog": {
@@ -1825,46 +1825,46 @@
     "statusCard": {
       "title": "Status",
       "inUse": "This bus is still in use. If you deactivate it:",
+      "inUseInactive": "This bus is inactive. The trips below still use it.",
       "unused": "No timetable slot or trip uses this bus yet.",
       "schedulesTitle": "Active timetable slots ({count}) · no new trips will be created",
+      "schedulesTitleInactive": "Active timetable slots ({count}) · days not created show as “Bus inactive”",
       "schedulesLink": "Go to the timetable",
       "bookedTitle": "Trips with bookings ({count}) · still run with this bus",
       "bookedNote": "If the bus cannot be used, the trip must be cancelled (customers are refunded and emailed).",
       "movableTitle": "Trips with no bookings ({count}) · can move to another bus",
       "booked": "{count} booked",
       "editTrip": "Edit trip",
+      "viewTrip": "View trip",
       "moreTrips": "+ {count} more",
-      "showAll": "Show all ({count})",
-      "showLess": "Show less",
       "deactivate": "Deactivate bus",
       "activate": "Activate bus",
-      "inactiveHint": "This bus is inactive. Activate it to use it for timetable slots and new trips again.",
+      "inactiveHint": "This bus is inactive. Activate it to use it for timetable slots and new trips again; its active timetable slots then create the missing trips right away.",
       "delete": "Delete bus",
       "deleteRule": "Only a bus that has never had a trip or a timetable slot can be deleted.",
-      "cannotDelete": "Cannot delete: {reason}"
+      "cannotDelete": "Cannot delete. {reason}"
     },
     "blockReason": {
       "has_trips": "This bus already has {count, plural, one {# trip} other {# trips}}.",
+      "has_trips_any": "This bus already has trips.",
       "has_schedules": "This bus has {count, plural, one {# timetable slot} other {# timetable slots}}.",
+      "has_schedules_any": "This bus has timetable slots.",
       "unknown": "This cannot be done right now."
     },
     "dialog": {
       "deactivate": {
         "title": "Deactivate bus <name></name>?",
         "body": "This bus cannot be used for timetable slots or new trips.",
-        "schedulesTitle": "Active timetable slots",
-        "schedulesBody": "The slots stop creating new trips. Days that were not created show as \"Bus inactive\" on the timetable page.",
-        "bookedTitle": "Trips with bookings",
-        "bookedBody": "These trips still run with this bus. If the bus cannot be used, cancel the trips one by one (customers are refunded and emailed).",
-        "movableTitle": "Trips with no bookings",
-        "movableBody": "These trips can move to another bus on the trip edit page.",
+        "schedules": "{count, plural, one {<b>#</b> active timetable slot stops} other {<b>#</b> active timetable slots stop}} creating new trips. Days that were not created show as \"Bus inactive\" on the timetable page.",
+        "booked": "{count, plural, one {<b>#</b> trip with bookings still runs} other {<b>#</b> trips with bookings still run}} with this bus. If the bus cannot be used, cancel the trips one by one (customers are refunded and emailed).",
+        "movable": "{count, plural, one {<b>#</b> trip} other {<b>#</b> trips}} with no bookings can move to another bus on the trip edit page.",
         "reversible": "You can activate it again at any time.",
         "confirm": "Deactivate",
         "cancel": "Cancel"
       },
       "activate": {
         "title": "Activate bus <name></name>?",
-        "body": "This bus can be used for timetable slots and new trips again.",
+        "body": "This bus can be used for timetable slots and new trips again. Its active timetable slots create the missing trips right away.",
         "confirm": "Activate",
         "cancel": "Cancel"
       },

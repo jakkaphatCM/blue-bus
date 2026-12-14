@@ -1,4 +1,8 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import en from "../../../../messages/en.json";
 import { busInUse, text, unusedBus, wrap } from "./bus-detail.fixtures";
 import { ConfirmBusDialog } from "./confirm-bus-dialog";
 
@@ -13,6 +17,27 @@ describe("ConfirmBusDialog", () => {
     expect(words).toContain("เที่ยวที่มีผู้จอง 3 เที่ยวยังวิ่งด้วยรถคันนี้");
     expect(words).toContain("เที่ยวที่ยังไม่มีผู้จอง 11 เที่ยวย้ายไปรถคันอื่นได้");
     expect(words).toContain("เปิดใช้งานกลับได้ทุกเมื่อ");
+  });
+
+  it("reads each English bullet as one sentence with its count, pluralized", () => {
+    const one = {
+      ...busInUse,
+      upcomingTrips: busInUse.upcomingTrips.filter((trip) => trip.id === "t1" || trip.id === "t4"),
+    };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Bangkok">
+          <ConfirmBusDialog action="deactivate" bus={one} {...props} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('<b class="tabular-nums">1</b> active timetable slot stops creating');
+    expect(text(html)).toContain("1 trip with bookings still runs with this bus.");
+    expect(text(html)).toContain("1 trip with no bookings can move to another bus");
+    const many = createTranslator({ locale: "en", messages: en });
+    expect(
+      many.markup("buses.dialog.deactivate.booked", { count: 3, b: (c) => `<b>${c}</b>` }),
+    ).toMatch(/^<b>3<\/b> trips with bookings still run with this bus\./);
   });
 
   it("leaves out the groups an unused bus does not have", () => {

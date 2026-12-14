@@ -21,6 +21,7 @@ const ROW =
   "flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-b border-warn-border/50 py-2 last:border-b-0";
 const LINK = "inline-flex min-h-touch items-center self-start font-semibold text-brand";
 const TITLE = "mt-1 text-caption font-semibold text-muted";
+const TRIP_LINK = "inline-flex min-h-touch items-center font-semibold whitespace-nowrap text-brand";
 /** Trips shown per group before "แสดงทั้งหมด". */
 const COLLAPSED_TRIPS = 2;
 /** The timetable's per-bus view. */
@@ -37,10 +38,12 @@ function TripLine({ trip, locale }: { trip: BusUpcomingTrip; locale: Locale }) {
 
 /**
  * What still uses the bus, as a warning (the deactivation is never refused):
- * the active slots, the booked trips (they keep running with this bus) and
- * the movable ones (each with a link to its edit page). Each trip group shows
- * its first rows, then "+ อีก n เที่ยว"; "แสดงทั้งหมด" expands both. On a
- * narrow screen the rows stay hidden until expanded.
+ * the active slots, the booked trips (they keep running with this bus; each
+ * links to its trip page, where it can be cancelled) and the movable ones
+ * (each with a link to its edit page). An inactive bus keeps the list, so the
+ * Admin can still move or cancel its trips after deactivating it. Each trip
+ * group shows its first rows, then "+ อีก n เที่ยว"; "แสดงทั้งหมด" expands
+ * both. On a narrow screen the rows stay hidden until expanded.
  */
 function UsageWarning({ bus }: { bus: BusDetail }) {
   const t = useTranslations("buses.statusCard");
@@ -55,7 +58,9 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
   const collapsedRows = booked.hidden + movable.hidden > 0;
   // Narrow screens hide every row until expanded.
   const rowClass = expanded ? undefined : "max-md:hidden";
-  const totalTrips = bus.upcomingTrips.length;
+  const inactive = bus.status === "inactive";
+  // Every row the toggle reveals: a narrow screen hides the slots too.
+  const totalRows = activeSchedules.length + bus.upcomingTrips.length;
 
   return (
     <Alert
@@ -65,10 +70,14 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
       className="[&>div:last-child]:min-w-0 [&>div:last-child]:flex-1"
     >
       <div id={listId} className="flex flex-col gap-1.5">
-        <span>{t("inUse")}</span>
+        <span>{inactive ? t("inUseInactive") : t("inUse")}</span>
         {activeSchedules.length > 0 ? (
           <div className="flex flex-col" data-testid="bus-active-schedules">
-            <h3 className={TITLE}>{t("schedulesTitle", { count: activeSchedules.length })}</h3>
+            <h3 className={TITLE}>
+              {t(inactive ? "schedulesTitleInactive" : "schedulesTitle", {
+                count: activeSchedules.length,
+              })}
+            </h3>
             <ul className={cn("flex flex-col", rowClass)}>
               {activeSchedules.map((slot) => (
                 <li key={slot.id} className={ROW}>
@@ -95,8 +104,16 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
               {booked.rows.map((trip) => (
                 <li key={trip.id} data-testid="bus-booked-trip" className={ROW}>
                   <TripLine trip={trip} locale={locale} />
-                  <span className="rounded-full bg-warn-border/30 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-warn-foreground">
-                    {t("booked", { count: trip.booked })}
+                  <span className="flex items-center gap-x-2.5">
+                    {/* Not movable can also mean only a hold or an unpaid order: no "มีผู้จอง 0". */}
+                    {trip.booked > 0 ? (
+                      <span className="rounded-full bg-warn-border/30 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-warn-foreground">
+                        {t("booked", { count: trip.booked })}
+                      </span>
+                    ) : null}
+                    <Link href={`/admin/trips/${trip.id}`} className={TRIP_LINK}>
+                      {t("viewTrip")} ›
+                    </Link>
                   </span>
                 </li>
               ))}
@@ -106,7 +123,7 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
                 </li>
               ) : null}
             </ul>
-            <p className="mt-1 text-caption max-md:hidden">{t("bookedNote")}</p>
+            <p className={cn("mt-1 text-caption", rowClass)}>{t("bookedNote")}</p>
           </div>
         ) : null}
         {groups.movable.length > 0 ? (
@@ -116,10 +133,7 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
               {movable.rows.map((trip) => (
                 <li key={trip.id} data-testid="bus-movable-trip" className={ROW}>
                   <TripLine trip={trip} locale={locale} />
-                  <Link
-                    href={`/admin/trips/${trip.id}`}
-                    className="inline-flex min-h-touch items-center font-semibold whitespace-nowrap text-brand"
-                  >
+                  <Link href={`/admin/trips/${trip.id}`} className={TRIP_LINK}>
                     {t("editTrip")} ›
                   </Link>
                 </li>
@@ -135,7 +149,7 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
         {collapsedRows || expanded ? (
           <ShowAllToggle
             expanded={expanded}
-            total={totalTrips}
+            total={totalRows}
             controls={listId}
             onToggle={() => {
               setExpanded((e) => !e);
@@ -145,7 +159,7 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
           // Nothing collapsed on a wide screen, but a narrow one hides the rows.
           <ShowAllToggle
             expanded={false}
-            total={totalTrips}
+            total={totalRows}
             controls={listId}
             className="md:hidden"
             onToggle={() => {
@@ -200,6 +214,7 @@ export function BusStatusPanel({
       ) : (
         <>
           <p className="text-sm leading-normal text-muted">{t("inactiveHint")}</p>
+          {inUse ? <UsageWarning bus={bus} /> : null}
           <Button
             data-testid="bus-activate"
             onClick={() => {

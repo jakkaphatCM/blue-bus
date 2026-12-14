@@ -62,8 +62,10 @@ export function BusLayoutDialog({ bus, initial, onClose }: BusLayoutDialogProps)
     if (!error) return null;
     if (locked) {
       // Counted on the refetched bus: the trip that locked it is in there by now.
+      // If that refetch failed the count is still 0, so the sentence drops it.
       const reason = catalogueBlockReason(error) ?? "has_trips";
-      return tRoot(busBlockReasonKey(reason), { count: bus.layoutVerdict.tripCount });
+      const count = bus.layoutVerdict.tripCount;
+      return tRoot(busBlockReasonKey(reason, count), { count });
     }
     return tRoot(errorMessageKey(error.code));
   })();

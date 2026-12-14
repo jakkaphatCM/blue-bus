@@ -39,7 +39,10 @@ function DeactivateEffects({ bus }: { bus: BusDetail }) {
         .filter((g) => g.count > 0)
         .map((g) => (
           <li key={g.key} data-testid={`bus-deactivate-${g.key}`}>
-            {t(`${g.key}Title`)} <b className="tabular-nums">{g.count}</b> {t(`${g.key}Body`)}
+            {t.rich(g.key, {
+              count: g.count,
+              b: (chunks) => <b className="tabular-nums">{chunks}</b>,
+            })}
           </li>
         ))}
     </ul>
@@ -65,7 +68,10 @@ export function ConfirmBusDialog({ action, bus, onConfirm, onClose }: ConfirmBus
   const errorText = (() => {
     if (!error) return null;
     const reason = catalogueBlockReason(error);
-    if (reason) return tRoot(busBlockReasonKey(reason), { count: busBlockCount(bus, reason) });
+    if (reason) {
+      const count = busBlockCount(bus, reason);
+      return tRoot(busBlockReasonKey(reason, count), { count });
+    }
     return tRoot(errorMessageKey(error.code));
   })();
 

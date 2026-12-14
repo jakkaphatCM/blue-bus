@@ -51,7 +51,7 @@ function NotFound() {
   );
 }
 
-/** BUS-04/05/06: one bus: its details, seat layout, and status actions. */
+/** BUS-01/03/05: one bus: its details, seat layout, and status actions. */
 export function BusPage({ busId }: { busId: string }) {
   const t = useTranslations("buses");
   const router = useRouter();
