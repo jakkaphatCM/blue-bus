@@ -7,7 +7,7 @@ Last updated: 2026-12-14
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (branch `feat/bus-api`, PR number to come). Rules and lock order in CLAUDE.md "Bus management". |
+| API | done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (PR #46, branch `feat/bus-api`). Rules and lock order in CLAUDE.md "Bus management". |
 | Client | n/a | |
 | Backoffice | not started | |
 
