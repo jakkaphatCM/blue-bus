@@ -4,6 +4,7 @@ package repository_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,6 +29,15 @@ func TestBusLock_KeyShareNotQueuedBehindWaitingUpdate(t *testing.T) {
 
 	aLocked := make(chan struct{})
 	releaseA := make(chan struct{})
+	releaseC := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseAll := func() {
+		releaseOnce.Do(func() {
+			close(releaseA)
+			close(releaseC)
+		})
+	}
+	t.Cleanup(releaseAll)
 	aDone := make(chan error, 1)
 	go func() {
 		aDone <- db.InTx(ctx, func(ctx context.Context) error {
@@ -48,7 +58,6 @@ func TestBusLock_KeyShareNotQueuedBehindWaitingUpdate(t *testing.T) {
 	}
 
 	cStarted := make(chan struct{})
-	releaseC := make(chan struct{})
 	cDone := make(chan error, 1)
 	go func() {
 		cDone <- db.InTx(ctx, func(ctx context.Context) error {
@@ -60,11 +69,33 @@ func TestBusLock_KeyShareNotQueuedBehindWaitingUpdate(t *testing.T) {
 			return nil
 		})
 	}()
-	<-cStarted
 	select {
-	case err := <-cDone:
-		t.Fatalf("tx C should be blocked behind A, ended with %v", err)
-	case <-time.After(300 * time.Millisecond):
+	case <-cStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("tx C never started")
+	}
+	// Assert C is queued: another backend is waiting on a heavyweight lock
+	// with a FOR UPDATE statement.
+	queued := false
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		var n int64
+		if err := db.Raw(`SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type = 'Lock' AND query ILIKE '%FOR UPDATE%'
+			AND pid <> pg_backend_pid()`).Scan(&n).Error; err != nil {
+			t.Fatalf("poll pg_stat_activity: %v", err)
+		}
+		if n > 0 {
+			queued = true
+			break
+		}
+		select {
+		case err := <-cDone:
+			t.Fatalf("tx C should be blocked behind A, ended with %v", err)
+		default:
+		}
+	}
+	if !queued {
+		t.Fatal("tx C's FOR UPDATE never showed as waiting on a lock")
 	}
 
 	dErr := db.InTx(ctx, func(ctx context.Context) error {
@@ -81,8 +112,6 @@ func TestBusLock_KeyShareNotQueuedBehindWaitingUpdate(t *testing.T) {
 		return nil
 	})
 	if dErr != nil {
-		close(releaseA)
-		close(releaseC)
 		t.Fatalf("KEY SHARE queued behind the waiting FOR UPDATE: %v", dErr)
 	}
 	select {
@@ -91,8 +120,7 @@ func TestBusLock_KeyShareNotQueuedBehindWaitingUpdate(t *testing.T) {
 	default:
 	}
 
-	close(releaseA)
-	close(releaseC)
+	releaseAll()
 	for name, ch := range map[string]chan error{"A": aDone, "C": cDone} {
 		select {
 		case err := <-ch:
