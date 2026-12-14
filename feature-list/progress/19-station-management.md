@@ -8,7 +8,7 @@ Last updated: 2026-12-14
 | App | State | Notes |
 | --- | --- | --- |
 | API | done, merged (PR #43) | Admin station list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/stations` with `.Doc`, the rules in `catalogue_rules.go`, `address` on every station ref and the boarding/drop-off row on the ticket PDF, on branch `feat/catalogue-admin-api`. |
-| Client | done, PR #45 (open) | Boarding and drop-off addresses (`src/components/trip-stops.tsx`): seat page aside both, mobile seat card boarding only, booking page (not expired bookings) and e-ticket both. `Station` (search picker, no address) is split from `StationRef` (with address). |
+| Client | done, merged (PR #45) | Boarding and drop-off addresses (`src/components/trip-stops.tsx`): seat page aside both, mobile seat card boarding only, booking page (not expired bookings) and e-ticket both. `Station` (search picker, no address) is split from `StationRef` (with address). |
 | Backoffice | done, merged (PR #44) | List (tabs, search, table/cards), detail with info, status and the routes through it, create/edit with the province combobox, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
 
 ## Decisions
