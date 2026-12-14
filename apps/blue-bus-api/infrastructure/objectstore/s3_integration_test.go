@@ -144,8 +144,8 @@ func TestS3Store_PresignPutRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info != (objectstore.ObjectInfo{Size: 68, ContentType: "image/png"}) {
-		t.Errorf("Head = %+v, want {68 image/png}", info)
+	if info.Size != 68 || info.ContentType != "image/png" || info.ETag == "" {
+		t.Errorf("Head = %+v, want {68 image/png <etag>}", info)
 	}
 }
 
@@ -187,21 +187,21 @@ func TestS3Store_ReadHead(t *testing.T) {
 	if err := f.store.Put(ctx, key, bytes.NewReader(body), 100, objectstore.PutMeta{ContentType: "application/octet-stream"}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.store.ReadHead(ctx, key, 10)
+	got, err := f.store.ReadHead(ctx, key, 10, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, body[:10]) {
 		t.Errorf("ReadHead(10) = %v, want %v", got, body[:10])
 	}
-	got, err = f.store.ReadHead(ctx, key, 500)
+	got, err = f.store.ReadHead(ctx, key, 500, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, body) {
 		t.Errorf("ReadHead(500) of a 100-byte object = %d bytes, want the whole object", len(got))
 	}
-	if _, err := f.store.ReadHead(ctx, f.key(t, "missing"), 10); !errors.Is(err, objectstore.ErrNotFound) {
+	if _, err := f.store.ReadHead(ctx, f.key(t, "missing"), 10, ""); !errors.Is(err, objectstore.ErrNotFound) {
 		t.Errorf("ReadHead(missing) = %v, want ErrNotFound", err)
 	}
 }
@@ -233,7 +233,7 @@ func TestS3Store_CopySetsMeta(t *testing.T) {
 		t.Fatal(err)
 	}
 	meta := objectstore.PutMeta{ContentType: "image/png", CacheControl: "public, max-age=3600", ContentDisposition: "inline"}
-	if err := f.store.Copy(ctx, src, dst, meta); err != nil {
+	if err := f.store.Copy(ctx, src, dst, "", meta); err != nil {
 		t.Fatal(err)
 	}
 	res := anonGet(t, f.store.PublicURL(dst))
@@ -250,7 +250,7 @@ func TestS3Store_CopySetsMeta(t *testing.T) {
 			t.Errorf("%s = %q, want %q", h, got, want)
 		}
 	}
-	if err := f.store.Copy(ctx, f.key(t, "missing"), f.publicKey(t, "nope.png"), meta); !errors.Is(err, objectstore.ErrNotFound) {
+	if err := f.store.Copy(ctx, f.key(t, "missing"), f.publicKey(t, "nope.png"), "", meta); !errors.Is(err, objectstore.ErrNotFound) {
 		t.Errorf("Copy(missing) = %v, want ErrNotFound", err)
 	}
 }
@@ -311,5 +311,54 @@ func TestS3Store_Unreachable(t *testing.T) {
 	}
 	if _, err := s.PresignPut(context.Background(), "test-unreachable/x", "image/png", 68, 5*time.Minute); err != nil {
 		t.Errorf("PresignPut on an unreachable store = %v, want nil (local only)", err)
+	}
+}
+
+// An object re-uploaded after Head (the presigned PUT stays usable for its
+// whole TTL) fails ReadHead and Copy pinned to the ETag Head saw, so bytes
+// that were never checked cannot be published.
+func TestS3Store_ETagPreconditions(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	src := f.key(t, "upload")
+	dst := f.publicKey(t, "img.png")
+	p, err := f.store.PresignPut(ctx, src, "image/png", 68, 5*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := upload(t, p, pngBytes(68), ""); code != http.StatusOK {
+		t.Fatalf("first PUT = %d", code)
+	}
+	info, err := f.store.Head(ctx, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.ETag == "" {
+		t.Fatal("Head returned no ETag")
+	}
+	if _, err := f.store.ReadHead(ctx, src, 8, info.ETag); err != nil {
+		t.Fatalf("ReadHead with the current ETag = %v", err)
+	}
+
+	swapped := bytes.Repeat([]byte("<"), 68) // same length, different bytes
+	if code := upload(t, p, swapped, ""); code != http.StatusOK {
+		t.Fatalf("second PUT with the same URL = %d", code)
+	}
+	if _, err := f.store.ReadHead(ctx, src, 8, info.ETag); !errors.Is(err, objectstore.ErrChanged) {
+		t.Fatalf("ReadHead after a re-PUT = %v, want ErrChanged", err)
+	}
+	meta := objectstore.PutMeta{ContentType: "image/png", CacheControl: "public, max-age=3600", ContentDisposition: "inline"}
+	if err := f.store.Copy(ctx, src, dst, info.ETag, meta); !errors.Is(err, objectstore.ErrChanged) {
+		t.Fatalf("Copy after a re-PUT = %v, want ErrChanged", err)
+	}
+	if _, err := f.store.Head(ctx, dst); !errors.Is(err, objectstore.ErrNotFound) {
+		t.Fatalf("Head(dst) after a refused Copy = %v, want ErrNotFound", err)
+	}
+	now, err := f.store.Head(ctx, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Copy(ctx, src, dst, now.ETag, meta); err != nil {
+		t.Fatalf("Copy with the new ETag = %v", err)
 	}
 }

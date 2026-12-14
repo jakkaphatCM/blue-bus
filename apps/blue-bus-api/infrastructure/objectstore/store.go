@@ -18,10 +18,17 @@ var ErrNotFound = errors.New("objectstore: not found")
 // store could not answer, so the caller should retry later.
 var ErrUnavailable = errors.New("objectstore: unavailable")
 
-// ObjectInfo is what Head reports about an object.
+// ErrChanged means the object no longer has the ETag the caller pinned
+// (it was re-uploaded since Head): the precondition failed.
+var ErrChanged = errors.New("objectstore: changed")
+
+// ObjectInfo is what Head reports about an object. ETag identifies its
+// current bytes; pass it to ReadHead and Copy so they act on those bytes
+// only.
 type ObjectInfo struct {
 	Size        int64
 	ContentType string
+	ETag        string
 }
 
 // PutMeta is the metadata stored with an object written by Put or Copy.
@@ -42,13 +49,16 @@ type Store interface {
 	// PresignPut signs a PUT of exactly size bytes of contentType to key,
 	// valid for ttl. It is computed locally and makes no network call.
 	PresignPut(ctx context.Context, key, contentType string, size int64, ttl time.Duration) (PresignedPut, error)
-	// Head returns the object's size and type, or ErrNotFound.
+	// Head returns the object's size, type and ETag, or ErrNotFound.
 	Head(ctx context.Context, key string) (ObjectInfo, error)
 	// ReadHead returns the first n bytes of the object (fewer if it is
-	// shorter), or ErrNotFound.
-	ReadHead(ctx context.Context, key string, n int64) ([]byte, error)
-	// Copy copies src to dst, replacing the metadata with meta.
-	Copy(ctx context.Context, src, dst string, meta PutMeta) error
+	// shorter), or ErrNotFound. A non-empty ifMatch is an If-Match
+	// precondition: ErrChanged when the object's ETag differs.
+	ReadHead(ctx context.Context, key string, n int64, ifMatch string) ([]byte, error)
+	// Copy copies src to dst, replacing the metadata with meta. A non-empty
+	// ifMatch must be src's current ETag, else ErrChanged and nothing is
+	// written.
+	Copy(ctx context.Context, src, dst, ifMatch string, meta PutMeta) error
 	// Put writes size bytes from body to key.
 	Put(ctx context.Context, key string, body io.Reader, size int64, meta PutMeta) error
 	// Delete removes key; a missing key is not an error.

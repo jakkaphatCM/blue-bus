@@ -87,19 +87,20 @@ func (s *s3Store) Head(ctx context.Context, key string) (ObjectInfo, error) {
 	if err != nil {
 		return ObjectInfo{}, mapErr(err)
 	}
-	return ObjectInfo{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType)}, nil
+	return ObjectInfo{Size: aws.ToInt64(out.ContentLength), ContentType: aws.ToString(out.ContentType), ETag: aws.ToString(out.ETag)}, nil
 }
 
-func (s *s3Store) ReadHead(ctx context.Context, key string, n int64) ([]byte, error) {
+func (s *s3Store) ReadHead(ctx context.Context, key string, n int64, ifMatch string) ([]byte, error) {
 	if n <= 0 {
 		return nil, fmt.Errorf("objectstore: ReadHead n must be positive, got %d", n)
 	}
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
-		Bucket: aws.String(s.bucket),
-		Key:    aws.String(key),
-		Range:  aws.String(fmt.Sprintf("bytes=0-%d", n-1)),
+		Bucket:  aws.String(s.bucket),
+		Key:     aws.String(key),
+		Range:   aws.String(fmt.Sprintf("bytes=0-%d", n-1)),
+		IfMatch: optional(ifMatch),
 	})
 	if err != nil {
 		return nil, mapErr(err)
@@ -112,13 +113,14 @@ func (s *s3Store) ReadHead(ctx context.Context, key string, n int64) ([]byte, er
 	return b, nil
 }
 
-func (s *s3Store) Copy(ctx context.Context, src, dst string, meta PutMeta) error {
+func (s *s3Store) Copy(ctx context.Context, src, dst, ifMatch string, meta PutMeta) error {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	_, err := s.client.CopyObject(ctx, &s3.CopyObjectInput{
 		Bucket:             aws.String(s.bucket),
 		Key:                aws.String(dst),
 		CopySource:         aws.String(s.bucket + "/" + src),
+		CopySourceIfMatch:  optional(ifMatch),
 		MetadataDirective:  types.MetadataDirectiveReplace,
 		ContentType:        optional(meta.ContentType),
 		CacheControl:       optional(meta.CacheControl),
@@ -174,11 +176,16 @@ func optional(v string) *string {
 	return aws.String(v)
 }
 
-// mapErr turns a missing key into ErrNotFound and everything else (transport
-// errors, timeouts, 5xx, refusals) into ErrUnavailable.
+// mapErr turns a missing key into ErrNotFound, a failed If-Match into
+// ErrChanged and everything else (transport errors, timeouts, 5xx, refusals)
+// into ErrUnavailable.
 func mapErr(err error) error {
 	if err == nil {
 		return nil
+	}
+	var api smithy.APIError
+	if errors.As(err, &api) && api.ErrorCode() == "PreconditionFailed" {
+		return ErrChanged
 	}
 	var nsk *types.NoSuchKey
 	var nf *types.NotFound
@@ -186,8 +193,10 @@ func mapErr(err error) error {
 		return ErrNotFound
 	}
 	var re *awshttp.ResponseError
+	if errors.As(err, &re) && re.HTTPStatusCode() == http.StatusPreconditionFailed {
+		return ErrChanged
+	}
 	if errors.As(err, &re) && re.HTTPStatusCode() == http.StatusNotFound {
-		var api smithy.APIError
 		// A missing bucket is a misconfiguration, not a missing object.
 		if !errors.As(err, &api) || api.ErrorCode() != "NoSuchBucket" {
 			return ErrNotFound

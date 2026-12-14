@@ -708,6 +708,47 @@ func TestAttach_StoreDown(t *testing.T) {
 	}
 }
 
+// hookStore runs afterReadHead once ReadHead has returned, so a test can
+// change the staging object between the sniff and Copy.
+type hookStore struct {
+	objectstore.Store
+	afterReadHead func()
+}
+
+func (s hookStore) ReadHead(ctx context.Context, key string, n int64, ifMatch string) ([]byte, error) {
+	b, err := s.Store.ReadHead(ctx, key, n, ifMatch)
+	if s.afterReadHead != nil {
+		s.afterReadHead()
+	}
+	return b, err
+}
+
+// The presigned PUT stays usable for its TTL: an upload swapped for other
+// bytes after the sniff must not be published. Copy is pinned to the ETag
+// Head saw, so it fails and the attach is refused.
+func TestAttach_UploadSwappedAfterSniff(t *testing.T) {
+	var swap func()
+	e := newImgEnvWith(t, func(d *CatalogueAdminDeps) {
+		d.Store = hookStore{Store: d.Store, afterReadHead: func() { swap() }}
+	})
+	bus := e.createBus(t, "40-0023", "2-2", 10)
+	up := e.seedUpload(bus, imgBody(pngSig, 68), "image/png")
+	staging := StagingKey(bus.PublicID, up)
+	swap = func() { e.store.Seed(staging, []byte(strings.Repeat("<", 68)), "image/png") }
+
+	_, err := e.uc.AttachBusImage(t.Context(), bus.PublicID, BusImageAttachInput{UploadID: up})
+	wantCode(t, err, "BUS_IMAGE_UPLOAD_NOT_FOUND")
+	if e.hasObjectWithPrefix("bus-images/") {
+		t.Fatal("swapped bytes reached bus-images/")
+	}
+	if e.hasObject(staging) {
+		t.Fatal("the changed staging object was kept")
+	}
+	if n := len(e.imageRows(t, bus)); n != 0 {
+		t.Fatalf("images = %d, want 0", n)
+	}
+}
+
 func TestAttach_CrashAfterCopyLeavesGuard(t *testing.T) {
 	e := newImgEnv(t)
 	bus := e.createBus(t, "40-0011", "2-2", 10)
@@ -829,14 +870,14 @@ func (s logStore) Head(ctx context.Context, key string) (objectstore.ObjectInfo,
 	return s.Store.Head(ctx, key)
 }
 
-func (s logStore) ReadHead(ctx context.Context, key string, n int64) ([]byte, error) {
+func (s logStore) ReadHead(ctx context.Context, key string, n int64, ifMatch string) ([]byte, error) {
 	s.log.add("store:ReadHead")
-	return s.Store.ReadHead(ctx, key, n)
+	return s.Store.ReadHead(ctx, key, n, ifMatch)
 }
 
-func (s logStore) Copy(ctx context.Context, src, dst string, meta objectstore.PutMeta) error {
+func (s logStore) Copy(ctx context.Context, src, dst, ifMatch string, meta objectstore.PutMeta) error {
 	s.log.add("store:Copy")
-	return s.Store.Copy(ctx, src, dst, meta)
+	return s.Store.Copy(ctx, src, dst, ifMatch, meta)
 }
 
 func (s logStore) Put(ctx context.Context, key string, body io.Reader, size int64, meta objectstore.PutMeta) error {

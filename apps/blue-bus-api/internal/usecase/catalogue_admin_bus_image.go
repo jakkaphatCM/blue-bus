@@ -144,15 +144,18 @@ func (u *catalogueAdminUsecase) stageBusImage(ctx context.Context, busPublicID, 
 	staging := StagingKey(b.PublicID, uploadID)
 	info, err := u.d.Store.Head(ctx, staging)
 	if err != nil {
-		return stagedImage{}, uploadErr(err)
+		return stagedImage{}, u.uploadErr(ctx, staging, err)
 	}
 	ext, ok := BusImageExt(info.ContentType)
 	if !ok || info.Size < 1 || info.Size > BusImageMaxBytes {
 		return stagedImage{}, u.rejectUpload(ctx, staging)
 	}
-	head, err := u.d.Store.ReadHead(ctx, staging, BusImageSniffBytes)
+	// ReadHead and Copy are pinned to the ETag Head saw: the presigned PUT
+	// stays usable for its TTL, so the bytes could be swapped after the
+	// checks, and those unchecked bytes must never be published.
+	head, err := u.d.Store.ReadHead(ctx, staging, BusImageSniffBytes, info.ETag)
 	if err != nil {
-		return stagedImage{}, uploadErr(err)
+		return stagedImage{}, u.uploadErr(ctx, staging, err)
 	}
 	if sniffed, ok := SniffImage(head); !ok || sniffed != info.ContentType {
 		return stagedImage{}, u.rejectUpload(ctx, staging)
@@ -179,8 +182,8 @@ func (u *catalogueAdminUsecase) stageBusImage(ctx context.Context, busPublicID, 
 	if !inserted {
 		return stagedImage{}, apperror.ErrBusImageUploadNotFound
 	}
-	if err := u.d.Store.Copy(ctx, staging, key, BusImageMeta(info.ContentType)); err != nil {
-		return stagedImage{}, uploadErr(err) // the guard deletes a partial copy
+	if err := u.d.Store.Copy(ctx, staging, key, info.ETag, BusImageMeta(info.ContentType)); err != nil {
+		return stagedImage{}, u.uploadErr(ctx, staging, err) // the guard deletes a partial copy
 	}
 	return stagedImage{staging: staging, key: key, contentType: info.ContentType, size: info.Size}, nil
 }
@@ -278,8 +281,16 @@ func busImageLimitErr() error {
 }
 
 // uploadErr maps a missing staging object to BUS_IMAGE_UPLOAD_NOT_FOUND and
-// an unreachable store to STORAGE_UNAVAILABLE.
-func uploadErr(err error) error {
+// an unreachable store to STORAGE_UNAVAILABLE. A staging object changed
+// since Head (ErrChanged) is BUS_IMAGE_UPLOAD_NOT_FOUND too, and it is
+// deleted (best effort): its bytes were never checked.
+func (u *catalogueAdminUsecase) uploadErr(ctx context.Context, staging string, err error) error {
+	if errors.Is(err, objectstore.ErrChanged) {
+		if derr := u.d.Store.Delete(ctx, staging); derr != nil {
+			u.d.Log.Warn("bus image: delete changed upload", zap.String("key", staging), zap.Error(derr))
+		}
+		return apperror.ErrBusImageUploadNotFound
+	}
 	if errors.Is(err, objectstore.ErrNotFound) {
 		return apperror.ErrBusImageUploadNotFound
 	}

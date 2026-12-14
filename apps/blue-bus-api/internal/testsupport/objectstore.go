@@ -3,6 +3,8 @@ package testsupport
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"strings"
@@ -85,10 +87,17 @@ func (f *FakeStore) Head(_ context.Context, key string) (objectstore.ObjectInfo,
 	if !ok {
 		return objectstore.ObjectInfo{}, objectstore.ErrNotFound
 	}
-	return objectstore.ObjectInfo{Size: int64(len(o.Body)), ContentType: o.Meta.ContentType}, nil
+	return objectstore.ObjectInfo{Size: int64(len(o.Body)), ContentType: o.Meta.ContentType, ETag: fakeETag(o.Body)}, nil
 }
 
-func (f *FakeStore) ReadHead(_ context.Context, key string, n int64) ([]byte, error) {
+// fakeETag is the fake's ETag: a quoted hash of the body, so it changes
+// whenever the bytes do.
+func fakeETag(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `"` + hex.EncodeToString(sum[:16]) + `"`
+}
+
+func (f *FakeStore) ReadHead(_ context.Context, key string, n int64, ifMatch string) ([]byte, error) {
 	if n <= 0 {
 		return nil, fmt.Errorf("fake store: ReadHead n must be positive, got %d", n)
 	}
@@ -101,10 +110,13 @@ func (f *FakeStore) ReadHead(_ context.Context, key string, n int64) ([]byte, er
 	if !ok {
 		return nil, objectstore.ErrNotFound
 	}
+	if ifMatch != "" && ifMatch != fakeETag(o.Body) {
+		return nil, objectstore.ErrChanged
+	}
 	return bytes.Clone(o.Body[:min(n, int64(len(o.Body)))]), nil
 }
 
-func (f *FakeStore) Copy(_ context.Context, src, dst string, meta objectstore.PutMeta) error {
+func (f *FakeStore) Copy(_ context.Context, src, dst, ifMatch string, meta objectstore.PutMeta) error {
 	err := f.begin("Copy")
 	defer f.Unlock()
 	if err != nil {
@@ -113,6 +125,9 @@ func (f *FakeStore) Copy(_ context.Context, src, dst string, meta objectstore.Pu
 	o, ok := f.Objects[src]
 	if !ok {
 		return objectstore.ErrNotFound
+	}
+	if ifMatch != "" && ifMatch != fakeETag(o.Body) {
+		return objectstore.ErrChanged
 	}
 	f.Objects[dst] = FakeObject{Body: bytes.Clone(o.Body), Meta: meta}
 	return nil
