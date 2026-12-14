@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "@/lib/api-error";
-import { busFormErrorFromApi, busFormSchema } from "./bus-form";
+import { busFormErrorFromApi, busFormSchema, busHref } from "./bus-form";
 
 const valid = { plate: "11-1101", type: "vip", layout: "2-1", rowCount: 8 } as const;
 
@@ -47,5 +47,12 @@ describe("busFormErrorFromApi", () => {
         apiError("BUS_LAYOUT_LOCKED", [{ field: "bus", code: "CATALOGUE_BLOCKED" }]),
       ),
     ).toEqual({ fields: {}, rootCode: "BUS_LAYOUT_LOCKED" });
+  });
+});
+
+describe("busHref", () => {
+  it("links to the bus page by its encoded id", () => {
+    expect(busHref("01HZ")).toBe("/admin/buses/01HZ");
+    expect(busHref("a b")).toBe("/admin/buses/a%20b");
   });
 });

@@ -25,8 +25,7 @@ export const routeKeys = {
 export const busKeys = {
   all: ["buses"] as const,
   lists: () => [...busKeys.all, "list"] as const,
-  list: (query: CatalogueQuery & { type?: "standard" | "vip" }) =>
-    [...busKeys.lists(), query] as const,
+  list: (query: CatalogueQuery) => [...busKeys.lists(), query] as const,
   details: () => [...busKeys.all, "detail"] as const,
   detail: (id: string) => [...busKeys.details(), id] as const,
 };

@@ -50,3 +50,8 @@ export function busFormErrorFromApi(error: ApiError): BusSubmitErrors {
   }
   return { fields, rootCode: allShown ? null : error.code };
 }
+
+/** The bus page. */
+export function busHref(id: string): string {
+  return `/admin/buses/${encodeURIComponent(id)}`;
+}

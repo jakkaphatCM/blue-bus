@@ -1755,6 +1755,11 @@
       "view": "View"
     },
     "layoutValue": "{layout} · {rows, plural, one {# row} other {# rows}}",
+    "preview": {
+      "label": "Seat layout {layout} · {rows} rows",
+      "front": "Front",
+      "aisle": "Aisle"
+    },
     "card": {
       "seats": "{count, plural, one {# seat} other {# seats}}",
       "schedules": "Timetable {count}",

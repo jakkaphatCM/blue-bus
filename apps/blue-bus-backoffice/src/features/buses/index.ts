@@ -8,3 +8,4 @@ export {
   useSetBusActive,
   useUpdateBus,
 } from "./api/use-buses";
+export { BusListPage } from "./components/bus-list-page";

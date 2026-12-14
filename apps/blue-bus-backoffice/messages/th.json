@@ -1755,6 +1755,11 @@
       "view": "ดู"
     },
     "layoutValue": "{layout} · {rows} แถว",
+    "preview": {
+      "label": "ผังที่นั่ง {layout} · {rows} แถว",
+      "front": "หน้ารถ",
+      "aisle": "ทาง"
+    },
     "card": {
       "seats": "{count} ที่นั่ง",
       "schedules": "ตารางเดินรถ {count}",
