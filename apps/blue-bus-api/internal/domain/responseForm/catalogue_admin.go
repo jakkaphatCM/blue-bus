@@ -263,3 +263,107 @@ type AdminRouteCreatedEnvelope struct {
 	APIVersion string                `json:"apiVersion" example:"1.0.0"`
 	Data       AdminRouteCreatedData `json:"data"`
 }
+
+// BusSeatResponse is one seat of a bus's layout.
+type BusSeatResponse struct {
+	SeatNo string `json:"seatNo" example:"1A"`
+	Row    int    `json:"row"`
+	Col    int    `json:"col"`
+}
+
+// BusScheduleResponse is an active slot that uses the bus.
+type BusScheduleResponse struct {
+	ID            string             `json:"id"`
+	DepartureTime string             `json:"departureTime" example:"08:00"`
+	Weekdays      []int              `json:"weekdays" example:"[1,2,3,4,5]" description:"ISO weekday numbers, 1 (Monday) to 7"`
+	Origin        StationRefResponse `json:"origin"`
+	Destination   StationRefResponse `json:"destination"`
+}
+
+// BusUpcomingTripResponse is an upcoming trip of the bus. movable means trip
+// edit would accept a bus change now: the trip is scheduled with no booking
+// row and no live seat hold.
+type BusUpcomingTripResponse struct {
+	ID          string             `json:"id"`
+	DepartureAt string             `json:"departureAt" example:"2026-12-03T01:00:00Z"`
+	Origin      StationRefResponse `json:"origin"`
+	Destination StationRefResponse `json:"destination"`
+	Booked      int                `json:"booked"`
+	Movable     bool               `json:"movable"`
+}
+
+// BusLayoutVerdictResponse says whether layout or rowCount may change;
+// tripCount counts every trip (any status) of the bus.
+type BusLayoutVerdictResponse struct {
+	Allowed   bool    `json:"allowed"`
+	Reason    *string `json:"reason" enums:"has_trips"`
+	TripCount int     `json:"tripCount"`
+}
+
+// BusDeleteVerdictResponse counts the trips and slots (any status) that block
+// a delete.
+type BusDeleteVerdictResponse struct {
+	Allowed       bool    `json:"allowed"`
+	Reason        *string `json:"reason" enums:"has_trips,has_schedules"`
+	TripCount     int     `json:"tripCount"`
+	ScheduleCount int     `json:"scheduleCount"`
+}
+
+// AdminBusDetailResponse is a bus with its seats, what uses it and the
+// verdicts for a layout change and delete.
+type AdminBusDetailResponse struct {
+	ID              string                    `json:"id"`
+	Plate           string                    `json:"plate" example:"11-1101 กรุงเทพมหานคร"`
+	Type            string                    `json:"type" enums:"standard,vip" example:"vip"`
+	Layout          string                    `json:"layout" enums:"2-2,2-1" example:"2-2"`
+	RowCount        int                       `json:"rowCount" example:"10"`
+	Capacity        int                       `json:"capacity" example:"40"`
+	Status          string                    `json:"status" enums:"active,inactive" example:"active"`
+	Seats           []BusSeatResponse         `json:"seats"`
+	ActiveSchedules []BusScheduleResponse     `json:"activeSchedules"`
+	UpcomingTrips   []BusUpcomingTripResponse `json:"upcomingTrips"`
+	LayoutVerdict   BusLayoutVerdictResponse  `json:"layoutVerdict"`
+	Delete          BusDeleteVerdictResponse  `json:"delete"`
+}
+
+func NewAdminBusDetailResponse(v usecase.AdminBusDetail) AdminBusDetailResponse {
+	seats := make([]BusSeatResponse, len(v.Seats))
+	for i, s := range v.Seats {
+		seats[i] = BusSeatResponse{SeatNo: s.SeatNo, Row: s.Row, Col: s.Col}
+	}
+	scheds := make([]BusScheduleResponse, len(v.ActiveSchedules))
+	for i, s := range v.ActiveSchedules {
+		scheds[i] = BusScheduleResponse{
+			ID: s.PublicID, DepartureTime: s.DepartureTime, Weekdays: timetable.Weekdays(s.Weekdays).ISO(),
+			Origin: newStationRefResponse(s.Origin), Destination: newStationRefResponse(s.Destination),
+		}
+	}
+	trips := make([]BusUpcomingTripResponse, len(v.UpcomingTrips))
+	for i, t := range v.UpcomingTrips {
+		trips[i] = BusUpcomingTripResponse{
+			ID: t.PublicID, DepartureAt: formatTime(t.DepartureAt),
+			Origin: newStationRefResponse(t.Origin), Destination: newStationRefResponse(t.Destination),
+			Booked: t.Booked, Movable: t.Movable,
+		}
+	}
+	return AdminBusDetailResponse{
+		ID: v.PublicID, Plate: v.Plate, Type: string(v.Type), Layout: string(v.Layout), RowCount: v.RowCount,
+		Capacity: v.Capacity, Status: string(v.Status), Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
+		LayoutVerdict: BusLayoutVerdictResponse{
+			Allowed: v.LayoutVerdict.Allowed, Reason: reasonString(v.LayoutVerdict.Reason), TripCount: v.LayoutVerdict.TripCount,
+		},
+		Delete: BusDeleteVerdictResponse{
+			Allowed: v.Delete.Allowed, Reason: reasonString(v.Delete.Reason), TripCount: v.Delete.TripCount, ScheduleCount: v.Delete.ScheduleCount,
+		},
+	}
+}
+
+type AdminBusData struct {
+	Kind string                 `json:"kind" example:"admin.bus"`
+	Item AdminBusDetailResponse `json:"item"`
+}
+
+type AdminBusEnvelope struct {
+	APIVersion string       `json:"apiVersion" example:"1.0.0"`
+	Data       AdminBusData `json:"data"`
+}

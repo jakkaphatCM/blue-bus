@@ -225,18 +225,20 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	routers.RegisterStaffAdminRoutes(e, handler.NewStaffAdminHandler(routes), authn)
 	tripRepo, busRepo, routeRepo := repository.NewTripRepository(db), repository.NewBusRepository(db), repository.NewRouteRepository(db)
 	schedules := repository.NewTripScheduleRepository(db)
+	scheduleUC := usecase.NewTripScheduleUsecase(usecase.TripScheduleDeps{
+		Tx: db, Schedules: schedules, Trips: tripRepo, Seats: repository.NewTripSeatRepository(db),
+		Buses: busRepo, Routes: routeRepo, Clock: now, Log: log,
+	})
 	routers.RegisterTripAdminRoutes(e, handler.NewTripAdminHandler(
-		usecase.NewTripScheduleUsecase(usecase.TripScheduleDeps{
-			Tx: db, Schedules: schedules, Trips: tripRepo, Seats: repository.NewTripSeatRepository(db),
-			Buses: busRepo, Routes: routeRepo, Clock: now, Log: log,
-		}),
+		scheduleUC,
 		usecase.NewTripAdminUsecase(usecase.TripAdminDeps{
 			Tx: db, Trips: tripRepo, Buses: busRepo, Routes: routeRepo, Schedules: schedules,
 			Access: repository.NewStaffAccessRepository(db), Clock: now,
 		}),
 	), authn)
 	routers.RegisterCatalogueAdminRoutes(e, handler.NewCatalogueAdminHandler(usecase.NewCatalogueAdminUsecase(usecase.CatalogueAdminDeps{
-		Tx: db, Stations: repository.NewStationRepository(db), Routes: routeRepo, Clock: now,
+		Tx: db, Stations: repository.NewStationRepository(db), Routes: routeRepo, Buses: busRepo, Schedules: schedules,
+		Trips: tripRepo, Generator: scheduleUC, Clock: now, Log: log,
 	})), authn)
 	tripOps := handler.NewTripOpsHandler(usecase.NewTripOpsUsecase(usecase.TripOpsDeps{
 		Tx: db, Trips: tripRepo, Routes: routeRepo, Buses: busRepo, Holds: repository.NewHoldRepository(db), Seats: repository.NewTripSeatRepository(db),

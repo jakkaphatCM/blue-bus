@@ -165,7 +165,7 @@ func (r *routeRepository) ListAdmin(ctx context.Context, q CatalogueQuery, now t
 		EXISTS (SELECT 1 FROM routes rv WHERE rv.origin_station_id = routes.destination_station_id
 			AND rv.destination_station_id = routes.origin_station_id) AS has_reverse,
 		(SELECT count(*) FROM trip_schedules s WHERE s.route_id = routes.id AND s.active) AS active_schedule_count,
-		(SELECT count(*) FROM trips WHERE trips.route_id = routes.id AND `+UpcomingRouteTripPredicate+`) AS upcoming_trip_count`,
+		(SELECT count(*) FROM trips WHERE trips.route_id = routes.id AND `+UpcomingTripPredicate+`) AS upcoming_trip_count`,
 		sql.Named("now", now))
 	if q.Status != nil {
 		query = query.Where("routes.status = ?", *q.Status)
@@ -214,7 +214,7 @@ func (r *routeRepository) Usage(ctx context.Context, routeID uint, now time.Time
 	err = conn.Raw(`SELECT trips.public_id, trips.departure_at,
 			(SELECT count(*) FROM trip_seats ts WHERE ts.trip_id = trips.id AND ts.status = 'booked') AS booked
 		FROM trips
-		WHERE trips.route_id = @route AND `+UpcomingRouteTripPredicate+`
+		WHERE trips.route_id = @route AND `+UpcomingTripPredicate+`
 		ORDER BY trips.departure_at, trips.id`,
 		sql.Named("route", routeID), sql.Named("now", now)).Scan(&u.UpcomingTrips).Error
 	if err != nil {

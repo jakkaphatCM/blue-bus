@@ -57,24 +57,32 @@ type TripProbe struct {
 	ExcludeTripID          string
 }
 
-// BusQuery filters the bus list. Slot and Trip are mutually exclusive
-// availability probes; with neither, the conflict slices stay nil.
+// BusQuery filters the bus list. Q searches the plate (trimmed, at most 100
+// code points, TOO_LONG on q); an unknown Type is INVALID_VALUE on type.
+// Slot and Trip are mutually exclusive availability probes; with neither,
+// the conflict slices stay nil.
 type BusQuery struct {
+	Q      string
 	Status *enums.CatalogueStatus
+	Type   *enums.BusType
 	Slot   *SlotProbe
 	Trip   *TripProbe
 }
 
-// AdminBusView is a bus as the Admin pickers list it.
+// AdminBusView is a bus as the Admin list and pickers show it. The usage
+// counts are set by Buses only (active slots, upcoming trips).
 type AdminBusView struct {
-	PublicID      string
-	Plate         string
-	Type          enums.BusType
-	Layout        enums.LayoutTemplate
-	Capacity      int
-	Status        enums.CatalogueStatus
-	SlotConflicts []SlotConflict
-	TripConflicts []TripConflict
+	PublicID            string
+	Plate               string
+	Type                enums.BusType
+	Layout              enums.LayoutTemplate
+	RowCount            int
+	Capacity            int
+	Status              enums.CatalogueStatus
+	ActiveScheduleCount int
+	UpcomingTripCount   int
+	SlotConflicts       []SlotConflict
+	TripConflicts       []TripConflict
 }
 
 // BusSlot is one slot (active or off) of a bus.
@@ -142,9 +150,10 @@ type CreateTripInput struct {
 // one-off trips (the route list is CatalogueAdminUsecase.ListRoutes).
 // Callers check the Admin role; IDs are public IDs.
 type TripAdminUsecase interface {
-	// Buses lists buses ordered by plate, with conflicts when q has a probe.
-	// Setting both probes, or a malformed one, is VALIDATION_FAILED.
-	Buses(ctx context.Context, q BusQuery) ([]AdminBusView, error)
+	// Buses lists buses ordered by plate (Thai collation), with conflicts
+	// when q has a probe, and the status counts (Q and Type applied, Status
+	// not). Setting both probes, or a malformed one, is VALIDATION_FAILED.
+	Buses(ctx context.Context, q BusQuery) ([]AdminBusView, repository.StatusCounts, error)
 	// BusUsage lists every bus, inactive included, with its slots.
 	BusUsage(ctx context.Context) ([]BusUsageView, error)
 	// TripsForDay lists the trips departing on q.Date, any status: all of

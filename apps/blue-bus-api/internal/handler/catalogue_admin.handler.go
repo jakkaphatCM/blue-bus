@@ -176,3 +176,60 @@ func (h *CatalogueAdminHandler) writeRoute(c *engine.Context) func(*usecase.Admi
 		c.OK(engine.Data{Kind: KindAdminRoute, Item: responseForm.NewAdminRouteDetailResponse(*v)})
 	}
 }
+
+// GetBus answers GET /api/v1/admin/buses/:busId.
+func (h *CatalogueAdminHandler) GetBus(c *engine.Context) {
+	h.writeBus(c, http.StatusOK)(h.uc.GetBus(c.Request.Context(), c.Param("busId")))
+}
+
+// CreateBus answers POST /api/v1/admin/buses.
+func (h *CatalogueAdminHandler) CreateBus(c *engine.Context) {
+	var req requestForm.BusCreateBody
+	if !bind(c, &req) {
+		return
+	}
+	h.writeBus(c, http.StatusCreated)(h.uc.CreateBus(c.Request.Context(), usecase.BusInput{
+		Plate: req.Plate, Type: req.Type, Layout: req.Layout, RowCount: req.RowCount,
+	}))
+}
+
+// UpdateBus answers PATCH /api/v1/admin/buses/:busId.
+func (h *CatalogueAdminHandler) UpdateBus(c *engine.Context) {
+	var req requestForm.BusPatchBody
+	if !bind(c, &req) {
+		return
+	}
+	h.writeBus(c, http.StatusOK)(h.uc.UpdateBus(c.Request.Context(), c.Param("busId"), usecase.BusPatch{
+		Plate: req.Plate, Type: req.Type, Layout: req.Layout, RowCount: req.RowCount,
+	}))
+}
+
+// DeactivateBus answers POST /api/v1/admin/buses/:busId/deactivate.
+func (h *CatalogueAdminHandler) DeactivateBus(c *engine.Context) {
+	h.writeBus(c, http.StatusOK)(h.uc.SetBusActive(c.Request.Context(), c.Param("busId"), false))
+}
+
+// ActivateBus answers POST /api/v1/admin/buses/:busId/activate.
+func (h *CatalogueAdminHandler) ActivateBus(c *engine.Context) {
+	h.writeBus(c, http.StatusOK)(h.uc.SetBusActive(c.Request.Context(), c.Param("busId"), true))
+}
+
+// DeleteBus answers DELETE /api/v1/admin/buses/:busId.
+func (h *CatalogueAdminHandler) DeleteBus(c *engine.Context) {
+	if err := h.uc.DeleteBus(c.Request.Context(), c.Param("busId")); err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// writeBus returns a writer for a bus detail result with status.
+func (h *CatalogueAdminHandler) writeBus(c *engine.Context, status int) func(*usecase.AdminBusDetail, error) {
+	return func(v *usecase.AdminBusDetail, err error) {
+		if err != nil {
+			response.WriteError(c, err)
+			return
+		}
+		c.SuccessStatus(status, engine.Data{Kind: KindAdminBus, Item: responseForm.NewAdminBusDetailResponse(*v)})
+	}
+}

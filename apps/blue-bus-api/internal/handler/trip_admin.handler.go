@@ -122,6 +122,13 @@ func parseWeekdays(s string) ([]int, bool) {
 func busQuery(c *engine.Context) (usecase.BusQuery, []apperror.FieldError) {
 	var q usecase.BusQuery
 	var errs []apperror.FieldError
+	// q and type are validated by the usecase (validateBusList), the one
+	// place that judges them.
+	q.Q = c.Query("q")
+	if s := c.Query("type"); s != "" {
+		t := enums.BusType(s)
+		q.Type = &t
+	}
 	if s := c.Query("status"); s != "" {
 		st := enums.CatalogueStatus(s)
 		if !st.Valid() {
@@ -176,7 +183,7 @@ func (h *TripAdminHandler) Buses(c *engine.Context) {
 		response.WriteError(c, apperror.Validation(errs...))
 		return
 	}
-	views, err := h.admin.Buses(c.Request.Context(), q)
+	views, counts, err := h.admin.Buses(c.Request.Context(), q)
 	if err != nil {
 		response.WriteError(c, err)
 		return
@@ -185,7 +192,7 @@ func (h *TripAdminHandler) Buses(c *engine.Context) {
 	for i, v := range views {
 		out[i] = responseForm.NewAdminBusResponse(v)
 	}
-	c.OK(engine.Data{Kind: KindAdminBus, Items: out})
+	c.OK(engine.Data{Kind: KindAdminBus, Items: out, Counts: responseForm.NewCatalogueCounts(counts.Active, counts.Inactive)})
 }
 
 // BusUsage answers GET /api/v1/admin/buses/usage.

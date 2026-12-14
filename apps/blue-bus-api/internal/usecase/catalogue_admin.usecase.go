@@ -2,6 +2,9 @@ package usecase
 
 import (
 	"context"
+	"time"
+
+	"go.uber.org/zap"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -133,7 +136,86 @@ type RouteCreated struct {
 	Reverse *RouteCreatedReverse
 }
 
-// CatalogueAdminUsecase manages stations and routes (Admin only). Every write
+// BusInput creates a bus. Plate is normalized (NormalizePlate); Type is
+// standard|vip, Layout 2-2|2-1, RowCount 1..15.
+type BusInput struct {
+	Plate, Type, Layout string
+	RowCount            int
+}
+
+// BusPatch edits a bus: a nil field is unchanged. Layout or RowCount
+// differing from the stored value is a layout change, refused once any trip
+// used the bus.
+type BusPatch struct {
+	Plate, Type, Layout *string
+	RowCount            *int
+}
+
+// BusSeatView is one seat of a bus's layout.
+type BusSeatView struct {
+	SeatNo   string
+	Row, Col int
+}
+
+// BusDetailSchedule is an active timetable slot of the bus. DepartureTime is
+// "HH:MM" Bangkok.
+type BusDetailSchedule struct {
+	PublicID, DepartureTime string
+	Weekdays                int16
+	Origin, Destination     StationRef
+}
+
+// BusDetailTrip is an upcoming trip of the bus. Movable means trip edit would
+// accept a bus change now: the trip is scheduled and EditLocksFor leaves the
+// bus unlocked (no booking row and no live hold).
+type BusDetailTrip struct {
+	PublicID            string
+	DepartureAt         time.Time
+	Origin, Destination StationRef
+	Booked              int
+	Movable             bool
+}
+
+// BusLayoutVerdict says whether the seat layout may change; TripCount counts
+// every trip (any status) of the bus.
+type BusLayoutVerdict struct {
+	Allowed   bool
+	Reason    *enums.CatalogueBlockReason
+	TripCount int
+}
+
+// BusDeleteVerdict says whether the bus may be deleted; the counts cover
+// trips and slots of any status.
+type BusDeleteVerdict struct {
+	Allowed                  bool
+	Reason                   *enums.CatalogueBlockReason
+	TripCount, ScheduleCount int
+}
+
+// AdminBusDetail is a bus with its seats, what uses it and the verdicts for
+// a layout change and delete. Deactivation is never refused, so it has no
+// verdict.
+type AdminBusDetail struct {
+	PublicID, Plate string
+	Type            enums.BusType
+	Layout          enums.LayoutTemplate
+	RowCount        int
+	Capacity        int
+	Status          enums.CatalogueStatus
+	Seats           []BusSeatView
+	ActiveSchedules []BusDetailSchedule
+	UpcomingTrips   []BusDetailTrip
+	LayoutVerdict   BusLayoutVerdict
+	Delete          BusDeleteVerdict
+}
+
+// BusSlotGenerator generates one slot's trips (TripScheduleUsecase). It must
+// not run inside a transaction.
+type BusSlotGenerator interface {
+	GenerateSchedule(ctx context.Context, scheduleID uint, now time.Time, horizonDays int) (GenerateResult, error)
+}
+
+// CatalogueAdminUsecase manages stations, routes and buses (Admin only). Every write
 // re-checks its rule under the lock order in CLAUDE.md and returns the detail
 // read inside its transaction.
 type CatalogueAdminUsecase interface {
@@ -153,17 +235,38 @@ type CatalogueAdminUsecase interface {
 	// SetRouteActive on a route already in that status is a no-op.
 	SetRouteActive(ctx context.Context, id string, active bool) (*AdminRouteDetail, error)
 	DeleteRoute(ctx context.Context, id string) error
+
+	// The bus list is TripAdminUsecase.Buses (shared with the pickers).
+	GetBus(ctx context.Context, id string) (*AdminBusDetail, error)
+	CreateBus(ctx context.Context, in BusInput) (*AdminBusDetail, error)
+	UpdateBus(ctx context.Context, id string, p BusPatch) (*AdminBusDetail, error)
+	// SetBusActive on a bus already in that status is a no-op; deactivation
+	// is never refused. Activation generates the bus's active slots after
+	// its commit.
+	SetBusActive(ctx context.Context, id string, active bool) (*AdminBusDetail, error)
+	DeleteBus(ctx context.Context, id string) error
 }
 
+// CatalogueAdminDeps are the catalogue admin usecase's collaborators. Log
+// may be nil.
 type CatalogueAdminDeps struct {
-	Tx       TxRunner
-	Stations repository.StationRepository
-	Routes   repository.RouteRepository
-	Clock    clock.Clock
+	Tx        TxRunner
+	Stations  repository.StationRepository
+	Routes    repository.RouteRepository
+	Buses     repository.BusRepository
+	Schedules repository.TripScheduleRepository
+	// Trips judges the bus detail's movable trips (Activity).
+	Trips     repository.TripRepository
+	Generator BusSlotGenerator
+	Clock     clock.Clock
+	Log       *zap.Logger
 }
 
 type catalogueAdminUsecase struct{ d CatalogueAdminDeps }
 
 func NewCatalogueAdminUsecase(d CatalogueAdminDeps) CatalogueAdminUsecase {
+	if d.Log == nil {
+		d.Log = zap.NewNop()
+	}
 	return &catalogueAdminUsecase{d: d}
 }

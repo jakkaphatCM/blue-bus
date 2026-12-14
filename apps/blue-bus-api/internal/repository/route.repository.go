@@ -40,7 +40,7 @@ type RouteRepository interface {
 	// tab counts (q applies to them, the status filter does not).
 	ListAdmin(ctx context.Context, q CatalogueQuery, now time.Time) ([]RouteListRow, StatusCounts, error)
 	// Usage returns what refers to the route: its active slots, its upcoming
-	// trips (UpcomingRouteTripPredicate) and the totals of trips and slots.
+	// trips (UpcomingTripPredicate) and the totals of trips and slots.
 	Usage(ctx context.Context, routeID uint, now time.Time) (RouteUsage, error)
 	// FindByPublicIDForUpdate locks the route row FOR UPDATE OF routes (the
 	// stations are read, not locked), or returns ErrNotFound.

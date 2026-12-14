@@ -65,7 +65,10 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 		}
 
 		// After the seat and trip locks, the requested route FOR SHARE, so a
-		// changed route stays usable until the edit commits.
+		// changed route stays usable until the edit commits; then, only when
+		// the bus changes, the new bus FOR KEY SHARE, so a bus deactivation
+		// (FOR UPDATE) waits and the active check below judges the locked row.
+		// An unchanged bus is neither locked nor judged.
 		rr, err := u.d.Routes.FindByPublicIDForShare(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
@@ -79,6 +82,15 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 			return apperror.ErrBusNotFound
 		case err != nil:
 			return err
+		}
+		if bus.ID != cur.BusID {
+			bus, err = u.d.Buses.LockKeyShare(ctx, bus.ID)
+			switch {
+			case errors.Is(err, repository.ErrNotFound):
+				return apperror.ErrBusNotFound
+			case err != nil:
+				return err
+			}
 		}
 
 		next := *cur

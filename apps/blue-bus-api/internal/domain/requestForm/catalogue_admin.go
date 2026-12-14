@@ -80,3 +80,27 @@ type UpdateRouteRequest struct {
 	OriginID      string `json:"originId" description:"Station public ID"`
 	DestinationID string `json:"destinationId" description:"Station public ID, not the origin"`
 }
+
+// BusPath is a bus in a path.
+type BusPath struct {
+	BusID string `path:"busId" description:"Bus public ID"`
+}
+
+// BusCreateBody creates a bus. Shape only: the usecase normalizes the plate
+// and validates every value, so all bad fields come back at once.
+type BusCreateBody struct {
+	Plate    string `json:"plate" example:"11-1101 กรุงเทพมหานคร" description:"Normalized by the API; 1 to 50 characters, unique"`
+	Type     string `json:"type" enums:"standard,vip" example:"vip"`
+	Layout   string `json:"layout" enums:"2-2,2-1" example:"2-2"`
+	RowCount int    `json:"rowCount" example:"10" description:"1 to 15 seat rows"`
+}
+
+// BusPatchBody edits a bus: an absent field is kept.
+type BusPatchBody struct {
+	BusID string `json:"-" path:"busId" description:"Bus public ID"`
+
+	Plate    *string `json:"plate,omitempty" example:"11-1101 กรุงเทพมหานคร"`
+	Type     *string `json:"type,omitempty" enums:"standard,vip"`
+	Layout   *string `json:"layout,omitempty" enums:"2-2,2-1"`
+	RowCount *int    `json:"rowCount,omitempty" description:"1 to 15 seat rows"`
+}

@@ -42,7 +42,7 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 ## Gotchas
 
 - Trip search (`TripRepository.SearchBookable`) hides trips on routes with `status != active`. Resolved in RTE-02: `BookableTrips` stays route-blind, because a route can only be deactivated with no active slot and no upcoming trip, and every write that puts a slot or trip on a route takes it `FOR SHARE` first; an inactive route therefore has no upcoming trip by construction.
-- "Upcoming" is any non-`cancelled` trip whose departure is still ahead, including `departed` and `completed` (an early depart within the 5m `DepartWindow` can be completed and then undone step by step to `scheduled`); `repository.UpcomingRouteTripPredicate` is its only definition, used by the list counts, the detail blockers and the write. Deactivation ignores an overdue `scheduled` trip, so trip edit refuses `ROUTE_INACTIVE` whenever the edited trip departs after now on an unusable route, changed or not.
+- "Upcoming" is any non-`cancelled` trip whose departure is still ahead, including `departed` and `completed` (an early depart within the 5m `DepartWindow` can be completed and then undone step by step to `scheduled`); `repository.UpcomingTripPredicate` is its only definition, used by the list counts, the detail blockers and the write. Deactivation ignores an overdue `scheduled` trip, so trip edit refuses `ROUTE_INACTIVE` whenever the edited trip departs after now on an unusable route, changed or not.
 - Slot update reads the route before the slot lock only for its public ID; the status `checkSave` judges is re-read under the route share lock (slot -> route -> buses). Trip edit takes the requested route `FOR SHARE` even when unchanged.
 - `GET /admin/routes` moved from the timetable router to `catalogue_admin.router.go` and gained `q`, `status`, `counts`, `hasReverse`, `activeScheduleCount`, `upcomingTripCount`; the timetable and trip pickers ignore the new fields.
 - `engine.Data.Counts` (the list's tab totals) is a local addition to the banana-vendored engine; `banana update` may drop it.
@@ -56,7 +56,7 @@ Design: `.context/plans/2026-12-13-01-station-route-management-design.md` (decis
 - `apps/blue-bus-backoffice/e2e/catalogue.spec.ts`
 - `apps/blue-bus-api/migrations/000005_create_routes.up.sql`
 - `apps/blue-bus-api/internal/repository/route.implem.go`
-- `apps/blue-bus-api/internal/repository/catalogue_admin.go` (`UpcomingRouteTripPredicate`, list query)
+- `apps/blue-bus-api/internal/repository/catalogue_admin.go` (`UpcomingTripPredicate`, list query)
 - `apps/blue-bus-api/internal/usecase/catalogue_rules.go`
 - `apps/blue-bus-api/internal/usecase/catalogue_admin_route.go`
 - `apps/blue-bus-api/internal/usecase/trip_schedule.implem.go` (route lock in slot writes and generation)

@@ -156,3 +156,86 @@ func TestValidateCatalogueList(t *testing.T) {
 		t.Fatalf("err %T is not *apperror.AppError", err)
 	}
 }
+
+// TestValidateBusList_NormalizesQ checks q is normalized like a stored plate
+// (NormalizePlate), so a pasted plate with double spaces or NBSP matches, and
+// the length cap applies to the normalized value.
+func TestValidateBusList_NormalizesQ(t *testing.T) {
+	q, err := validateBusList(BusQuery{Q: "\u00a0 11-1101\u00a0\u00a0กรุงเทพมหานคร\t "})
+	if err != nil || q.Q != "11-1101 กรุงเทพมหานคร" {
+		t.Fatalf("got %q, %v", q.Q, err)
+	}
+	q, err = validateBusList(BusQuery{Q: strings.Repeat("ก", 50) + "    " + strings.Repeat("ก", 49)})
+	if err != nil || len([]rune(q.Q)) != 100 {
+		t.Fatalf("100 runes after normalizing: %q, %v", q.Q, err)
+	}
+	_, err = validateBusList(BusQuery{Q: strings.Repeat("ก", 50) + " " + strings.Repeat("ก", 50)})
+	if got := validationCodes(t, err); !reflect.DeepEqual(got, []string{"q:TOO_LONG"}) {
+		t.Fatalf("fields = %v", got)
+	}
+}
+
+func TestValidateBusInput(t *testing.T) {
+	valid := BusInput{Plate: "10-1001 กรุงเทพมหานคร", Type: "standard", Layout: "2-1", RowCount: 8}
+
+	t.Run("plate is normalized", func(t *testing.T) {
+		in := valid
+		in.Plate = " 10-1001  กรุงเทพมหานคร\t"
+		got, err := validateBusInput(in)
+		if err != nil || got.Plate != "10-1001 กรุงเทพมหานคร" {
+			t.Fatalf("got %+v, %v", got, err)
+		}
+	})
+
+	t.Run("blank plate is required", func(t *testing.T) {
+		in := valid
+		in.Plate = "  "
+		_, err := validateBusInput(in)
+		if got := validationCodes(t, err); !reflect.DeepEqual(got, []string{"plate:REQUIRED"}) {
+			t.Fatalf("fields = %v", got)
+		}
+	})
+
+	t.Run("plate is capped at 50 code points", func(t *testing.T) {
+		in := valid
+		in.Plate = strings.Repeat("ก", 50)
+		if _, err := validateBusInput(in); err != nil {
+			t.Fatalf("50 runes: %v", err)
+		}
+		in.Plate = strings.Repeat("ก", 51)
+		_, err := validateBusInput(in)
+		ae := asAppError(t, err)
+		if got := validationCodes(t, err); !reflect.DeepEqual(got, []string{"plate:TOO_LONG"}) || ae.Fields[0].Params["max"] != 50 {
+			t.Fatalf("fields = %v, params %v", got, ae.Fields[0].Params)
+		}
+	})
+
+	t.Run("unknown type, layout and rows out of range", func(t *testing.T) {
+		for _, rows := range []int{0, 16} {
+			_, err := validateBusInput(BusInput{Plate: "x", Type: "bus", Layout: "3-1", RowCount: rows})
+			want := []string{"type:INVALID_VALUE", "layout:INVALID_VALUE", "rowCount:INVALID_VALUE"}
+			if got := validationCodes(t, err); !reflect.DeepEqual(got, want) {
+				t.Fatalf("rows %d: fields = %v, want %v", rows, got, want)
+			}
+		}
+		for _, rows := range []int{1, 15} {
+			in := valid
+			in.RowCount = rows
+			if _, err := validateBusInput(in); err != nil {
+				t.Fatalf("rows %d: %v", rows, err)
+			}
+		}
+	})
+}
+
+func TestValidateBusPatch(t *testing.T) {
+	got, err := validateBusPatch(BusPatch{Plate: ptr(" 10-1001  กรุงเทพมหานคร ")})
+	if err != nil || *got.Plate != "10-1001 กรุงเทพมหานคร" || got.Type != nil || got.Layout != nil || got.RowCount != nil {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	_, err = validateBusPatch(BusPatch{Plate: ptr(" "), Type: ptr("bus"), Layout: ptr("3-1"), RowCount: ptr(16)})
+	want := []string{"plate:REQUIRED", "type:INVALID_VALUE", "layout:INVALID_VALUE", "rowCount:INVALID_VALUE"}
+	if got := validationCodes(t, err); !reflect.DeepEqual(got, want) {
+		t.Fatalf("fields = %v, want %v", got, want)
+	}
+}
