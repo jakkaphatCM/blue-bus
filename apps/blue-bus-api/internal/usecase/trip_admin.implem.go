@@ -334,7 +334,9 @@ func (u *tripAdminUsecase) CreateTrip(ctx context.Context, in CreateTripInput) (
 
 	var out *AdminTripListItem
 	err = u.d.Tx.InTx(ctx, func(ctx context.Context) error {
-		// The route FOR SHARE keeps it usable until the trip is inserted.
+		// Route FOR SHARE, then bus FOR KEY SHARE: each stays usable (a
+		// deactivation, which takes the row FOR UPDATE, waits) until the trip
+		// is inserted, and each is judged on the locked row.
 		rr, err := u.d.Routes.FindByPublicIDForShare(ctx, in.RouteID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
@@ -344,7 +346,14 @@ func (u *tripAdminUsecase) CreateTrip(ctx context.Context, in CreateTripInput) (
 		case !rr.Usable():
 			return apperror.ErrRouteInactive
 		}
-		bus, err := u.d.Buses.FindByPublicID(ctx, in.BusID)
+		found, err := u.d.Buses.FindByPublicID(ctx, in.BusID)
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			return apperror.ErrBusNotFound
+		case err != nil:
+			return err
+		}
+		bus, err := u.d.Buses.LockKeyShare(ctx, found.ID)
 		switch {
 		case errors.Is(err, repository.ErrNotFound):
 			return apperror.ErrBusNotFound

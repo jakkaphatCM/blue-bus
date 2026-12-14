@@ -589,7 +589,10 @@ func (u *tripScheduleUsecase) generateOne(ctx context.Context, scheduleID uint, 
 		if err != nil || exists {
 			return err
 		}
-		bus, err := u.d.Buses.FindByID(ctx, s.BusID)
+		// Slot FOR SHARE, then bus FOR KEY SHARE, then route FOR SHARE: the
+		// bus and the route stay usable (their deactivations wait) until the
+		// trip is inserted, and each is judged on the locked row.
+		bus, err := u.d.Buses.LockKeyShare(ctx, s.BusID)
 		if err != nil {
 			return err
 		}
@@ -597,8 +600,6 @@ func (u *tripScheduleUsecase) generateOne(ctx context.Context, scheduleID uint, 
 			skip = enums.ScheduleGapBusInactive
 			return nil
 		}
-		// Slot FOR SHARE, then route FOR SHARE: the route stays usable until
-		// the trip is inserted.
 		rr, err := u.d.Routes.FindByIDForShare(ctx, s.RouteID)
 		if err != nil {
 			return err
