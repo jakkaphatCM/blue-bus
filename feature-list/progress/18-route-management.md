@@ -1,7 +1,7 @@
 # 18 — Route management
 
 Spec: [features/18-route-management.md](../features/18-route-management.md)
-Last updated: 2026-12-13
+Last updated: 2026-12-14
 
 ## Status
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-13
 | --- | --- | --- |
 | API | done, merged (PR #43) | Admin route list/detail/create/edit/deactivate/activate/delete under `/api/v1/admin/routes` with `.Doc`, the rules in `catalogue_rules.go`, and the route `FOR SHARE` lock on slot, generation, one-off trip and trip edit writes, on branch `feat/catalogue-admin-api`. |
 | Client | n/a | |
-| Backoffice | done, PR #44 (open) | List (tabs, search, table/cards), detail with info, status and blockers, create with the reverse, station edit, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
+| Backoffice | done, merged (PR #44) | List (tabs, search, table/cards), detail with info, status and blockers, create with the reverse, station edit, deactivate/activate/delete, on branch `feat/catalogue-admin-backoffice`. |
 
 ## Decisions
 
