@@ -9,3 +9,4 @@ export {
   useUpdateBus,
 } from "./api/use-buses";
 export { BusListPage } from "./components/bus-list-page";
+export { BusPage } from "./components/bus-page";

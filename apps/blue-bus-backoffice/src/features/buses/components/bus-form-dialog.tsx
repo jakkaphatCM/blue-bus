@@ -12,7 +12,7 @@ import { TextField } from "@/components/text-field";
 import { errorMessageKey, fieldErrorMessageKey } from "@/features/auth";
 import { parseApiError } from "@/lib/api-error";
 import { useCreateBus, useUpdateBus } from "../api/use-buses";
-import type { BusDetail, BusLayout, BusPatch, BusType } from "../types";
+import type { BusDetail, BusPatch, BusType } from "../types";
 import {
   BUS_FIELDS,
   busFormErrorFromApi,
@@ -22,8 +22,8 @@ import {
   type BusFormOutput,
   type BusFormValues,
 } from "../utils/bus-form";
-import { MAX_ROWS, MIN_ROWS, seatLayout } from "../utils/seat-layout";
-import { SeatPreview } from "./seat-preview";
+import { MAX_ROWS, MIN_ROWS } from "../utils/seat-layout";
+import { LayoutOptions, LayoutPreview } from "./layout-fields";
 import { Spinner } from "./spinner";
 
 export interface BusFormDialogProps {
@@ -39,7 +39,6 @@ export interface BusFormDialogProps {
 }
 
 const TYPES: readonly BusType[] = ["standard", "vip"];
-const LAYOUTS: readonly BusLayout[] = ["2-2", "2-1"];
 const CREATE_DEFAULTS: BusFormValues = { plate: "", type: "standard", layout: "2-2", rowCount: 10 };
 
 function defaultsFor(
@@ -59,31 +58,6 @@ function editPatch(bus: BusDetail, values: BusFormOutput): BusPatch {
   if (values.plate !== bus.plate) patch.plate = values.plate;
   if (values.type !== bus.type) patch.type = values.type;
   return patch;
-}
-
-/** The draft layout and its seat count, updated as the form changes. */
-function LayoutPreview({ layout, rowCount }: { layout: BusLayout; rowCount: number }) {
-  const t = useTranslations("buses.form");
-  const seats = seatLayout(layout, rowCount);
-  return (
-    <div
-      data-testid="bus-form-preview"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-muted p-3 lg:w-55 lg:flex-none lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-2.5 lg:self-start lg:p-3.5"
-    >
-      <span className="text-sm font-semibold">{t("previewTitle")}</span>
-      <p
-        data-testid="bus-form-capacity"
-        aria-live="polite"
-        className="order-2 text-sm lg:order-3 lg:text-center"
-      >
-        {t("total")} <b className="text-lg font-bold tabular-nums">{seats.length}</b>{" "}
-        {t("seatsUnit")}
-      </p>
-      <div className="order-3 flex basis-full justify-center lg:order-2 lg:basis-auto">
-        <SeatPreview seats={seats} layout={layout} size="sm" />
-      </div>
-    </div>
-  );
 }
 
 /** "เพิ่มรถ" (plate, type, layout, rows, with a live seat preview) or "แก้ไขข้อมูล" (plate, type). */
@@ -198,28 +172,12 @@ export function BusFormDialog({ mode, bus, initialValues, onClose, onSaved }: Bu
               control={control}
               name="layout"
               render={({ field }) => (
-                <div className="clear-left flex gap-2">
-                  {LAYOUTS.map((value) => (
-                    <label
-                      key={value}
-                      className="flex flex-1 cursor-pointer flex-col gap-0.5 rounded-field border border-line-strong bg-surface px-3 py-2.5 has-checked:border-2 has-checked:border-brand has-checked:bg-brand-subtle has-checked:px-2.75 has-checked:py-2.25 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
-                    >
-                      <input
-                        type="radio"
-                        name={layoutName}
-                        value={value}
-                        checked={field.value === value}
-                        data-testid={`bus-form-layout-${value}`}
-                        onChange={() => {
-                          field.onChange(value);
-                        }}
-                        className="sr-only"
-                      />
-                      <span className="text-lead font-semibold tabular-nums">{value}</span>
-                      <span className="text-caption text-muted">{t(`layoutHint.${value}`)}</span>
-                    </label>
-                  ))}
-                </div>
+                <LayoutOptions
+                  name={layoutName}
+                  value={field.value}
+                  onChange={field.onChange}
+                  testIdPrefix="bus-form"
+                />
               )}
             />
           </fieldset>
@@ -280,7 +238,12 @@ export function BusFormDialog({ mode, bus, initialValues, onClose, onSaved }: Bu
         ) : (
           <div className="flex flex-col gap-3.5 lg:flex-row lg:gap-6">
             {fields}
-            <LayoutPreview layout={layout} rowCount={rowCount} />
+            <LayoutPreview
+              layout={layout}
+              rowCount={rowCount}
+              title={t("previewTitle")}
+              testIdPrefix="bus-form"
+            />
           </div>
         )}
         {rootCode ? (
