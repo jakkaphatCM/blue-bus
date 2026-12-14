@@ -250,10 +250,11 @@ func newTripAdminDeps(tx usecase.TxRunner, trips repository.TripRepository, buse
 // activation; it does not depend on the catalogue admin usecase.
 func newCatalogueAdminDeps(tx usecase.TxRunner, stations repository.StationRepository, routes repository.RouteRepository,
 	buses repository.BusRepository, schedules repository.TripScheduleRepository, trips repository.TripRepository,
-	generator usecase.TripScheduleUsecase, c clock.Clock, log *zap.Logger) usecase.CatalogueAdminDeps {
+	generator usecase.TripScheduleUsecase, images repository.BusImageRepository,
+	deletions repository.ObjectDeletionRepository, store objectstore.Store, c clock.Clock, log *zap.Logger) usecase.CatalogueAdminDeps {
 	return usecase.CatalogueAdminDeps{
 		Tx: tx, Stations: stations, Routes: routes, Buses: buses, Schedules: schedules, Trips: trips, Generator: generator,
-		Clock: c, Log: log,
+		Images: images, Deletions: deletions, Store: store, Clock: c, Log: log,
 	}
 }
 

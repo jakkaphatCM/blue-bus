@@ -6,6 +6,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
@@ -245,6 +246,11 @@ type CatalogueAdminUsecase interface {
 	// its commit.
 	SetBusActive(ctx context.Context, id string, active bool) (*AdminBusDetail, error)
 	DeleteBus(ctx context.Context, id string) error
+
+	// PresignBusImage validates the declared type and size and signs a
+	// short-lived upload to a staging key. It takes no lock and touches no
+	// table; an unused upload leaves nothing behind.
+	PresignBusImage(ctx context.Context, busPublicID string, in BusImageUploadInput) (*BusImageUpload, error)
 }
 
 // CatalogueAdminDeps are the catalogue admin usecase's collaborators. Log
@@ -258,6 +264,10 @@ type CatalogueAdminDeps struct {
 	// Trips judges the bus detail's movable trips (Activity).
 	Trips     repository.TripRepository
 	Generator BusSlotGenerator
+	// Images, Deletions and Store serve the bus image operations.
+	Images    repository.BusImageRepository
+	Deletions repository.ObjectDeletionRepository
+	Store     objectstore.Store
 	Clock     clock.Clock
 	Log       *zap.Logger
 }
