@@ -9,7 +9,7 @@ Last updated: 2026-12-14
 | --- | --- | --- |
 | API | done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (PR #46, branch `feat/bus-api`). Rules and lock order in CLAUDE.md "Bus management". |
 | Client | n/a | |
-| Backoffice | done | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (branch `feat/bus-backoffice`, PR number to come). E2E `e2e/buses.spec.ts`. |
+| Backoffice | done | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (PR #47, branch `feat/bus-backoffice`). E2E `e2e/buses.spec.ts`. |
 
 ## Decisions
 
