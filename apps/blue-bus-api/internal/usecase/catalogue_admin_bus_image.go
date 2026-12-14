@@ -303,10 +303,13 @@ func busImageLookupErr(err error) error {
 	return err
 }
 
-// storeErr maps an unreachable store to STORAGE_UNAVAILABLE.
+// storeErr maps an unreachable store to STORAGE_UNAVAILABLE, keeping the
+// cause in Err for the log (the response carries only the code).
 func storeErr(err error) error {
 	if errors.Is(err, objectstore.ErrUnavailable) {
-		return apperror.ErrStorageUnavailable
+		e := *apperror.ErrStorageUnavailable
+		e.Err = err
+		return &e
 	}
 	return err
 }

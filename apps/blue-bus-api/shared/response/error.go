@@ -44,6 +44,11 @@ func WriteError(c *engine.Context, err error) {
 		c.InternalError(err)
 		return
 	}
+	if ae.Code == apperror.ErrStorageUnavailable.Code {
+		// Recorded for the access log (c.Errors), never sent: the body
+		// carries only the code.
+		_ = c.Context.Error(err)
+	}
 	var fields []engine.FieldError
 	if len(ae.Fields) > 0 {
 		fields = make([]engine.FieldError, len(ae.Fields))
