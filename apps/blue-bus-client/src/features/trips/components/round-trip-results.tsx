@@ -15,7 +15,6 @@ import { useTripFilters } from "../hooks/use-trip-filters";
 import { hasSelectableReturn, returnCardState, selectedReturn } from "../utils/return-choice";
 import { withOut, type SearchCriteria } from "../utils/search-params";
 import { FilterControls } from "./filter-controls";
-import { FilterSidebar } from "./filter-sidebar";
 import { NoReturnNotice } from "./no-return-notice";
 import { OutboundSummary } from "./outbound-summary";
 import { EmptyResults, NoMatchResults, ResultsError, SkeletonList } from "./results-states";
@@ -76,9 +75,6 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     );
   }
 
-  // Step 1 with trips: the outbound filters sit in a side bar from lg.
-  const withSidebar = outSearch.isSuccess && !outbound && outSearch.data.length > 0;
-
   let body;
   if (outSearch.isPending) body = <SkeletonList />;
   else if (outSearch.isError) {
@@ -90,7 +86,9 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
       ) : (
         <>
           {heading("outbound", t("outboundHeading"), route(origin, destination))}
-          <FilterControls leg="out" state={outFilters} sidebar summary={outCount} />
+          {/* Both round-trip steps keep their filters behind a button (user decision
+              2026-12-15): the return step has no room for a side bar beside the summary. */}
+          <FilterControls leg="out" state={outFilters} sidebar={false} summary={outCount} />
           {outFilters.visible.length === 0 ? (
             <NoMatchResults total={outFilters.facets.total} onClear={outFilters.clear} />
           ) : (
@@ -99,7 +97,6 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
                 <TripCard
                   key={trip.id}
                   trip={trip}
-                  narrow
                   action={{ kind: "link", href: withOut(searchParams, trip.id) }}
                 />
               ))}
@@ -167,19 +164,8 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
       <div
         className={cn(
           outbound && "lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-5",
-          withSidebar && "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-5",
         )}
       >
-        {withSidebar ? (
-          <FilterSidebar
-            leg="out"
-            filters={outFilters.effective}
-            facets={outFilters.facets}
-            activeCount={outFilters.activeCount}
-            onChange={outFilters.setFilters}
-            onClear={outFilters.clear}
-          />
-        ) : null}
         <div className="flex min-w-0 flex-col gap-2.5 lg:gap-3">
           <RoundTripSteps
             date={criteria.date}

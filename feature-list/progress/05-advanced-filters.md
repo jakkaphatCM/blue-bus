@@ -8,7 +8,7 @@ Last updated: 2026-12-15
 | App | State | Notes |
 | --- | --- | --- |
 | API | n/a | Filters run in the client over the day's results; no API change. |
-| Client | done | On `feat/trips-advanced-filters`. One-way and round-trip (outbound and return lists), desktop side bar and mobile sheet. |
+| Client | done | On `feat/trips-advanced-filters`. One-way and round-trip (outbound and return lists). Desktop: side bar on one-way, a filter button + right panel on both round-trip steps; mobile: bottom sheets. |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -18,6 +18,7 @@ Last updated: 2026-12-15
 - 2026-12-15: a `bus` URL value naming a type absent from the results is dropped, and price is clamped into the bounds; a range equal to the full bounds counts as no filter — stale or hand-edited links cannot produce a silent empty list.
 - 2026-12-15: changing the outbound keeps both the outbound and the return filter params (`withOut`); a new search (`toSearchUrl`) clears them.
 - 2026-12-15: layout A (desktop side bar, mobile bottom sheet). On the round-trip return step at desktop a "ตัวกรอง (n)" button opens a right panel, because the return step already has the 21.25rem summary aside and a third column would leave the list too narrow.
+- 2026-12-15 (user decision after seeing the built pages): round-trip step 1 also uses the button + panel, not the side bar, so both steps of one round trip look the same; one-way keeps the side bar. Step 1 cards went back to the full-width row.
 - 2026-12-15: sheets and the side panel are native `<dialog>` modals (`ModalDialog` in `filter-sheet.tsx`), like `sheet-dialog.tsx`.
 - 2026-12-15: every seat-page link back to the results uses the remembered results URL (`useResultsHref`, `sessionStorage`) when it matches, so filters survive the seat map.
 - 2026-12-15: list params are written with the commas unencoded (`time=morning,evening`, `queryString` in `search-params.ts`) to match the design.
