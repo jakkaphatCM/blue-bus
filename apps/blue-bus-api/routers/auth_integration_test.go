@@ -170,11 +170,17 @@ func assertUser(t *testing.T, item map[string]any, email string, role enums.Role
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	if want := []string{"email", "hasPassword", "id", "name", "role"}; !reflect.DeepEqual(keys, want) {
+	if want := []string{"email", "hasPassword", "id", "language", "name", "phone", "role"}; !reflect.DeepEqual(keys, want) {
 		t.Fatalf("user keys = %v, want %v (%v)", keys, want, item)
 	}
 	if id, ok := item["id"].(string); !ok || len(id) != 26 {
 		t.Errorf("id = %#v, want a 26-char ULID string", item["id"])
+	}
+	if v, ok := item["phone"]; !ok || v != nil {
+		t.Errorf("phone = %#v, want null", v)
+	}
+	if v, ok := item["language"]; !ok || v != nil {
+		t.Errorf("language = %#v, want null", v)
 	}
 	if item["email"] != email || item["role"] != string(role) || item["hasPassword"] != hasPassword {
 		t.Errorf("user = %v, want email %s role %s hasPassword %v", item, email, role, hasPassword)

@@ -369,3 +369,39 @@ func TestUserRepo_CreateStaffDefaultsPreset(t *testing.T) {
 		t.Errorf("clearing a staff preset: err = %v, want users_staff_preset_matches_role violation", err)
 	}
 }
+
+func TestUserRepo_UpdateProfile_Persists(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+	u := newUser(t, db, "profile@example.com")
+
+	if err := users.UpdateProfile(ctx, u.ID, "New", ptr("0812345678"), "en"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := users.FindByID(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "New" || got.Phone == nil || *got.Phone != "0812345678" || got.Language == nil || *got.Language != "en" {
+		t.Fatalf("profile = %q %v %v, want New 0812345678 en", got.Name, got.Phone, got.Language)
+	}
+
+	if err := users.UpdateProfile(ctx, u.ID, "New", nil, "th"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = users.FindByID(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Phone != nil || got.Language == nil || *got.Language != "th" {
+		t.Fatalf("phone = %v language = %v, want nil th", got.Phone, got.Language)
+	}
+}
+
+func TestUserRepo_UpdateProfile_UnknownIsNotFound(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+	if err := users.UpdateProfile(ctx, 999, "X", nil, "th"); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}

@@ -16,6 +16,8 @@ type User struct {
 	Role         enums.Role
 	Status       enums.UserStatus
 	StaffPreset  *enums.StaffPreset `gorm:"column:staff_preset" json:"-"`
+	Phone        *string
+	Language     *string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }

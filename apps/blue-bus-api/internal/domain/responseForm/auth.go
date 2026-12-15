@@ -11,11 +11,13 @@ import (
 // UserResponse is the public view of a user. ID is the public ULID; the
 // internal ID, password hash and Google subject are never serialized.
 type UserResponse struct {
-	ID          string `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
-	Name        string `json:"name" example:"Somchai Jaidee"`
-	Email       string `json:"email" example:"somchai@example.com"`
-	Role        string `json:"role" enum:"customer,staff,admin" example:"customer"`
-	HasPassword bool   `json:"hasPassword" description:"False for a Google-only account"`
+	ID          string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PA"`
+	Name        string  `json:"name" example:"Somchai Jaidee"`
+	Email       string  `json:"email" example:"somchai@example.com"`
+	Role        string  `json:"role" enum:"customer,staff,admin" example:"customer"`
+	HasPassword bool    `json:"hasPassword" description:"False for a Google-only account"`
+	Phone       *string `json:"phone" description:"Contact phone; null when not set"`
+	Language    *string `json:"language" enum:"th,en" description:"Preferred language; null when not chosen"`
 }
 
 // NewUserResponse maps a user to its public view.
@@ -26,6 +28,8 @@ func NewUserResponse(u *models.User) UserResponse {
 		Email:       u.Email,
 		Role:        string(u.Role),
 		HasPassword: u.PasswordHash != nil,
+		Phone:       u.Phone,
+		Language:    u.Language,
 	}
 }
 
