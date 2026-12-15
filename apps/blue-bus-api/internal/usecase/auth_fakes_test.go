@@ -430,6 +430,21 @@ func (r *fakeSessionRepo) RevokeAllForUser(_ context.Context, userID uint, now t
 	return nil
 }
 
+func (r *fakeSessionRepo) RevokeAllForUserExcept(_ context.Context, userID, keepSessionID uint, now time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.err != nil {
+		return r.err
+	}
+	for _, s := range r.sessions {
+		if s.UserID == userID && s.ID != keepSessionID && s.RevokedAt == nil {
+			t := now
+			s.RevokedAt = &t
+		}
+	}
+	return nil
+}
+
 // all returns copies of every stored session in insertion order.
 func (r *fakeSessionRepo) all() []models.Session {
 	r.mu.Lock()

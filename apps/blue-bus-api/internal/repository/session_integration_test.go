@@ -263,6 +263,35 @@ func TestSessionRepo_RevokeAllForUser_LeavesOtherUsers(t *testing.T) {
 	}
 }
 
+func TestSessionRepo_RevokeAllForUserExcept_KeepsOne(t *testing.T) {
+	db, ctx := setup(t)
+	sessions := repository.NewSessionRepository(db)
+	alice := newUser(t, db, "alice@example.com")
+	bob := newUser(t, db, "bob@example.com")
+	s1 := newSession(t, db, alice.ID, "s1", sessionOpts{})
+	s2 := newSession(t, db, alice.ID, "s2", sessionOpts{})
+	s3 := newSession(t, db, alice.ID, "s3", sessionOpts{})
+	b1 := newSession(t, db, bob.ID, "b1", sessionOpts{})
+
+	if err := sessions.RevokeAllForUserExcept(ctx, alice.ID, s2.ID, fixedNow); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []*models.Session{s1, s3} {
+		var revokedAt *time.Time
+		if err := db.Conn(ctx).Raw("SELECT revoked_at FROM sessions WHERE id = ?", s.ID).Scan(&revokedAt).Error; err != nil {
+			t.Fatal(err)
+		}
+		if revokedAt == nil || !revokedAt.Equal(fixedNow) {
+			t.Fatalf("session %s revoked_at = %v, want %v", s.PublicID, revokedAt, fixedNow)
+		}
+	}
+	for _, s := range []*models.Session{s2, b1} {
+		if _, err := sessions.FindAuthContext(ctx, s.PublicID, fixedNow); err != nil {
+			t.Fatalf("session %s should stay active: %v", s.PublicID, err)
+		}
+	}
+}
+
 func TestSessionRepo_JoinsTransaction(t *testing.T) {
 	db, ctx := setup(t)
 	sessions := repository.NewSessionRepository(db)

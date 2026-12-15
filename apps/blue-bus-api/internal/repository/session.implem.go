@@ -162,3 +162,9 @@ func (r *sessionRepository) RevokeAllForUser(ctx context.Context, userID uint, n
 		`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now, userID,
 	).Error)
 }
+
+func (r *sessionRepository) RevokeAllForUserExcept(ctx context.Context, userID, keepSessionID uint, now time.Time) error {
+	return mapErr(r.db.Conn(ctx).Exec(
+		`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL`, now, userID, keepSessionID,
+	).Error)
+}
