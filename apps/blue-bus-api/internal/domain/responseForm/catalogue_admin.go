@@ -319,6 +319,7 @@ type AdminBusDetailResponse struct {
 	RowCount        int                       `json:"rowCount" example:"10"`
 	Capacity        int                       `json:"capacity" example:"40"`
 	Status          string                    `json:"status" enums:"active,inactive" example:"active"`
+	ShowImages      bool                      `json:"showImages" description:"Customers see the bus images only while on (default off)"`
 	Seats           []BusSeatResponse         `json:"seats"`
 	ActiveSchedules []BusScheduleResponse     `json:"activeSchedules"`
 	UpcomingTrips   []BusUpcomingTripResponse `json:"upcomingTrips"`
@@ -388,7 +389,7 @@ func NewAdminBusDetailResponse(v usecase.AdminBusDetail) AdminBusDetailResponse 
 	}
 	return AdminBusDetailResponse{
 		ID: v.PublicID, Plate: v.Plate, Type: string(v.Type), Layout: string(v.Layout), RowCount: v.RowCount,
-		Capacity: v.Capacity, Status: string(v.Status), Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
+		Capacity: v.Capacity, Status: string(v.Status), ShowImages: v.ShowImages, Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
 		LayoutVerdict: BusLayoutVerdictResponse{
 			Allowed: v.LayoutVerdict.Allowed, Reason: reasonString(v.LayoutVerdict.Reason), TripCount: v.LayoutVerdict.TripCount,
 		},

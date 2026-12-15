@@ -200,7 +200,7 @@ func (h *CatalogueAdminHandler) UpdateBus(c *engine.Context) {
 		return
 	}
 	h.writeBus(c, http.StatusOK)(h.uc.UpdateBus(c.Request.Context(), c.Param("busId"), usecase.BusPatch{
-		Plate: req.Plate, Type: req.Type, Layout: req.Layout, RowCount: req.RowCount,
+		Plate: req.Plate, Type: req.Type, Layout: req.Layout, RowCount: req.RowCount, ShowImages: req.ShowImages,
 	}))
 }
 

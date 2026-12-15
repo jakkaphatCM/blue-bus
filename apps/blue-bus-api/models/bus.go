@@ -15,8 +15,10 @@ type Bus struct {
 	RowCount       int
 	Capacity       int
 	Status         enums.CatalogueStatus
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// ShowImages is the Admin switch: customers see the bus images only when on.
+	ShowImages bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 func (Bus) TableName() string { return "buses" }

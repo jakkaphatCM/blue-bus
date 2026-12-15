@@ -150,6 +150,8 @@ type BusInput struct {
 type BusPatch struct {
 	Plate, Type, Layout *string
 	RowCount            *int
+	// ShowImages is the customer-facing images switch (nil: unchanged).
+	ShowImages *bool
 }
 
 // BusSeatView is one seat of a bus's layout.
@@ -203,6 +205,7 @@ type AdminBusDetail struct {
 	RowCount        int
 	Capacity        int
 	Status          enums.CatalogueStatus
+	ShowImages      bool
 	Seats           []BusSeatView
 	ActiveSchedules []BusDetailSchedule
 	UpcomingTrips   []BusDetailTrip

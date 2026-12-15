@@ -29,6 +29,8 @@ Design: `.context/plans/2026-12-14-03-bus-images-design.md`.
 - 2026-12-14 (final review): `Done` and `Retry` are conditional on the claim's `leased_until`, and `Enqueue` resets a merged row (`attempts = 0`, no lease), so a deletion re-queued while a worker holds a claim is not dropped.
 - 2026-12-14 (final review, ruling R8): the deletion queue never abandons a row (security L4, OBJ-05); after 10 attempts it retries every 60m and logs at error on each failure. Rejected: a cap, which left a removed image public forever.
 - 2026-12-14 (final review): `storeErr` keeps the store error as the cause and `WriteError` records it on the gin context, so a storage outage shows in the access log; the body still carries only the code.
+- 2026-12-15 (user decision, PR 2): customers see a bus's images only while the per-bus `show_images` switch is on (default off, may be on with no images; the seat map sends `[]` while off). Rides `PATCH /admin/buses/:busId` as `showImages`; the seed turns it on for the buses it adds images to.
+- 2026-12-15 (PR 2 UI decisions): one add tile instead of 3 empty slots; the wording "รถปิดใช้งาน" everywhere; the inactive intro text follows what is left.
 
 ## Open items / next steps
 

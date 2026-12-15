@@ -4,6 +4,7 @@ package usecase
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -671,5 +672,34 @@ func TestSeed_StoreDownStillSucceeds(t *testing.T) {
 	}
 	if n := e.count(t, "bus_images"); n != 0 {
 		t.Errorf("bus_images = %d, want 0", n)
+	}
+}
+
+func TestSeed_EnablesShowImagesOnSeededBuses(t *testing.T) {
+	e := newSeedEnv(t)
+	in := SeedInput{Now: bangkok(2, 0, 0), Days: 1}
+	if _, err := e.uc.SeedCatalogue(t.Context(), in); err != nil { // storage down: catalogue only
+		t.Fatal(err)
+	}
+	// 11-1101 already has an admin image: it is skipped, its switch stays off.
+	skipped, err := e.buses.FindByPlate(t.Context(), NormalizePlate("11-1101 กรุงเทพมหานคร"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.images.Insert(t.Context(), &models.BusImage{BusID: skipped.ID, Position: 1,
+		ObjectKey: "bus-images/" + skipped.PublicID + "/admin.jpg", ContentType: "image/jpeg", SizeBytes: 10}); err != nil {
+		t.Fatal(err)
+	}
+	e.store.FailAll = false
+	if _, err := e.uc.SeedCatalogue(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	var on []string
+	if err := e.db.Raw("SELECT plate_number FROM buses WHERE show_images ORDER BY plate_number").Scan(&on).Error; err != nil {
+		t.Fatal(err)
+	}
+	want := []string{NormalizePlate("11-1102 กรุงเทพมหานคร"), NormalizePlate("11-1103 กรุงเทพมหานคร")}
+	if !reflect.DeepEqual(on, want) {
+		t.Fatalf("switch on for %v, want %v (skipped bus untouched)", on, want)
 	}
 }

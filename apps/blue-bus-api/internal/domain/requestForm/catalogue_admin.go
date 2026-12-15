@@ -126,4 +126,6 @@ type BusPatchBody struct {
 	Type     *string `json:"type,omitempty" enums:"standard,vip"`
 	Layout   *string `json:"layout,omitempty" enums:"2-2,2-1"`
 	RowCount *int    `json:"rowCount,omitempty" description:"1 to 15 seat rows"`
+
+	ShowImages *bool `json:"showImages,omitempty" description:"Show the bus images to customers; works on an inactive or layout-locked bus"`
 }

@@ -98,7 +98,7 @@ type BusRepository interface {
 	Usage(ctx context.Context, busID uint, now time.Time) (BusUsage, error)
 	// Seats returns the bus's seats ordered by row_no, col_no.
 	Seats(ctx context.Context, busID uint) ([]models.BusSeat, error)
-	// UpdateInfo writes plate_number, bus_type and updated_at. A plate clash
+	// UpdateInfo writes plate_number, bus_type, show_images and updated_at. A plate clash
 	// returns ErrPlateTaken.
 	UpdateInfo(ctx context.Context, b *models.Bus) error
 	// ReplaceSeats swaps the bus's bus_seats for seats and writes

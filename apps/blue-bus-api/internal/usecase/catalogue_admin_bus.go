@@ -109,8 +109,12 @@ func (u *catalogueAdminUsecase) UpdateBus(ctx context.Context, publicID string, 
 		if p.Type != nil {
 			typ = enums.BusType(*p.Type)
 		}
-		if plate != b.PlateNumber || typ != b.BusType {
-			b.PlateNumber, b.BusType = plate, typ
+		show := b.ShowImages
+		if p.ShowImages != nil {
+			show = *p.ShowImages
+		}
+		if plate != b.PlateNumber || typ != b.BusType || show != b.ShowImages {
+			b.PlateNumber, b.BusType, b.ShowImages = plate, typ, show
 			if err := u.d.Buses.UpdateInfo(ctx, b); err != nil {
 				return busWriteErr(err)
 			}
@@ -301,7 +305,7 @@ func (u *catalogueAdminUsecase) busDetail(ctx context.Context, b models.Bus, now
 	}
 	return &AdminBusDetail{
 		PublicID: b.PublicID, Plate: b.PlateNumber, Type: b.BusType, Layout: b.LayoutTemplate,
-		RowCount: b.RowCount, Capacity: b.Capacity, Status: b.Status,
+		RowCount: b.RowCount, Capacity: b.Capacity, Status: b.Status, ShowImages: b.ShowImages,
 		Seats: seats, ActiveSchedules: scheds, UpcomingTrips: trips,
 		LayoutVerdict: layout, Delete: del, Images: images,
 	}, nil
