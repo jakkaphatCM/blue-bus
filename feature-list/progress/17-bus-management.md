@@ -1,18 +1,19 @@
 # 17 — Bus management
 
 Spec: [features/17-bus-management.md](../features/17-bus-management.md)
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | done, BUS-04 done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (PR #46, branch `feat/bus-api`). Rules and lock order in CLAUDE.md "Bus management". BUS-04 images (upload, replace, remove, up to 3 per bus) in PR #48 (branch `feat/bus-images-api`), rules in CLAUDE.md "Bus images". |
-| Client | n/a | Customers see bus images on the seat page (feature 26, PR 2). |
-| Backoffice | done, BUS-04 pending | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (PR #47, branch `feat/bus-backoffice`). E2E `e2e/buses.spec.ts`. |
+| Client | n/a | Customers see bus images on the seat page while the bus's switch is on (feature 26, branch `feat/bus-images-ui`). |
+| Backoffice | done, BUS-04 done (PR pending) | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (PR #47, branch `feat/bus-backoffice`). E2E `e2e/buses.spec.ts`. BUS-04: the "รูปรถ" card with the show-images switch (branch `feat/bus-images-ui`, E2E `e2e/bus-images.spec.ts`). |
 
 ## Decisions
 
+- 2026-12-15 (BUS-04, user): customers see a bus's images only while its show-images switch is on (default off). The bus page says "รถปิดใช้งาน" everywhere, and the inactive intro names what is left (trips, or only slots).
 - 2026-12-14 (BUS-04): images are `bus_images` rows (position 1..3, no reorder: upload order, replace keeps the position, delete closes the gap), written under the bus `FOR UPDATE` alone with no storage call inside it. `DeleteBus` queues its images' keys for deletion in its own transaction. An inactive bus can still edit its images. Details and decisions in `progress/26-object-storage.md`.
 - 2026-12-14 (BUS-03, option 1): a layout change (template or row count) is refused once any trip of any status uses the bus, because trips copy the layout when created; `BUS_LAYOUT_LOCKED`. Rejected: allowing it when only past or cancelled trips exist.
 - 2026-12-14 (BUS-05, deactivate): never refused, warn only. Slots and trips of the bus stay; generation leaves `bus_inactive` gaps. Rejected: blocking on active slots or upcoming trips.
@@ -28,9 +29,7 @@ Last updated: 2026-12-14
 
 ## Open items / next steps
 
-- [ ] BUS-04 UI: the "รูปรถ" card on the bus page (API done, see progress 26); PR 2.
 - [ ] Later: swap the bus of a trip that already has sold seats (today a bus change on a trip with bookings is refused; layouts are locked once trips exist).
-- [ ] Wording to align with the user: the bus page says "รถปิดใช้งาน", the timetable gap label "รถถูกปิดใช้งาน"; the inactive intro reads "เที่ยวด้านล่าง…" even when only slots remain.
 
 ## Gotchas
 
