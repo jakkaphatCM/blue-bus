@@ -800,5 +800,21 @@
       "title": "This booking cannot be cancelled after payment",
       "body": "Less than 1 day remains before departure"
     }
+  },
+  "profile": {
+    "personal": {
+      "title": "Personal details",
+      "name": "Full name",
+      "email": "Email",
+      "emailLocked": "Can't be changed",
+      "phone": "Phone",
+      "optional": "(optional)",
+      "phoneHint": "Fills in the contact phone when you book",
+      "language": "Language",
+      "languageTh": "ไทย",
+      "languageEn": "English",
+      "save": "Save",
+      "saved": "✓ Saved"
+    }
   }
 }
