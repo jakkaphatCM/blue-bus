@@ -47,6 +47,11 @@ export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "BUS_PLATE_TAKEN",
   "BUS_LAYOUT_LOCKED",
   "BUS_NOT_DELETABLE",
+  "BUS_IMAGE_LIMIT",
+  "BUS_IMAGE_INVALID",
+  "BUS_IMAGE_UPLOAD_NOT_FOUND",
+  "BUS_IMAGE_NOT_FOUND",
+  "STORAGE_UNAVAILABLE",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -68,6 +73,10 @@ const FIELD_ERROR_CODES = new Set([
   "STATION_INACTIVE",
   "SAME_AS_ORIGIN",
   "PLATE_TAKEN",
+  "UNSUPPORTED_TYPE",
+  "TOO_LARGE",
+  "LIMIT_REACHED",
+  "CONTENT_MISMATCH",
 ]);
 
 export function errorMessageKey(code: string): string {

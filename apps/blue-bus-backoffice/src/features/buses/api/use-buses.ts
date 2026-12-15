@@ -123,6 +123,18 @@ export function useDeleteBus(id: string) {
   return useMutation(deleteBusMutationOptions(queryClient, id));
 }
 
+/**
+ * After an image write: refresh the lists; a refusal (limit reached, image already gone) means
+ * the images on screen are stale, so refetch the detail too.
+ */
+function settleImageWrite(queryClient: QueryClient, id: string) {
+  return (_data: unknown, error: unknown) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: busKeys.lists() }),
+      error ? queryClient.invalidateQueries({ queryKey: busKeys.detail(id) }) : undefined,
+    ]);
+}
+
 /** Not retried: a retry after a lost response would answer BUS_IMAGE_UPLOAD_NOT_FOUND. */
 export function attachBusImageMutationOptions(queryClient: QueryClient, id: string) {
   return {
@@ -130,7 +142,7 @@ export function attachBusImageMutationOptions(queryClient: QueryClient, id: stri
     onSuccess: (bus: BusDetail) => {
       putBus(queryClient, bus);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: busKeys.lists() }),
+    onSettled: settleImageWrite(queryClient, id),
   };
 }
 
@@ -145,7 +157,7 @@ export function deleteBusImageMutationOptions(queryClient: QueryClient, id: stri
     onSuccess: (bus: BusDetail) => {
       putBus(queryClient, bus);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: busKeys.lists() }),
+    onSettled: settleImageWrite(queryClient, id),
   };
 }
 

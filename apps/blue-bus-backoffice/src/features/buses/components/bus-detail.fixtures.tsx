@@ -78,6 +78,18 @@ export const busInUse: BusDetail = {
   delete: { allowed: false, reason: "has_trips", tripCount: 65, scheduleCount: 1 },
 };
 
+/** `count` images at positions 1..count, each with its own URL. */
+export function withImages(count: number, bus: BusDetail = unusedBus): BusDetail {
+  return {
+    ...bus,
+    images: Array.from({ length: count }, (_, i) => ({
+      id: `img${String(i + 1)}`,
+      url: `https://cdn.example/bus-images/${bus.id}/u${String(i + 1)}.jpg`,
+      position: i + 1,
+    })),
+  };
+}
+
 export function wrap(node: ReactNode): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>

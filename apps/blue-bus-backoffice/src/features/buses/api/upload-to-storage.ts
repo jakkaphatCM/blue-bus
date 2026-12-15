@@ -8,8 +8,8 @@ function abortError(): DOMException {
  * PUTs the file to the presigned storage URL. This is the one network path that is neither the
  * axios singleton nor EventSource: the axios interceptor adds `Authorization: Bearer`, which would
  * break the presigned signature, the request goes to the storage origin, and axios gives no
- * dependable upload progress in the browser. It sends exactly the headers the presign returned and
- * nothing else.
+ * dependable upload progress in the browser. It sends the headers the presign returned (all but
+ * Content-Length, which the browser sets itself) and nothing else.
  */
 export function uploadToStorage(
   upload: BusImageUpload,
@@ -32,6 +32,9 @@ export function uploadToStorage(
 
     xhr.open(upload.method, upload.url);
     for (const [name, value] of Object.entries(upload.headers)) {
+      // Content-Length is a forbidden header: the browser refuses it ("Refused to set unsafe
+      // header") and sends the Blob's own length anyway, which is the length that was signed.
+      if (name.toLowerCase() === "content-length") continue;
       xhr.setRequestHeader(name, value);
     }
     xhr.upload.onprogress = (e) => {

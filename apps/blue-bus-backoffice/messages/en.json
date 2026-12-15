@@ -116,7 +116,12 @@
     "ROUTE_STATIONS_LOCKED": "The origin and destination of this route cannot be changed",
     "BUS_PLATE_TAKEN": "A bus with this plate already exists",
     "BUS_LAYOUT_LOCKED": "The seat layout of this bus cannot be changed",
-    "BUS_NOT_DELETABLE": "This bus cannot be deleted"
+    "BUS_NOT_DELETABLE": "This bus cannot be deleted",
+    "BUS_IMAGE_LIMIT": "This bus already has 3 images",
+    "BUS_IMAGE_INVALID": "This file is not a supported image, or it is larger than 5 MB",
+    "BUS_IMAGE_UPLOAD_NOT_FOUND": "The uploaded file has expired. Try again.",
+    "BUS_IMAGE_NOT_FOUND": "This image has already been deleted",
+    "STORAGE_UNAVAILABLE": "File storage is temporarily unreachable"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -136,7 +141,11 @@
     "ROUTE_EXISTS": "This route already exists",
     "STATION_INACTIVE": "This station is inactive",
     "SAME_AS_ORIGIN": "The destination must differ from the origin",
-    "PLATE_TAKEN": "This plate is already used"
+    "PLATE_TAKEN": "This plate is already used",
+    "UNSUPPORTED_TYPE": "Only JPEG, PNG or WebP is supported",
+    "TOO_LARGE": "The file is larger than 5 MB",
+    "LIMIT_REACHED": "This bus already has 3 images",
+    "CONTENT_MISMATCH": "This file is not a supported image, or it is larger than 5 MB"
   },
   "cancellations": {
     "title": "Cancellation requests",
@@ -1821,6 +1830,45 @@
       "previewTitle": "New layout preview",
       "save": "Save layout",
       "cancel": "Cancel"
+    },
+    "images": {
+      "title": "Bus images",
+      "counter": "{count} of {limit} images",
+      "caption": "In upload order. Image 1 is shown largest on the seat selection page.",
+      "emptyCaption": "No images yet. You can add up to {limit}.",
+      "show": {
+        "label": "Show images to customers",
+        "off": "Off. Customers do not see the images yet (default).",
+        "on": "On. Customers see the images on the seat selection page.",
+        "onEmpty": "On, but there are no images yet, so customers see nothing."
+      },
+      "imageLabel": "Image {n}",
+      "replace": "Replace",
+      "replaceLabel": "Replace image {n}",
+      "remove": "Delete",
+      "removeLabel": "Delete image {n}",
+      "add": "Add image",
+      "addHint": "Choose a file from this device",
+      "newImage": "New image",
+      "uploading": "Uploading {percent}%",
+      "attaching": "Saving image",
+      "progressLabel": "Upload progress",
+      "cancel": "Cancel",
+      "retry": "Try again",
+      "failed": "Upload failed. {reason}",
+      "refused": "Cannot use \"{name}\". {reason}",
+      "dismiss": "Close",
+      "hint": "JPEG, PNG or WebP, up to 5 MB",
+      "hintWide": "Landscape images look best",
+      "full": "3 images already. To use another, replace or delete one.",
+      "removeDialog": {
+        "title": "Delete image {n}?",
+        "body": "Customers will no longer see this image.",
+        "shiftOne": "Image {from} moves up to image {to}.",
+        "shiftMany": "Images {from}–{last} move up one place.",
+        "confirm": "Delete image",
+        "cancel": "Cancel"
+      }
     },
     "statusCard": {
       "title": "Status",

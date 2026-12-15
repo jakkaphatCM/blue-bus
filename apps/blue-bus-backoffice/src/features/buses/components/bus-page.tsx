@@ -7,6 +7,7 @@ import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { parseApiError } from "@/lib/api-error";
 import { useBus } from "../api/use-buses";
+import { BusImagesCard } from "./bus-images-card";
 import { BusInfoCard } from "./bus-info-card";
 import { BusLayoutCard } from "./bus-layout-card";
 import { BusStatusBadge } from "./bus-status-badge";
@@ -51,7 +52,7 @@ function NotFound() {
   );
 }
 
-/** BUS-01/03/05: one bus: its details, seat layout, and status actions. */
+/** BUS-01/03/05: one bus: its details, images, seat layout, and status actions. */
 export function BusPage({ busId }: { busId: string }) {
   const t = useTranslations("buses");
   const router = useRouter();
@@ -89,6 +90,7 @@ export function BusPage({ busId }: { busId: string }) {
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-6">
         <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
           <BusInfoCard bus={bus} />
+          <BusImagesCard bus={bus} />
           <BusLayoutCard bus={bus} />
         </div>
         <BusStatusCard

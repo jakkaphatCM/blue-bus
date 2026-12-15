@@ -48,7 +48,7 @@ beforeEach(() => vi.stubGlobal("XMLHttpRequest", FakeXhr));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("uploadToStorage", () => {
-  it("sends the file to the presigned url with exactly the returned headers", async () => {
+  it("sends the file to the presigned url with the returned headers but Content-Length", async () => {
     const p = uploadToStorage(upload, file, noop, new AbortController().signal);
     const x = FakeXhr.last;
     x.status = 200;
@@ -56,8 +56,22 @@ describe("uploadToStorage", () => {
     await expect(p).resolves.toBeUndefined();
     expect(x.method).toBe("PUT");
     expect(x.url).toBe(upload.url);
-    expect(x.headers).toEqual(upload.headers);
+    expect(x.headers).toEqual({ "Content-Type": "image/png" });
     expect(x.body).toBe(file);
+  });
+
+  it("skips Content-Length in any case (browsers refuse it and send the length anyway)", async () => {
+    const p = uploadToStorage(
+      { ...upload, headers: { "content-length": "3", "x-amz-meta-a": "b" } },
+      file,
+      noop,
+      new AbortController().signal,
+    );
+    const x = FakeXhr.last;
+    x.status = 200;
+    x.onload?.();
+    await p;
+    expect(x.headers).toEqual({ "x-amz-meta-a": "b" });
   });
 
   it("reports progress as fractions", async () => {
