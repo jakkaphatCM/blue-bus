@@ -40,7 +40,7 @@ export function RoundTripBar({ outbound, ret }: RoundTripBarProps) {
       data-testid="round-trip-bar"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface shadow-bar"
     >
-      <div className="mx-auto flex w-full items-center justify-between gap-3 px-4 py-3 lg:max-w-6xl lg:gap-6 lg:px-6 lg:py-4">
+      <div className="mx-auto flex w-full items-center justify-between gap-3 px-4 py-3 lg:max-w-6xl lg:gap-6 lg:py-4">
         <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-center lg:gap-6">
           <span className="text-caption text-muted lg:hidden">
             {t("barOut", { price: formatCurrency(Number(outbound.price)) })} +{" "}
