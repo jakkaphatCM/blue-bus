@@ -194,4 +194,43 @@ func TestChangePassword_HashChangedMeanwhile(t *testing.T) {
 	if got := e.users.get(p.User.ID).PasswordHash; got == nil || *got != changed {
 		t.Fatal("stored hash must be untouched")
 	}
+	for _, s := range e.sessions.forUser(p.User.ID) {
+		if s.RevokedAt != nil {
+			t.Fatal("no session may be revoked")
+		}
+	}
+	// The slot was released: five more wrong attempts are all still answered
+	// CURRENT_PASSWORD_INVALID (a leaked slot would make the fifth RATE_LIMITED).
+	e.users.onLockForUpdate = nil
+	p.User.PasswordHash = e.users.get(p.User.ID).PasswordHash
+	for i := range PasswordChangeFailureLimit {
+		_, err := changePw(e, p, "wrong-password", newPassword)
+		if !errors.Is(err, apperror.ErrCurrentPasswordInvalid) {
+			t.Fatalf("attempt %d: %v", i+1, err)
+		}
+	}
+}
+
+func TestChangePassword_DeactivatedWhileWaitingRefused(t *testing.T) {
+	e, p, res := cpEnv(t, "c@example.com")
+	before := *e.users.get(p.User.ID).PasswordHash
+	e.users.onLockForUpdate = func(stored *models.User) { stored.Status = enums.UserStatusInactive }
+	_, err := changePw(e, p, goodPassword, newPassword)
+	requireErrIs(t, err, apperror.ErrUnauthorized)
+	if got := e.users.get(p.User.ID).PasswordHash; got == nil || *got != before {
+		t.Fatal("hash must be untouched")
+	}
+	for _, s := range e.sessions.forUser(p.User.ID) {
+		if s.RevokedAt != nil {
+			t.Fatal("no session may be revoked")
+		}
+	}
+	_ = res
+	// slot released: the failure budget is intact
+	e.users.onLockForUpdate = nil
+	for i := range PasswordChangeFailureLimit {
+		if _, err := changePw(e, p, "wrong-password", newPassword); !errors.Is(err, apperror.ErrCurrentPasswordInvalid) {
+			t.Fatalf("attempt %d: %v", i+1, err)
+		}
+	}
 }

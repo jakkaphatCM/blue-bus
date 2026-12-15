@@ -846,6 +846,9 @@ func (uc *authUsecase) UpdateProfile(ctx context.Context, p *Principal, in Updat
 		if err != nil {
 			return apperror.Internal(err)
 		}
+		if user.Status != enums.UserStatusActive {
+			return apperror.ErrUnauthorized
+		}
 		if err := uc.users.UpdateProfile(ctx, user.ID, in.Name, phone, in.Language); err != nil {
 			return apperror.Internal(err)
 		}
@@ -919,6 +922,9 @@ func (uc *authUsecase) ChangePassword(ctx context.Context, p *Principal, in Chan
 		}
 		if err != nil {
 			return apperror.Internal(err)
+		}
+		if locked.Status != enums.UserStatusActive {
+			return apperror.ErrUnauthorized
 		}
 		if locked.PasswordHash == nil || *locked.PasswordHash != verifiedHash {
 			return wrongCurrent()

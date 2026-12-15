@@ -119,3 +119,15 @@ func TestUpdateProfile_UnknownUserIsUnauthorized(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestUpdateProfile_DeactivatedWhileWaitingRefused(t *testing.T) {
+	e, p := profileEnv(t)
+	e.users.onLockForUpdate = func(stored *models.User) { stored.Status = enums.UserStatusInactive }
+	_, err := e.uc.UpdateProfile(context.Background(), p, UpdateProfileInput{Name: "New", Phone: "", Language: "en"})
+	if !errors.Is(err, apperror.ErrUnauthorized) {
+		t.Fatalf("err = %v, want UNAUTHORIZED", err)
+	}
+	if got := e.users.get(p.User.ID); got.Name != "Old" {
+		t.Fatalf("profile written: %+v", got)
+	}
+}
