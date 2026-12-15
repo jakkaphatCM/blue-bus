@@ -472,9 +472,12 @@ func TestResetPassword_ConcurrentUseOfOneTokenOneWins(t *testing.T) {
 func TestMe_UpdateProfile(t *testing.T) {
 	h := newHarness(t)
 	h.createUser("p@example.com", enums.RoleCustomer)
-	tok := h.login("p@example.com", testPassword, "client")
+	lr := h.do(http.MethodPost, "/api/v1/auth/login", "", map[string]string{"email": "p@example.com", "password": testPassword, "app": "client"})
+	h.expect(lr, http.StatusOK, "auth.session")
+	tok := lr.Body.Data.Item["accessToken"].(string)
+	refresh := lr.Body.Data.Item["refreshToken"].(string)
 
-	r := h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "New Name", "phone": "081 234 5678", "language": "en"})
+	r := h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "New Name", "phone": "081-234 5678", "language": "en"})
 	h.expect(r, http.StatusOK, "auth.user")
 	if r.Body.Data.Item["name"] != "New Name" || r.Body.Data.Item["language"] != "en" {
 		t.Fatalf("patch item = %v", r.Body.Data.Item)
@@ -483,8 +486,15 @@ func TestMe_UpdateProfile(t *testing.T) {
 	r = h.do(http.MethodGet, "/api/v1/auth/me", tok, nil)
 	h.expect(r, http.StatusOK, "auth.user")
 	item := r.Body.Data.Item
-	if item["name"] != "New Name" || item["language"] != "en" || item["phone"] == nil || item["phone"] == "" {
+	if item["name"] != "New Name" || item["language"] != "en" || item["phone"] != "0812345678" {
 		t.Fatalf("GET /me after patch = %v", item)
+	}
+
+	rr := h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": refresh})
+	h.expect(rr, http.StatusOK, "auth.session")
+	u, _ := rr.Body.Data.Item["user"].(map[string]any)
+	if u["phone"] != "0812345678" || u["language"] != "en" {
+		t.Fatalf("refresh user = %v", rr.Body.Data.Item["user"])
 	}
 
 	r = h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "New Name", "phone": "123", "language": "en"})
