@@ -14,6 +14,7 @@ import { useTripSearch } from "../api/use-trip-search";
 import { useTripFilters } from "../hooks/use-trip-filters";
 import { hasSelectableReturn, returnCardState, selectedReturn } from "../utils/return-choice";
 import { withOut, type SearchCriteria } from "../utils/search-params";
+import type { FilterLeg } from "../utils/trip-filters";
 import { FilterControls } from "./filter-controls";
 import { FilterSidebar } from "./filter-sidebar";
 import { NoReturnNotice } from "./no-return-notice";
@@ -76,8 +77,16 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     );
   }
 
-  // Step 1 with trips: the outbound filters sit in a side bar from lg.
-  const withSidebar = outSearch.isSuccess && !outbound && outSearch.data.length > 0;
+  // From lg the shown leg's filters sit in a side bar, on both steps alike
+  // (the return summary is a bottom bar, so it takes no column).
+  const sidebarLeg: FilterLeg | null = outbound
+    ? retSearch.isSuccess && rets.length > 0
+      ? "ret"
+      : null
+    : outSearch.isSuccess && outSearch.data.length > 0
+      ? "out"
+      : null;
+  const sidebarState = sidebarLeg === "ret" ? retFilters : outFilters;
 
   let body;
   if (outSearch.isPending) body = <SkeletonList />;
@@ -122,7 +131,7 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
               <NoReturnNotice returnDate={returnDate} oneWayHref={seatsHref(outbound.id)} />
             )}
             {rets.length > 0 ? (
-              <FilterControls leg="ret" state={retFilters} sidebar={false} summary={retCount} />
+              <FilterControls leg="ret" state={retFilters} sidebar summary={retCount} />
             ) : null}
             {rets.length > 0 && retFilters.visible.length === 0 ? (
               <NoMatchResults total={rets.length} onClear={retFilters.clear} />
@@ -161,23 +170,23 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     <section
       aria-label={t("title")}
       data-testid="trip-results"
-      className={cn("flex flex-col gap-2.5 lg:gap-3", selected && "max-lg:pb-24")}
+      className={cn("flex flex-col gap-2.5 lg:gap-3", selected && "pb-24 lg:pb-28")}
     >
       <h1 className="sr-only">{t("title")}</h1>
       <div
         className={cn(
-          outbound && "lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-5",
-          withSidebar && "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-5",
+          sidebarLeg && "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-5",
         )}
       >
-        {withSidebar ? (
+        {sidebarLeg ? (
           <FilterSidebar
-            leg="out"
-            filters={outFilters.effective}
-            facets={outFilters.facets}
-            activeCount={outFilters.activeCount}
-            onChange={outFilters.setFilters}
-            onClear={outFilters.clear}
+            key={sidebarLeg}
+            leg={sidebarLeg}
+            filters={sidebarState.effective}
+            facets={sidebarState.facets}
+            activeCount={sidebarState.activeCount}
+            onChange={sidebarState.setFilters}
+            onClear={sidebarState.clear}
           />
         ) : null}
         <div className="flex min-w-0 flex-col gap-2.5 lg:gap-3">

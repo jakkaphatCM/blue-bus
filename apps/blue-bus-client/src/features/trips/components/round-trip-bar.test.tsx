@@ -25,14 +25,14 @@ describe("RoundTripBar", () => {
       <RoundTripBar outbound={base} ret={{ ...base, id: "R", price: "650.00" }} />
     </NextIntlClientProvider>,
   );
-  it("is fixed on mobile and a sticky aside column from lg", () => {
+  it("is a bar fixed to the bottom at every width", () => {
     expect(html).toContain('data-testid="round-trip-bar"');
     expect(html).toContain("<aside");
-    expect(html).toContain("fixed");
-    expect(html).toContain("lg:sticky");
+    expect(html).toContain("fixed inset-x-0 bottom-0");
+    expect(html).not.toContain("lg:sticky");
   });
   it("shows the legs, the per-seat total and the CTA to the seat page", () => {
-    expect(html).toContain("รวมต่อที่นั่ง");
+    expect(html).toContain("/ ที่นั่ง");
     expect(html).toContain("1,500");
     expect(html).toContain('href="/trips/O/seats?return=R"');
   });
