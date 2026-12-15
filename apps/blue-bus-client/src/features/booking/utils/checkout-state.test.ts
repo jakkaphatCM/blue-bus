@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkoutView,
+  isProfileSettled,
   countFieldErrors,
   focusAfterStepChange,
   formFieldPath,
@@ -172,5 +173,17 @@ describe("focusAfterStepChange", () => {
   it("focuses the heading otherwise", () => {
     expect(focusAfterStepChange(1, null)).toEqual({ kind: "heading" });
     expect(focusAfterStepChange(2, "contact.phone")).toEqual({ kind: "heading" });
+  });
+});
+
+describe("isProfileSettled", () => {
+  it("is settled once the profile answered", () => {
+    expect(isProfileSettled({ data: { phone: null }, isError: false })).toBe(true);
+  });
+  it("is settled when the request failed", () => {
+    expect(isProfileSettled({ data: undefined, isError: true })).toBe(true);
+  });
+  it("is not settled while pending", () => {
+    expect(isProfileSettled({ data: undefined, isError: false })).toBe(false);
   });
 });

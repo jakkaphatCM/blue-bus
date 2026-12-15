@@ -27,6 +27,7 @@ import {
   focusAfterStepChange,
   formFieldPath,
   initialCheckoutValues,
+  isProfileSettled,
 } from "../utils/checkout-state";
 import {
   clearDraft,
@@ -410,7 +411,7 @@ export function CheckoutPage() {
   const hold = holdQuery.data?.hold ?? null;
   const view = checkoutView({
     ready: known && signedIn && userId !== "",
-    profileSettled: meQuery.data !== undefined || meQuery.isError,
+    profileSettled: isProfileSettled(meQuery),
     holdLoaded: holdQuery.data !== undefined,
     holdFailed: holdQuery.isError && holdQuery.data === undefined,
     orderLoaded: orderQuery.data !== undefined || orderQuery.isError,

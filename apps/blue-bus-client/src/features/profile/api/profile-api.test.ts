@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "@/features/auth/server";
-import { changePasswordRequest, fetchMe, updateProfileRequest } from "./profile-api";
+import { changePasswordRequest, fetchMe, meQueryKey, updateProfileRequest } from "./profile-api";
 
 const { get, patch, post } = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn() }));
 vi.mock("@/service/api", () => ({ api: { get, patch, post } }));
@@ -39,5 +39,12 @@ describe("profile requests", () => {
     const body = { currentPassword: "old-password", newPassword: "new-password" };
     await expect(changePasswordRequest(body)).resolves.toEqual(USER);
     expect(post).toHaveBeenCalledWith("/api/v1/auth/me/password", body);
+  });
+});
+
+describe("meQueryKey", () => {
+  it("is scoped to the user so accounts never share a cached profile", () => {
+    expect(meQueryKey("a")).toEqual(["auth", "me", "a"]);
+    expect(meQueryKey("a")).not.toEqual(meQueryKey("b"));
   });
 });

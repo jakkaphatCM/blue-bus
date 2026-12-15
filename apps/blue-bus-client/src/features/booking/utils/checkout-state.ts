@@ -146,3 +146,8 @@ export function focusAfterStepChange(
 ): StepFocus {
   return step === 1 && pendingField ? { kind: "field", path: pendingField } : { kind: "heading" };
 }
+
+/** GET /auth/me has answered or failed, so the form's starting phone is known. */
+export function isProfileSettled(query: { data: unknown; isError: boolean }): boolean {
+  return query.data !== undefined || query.isError;
+}
