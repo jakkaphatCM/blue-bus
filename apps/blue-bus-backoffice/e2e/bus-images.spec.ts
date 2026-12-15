@@ -3,8 +3,9 @@ import path from "node:path";
 import { ACCOUNTS, deleteBus, login } from "./helpers";
 
 // Bus images: an Admin adds an image (real MinIO), turns the customer switch on,
-// survives a failed upload with a retry, replaces and removes images. afterAll
-// deletes the bus through the API.
+// survives a failed upload with a retry, replaces, fills the third slot and
+// removes an image, with focus never dropped to <body>. afterAll deletes the
+// bus through the API.
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "bus.png");
 const STORAGE_PUT = "http://localhost:9000/**";
 
@@ -20,6 +21,10 @@ async function expectLoaded(img: Locator) {
 
 async function addImage(page: Page) {
   await page.getByTestId("bus-image-input").setInputFiles(FIXTURE);
+}
+
+async function expectFocusKept(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
 }
 
 test.describe("bus images", () => {
@@ -52,6 +57,7 @@ test.describe("bus images", () => {
     const card = page.getByTestId("bus-images-card");
     const tiles = card.getByTestId("bus-image");
     const count = card.getByTestId("bus-images-count");
+    const heading = card.getByRole("heading", { name: "รูปรถ" });
     await expect(card).toBeVisible();
     await expect(tiles).toHaveCount(0);
 
@@ -59,7 +65,7 @@ test.describe("bus images", () => {
     await addImage(page);
     await expect(tiles).toHaveCount(1);
     await expectLoaded(tiles.first().locator("img"));
-    await expect(count).toContainText("1");
+    await expect(count).toHaveText("1 จาก 3 รูป");
 
     // 3. The customer switch survives a reload.
     const toggle = card.getByRole("switch", { name: "แสดงรูปให้ลูกค้าเห็น" });
@@ -91,7 +97,7 @@ test.describe("bus images", () => {
     await card.getByTestId("bus-image-retry").click();
     await expect(tiles).toHaveCount(2);
     await expect(card.getByTestId("bus-image-pending")).toHaveCount(0);
-    await expect(count).toContainText("2");
+    await expect(count).toHaveText("2 จาก 3 รูป");
     await expectLoaded(tiles.nth(1).locator("img"));
 
     // 5. Replace image 1: new URL, same count.
@@ -102,16 +108,28 @@ test.describe("bus images", () => {
     await expect(tiles).toHaveCount(2);
     await expect(card.getByTestId("bus-image-pending")).toHaveCount(0);
     await expectLoaded(tiles.first().locator("img"));
-    await expect(count).toContainText("2");
+    await expect(count).toHaveText("2 จาก 3 รูป");
 
-    // 6. Remove image 1 through the dialog; the other becomes รูปที่ 1.
+    // 6. The third image through the add tile: the tile goes, focus moves to the heading.
+    const chooser = page.waitForEvent("filechooser");
+    await card.getByTestId("bus-image-add").click();
+    await (await chooser).setFiles(FIXTURE);
+    await expect(tiles).toHaveCount(3);
+    await expect(card.getByTestId("bus-image-add")).toHaveCount(0);
+    await expect(count).toHaveText("3 จาก 3 รูป");
+    await expectFocusKept(page);
+    await expect(heading).toBeFocused();
+
+    // 7. Remove image 1 through the dialog; the others move up, focus moves to the heading.
     const second = await tiles.nth(1).locator("img").getAttribute("src");
     await tiles.first().getByRole("button", { name: "ลบรูปที่ 1" }).click();
     await page.getByRole("button", { name: "ลบรูป", exact: true }).click();
-    await expect(tiles).toHaveCount(1);
-    await expect(count).toContainText("1");
+    await expect(tiles).toHaveCount(2);
+    await expect(count).toHaveText("2 จาก 3 รูป");
     await expect(tiles.first().locator("img")).toHaveAttribute("src", second ?? "");
     await expect(tiles.first().locator("img")).toHaveAttribute("alt", "รูปที่ 1");
+    await expectFocusKept(page);
+    await expect(heading).toBeFocused();
 
     expect(consoleErrors.filter((text) => /unsafe header/i.test(text))).toEqual([]);
   });
