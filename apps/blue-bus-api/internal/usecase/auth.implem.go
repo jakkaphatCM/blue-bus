@@ -825,3 +825,34 @@ func (uc *authUsecase) SetActive(ctx context.Context, userID uint, active bool) 
 		return nil
 	})
 }
+
+// UpdateProfile validates first (no DB on failure), then locks the caller's
+// user row, writes the profile and re-reads it. Sessions are not touched.
+func (uc *authUsecase) UpdateProfile(ctx context.Context, p *Principal, in UpdateProfileInput) (*models.User, error) {
+	in, phone, fields := validateProfile(in)
+	if len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	var out *models.User
+	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
+		user, err := uc.users.FindByIDForUpdate(ctx, p.User.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrUnauthorized
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if err := uc.users.UpdateProfile(ctx, user.ID, in.Name, phone, in.Language); err != nil {
+			return apperror.Internal(err)
+		}
+		out, err = uc.users.FindByID(ctx, user.ID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}

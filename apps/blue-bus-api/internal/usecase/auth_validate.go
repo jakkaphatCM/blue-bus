@@ -66,3 +66,23 @@ func validatePassword(plain string) []apperror.FieldError {
 func validRole(r enums.Role) bool {
 	return r == enums.RoleCustomer || r == enums.RoleAdmin || r == enums.RoleStaff
 }
+
+// validateProfile trims and checks a profile edit, reporting every bad field
+// at once. It returns the trimmed input and the normalized phone (nil when
+// empty).
+func validateProfile(in UpdateProfileInput) (UpdateProfileInput, *string, []apperror.FieldError) {
+	in.Name = strings.TrimSpace(in.Name)
+	fields := validateName(in.Name)
+	var phone *string
+	if p := normalizePhone(strings.TrimSpace(in.Phone)); p != "" {
+		if phonePattern.MatchString(p) {
+			phone = &p
+		} else {
+			fields = append(fields, apperror.InvalidPhone("phone"))
+		}
+	}
+	if in.Language != "th" && in.Language != "en" {
+		fields = append(fields, apperror.InvalidValue("language"))
+	}
+	return in, phone, fields
+}

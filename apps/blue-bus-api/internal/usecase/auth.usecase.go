@@ -69,6 +69,10 @@ type AuthResult struct {
 	User                  models.User
 }
 
+// UpdateProfileInput is the caller's own editable profile. An empty Phone
+// clears it.
+type UpdateProfileInput struct{ Name, Phone, Language string }
+
 // Principal is the authenticated caller of a request.
 type Principal struct {
 	User            models.User
@@ -95,4 +99,7 @@ type AuthUsecase interface {
 	// session in the same transaction. Idempotent. An unknown userID is
 	// STAFF_NOT_FOUND.
 	SetActive(ctx context.Context, userID uint, active bool) error
+	// UpdateProfile saves the caller's name, phone and language and returns
+	// the updated user. Sessions are untouched.
+	UpdateProfile(ctx context.Context, p *Principal, in UpdateProfileInput) (*models.User, error)
 }
