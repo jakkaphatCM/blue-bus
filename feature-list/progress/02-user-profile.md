@@ -24,7 +24,6 @@ Design: `.context/plans/2026-12-15-03-user-profile-design.md`.
 - 2026-12-15: `users.language` is nullable; NULL follows the current cookie, sign-in writes the cookie only when set, register and Google sign-up do not copy it.
 - 2026-12-15: Other devices pick up a language change at their next sign-in, and a name change at their next token refresh — no cookie write on refresh.
 - 2026-12-15 (API): both routes lock the `users` row first and refuse an inactive account with `UNAUTHORIZED` under that lock (a deactivation racing the write wins). `ChangePassword` also invalidates unused reset tokens (a mailed link cannot undo it) and clears the login block.
-- 2026-12-15 (API): the password-change limiter is keyed by user public ID, 5 wrong current passwords per 15 min, reserved before the verify like login.
 - 2026-12-15 (backoffice, planned): own locale cookie `bluebus-bo.locale`, because both apps share the `localhost` cookie jar. Update D11's cookie note in progress 01 when it lands.
 
 ## Open items / next steps
@@ -33,10 +32,12 @@ Design: `.context/plans/2026-12-15-03-user-profile-design.md`.
 - [ ] Backoffice PR (profile pages, header link, mobile menu item, own locale cookie).
 - [ ] Password-change notification email (not in spec).
 - [ ] Language on other devices before their next sign-in (feature 28 may revisit).
+- [ ] Feature 28: `PATCH /auth/me` replaces name, phone and language together, so the header switcher must send all three (from `/me`) or get its own narrow route.
 
 ## Gotchas
 
 - The auth middleware's user row (`authContextSelect` in `session.implem.go`) feeds `/me` and the refresh response, so it had to gain `u_phone` and `u_language`. Any future `users` column a frontend needs must be added there too.
+- `CURRENT_PASSWORD_INVALID` is also the answer when the hash changed between the verify and the lock (a reset or Google link committed meanwhile), so the frontend copy must not accuse the user; the attempt does not count toward the limit.
 
 ## Key files
 

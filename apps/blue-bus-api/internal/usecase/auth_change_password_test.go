@@ -212,7 +212,7 @@ func TestChangePassword_HashChangedMeanwhile(t *testing.T) {
 }
 
 func TestChangePassword_DeactivatedWhileWaitingRefused(t *testing.T) {
-	e, p, res := cpEnv(t, "c@example.com")
+	e, p, _ := cpEnv(t, "c@example.com")
 	before := *e.users.get(p.User.ID).PasswordHash
 	e.users.onLockForUpdate = func(stored *models.User) { stored.Status = enums.UserStatusInactive }
 	_, err := changePw(e, p, goodPassword, newPassword)
@@ -225,7 +225,6 @@ func TestChangePassword_DeactivatedWhileWaitingRefused(t *testing.T) {
 			t.Fatal("no session may be revoked")
 		}
 	}
-	_ = res
 	// slot released: the failure budget is intact
 	e.users.onLockForUpdate = nil
 	for i := range PasswordChangeFailureLimit {
