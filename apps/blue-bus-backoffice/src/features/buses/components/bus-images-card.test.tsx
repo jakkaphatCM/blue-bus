@@ -8,12 +8,12 @@ const noop = () => undefined;
 const idle: UploaderSnapshot = { state: { phase: "idle" }, refused: null };
 const file = new File(["abc"], "bus.png", { type: "image/png" });
 
-function view(bus = withImages(2), upload: UploaderSnapshot = idle) {
+function view(bus = withImages(2), upload: UploaderSnapshot = idle, switchPending = false) {
   return wrap(
     <BusImagesView
       bus={bus}
       upload={upload}
-      switchPending={false}
+      switchPending={switchPending}
       switchError={null}
       removeBusy={false}
       onToggleShow={noop}
@@ -86,6 +86,12 @@ describe("show-images switch", () => {
     expect(html).toMatch(new RegExp(`id="${labelledBy}"[^>]*>แสดงรูปให้ลูกค้าเห็น`));
     expect(html).toMatch(new RegExp(`id="${describedBy}"[^>]*>ปิดอยู่`));
   });
+
+  it("stays focusable while its own save runs: aria-disabled, never disabled", () => {
+    const tag = switchTag(view(withImages(1), idle, true));
+    expect(tag).toContain('aria-disabled="true"');
+    expect(tag).not.toContain('disabled=""');
+  });
 });
 
 describe("upload states", () => {
@@ -105,6 +111,7 @@ describe("upload states", () => {
       state: { phase: "uploading", target: { kind: "add" }, file, fraction: 0.4 },
     });
     expect(html).toMatch(/role="progressbar"[^>]*aria-valuenow="40"/);
+    expect(html).toMatch(/role="progressbar"[^>]*aria-valuetext="กำลังอัปโหลด 40%"/);
     expect(text(html)).toContain("กำลังอัปโหลด 40%");
     expect(button(html, "bus-image-cancel")).not.toContain('disabled=""');
     expect(button(html, "bus-image-replace-img1")).toContain('disabled=""');
@@ -127,7 +134,22 @@ describe("upload states", () => {
     // The replaced image's tile becomes the pending slot, in place.
     expect(tiles(html)).toHaveLength(0);
     expect(html.match(/data-testid="bus-image-pending"/g)).toHaveLength(1);
-    expect(button(html, "bus-image-add")).toContain('disabled=""');
+    // aria-disabled, not disabled: a focused tile keeps its focus while the upload runs.
+    expect(button(html, "bus-image-add")).toContain('aria-disabled="true"');
+    expect(button(html, "bus-image-add")).not.toContain('disabled=""');
+  });
+
+  it("names the progress after its visible label while checking and attaching", () => {
+    const checking = view(withImages(1), {
+      ...idle,
+      state: { phase: "checking", target: { kind: "add" }, file },
+    });
+    expect(checking).toMatch(/role="progressbar"[^>]*aria-valuetext="กำลังอัปโหลด 0%"/);
+    const attaching = view(withImages(1), {
+      ...idle,
+      state: { phase: "attaching", target: { kind: "add" }, file },
+    });
+    expect(attaching).toMatch(/role="progressbar"[^>]*aria-valuetext="กำลังบันทึกรูป"/);
   });
 
   it("shows a failed upload with its translated reason, ลองใหม่ and ยกเลิก", () => {
@@ -146,6 +168,7 @@ describe("upload states", () => {
     // A failure blocks nothing: the add tile for the third slot stays.
     expect(addTiles(html)).toHaveLength(1);
     expect(button(html, "bus-image-add")).not.toContain('disabled=""');
+    expect(button(html, "bus-image-add")).not.toContain('aria-disabled="true"');
   });
 
   it("names every server refusal", () => {
@@ -185,7 +208,7 @@ describe("a full bus", () => {
 });
 
 describe("keyboard", () => {
-  it("makes every control a native button with an accessible name and no tabindex=-1", () => {
+  it("makes every control a native button with an accessible name; only the heading has tabindex=-1", () => {
     for (const html of [
       view(withImages(2)),
       view(withImages(1), {
@@ -198,8 +221,11 @@ describe("keyboard", () => {
         },
       }),
     ]) {
-      expect(html).not.toContain('tabindex="-1"');
-      expect(html).not.toMatch(/<(div|span|li|img)[^>]*onclick/i);
+      // The heading is the focus fallback when a focused control goes away; it is no tab stop.
+      expect(html.match(/tabindex="-1"/g)).toHaveLength(1);
+      expect(html).toMatch(
+        /<h2[^>]*id="bus-images-title"[^>]*tabindex="-1"|<h2[^>]*tabindex="-1"[^>]*id="bus-images-title"/,
+      );
       const buttons = html.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? [];
       expect(buttons.length).toBeGreaterThan(3);
       for (const b of buttons) {

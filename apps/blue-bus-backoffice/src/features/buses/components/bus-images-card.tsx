@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { errorMessageKey } from "@/features/auth";
@@ -18,6 +18,7 @@ import {
 import type { BusDetail, BusImage } from "../types";
 import { BUS_IMAGE_LIMIT, BUS_IMAGE_TYPES } from "../utils/bus-image-file";
 import { uploadFailureKey } from "../utils/bus-image-errors";
+import { focusFellOut } from "../utils/focus-fallback";
 import { ConfirmImageDialog } from "./confirm-image-dialog";
 
 /** One image row: a list row below lg (thumbnail left, actions right), a tile in a 3-column grid from lg. */
@@ -76,14 +77,14 @@ function Progress({ state, className }: { state: UploadState; className?: string
   const attaching = state.phase === "attaching";
   const percent =
     state.phase === "uploading" ? Math.round(state.fraction * 100) : attaching ? 100 : 0;
+  const label = attaching ? t("attaching") : t("uploading", { percent });
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <span className="text-sm font-semibold tabular-nums">
-        {attaching ? t("attaching") : t("uploading", { percent })}
-      </span>
+      <span className="text-sm font-semibold tabular-nums">{label}</span>
       <div
         role="progressbar"
         aria-valuenow={percent}
+        aria-valuetext={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-label={t("progressLabel")}
@@ -240,11 +241,12 @@ function ShowImagesSwitch({
           aria-labelledby={labelId}
           aria-describedby={captionId}
           data-testid="bus-show-images"
-          disabled={pending}
+          // aria-disabled, not disabled: a disabled button drops its focus to <body>.
+          aria-disabled={pending}
           onClick={() => {
-            onToggle(!on);
+            if (!pending) onToggle(!on);
           }}
-          className="inline-flex min-h-touch min-w-touch flex-none items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-touch min-w-touch flex-none items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
         >
           <span
             aria-hidden="true"
@@ -321,16 +323,48 @@ export function BusImagesView({
   const extraSlot = pending && !replacedImage ? pending : null;
   const showAdd = images.length + (extraSlot ? 1 : 0) < BUS_IMAGE_LIMIT;
   const full = images.length >= BUS_IMAGE_LIMIT;
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const lastFocused = useRef<Element | null>(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const onFocusIn = (event: FocusEvent) => {
+      lastFocused.current = event.target instanceof Element ? event.target : null;
+    };
+    section.addEventListener("focusin", onFocusIn);
+    return () => {
+      section.removeEventListener("focusin", onFocusIn);
+    };
+  }, []);
+
+  // A write removed the focused control (a deleted row, the add tile at 3
+  // images, a replaced slot), or the remove dialog closed with its opener gone:
+  // focus lands on the heading instead of <body>. A layout effect, so it runs
+  // after the dialog's own cleanup has tried the opener.
+  useLayoutEffect(() => {
+    if (focusFellOut(lastFocused.current, document.activeElement, document.body)) {
+      lastFocused.current = null;
+      headingRef.current?.focus();
+    }
+  });
 
   return (
     <section
+      ref={sectionRef}
       data-testid="bus-images-card"
       aria-labelledby="bus-images-title"
       className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 lg:p-5"
     >
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="bus-images-title" className="text-base font-semibold">
+          <h2
+            ref={headingRef}
+            id="bus-images-title"
+            tabIndex={-1}
+            className="text-base font-semibold focus:outline-none"
+          >
             {t("title")}
           </h2>
           <span data-testid="bus-images-count" className="text-sm text-muted tabular-nums">
@@ -405,11 +439,12 @@ export function BusImagesView({
             <button
               type="button"
               data-testid="bus-image-add"
-              disabled={locked}
+              // aria-disabled keeps the focus of a tile that just started an upload.
+              aria-disabled={locked}
               onClick={() => {
-                onPick({ kind: "add" });
+                if (!locked) onPick({ kind: "add" });
               }}
-              className="flex min-h-touch w-full items-center justify-center gap-2 rounded-field border-2 border-dashed border-line-strong bg-surface px-4 py-3 font-semibold text-brand hover:bg-brand-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 lg:aspect-[4/3] lg:flex-col lg:gap-1"
+              className="flex min-h-touch w-full items-center justify-center gap-2 rounded-field border-2 border-dashed border-line-strong bg-surface px-4 py-3 font-semibold text-brand hover:bg-brand-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-surface lg:aspect-[4/3] lg:flex-col lg:gap-1"
             >
               <span
                 aria-hidden="true"
