@@ -69,12 +69,11 @@ describe("PasswordCard with a password", () => {
     const next = screen.getByLabelText<HTMLInputElement>("รหัสผ่านใหม่");
     expect(current.type).toBe("password");
     expect(next.type).toBe("password");
-    const toggles = screen.getAllByRole("button", { name: "แสดง" });
-    expect(toggles).toHaveLength(2);
-    await userEvent.click(toggles.at(1) ?? current);
+    expect(screen.getAllByRole("button", { name: /^แสดง / })).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "แสดง รหัสผ่านใหม่" }));
     expect(next.type).toBe("text");
     expect(current.type).toBe("password");
-    expect(screen.getByRole("button", { name: "ซ่อน" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ซ่อน รหัสผ่านใหม่" })).toBeTruthy();
   });
 
   it("validates the new password length without calling the API", async () => {
@@ -130,7 +129,7 @@ describe("PasswordCard with a password", () => {
     changeAsync.mockResolvedValue(USER);
     renderCard();
     await fill("oldpass1", "newpassword1");
-    await userEvent.click(screen.getAllByRole("button", { name: "แสดง" }).at(0) ?? document.body);
+    await userEvent.click(screen.getByRole("button", { name: "แสดง รหัสผ่านปัจจุบัน" }));
     await userEvent.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
     expect((await screen.findByRole("status")).textContent).toBe(
       "✓ เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นออกจากระบบแล้ว",

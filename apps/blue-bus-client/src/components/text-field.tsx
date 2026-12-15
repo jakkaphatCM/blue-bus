@@ -48,6 +48,7 @@ export function TextField({
           className={cn(
             "h-field rounded-field border border-line-strong bg-surface px-3.5 text-base text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand",
             error && "border-danger-strong",
+            suffix && "pe-20",
             className,
           )}
           {...inputProps}

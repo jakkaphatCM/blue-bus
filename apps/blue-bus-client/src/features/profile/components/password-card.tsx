@@ -58,16 +58,19 @@ function ShowToggle({
   shown,
   onToggle,
   controls,
+  label,
 }: {
   shown: boolean;
   onToggle: () => void;
   controls: string;
+  label: string;
 }) {
   const t = useTranslations("profile.password");
   return (
     <button
       type="button"
       onClick={onToggle}
+      aria-label={`${shown ? t("hide") : t("show")} ${label}`}
       aria-controls={controls}
       aria-pressed={shown}
       className="min-h-touch rounded-field px-3 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
@@ -148,6 +151,7 @@ function ChangePasswordForm() {
                 toggle("currentPassword");
               }}
               controls="password-current"
+              label={t("current")}
             />
           }
           {...register("currentPassword")}
@@ -167,6 +171,7 @@ function ChangePasswordForm() {
                 toggle("newPassword");
               }}
               controls="password-new"
+              label={t("new")}
             />
           }
           {...register("newPassword")}
