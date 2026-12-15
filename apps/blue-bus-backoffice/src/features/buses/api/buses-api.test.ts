@@ -8,7 +8,17 @@ const { get, post, patch, del } = vi.hoisted(() => ({
 }));
 vi.mock("@/service/api", () => ({ api: { get, post, patch, delete: del } }));
 
-import { createBus, deleteBus, getBus, listBuses, setBusActive, updateBus } from "./buses-api";
+import {
+  attachBusImage,
+  createBus,
+  deleteBus,
+  deleteBusImage,
+  presignBusImage,
+  getBus,
+  listBuses,
+  setBusActive,
+  updateBus,
+} from "./buses-api";
 
 const item = { id: "b1" };
 const counts = { active: 2, inactive: 1 };
@@ -67,5 +77,30 @@ describe("bus calls", () => {
   it("deletes without reading a body (204)", async () => {
     await expect(deleteBus("b1")).resolves.toBeUndefined();
     expect(del).toHaveBeenCalledWith("/api/v1/admin/buses/b1");
+  });
+});
+
+describe("bus image calls", () => {
+  it("presigns with contentType, size and replaceImageId", async () => {
+    post.mockResolvedValue({ data: { data: { item: { uploadId: "u1" } } } });
+    await expect(
+      presignBusImage("b1", { contentType: "image/png", size: 3, replaceImageId: "i1" }),
+    ).resolves.toEqual({ uploadId: "u1" });
+    expect(post).toHaveBeenCalledWith("/api/v1/admin/buses/b1/images/uploads", {
+      contentType: "image/png",
+      size: 3,
+      replaceImageId: "i1",
+    });
+  });
+
+  it("attaches by uploadId and returns the bus", async () => {
+    await expect(attachBusImage("b1", { uploadId: "u1" })).resolves.toBe(item);
+    expect(post).toHaveBeenCalledWith("/api/v1/admin/buses/b1/images", { uploadId: "u1" });
+  });
+
+  it("deletes an image and returns the bus", async () => {
+    del.mockResolvedValue({ data: { data: { item } } });
+    await expect(deleteBusImage("b1", "i 1")).resolves.toBe(item);
+    expect(del).toHaveBeenCalledWith("/api/v1/admin/buses/b1/images/i%201");
   });
 });

@@ -47,6 +47,8 @@ export const unusedBus: BusDetail = {
   upcomingTrips: [],
   layoutVerdict: { allowed: true, reason: null, tripCount: 0 },
   delete: { allowed: true, reason: null, tripCount: 0, scheduleCount: 0 },
+  images: [],
+  showImages: false,
 };
 
 /** In use: one active slot, 3 booked and 11 movable upcoming trips, 65 trips in all. */

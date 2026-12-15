@@ -23,6 +23,8 @@ const bus: BusDetail = {
   upcomingTrips: [],
   layoutVerdict: { allowed: false, reason: "has_trips", tripCount: 3 },
   delete: { allowed: false, reason: "has_trips", tripCount: 3, scheduleCount: 1 },
+  images: [],
+  showImages: false,
 };
 
 function render(props: {

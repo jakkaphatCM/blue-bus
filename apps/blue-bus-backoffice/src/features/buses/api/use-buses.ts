@@ -8,7 +8,16 @@ import {
 import { parseApiError } from "@/lib/api-error";
 import { busKeys, settleDeletedDetail } from "@/lib/catalogue-keys";
 import type { BusDetail, BusInput, BusListQuery, BusPatch } from "../types";
-import { createBus, deleteBus, getBus, listBuses, setBusActive, updateBus } from "./buses-api";
+import {
+  attachBusImage,
+  createBus,
+  deleteBus,
+  deleteBusImage,
+  getBus,
+  listBuses,
+  setBusActive,
+  updateBus,
+} from "./buses-api";
 
 export { busKeys };
 
@@ -112,4 +121,35 @@ export function deleteBusMutationOptions(queryClient: QueryClient, id: string) {
 export function useDeleteBus(id: string) {
   const queryClient = useQueryClient();
   return useMutation(deleteBusMutationOptions(queryClient, id));
+}
+
+/** Not retried: a retry after a lost response would answer BUS_IMAGE_UPLOAD_NOT_FOUND. */
+export function attachBusImageMutationOptions(queryClient: QueryClient, id: string) {
+  return {
+    mutationFn: (body: { uploadId: string; replaceImageId?: string }) => attachBusImage(id, body),
+    onSuccess: (bus: BusDetail) => {
+      putBus(queryClient, bus);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: busKeys.lists() }),
+  };
+}
+
+export function useAttachBusImage(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation(attachBusImageMutationOptions(queryClient, id));
+}
+
+export function deleteBusImageMutationOptions(queryClient: QueryClient, id: string) {
+  return {
+    mutationFn: (imageId: string) => deleteBusImage(id, imageId),
+    onSuccess: (bus: BusDetail) => {
+      putBus(queryClient, bus);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: busKeys.lists() }),
+  };
+}
+
+export function useDeleteBusImage(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation(deleteBusImageMutationOptions(queryClient, id));
 }

@@ -67,6 +67,21 @@ export interface BusDeleteVerdict {
   scheduleCount: number;
 }
 
+export interface BusImage {
+  id: string;
+  url: string;
+  position: number;
+}
+
+/** A presigned storage upload from `POST /admin/buses/:busId/images/uploads`. */
+export interface BusImageUpload {
+  uploadId: string;
+  url: string;
+  method: "PUT";
+  headers: Record<string, string>;
+  expiresAt: string;
+}
+
 export interface BusDetail {
   id: string;
   plate: string;
@@ -80,6 +95,8 @@ export interface BusDetail {
   upcomingTrips: BusUpcomingTrip[];
   layoutVerdict: BusLayoutVerdict;
   delete: BusDeleteVerdict;
+  images: BusImage[];
+  showImages: boolean;
 }
 
 export interface BusInput {
@@ -90,6 +107,6 @@ export interface BusInput {
 }
 
 /** An absent field is kept. */
-export type BusPatch = Partial<BusInput>;
+export type BusPatch = Partial<BusInput> & { showImages?: boolean };
 
 export type BusListQuery = CatalogueQuery & { type?: BusType };
