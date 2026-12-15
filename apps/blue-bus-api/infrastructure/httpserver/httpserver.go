@@ -46,6 +46,8 @@ func NewEngine(cfg *config.Config, log *zap.Logger) *engine.Engine {
 	cors := engine.DefaultCORSConfig()
 	cors.AllowOrigins = cfg.CORSAllowOrigins
 	cors.AllowCredentials = true
+	// The browser reads Retry-After from a 429 (the wait shown to the user).
+	cors.ExposeHeaders = append(cors.ExposeHeaders, "Retry-After")
 	e.Use(engine.CORS(cors))
 
 	if cfg.DocsEnabled {

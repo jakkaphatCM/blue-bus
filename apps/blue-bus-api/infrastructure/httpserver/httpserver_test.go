@@ -42,3 +42,17 @@ func TestNewEngine_LimitsRequestBody(t *testing.T) {
 		t.Errorf("body over the limit: %d, want the read to fail", code)
 	}
 }
+
+// A 429's Retry-After is unreadable by the browser unless CORS exposes it.
+func TestNewEngine_CORSExposesRetryAfter(t *testing.T) {
+	e := NewEngine(&config.Config{CORSAllowOrigins: []string{"http://localhost:3000"}}, zap.NewNop())
+	e.GET("/ping", func(c *engine.Context) { c.String(http.StatusOK, "ok") })
+	req := httptest.NewRequest(http.MethodGet, "/ping", nil)
+	req.Header.Set("Origin", "http://localhost:3000")
+	w := httptest.NewRecorder()
+	e.ServeHTTP(w, req)
+	expose := w.Header().Get("Access-Control-Expose-Headers")
+	if !strings.Contains(expose, "Retry-After") || !strings.Contains(expose, "Content-Length") {
+		t.Errorf("Access-Control-Expose-Headers = %q, want Content-Length and Retry-After", expose)
+	}
+}
