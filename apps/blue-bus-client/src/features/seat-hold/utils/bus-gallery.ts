@@ -16,3 +16,12 @@ export function stepIndex(index: number, count: number, key: string): number | n
 export function clampIndex(index: number, count: number): number {
   return Math.min(Math.max(index, 0), Math.max(count - 1, 0));
 }
+
+export type ViewerKeyAction = { kind: "move"; index: number } | { kind: "close" };
+
+/** What a key does in the viewer: an arrow moves (null at that end), Escape closes. */
+export function viewerKey(index: number, count: number, key: string): ViewerKeyAction | null {
+  if (key === "Escape") return { kind: "close" };
+  const next = stepIndex(index, count, key);
+  return next === null ? null : { kind: "move", index: next };
+}

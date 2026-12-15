@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { BusImage } from "../types";
-import { stepIndex } from "../utils/bus-gallery";
+import { stepIndex, viewerKey } from "../utils/bus-gallery";
 
 export interface BusImageViewerProps {
   /** The visible images (failed ones already removed); never empty. */
@@ -36,9 +36,12 @@ function Arrow({ dir, className }: { dir: "prev" | "next"; className: string }) 
 }
 
 const ROUND_BUTTON =
-  "flex size-13 flex-none items-center justify-center rounded-full bg-surface/15 text-surface hover:bg-surface/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface disabled:opacity-35 disabled:hover:bg-surface/15";
+  "flex size-13 flex-none items-center justify-center rounded-full bg-surface/15 text-surface hover:bg-surface/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-surface/15";
 
 /**
+ * The end arrows are `aria-disabled` with a no-op click, not `disabled`: a
+ * disabled button that has focus drops it to <body>, outside the dialog.
+ *
  * Full-screen bus photo viewer: a native modal `<dialog>` (`showModal()`
  * gives the inert background and the focus trap, like PopoverSheet's sheet).
  * ←/→ move between photos and stop at the ends; Esc closes. Rendered only
@@ -68,22 +71,26 @@ export function BusImageViewer({
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
     closeRef.current?.focus();
+    // On document, not the dialog: keys still count if focus ever lands on
+    // <body> (the modal dialog keeps the rest of the page inert anyway).
     const onKeyDown = (event: KeyboardEvent) => {
       const now = latest.current;
-      const next = stepIndex(now.index, now.count, event.key);
-      if (next === null) return;
+      const action = viewerKey(now.index, now.count, event.key);
+      if (!action) return;
       event.preventDefault();
-      now.onIndex(next);
+      if (action.kind === "close") now.onClose();
+      else now.onIndex(action.index);
     };
-    // Esc fires `cancel`; keep the dialog under React's control.
+    // Other close requests (e.g. a phone's back gesture) fire `cancel`;
+    // keep the dialog under React's control.
     const onCancel = (event: Event) => {
       event.preventDefault();
       latest.current.onClose();
     };
-    dialog.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown);
     dialog.addEventListener("cancel", onCancel);
     return () => {
-      dialog.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown);
       dialog.removeEventListener("cancel", onCancel);
       if (dialog.open) dialog.close();
     };
@@ -129,9 +136,10 @@ export function BusImageViewer({
         <button
           type="button"
           aria-label={t("prev")}
-          disabled={index === 0}
+          aria-disabled={index === 0}
           onClick={() => {
-            onIndex(index - 1);
+            const next = stepIndex(index, count, "ArrowLeft");
+            if (next !== null) onIndex(next);
           }}
           className={ROUND_BUTTON}
         >
@@ -153,9 +161,10 @@ export function BusImageViewer({
         <button
           type="button"
           aria-label={t("next")}
-          disabled={index === count - 1}
+          aria-disabled={index === count - 1}
           onClick={() => {
-            onIndex(index + 1);
+            const next = stepIndex(index, count, "ArrowRight");
+            if (next !== null) onIndex(next);
           }}
           className={ROUND_BUTTON}
         >

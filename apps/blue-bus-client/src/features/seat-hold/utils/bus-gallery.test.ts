@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampIndex, stepIndex, visibleImages } from "./bus-gallery";
+import { clampIndex, stepIndex, viewerKey, visibleImages } from "./bus-gallery";
 
 const IMAGES = [
   { id: "a", url: "http://img.test/a.jpg" },
@@ -51,5 +51,24 @@ describe("clampIndex", () => {
     expect(clampIndex(2, 2)).toBe(1);
     expect(clampIndex(1, 3)).toBe(1);
     expect(clampIndex(-1, 3)).toBe(0);
+  });
+});
+
+describe("viewerKey", () => {
+  it("moves with the arrows and closes on Escape", () => {
+    expect(viewerKey(0, 3, "ArrowRight")).toEqual({ kind: "move", index: 1 });
+    expect(viewerKey(2, 3, "ArrowLeft")).toEqual({ kind: "move", index: 1 });
+    expect(viewerKey(1, 3, "Escape")).toEqual({ kind: "close" });
+  });
+
+  it("keeps working from the ends: the other arrow still moves, the blocked one does nothing", () => {
+    expect(viewerKey(2, 3, "ArrowRight")).toBeNull();
+    expect(viewerKey(2, 3, "ArrowLeft")).toEqual({ kind: "move", index: 1 });
+    expect(viewerKey(0, 3, "ArrowLeft")).toBeNull();
+    expect(viewerKey(0, 3, "ArrowRight")).toEqual({ kind: "move", index: 1 });
+  });
+
+  it("ignores other keys", () => {
+    expect(viewerKey(1, 3, "Tab")).toBeNull();
   });
 });

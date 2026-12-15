@@ -20,11 +20,21 @@ function render(node: ReactNode): string {
   );
 }
 
-/** Whether the `<button>` named `label` carries `disabled`. */
-function disabled(html: string, label: string): boolean {
+/** The opening `<button>` tag named `label`. */
+function buttonTag(html: string, label: string): string {
   const tag = new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`).exec(html)?.[0];
   if (!tag) throw new Error(`no button ${label}`);
-  return tag.includes('disabled=""');
+  return tag;
+}
+
+/**
+ * At an end the arrow is `aria-disabled`, never `disabled`: a disabled button
+ * drops focus to <body>, outside the dialog, and the arrow keys stop working.
+ */
+function disabled(html: string, label: string): boolean {
+  const tag = buttonTag(html, label);
+  expect(tag).not.toContain('disabled=""');
+  return tag.includes('aria-disabled="true"');
 }
 
 function count(html: string, needle: string): number {
