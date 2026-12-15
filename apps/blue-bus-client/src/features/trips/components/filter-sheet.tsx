@@ -168,13 +168,13 @@ export function FilterSheet({
       <div className="mt-auto flex gap-2">
         <Button
           intent="ghost"
-          className="flex-1"
+          className="flex-1 whitespace-nowrap"
           data-testid="filter-sheet-clear"
           onClick={onClear}
         >
           {t("clear")}
         </Button>
-        <Button className="flex-[1.4]" data-testid="filter-show" onClick={onClose}>
+        <Button className="flex-1 whitespace-nowrap" data-testid="filter-show" onClick={onClose}>
           {t("show", { count: shown })}
         </Button>
       </div>

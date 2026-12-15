@@ -5,6 +5,7 @@ import {
   parseSearchParams,
   returnErrorResolved,
   searchFormSchema,
+  queryString,
   toSearchUrl,
   withOut,
 } from "./search-params";
@@ -235,5 +236,19 @@ describe("withOut", () => {
     const given = params();
     withOut(given, "T1");
     expect(given.has("out")).toBe(false);
+  });
+});
+
+describe("queryString", () => {
+  it("writes list commas unencoded and keeps other encoding", () => {
+    const p = new URLSearchParams();
+    p.set("time", "morning,evening");
+    p.set("q", "a b&c");
+    expect(queryString(p)).toBe("time=morning,evening&q=a+b%26c");
+  });
+  it("withOut keeps the comma readable", () => {
+    expect(withOut(new URLSearchParams("time=morning,evening"), "T1")).toBe(
+      "/trips?time=morning,evening&out=T1",
+    );
   });
 });

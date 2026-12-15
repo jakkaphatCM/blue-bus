@@ -51,6 +51,7 @@ function CheckRow({
   range?: string;
   count: number;
 }) {
+  const t = useTranslations("trips.filters");
   return (
     <label
       className={cn(
@@ -62,6 +63,7 @@ function CheckRow({
         <input
           type="checkbox"
           data-testid={testId}
+          aria-label={t("optionLabel", { label: range ? `${label} ${range}` : label, count })}
           checked={checked}
           onChange={onToggle}
           className="size-4.5 flex-none accent-brand"
@@ -82,17 +84,20 @@ function Chip({
   onToggle,
   children,
   faint,
+  name,
 }: {
   testId: string;
   pressed: boolean;
   onToggle: () => void;
   children: ReactNode;
   faint: boolean;
+  name: string;
 }) {
   return (
     <button
       type="button"
       data-testid={testId}
+      aria-label={name}
       aria-pressed={pressed}
       onClick={onToggle}
       className={cn(
@@ -114,7 +119,9 @@ function PriceInput({
   onCommit,
   label,
   testId,
+  placeholder,
 }: {
+  placeholder: number;
   value: number | null;
   onCommit: (next: number | null) => void;
   label: string;
@@ -151,6 +158,7 @@ function PriceInput({
       inputMode="numeric"
       autoComplete="off"
       aria-label={label}
+      placeholder={String(placeholder)}
       data-testid={testId}
       value={text}
       onChange={(e) => {
@@ -198,6 +206,7 @@ export function FilterFields({ filters, facets, onChange, variant }: FilterField
                   toggleWindow(w);
                 }}
                 faint={count === 0}
+                name={t("optionLabel", { label: t(`window.${w}`), count })}
               >
                 {t(`window.${w}`)} · {count}
               </Chip>
@@ -226,6 +235,7 @@ export function FilterFields({ filters, facets, onChange, variant }: FilterField
               onCommit={(minPrice) => {
                 onChange({ ...filters, minPrice });
               }}
+              placeholder={facets.priceBounds.min}
               label={t("priceMin")}
               testId="filter-min-price"
             />
@@ -235,6 +245,7 @@ export function FilterFields({ filters, facets, onChange, variant }: FilterField
               onCommit={(maxPrice) => {
                 onChange({ ...filters, maxPrice });
               }}
+              placeholder={facets.priceBounds.max}
               label={t("priceMax")}
               testId="filter-max-price"
             />
@@ -259,6 +270,7 @@ export function FilterFields({ filters, facets, onChange, variant }: FilterField
                     toggleBus(type);
                   }}
                   faint={count === 0}
+                  name={t("optionLabel", { label: tType(type), count })}
                 >
                   {tType(type)} · {count}
                 </Chip>

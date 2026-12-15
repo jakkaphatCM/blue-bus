@@ -256,6 +256,7 @@
       "priceMin": "Minimum price",
       "priceMax": "Maximum price",
       "priceTo": "to",
+      "optionLabel": "{label}, {count, plural, one {# trip} other {# trips}}",
       "priceBounds": "In these results: {min}–{max} THB",
       "busType": "Bus type",
       "available": "Hide full trips",

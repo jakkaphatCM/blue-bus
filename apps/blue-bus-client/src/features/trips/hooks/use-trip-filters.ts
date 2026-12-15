@@ -16,6 +16,7 @@ import {
   type TripFacets,
   type TripFilters,
 } from "../utils/trip-filters";
+import { queryString } from "../utils/search-params";
 
 export interface UseTripFilters {
   filters: TripFilters;
@@ -45,7 +46,7 @@ export function useTripFilters(leg: FilterLeg, trips: TripSummary[] | undefined)
   const setFilters = useCallback(
     (next: TripFilters) => {
       const params = writeFilters(new URLSearchParams(window.location.search), leg, next);
-      window.history.replaceState(null, "", `/trips?${params.toString()}`);
+      window.history.replaceState(null, "", `/trips?${queryString(params)}`);
     },
     [leg],
   );

@@ -140,6 +140,14 @@ export function parseSearchParams(
   return { criteria, complete, outId: returnDate && out ? out : null };
 }
 
+/**
+ * `params.toString()` with the commas of list params (`time=morning,evening`)
+ * left readable; `URLSearchParams` would write them as `%2C`.
+ */
+export function queryString(params: URLSearchParams): string {
+  return params.toString().replaceAll("%2C", ",");
+}
+
 export function toSearchUrl(c: SearchCriteria, outId?: string | null): string {
   const params = new URLSearchParams({ from: c.from, to: c.to, date: c.date });
   if (c.returnDate) {
@@ -158,5 +166,5 @@ export function withOut(params: URLSearchParams, outId: string | null): string {
   const next = new URLSearchParams(params);
   if (outId) next.set("out", outId);
   else next.delete("out");
-  return `/trips?${next.toString()}`;
+  return `/trips?${queryString(next)}`;
 }

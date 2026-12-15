@@ -256,6 +256,7 @@
       "priceMin": "ราคาต่ำสุด",
       "priceMax": "ราคาสูงสุด",
       "priceTo": "ถึง",
+      "optionLabel": "{label} {count} เที่ยว",
       "priceBounds": "ในผลนี้ {min}–{max} บาท",
       "busType": "ประเภทรถ",
       "available": "ซ่อนเที่ยวที่เต็ม",

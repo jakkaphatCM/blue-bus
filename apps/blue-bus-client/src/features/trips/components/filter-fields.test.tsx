@@ -76,4 +76,20 @@ describe("FilterFields", () => {
     );
     expect(render()).toContain('aria-checked="false"');
   });
+
+  it("gives each option a clean accessible name", () => {
+    const panel = render();
+    expect(panel).toContain('aria-label="เช้า 05:00–11:59 3 เที่ยว"');
+    expect(panel).toContain('aria-label="VIP 5 เที่ยว"');
+    const sheet = render({ variant: "sheet" });
+    expect(sheet).toContain('aria-label="เช้า 3 เที่ยว"');
+    expect(sheet).toContain('aria-label="มาตรฐาน 3 เที่ยว"');
+  });
+
+  it("uses the facet bounds as price placeholders, values stay empty", () => {
+    const html = render();
+    expect(html).toContain('placeholder="450"');
+    expect(html).toContain('placeholder="650"');
+    expect(html).toContain('value=""');
+  });
 });
