@@ -148,3 +148,15 @@ export function toSearchUrl(c: SearchCriteria, outId?: string | null): string {
   }
   return `/trips?${params.toString()}`;
 }
+
+/**
+ * The current results url with the chosen outbound set (or removed with null),
+ * keeping every other param, filters and sort included. The search form uses
+ * `toSearchUrl` instead, so a new search clears the filters.
+ */
+export function withOut(params: URLSearchParams, outId: string | null): string {
+  const next = new URLSearchParams(params);
+  if (outId) next.set("out", outId);
+  else next.delete("out");
+  return `/trips?${next.toString()}`;
+}

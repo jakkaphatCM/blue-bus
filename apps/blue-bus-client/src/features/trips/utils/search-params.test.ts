@@ -6,6 +6,7 @@ import {
   returnErrorResolved,
   searchFormSchema,
   toSearchUrl,
+  withOut,
 } from "./search-params";
 
 const TODAY = "2026-12-03";
@@ -207,5 +208,32 @@ describe("followReturnDate", () => {
   it("keeps a return the user picked", () => {
     expect(followReturnDate("2026-12-08", "2026-12-10", "2026-12-15", TODAY)).toBeNull();
     expect(followReturnDate("2026-12-08", "2026-12-20", "2026-12-15", TODAY)).toBeNull();
+  });
+});
+
+describe("withOut", () => {
+  const params = () =>
+    new URLSearchParams("from=A&to=B&date=D&return=R&sort=price-asc&rtime=night");
+  it("withOut keeps filter params", () => {
+    const url = withOut(params(), "T1");
+    expect(url.startsWith("/trips?")).toBe(true);
+    const next = new URLSearchParams(url.slice("/trips?".length));
+    expect(next.get("out")).toBe("T1");
+    expect(next.get("sort")).toBe("price-asc");
+    expect(next.get("rtime")).toBe("night");
+    expect(next.get("from")).toBe("A");
+  });
+  it("removes out with null and keeps the rest", () => {
+    const url = withOut(new URLSearchParams(`${params().toString()}&out=T1`), null);
+    const next = new URLSearchParams(url.slice("/trips?".length));
+    expect(next.has("out")).toBe(false);
+    expect(next.get("sort")).toBe("price-asc");
+    expect(next.get("rtime")).toBe("night");
+    expect(next.get("return")).toBe("R");
+  });
+  it("does not change the params it was given", () => {
+    const given = params();
+    withOut(given, "T1");
+    expect(given.has("out")).toBe(false);
   });
 });
