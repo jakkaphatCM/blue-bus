@@ -6,7 +6,7 @@ interface MessagesModule {
   default: Record<string, unknown>;
 }
 
-// next-intl "without i18n routing": the locale comes from the NEXT_LOCALE
+// next-intl "without i18n routing": the locale comes from the bluebus-bo.locale
 // cookie, never from the URL (D11).
 // next-intl loads this file through the plugin in next.config.ts and requires
 // a default export (eslint.config.js carve-out).

@@ -51,6 +51,8 @@ describe("toJwtFields", () => {
         email: "somchai@example.com",
         role: "admin",
         hasPassword: true,
+        phone: null,
+        language: null,
       },
     };
 
