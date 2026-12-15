@@ -70,3 +70,20 @@ export function EmptyResults() {
     </div>
   );
 }
+
+/** Filters left nothing, though the day has trips: say how many and offer to clear. */
+export function NoMatchResults({ total, onClear }: { total: number; onClear: () => void }) {
+  const t = useTranslations("trips.filters");
+  return (
+    <div
+      data-testid="trip-results-no-match"
+      className="flex flex-col items-center gap-1.5 rounded-card border border-line bg-surface px-4 py-6 text-center lg:py-10"
+    >
+      <p className="text-base font-semibold">{t("noMatchTitle")}</p>
+      <p className="text-sm leading-relaxed text-muted">{t("noMatchHint", { total })}</p>
+      <Button intent="outline" size="sm" data-testid="no-match-clear" onClick={onClear}>
+        {t("clear")}
+      </Button>
+    </div>
+  );
+}

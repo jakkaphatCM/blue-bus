@@ -230,7 +230,46 @@
     "noReturnHint": "Try another return date, or book the outbound trip as one-way only",
     "changeReturnDate": "Change return date",
     "oneWayOnly": "Book one-way (outbound only)",
-    "barTotalLabel": "Total per seat"
+    "barTotalLabel": "Total per seat",
+    "filters": {
+      "title": "Filters",
+      "titleReturn": "Return trip filters",
+      "open": "Filters",
+      "openCount": "Filters ({count})",
+      "clear": "Clear filters",
+      "show": "Show {count, plural, one {# trip} other {# trips}}",
+      "close": "Close",
+      "windows": "Departure time",
+      "window": {
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening",
+        "night": "Night"
+      },
+      "windowRange": {
+        "morning": "05:00–11:59",
+        "afternoon": "12:00–16:59",
+        "evening": "17:00–20:59",
+        "night": "21:00–04:59"
+      },
+      "price": "Price per seat (THB)",
+      "priceMin": "Minimum price",
+      "priceMax": "Maximum price",
+      "priceTo": "to",
+      "priceBounds": "In these results: {min}–{max} THB",
+      "busType": "Bus type",
+      "available": "Hide full trips",
+      "sort": "Sort by",
+      "sorts": {
+        "dep-asc": "Earliest departure",
+        "dep-desc": "Latest departure",
+        "price-asc": "Price: low to high",
+        "price-desc": "Price: high to low"
+      },
+      "countFiltered": "Showing {shown} of {total} trips · {date}",
+      "noMatchTitle": "No trips match your filters",
+      "noMatchHint": "There are {total, plural, one {# trip} other {# trips}} that day. Clear the filters or try another time."
+    }
   },
   "seats": {
     "title": "Choose seats",

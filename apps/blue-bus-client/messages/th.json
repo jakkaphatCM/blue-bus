@@ -230,7 +230,46 @@
     "noReturnHint": "ลองเปลี่ยนวันกลับ หรือจองเฉพาะเที่ยวไปแบบเที่ยวเดียว",
     "changeReturnDate": "เปลี่ยนวันกลับ",
     "oneWayOnly": "จองเที่ยวเดียว (เฉพาะขาไป)",
-    "barTotalLabel": "รวมต่อที่นั่ง"
+    "barTotalLabel": "รวมต่อที่นั่ง",
+    "filters": {
+      "title": "ตัวกรอง",
+      "titleReturn": "ตัวกรองเที่ยวกลับ",
+      "open": "ตัวกรอง",
+      "openCount": "ตัวกรอง ({count})",
+      "clear": "ล้างตัวกรอง",
+      "show": "ดู {count} เที่ยว",
+      "close": "ปิด",
+      "windows": "ช่วงเวลาออก",
+      "window": {
+        "morning": "เช้า",
+        "afternoon": "บ่าย",
+        "evening": "เย็น",
+        "night": "กลางคืน"
+      },
+      "windowRange": {
+        "morning": "05:00–11:59",
+        "afternoon": "12:00–16:59",
+        "evening": "17:00–20:59",
+        "night": "21:00–04:59"
+      },
+      "price": "ราคาต่อที่นั่ง (บาท)",
+      "priceMin": "ราคาต่ำสุด",
+      "priceMax": "ราคาสูงสุด",
+      "priceTo": "ถึง",
+      "priceBounds": "ในผลนี้ {min}–{max} บาท",
+      "busType": "ประเภทรถ",
+      "available": "ซ่อนเที่ยวที่เต็ม",
+      "sort": "เรียงตาม",
+      "sorts": {
+        "dep-asc": "ออกเร็วสุดก่อน",
+        "dep-desc": "ออกช้าสุดก่อน",
+        "price-asc": "ราคาต่ำไปสูง",
+        "price-desc": "ราคาสูงไปต่ำ"
+      },
+      "countFiltered": "แสดง {shown} จาก {total} เที่ยว · {date}",
+      "noMatchTitle": "ไม่มีเที่ยวที่ตรงกับตัวกรอง",
+      "noMatchHint": "วันที่เลือกมี {total} เที่ยว ลองล้างตัวกรองหรือเลือกช่วงเวลาอื่น"
+    }
   },
   "seats": {
     "title": "เลือกที่นั่ง",
