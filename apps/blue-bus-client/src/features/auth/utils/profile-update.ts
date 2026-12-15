@@ -1,6 +1,9 @@
 import { LOCALES, type Locale } from "@/i18n/locales";
 import type { AuthUser } from "../types";
 
+/** Same cap as the API (code points). */
+const MAX_NAME_LENGTH = 100;
+
 function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 }
@@ -14,9 +17,11 @@ function isLocale(value: unknown): value is Locale {
 export function applyProfileUpdate(user: AuthUser, patch: unknown): AuthUser {
   if (typeof patch !== "object" || patch === null) return user;
   const { name, language } = patch as Record<string, unknown>;
+  const trimmed = typeof name === "string" ? name.trim() : "";
+  const nameOk = trimmed !== "" && Array.from(trimmed).length <= MAX_NAME_LENGTH;
   return {
     ...user,
-    ...(typeof name === "string" && name.trim() !== "" ? { name } : {}),
+    ...(nameOk ? { name: trimmed } : {}),
     ...(isLocale(language) ? { language } : {}),
   };
 }

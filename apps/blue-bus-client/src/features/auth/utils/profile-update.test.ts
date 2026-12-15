@@ -32,4 +32,11 @@ describe("applyProfileUpdate", () => {
     expect(applyProfileUpdate(user, null)).toEqual(user);
     expect(applyProfileUpdate(user, undefined)).toEqual(user);
   });
+
+  it("trims the name and ignores one over 100 code points", () => {
+    expect(applyProfileUpdate(user, { name: "  New  " }).name).toBe("New");
+    expect(applyProfileUpdate(user, { name: "ก".repeat(100) }).name).toBe("ก".repeat(100));
+    expect(applyProfileUpdate(user, { name: "ก".repeat(101) }).name).toBe(user.name);
+    expect(applyProfileUpdate(user, { name: "😀".repeat(100) }).name).toBe("😀".repeat(100));
+  });
 });

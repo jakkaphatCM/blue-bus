@@ -164,7 +164,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const signInUser = user as typeof user | undefined;
       const language = (signInUser?.backendSession ?? account?.backendSession)?.user.language;
       if (!language) return;
-      (await cookies()).set(LOCALE_COOKIE, language, LOCALE_COOKIE_OPTIONS);
+      try {
+        (await cookies()).set(LOCALE_COOKIE, language, LOCALE_COOKIE_OPTIONS);
+      } catch (error) {
+        // A locale cookie must never fail a sign-in.
+        console.warn("could not set the locale cookie on sign-in", error);
+      }
     },
     // D24: revoke the current API session. Best effort: the cookie is cleared
     // either way, and an expired access token just gets a 401 here.
