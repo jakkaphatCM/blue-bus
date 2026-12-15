@@ -121,7 +121,8 @@ Spaced single colon, then a double colon. Standard `type(scope): subject` is rej
 - Protect routes with `Authenticator.Require()`, then `middlewares.RequireRoles(...)`. Read the caller with `middlewares.PrincipalFrom(c)`.
 - Never trust a role claim. The middleware loads session and user from the DB on every request, so role and status are always current. A DB error answers 500, not 401, so frontends do not sign users out on a blip.
 - Usecases return `apperror` values. Handlers write them with `response.WriteError`, which emits stable codes plus `fields[]`. The API never localizes. Frontends translate codes.
-- Anything that deactivates a user or changes their credentials must call `SessionRepository.RevokeAllForUser`.
+- Anything that deactivates a user or changes their credentials must call `SessionRepository.RevokeAllForUser`; a user changing their own password (`POST /auth/me/password`) keeps the calling session (`RevokeAllForUserExcept`).
+- `/me` and the refresh response read the user from the auth context row (`authContextSelect` in `session.implem.go`): a new `users` column the frontends need must be added there too.
 - Lock order is the `users` row first, then tokens and sessions.
 - ULID public IDs are predictable. Never use them as secrets.
 

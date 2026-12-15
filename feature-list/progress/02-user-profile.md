@@ -1,0 +1,46 @@
+# 02 — User profile
+
+Spec: [features/02-user-profile.md](../features/02-user-profile.md)
+Last updated: 2026-12-15
+
+## Status
+
+| App | State | Notes |
+| --- | --- | --- |
+| API | done | Branch `feat/auth-profile-api`: `PATCH /api/v1/auth/me`, `POST /api/v1/auth/me/password`, migration 000025. |
+| Client | not started | Next PR: `/account` forms, checkout phone prefill, locale cookie from the account. |
+| Backoffice | not started | PR after the client: `/admin/profile`, `/staff/profile`. |
+
+## Decisions
+
+Design: `.context/plans/2026-12-15-03-user-profile-design.md`.
+
+- 2026-12-15: Client and backoffice both get the page, one API — the spec gives profile and password change to all roles.
+- 2026-12-15: The account's language is the source of truth; saving writes the locale cookie, sign-in sets it from the account — one value across devices, and feature 28's switcher writes the same field.
+- 2026-12-15: Checkout prefills the phone from the profile only when there is no saved draft, and never writes back — people book for others.
+- 2026-12-15: Two stacked cards, no confirm-password field, "Saved" note instead of a toast, save disabled until dirty (mockup frames 1-6).
+- 2026-12-15: A password change keeps the calling session and revokes the others (`RevokeAllForUserExcept`) — matches the spec literally with no token swap in the frontends. Rejected: revoke all and return fresh tokens (token-swap path in both apps, sign-out if the response is lost).
+- 2026-12-15: A Google-only account gets `409 PASSWORD_NOT_SET` and sets a first password only through the reset email (D9) — a device left signed in must not give a stranger a permanent password login.
+- 2026-12-15: `users.language` is nullable; NULL follows the current cookie, sign-in writes the cookie only when set, register and Google sign-up do not copy it.
+- 2026-12-15: Other devices pick up a language change at their next sign-in, and a name change at their next token refresh — no cookie write on refresh.
+- 2026-12-15 (API): both routes lock the `users` row first and refuse an inactive account with `UNAUTHORIZED` under that lock (a deactivation racing the write wins). `ChangePassword` also invalidates unused reset tokens (a mailed link cannot undo it) and clears the login block.
+- 2026-12-15 (API): the password-change limiter is keyed by user public ID, 5 wrong current passwords per 15 min, reserved before the verify like login.
+- 2026-12-15 (backoffice, planned): own locale cookie `bluebus-bo.locale`, because both apps share the `localhost` cookie jar. Update D11's cookie note in progress 01 when it lands.
+
+## Open items / next steps
+
+- [ ] Client PR (`/account`, checkout prefill, locale cookie at sign-in, `session.update`).
+- [ ] Backoffice PR (profile pages, header link, mobile menu item, own locale cookie).
+- [ ] Password-change notification email (not in spec).
+- [ ] Language on other devices before their next sign-in (feature 28 may revisit).
+
+## Gotchas
+
+- The auth middleware's user row (`authContextSelect` in `session.implem.go`) feeds `/me` and the refresh response, so it had to gain `u_phone` and `u_language`. Any future `users` column a frontend needs must be added there too.
+
+## Key files
+
+- `apps/blue-bus-api/internal/usecase/auth.implem.go`
+- `apps/blue-bus-api/internal/repository/{user,session}.implem.go`
+- `apps/blue-bus-api/migrations/000025_user_profile.up.sql`
+- `apps/blue-bus-api/routers/auth_integration_test.go`
