@@ -53,9 +53,7 @@ export function TextField({
           )}
           {...inputProps}
         />
-        {suffix ? (
-          <div className="absolute inset-y-0 right-1 flex items-center">{suffix}</div>
-        ) : null}
+        {suffix ? <div className="absolute inset-y-0 end-1 flex items-center">{suffix}</div> : null}
       </div>
       {error ? (
         <p id={errorId} data-testid={`field-error-${field}`} className="text-caption text-danger">
