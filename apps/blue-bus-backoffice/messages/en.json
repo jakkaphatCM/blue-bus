@@ -121,7 +121,9 @@
     "BUS_IMAGE_INVALID": "This file is not a supported image, or it is larger than 5 MB",
     "BUS_IMAGE_UPLOAD_NOT_FOUND": "The uploaded file has expired. Try again.",
     "BUS_IMAGE_NOT_FOUND": "This image has already been deleted",
-    "STORAGE_UNAVAILABLE": "File storage is temporarily unreachable"
+    "STORAGE_UNAVAILABLE": "File storage is temporarily unreachable",
+    "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
+    "PASSWORD_NOT_SET": "This account has no password yet. Contact an administrator."
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -145,7 +147,9 @@
     "UNSUPPORTED_TYPE": "Only JPEG, PNG or WebP is supported",
     "TOO_LARGE": "The file is larger than 5 MB",
     "LIMIT_REACHED": "This bus already has 3 images",
-    "CONTENT_MISMATCH": "This file is not a supported image, or it is larger than 5 MB"
+    "CONTENT_MISMATCH": "This file is not a supported image, or it is larger than 5 MB",
+    "INVALID_PHONE": "Phone must start with 0 and have 9 or 10 digits.",
+    "CURRENT_PASSWORD_INVALID": "The current password is not correct."
   },
   "cancellations": {
     "title": "Cancellation requests",
@@ -1935,6 +1939,40 @@
       "has_trips": "This route already has {count, plural, one {# trip} other {# trips}}.",
       "has_schedules": "This route has {count, plural, one {# timetable slot} other {# timetable slots}}.",
       "unknown": "This cannot be done right now."
+    }
+  },
+  "profile": {
+    "page": {
+      "title": "Profile",
+      "loading": "Loading your profile",
+      "loadError": "Could not load your profile",
+      "retry": "Try again"
+    },
+    "personal": {
+      "title": "Personal details",
+      "name": "Full name",
+      "email": "Email",
+      "emailLocked": "Can't be changed",
+      "phone": "Phone",
+      "optional": "(optional)",
+      "phoneHint": "Contact phone for this account",
+      "language": "Language",
+      "languageTh": "ไทย",
+      "languageEn": "English",
+      "save": "Save",
+      "saved": "✓ Saved"
+    },
+    "password": {
+      "title": "Change password",
+      "subtitle": "After you change it, all other devices are signed out. This device stays signed in.",
+      "current": "Current password",
+      "new": "New password",
+      "newHint": "8–128 characters",
+      "show": "Show",
+      "hide": "Hide",
+      "submit": "Change password",
+      "changed": "✓ Password changed. Other devices have been signed out.",
+      "rateLimited": "Too many attempts. Please wait {minutes} min and try again."
     }
   }
 }
