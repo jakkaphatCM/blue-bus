@@ -13,6 +13,7 @@ Last updated: 2026-12-10
 
 ## Decisions
 
+- 2026-12-15 (feature 05, user decision): on desktop the return step now shows the filter side bar like the outbound step, and the round-trip summary (`RoundTripBar`) is a bar fixed to the bottom at every width instead of a sticky right-hand aside. See progress 05.
 - 2026-12-07 (design `.context/plans/2026-12-07-09-round-trip-design.md`, frames `.context/mockups/round-trip/frames.html` R1–R12):
   - **Return search is client only.** The client calls `GET /trips` twice, the second time with the route reversed. It disables a return that leaves before the outbound arrives, using `legsInOrder` (`src/features/trips/utils/legs-in-order.ts`), which mirrors Go `usecase.LegsInOrder` (`retDep >= outArr`). The hold re-checks this with `INVALID_RETURN_TRIP`. We rejected a `returnDate` search parameter because it adds API work for a one-line rule.
   - **The seat page handles 1–2 legs.** One-way is the one-leg case. We rejected a separate round-trip page because it would duplicate the hold, B6/P4 and sign-in logic.
