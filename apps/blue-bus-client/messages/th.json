@@ -244,6 +244,16 @@
     "arrive": "ถึงปลายทาง",
     "bus": "รถ",
     "busDetail": "{capacity} ที่นั่ง · เหลือ {left} ที่",
+    "busImages": {
+      "alt": "รูปรถ {n} จาก {m}",
+      "viewAll": "ดูรูปรถ {count} รูป",
+      "open": "ดูรูปรถ",
+      "dialog": "รูปรถ",
+      "close": "ปิด",
+      "prev": "รูปก่อนหน้า",
+      "next": "รูปถัดไป",
+      "thumbs": "เลือกรูปรถ"
+    },
     "legend": {
       "label": "สัญลักษณ์",
       "available": "ว่าง",

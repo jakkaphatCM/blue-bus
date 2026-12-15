@@ -12,6 +12,7 @@ import { formatCurrency } from "@/lib/format-currency";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { SeatMap as SeatMapData } from "../types";
+import { BusGallery } from "./bus-gallery";
 import { MAX_SEATS_PER_BOOKING } from "../utils/selection";
 
 export function money(amount: string): string {
@@ -98,8 +99,8 @@ function BusTypeBadge({ map }: { map: SeatMapData }) {
 
 /**
  * Mobile trip card: times, price per seat, route, date and bus, then the
- * boarding stop (the drop-off waits for the desktop aside: the seat map must
- * come into view fast). A round trip's leg starts with its chip (`leg`).
+ * a strip of bus photos (if any), then the boarding stop (the drop-off waits
+ * for the desktop aside: the seat map must come into view fast). A round trip's leg starts with its chip (`leg`).
  */
 export function TripInfoCard({
   map,
@@ -141,6 +142,7 @@ export function TripInfoCard({
         {formatTripDate(trip.departureAt, locale)} ·{" "}
         {t("busSeats", { type: tType(trip.busType), capacity: trip.capacity })}
       </span>
+      <BusGallery images={map.busImages} variant="strip" />
       <TripStops
         origin={trip.origin}
         destination={trip.destination}
@@ -151,7 +153,7 @@ export function TripInfoCard({
   );
 }
 
-/** Desktop trip card in the aside: route, departure, arrival, bus, both stops. */
+/** Desktop trip card in the aside: bus photos (if any), route, departure, arrival, bus, both stops. */
 export function TripDetails({ map }: { map: SeatMapData }) {
   const t = useTranslations("seats");
   const locale = useTimeLocale();
@@ -163,6 +165,7 @@ export function TripDetails({ map }: { map: SeatMapData }) {
       aria-label={t("tripInfo")}
       className="hidden flex-col gap-2.5 rounded-card border border-line bg-surface px-5 py-4 lg:flex"
     >
+      <BusGallery images={map.busImages} variant="aside" />
       <div className="flex items-start gap-2.5">
         <svg
           viewBox="0 0 24 24"

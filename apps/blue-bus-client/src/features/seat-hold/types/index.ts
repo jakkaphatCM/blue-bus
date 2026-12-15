@@ -14,6 +14,12 @@ export interface Seat {
   version: number;
 }
 
+/** One photo of the trip's bus. A replaced photo keeps its id, so key lists on `url`. */
+export interface BusImage {
+  id: string;
+  url: string;
+}
+
 /** `GET /api/v1/trips/{id}/seats`. */
 export interface SeatMap {
   trip: TripSummary;
@@ -24,6 +30,8 @@ export interface SeatMap {
   /** 0-based column after which the aisle runs. */
   aisleAfterCol: number;
   seats: Seat[];
+  /** Ordered by position; `[]` when the bus has none or hides them. */
+  busImages: BusImage[];
   serverTime: string;
 }
 
