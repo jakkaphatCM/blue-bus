@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ export interface AppShellProps {
  */
 export function AppShell({ user, nav, logout, menuLogout, children }: AppShellProps) {
   const t = useTranslations();
+  const profileHref = user.role === "admin" ? "/admin/profile" : "/staff/profile";
   const brand = (
     <>
       <BrandMark height={28} />
@@ -52,11 +54,21 @@ export function AppShell({ user, nav, logout, menuLogout, children }: AppShellPr
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-header flex-none items-center justify-between gap-4 border-b border-line bg-surface px-4 lg:static lg:h-auto lg:min-h-16 lg:justify-end lg:px-8 lg:py-2">
           <MobileNav brand={brand} nav={nav} />
-          <UserMenu name={user.name} email={user.email} badge={badge()} logout={menuLogout} />
+          <UserMenu
+            name={user.name}
+            email={user.email}
+            badge={badge()}
+            logout={menuLogout}
+            profileHref={profileHref}
+          />
           {badge("hidden lg:inline")}
-          <span data-testid="user-name" className="hidden text-lead font-medium lg:inline">
+          <Link
+            href={profileHref}
+            data-testid="user-name"
+            className="hidden rounded-sm text-lead font-medium hover:text-brand-hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:inline"
+          >
             {user.name}
-          </span>
+          </Link>
           <div className="hidden lg:block">{logout}</div>
         </header>
         <main className="flex flex-1 flex-col gap-6 p-4 lg:p-10">{children}</main>

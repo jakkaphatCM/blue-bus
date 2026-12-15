@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -11,13 +12,15 @@ export interface UserMenuProps {
   badge: ReactNode;
   /** The sign-out control. */
   logout: ReactNode;
+  /** The role's profile page. */
+  profileHref: string;
 }
 
 /**
  * Below lg: the avatar button at the top right and the card it opens with the
  * user's name, email, role and sign-out. The card mounts only while open.
  */
-export function UserMenu({ name, email, badge, logout }: UserMenuProps) {
+export function UserMenu({ name, email, badge, logout, profileHref }: UserMenuProps) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const menuId = useId();
@@ -91,6 +94,13 @@ export function UserMenu({ name, email, badge, logout }: UserMenuProps) {
             <span className="mt-1">{badge}</span>
           </div>
           <div role="separator" className="my-1 border-t border-line" />
+          <Link
+            href={profileHref}
+            role="menuitem"
+            className="flex min-h-touch items-center rounded-md px-2 text-sm font-medium hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {t("profile")}
+          </Link>
           {logout}
         </div>
       ) : null}
