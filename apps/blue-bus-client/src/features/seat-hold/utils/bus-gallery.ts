@@ -17,6 +17,15 @@ export function clampIndex(index: number, count: number): number {
   return Math.min(Math.max(index, 0), Math.max(count - 1, 0));
 }
 
+/**
+ * The viewer index once the shown list is known: with no image left (all failed
+ * to load, or the bus stopped showing them) the viewer closes for good, so a
+ * later snapshot with images never opens it unasked.
+ */
+export function settleViewer(viewer: number | null, count: number): number | null {
+  return count === 0 ? null : viewer;
+}
+
 export type ViewerKeyAction = { kind: "move"; index: number } | { kind: "close" };
 
 /** What a key does in the viewer: an arrow moves (null at that end), Escape closes. */

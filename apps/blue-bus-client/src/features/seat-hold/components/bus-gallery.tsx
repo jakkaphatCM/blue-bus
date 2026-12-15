@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import type { BusImage } from "../types";
-import { clampIndex, visibleImages } from "../utils/bus-gallery";
+import { clampIndex, settleViewer, visibleImages } from "../utils/bus-gallery";
 import { BusImageViewer } from "./bus-image-viewer";
 
 export interface BusGalleryProps {
@@ -31,7 +31,10 @@ export function BusGallery({ images, variant }: BusGalleryProps) {
   const wasOpen = useRef(false);
 
   const shown = visibleImages(images, failed);
-  const open = viewer !== null && shown.length > 0;
+  // Adjusted during render (React's pattern for state derived from props).
+  const settled = settleViewer(viewer, shown.length);
+  if (settled !== viewer) setViewer(settled);
+  const open = settled !== null;
 
   // Runs after the viewer's own cleanup has closed the modal dialog, so the
   // opener is no longer inert when it takes focus back.
@@ -62,7 +65,7 @@ export function BusGallery({ images, variant }: BusGalleryProps) {
     ? createPortal(
         <BusImageViewer
           images={shown}
-          index={clampIndex(viewer, shown.length)}
+          index={clampIndex(settled, shown.length)}
           onIndex={setViewer}
           onClose={() => {
             setViewer(null);

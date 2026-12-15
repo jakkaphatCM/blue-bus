@@ -98,9 +98,10 @@ function BusTypeBadge({ map }: { map: SeatMapData }) {
 }
 
 /**
- * Mobile trip card: times, price per seat, route, date and bus, then the
- * a strip of bus photos (if any), then the boarding stop (the drop-off waits
- * for the desktop aside: the seat map must come into view fast). A round trip's leg starts with its chip (`leg`).
+ * Mobile trip card: times, price per seat, route, date and bus, then a strip
+ * of bus photos (if any), then the boarding stop (the drop-off waits for the
+ * desktop aside: the seat map must come into view fast). A round trip's leg
+ * starts with its chip (`leg`).
  */
 export function TripInfoCard({
   map,

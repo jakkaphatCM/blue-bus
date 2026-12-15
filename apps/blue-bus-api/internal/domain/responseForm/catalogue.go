@@ -81,7 +81,7 @@ type SeatMapResponse struct {
 	AisleAfterCol int                    `json:"aisleAfterCol" example:"1" description:"0-based column after which the aisle runs"`
 	Seats         []SeatResponse         `json:"seats"`
 	ServerTime    string                 `json:"serverTime" example:"2026-12-02T18:30:00Z"`
-	BusImages     []SeatMapImageResponse `json:"busImages" description:"Photos of the bus in position order; [] when it has none"`
+	BusImages     []SeatMapImageResponse `json:"busImages" description:"Photos of the bus in position order; [] when the bus has none or its show_images switch is off"`
 }
 
 // SeatMapImageResponse is one bus photo on the public seat map.

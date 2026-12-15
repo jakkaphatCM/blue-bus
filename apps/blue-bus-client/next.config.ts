@@ -1,26 +1,19 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { busImagePattern } from "./src/lib/bus-image-config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
-// Bus photos come from the object store's public origin (MinIO on :9000 in dev).
-const busImageOrigin = new URL(process.env.NEXT_PUBLIC_BUS_IMAGE_ORIGIN ?? "http://localhost:9000");
-const busImageLocal = ["localhost", "127.0.0.1"].includes(busImageOrigin.hostname);
+// Throws in a production build when NEXT_PUBLIC_BUS_IMAGE_ORIGIN is unset.
+const busImages = busImagePattern(process.env.NEXT_PUBLIC_BUS_IMAGE_ORIGIN, process.env.NODE_ENV);
 
 const nextConfig: NextConfig = {
   images: {
-    remotePatterns: [
-      {
-        protocol: busImageOrigin.protocol === "https:" ? "https" : "http",
-        hostname: busImageOrigin.hostname,
-        port: busImageOrigin.port,
-        pathname: "/**",
-      },
-    ],
+    remotePatterns: [busImages.remotePattern],
     // The store serves photos with max-age=3600; a replace gets a new url.
     minimumCacheTTL: 3600,
-    // The optimizer refuses private addresses unless allowed; only for a local store.
-    ...(busImageLocal ? { dangerouslyAllowLocalIP: true } : {}),
+    // The optimizer refuses private addresses unless allowed: a local store, never in production.
+    ...(busImages.allowLocalIP ? { dangerouslyAllowLocalIP: true } : {}),
   },
 };
 

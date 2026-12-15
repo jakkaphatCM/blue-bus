@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampIndex, stepIndex, viewerKey, visibleImages } from "./bus-gallery";
+import { clampIndex, settleViewer, stepIndex, viewerKey, visibleImages } from "./bus-gallery";
 
 const IMAGES = [
   { id: "a", url: "http://img.test/a.jpg" },
@@ -70,5 +70,20 @@ describe("viewerKey", () => {
 
   it("ignores other keys", () => {
     expect(viewerKey(1, 3, "Tab")).toBeNull();
+  });
+});
+
+describe("settleViewer", () => {
+  it("closes the viewer for good once no image is left", () => {
+    expect(settleViewer(1, 0)).toBeNull();
+  });
+
+  it("keeps a closed viewer closed", () => {
+    expect(settleViewer(null, 0)).toBeNull();
+    expect(settleViewer(null, 3)).toBeNull();
+  });
+
+  it("keeps an open viewer while images are left", () => {
+    expect(settleViewer(2, 3)).toBe(2);
   });
 });
