@@ -35,6 +35,9 @@ describe("FilterControls", () => {
     expect(filterButton(render({ sidebar: true }))).toContain("lg:hidden");
     expect(filterButton(render({ leg: "ret", sidebar: false }))).not.toContain("lg:hidden");
   });
+  it("the filter button announces its dialog", () => {
+    expect(filterButton(render({}))).toContain('aria-haspopup="dialog"');
+  });
   it("shows the effective sort, the active count and the summary", () => {
     const html = render({ state: state(2), summary: "แสดง 1 จาก 3 เที่ยว" });
     expect(html).toContain('<option value="price-desc" selected="">');

@@ -267,7 +267,7 @@
         "price-asc": "Price: low to high",
         "price-desc": "Price: high to low"
       },
-      "countFiltered": "Showing {shown} of {total} trips · {date}",
+      "countFiltered": "Showing {shown} of {total, plural, one {# trip} other {# trips}} · {date}",
       "noMatchTitle": "No trips match your filters",
       "noMatchHint": "There are {total, plural, one {# trip} other {# trips}} that day. Clear the filters or try another time."
     }

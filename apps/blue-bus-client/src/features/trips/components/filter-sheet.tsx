@@ -197,6 +197,7 @@ export function FilterButton({ activeCount, onClick, ref, className }: FilterBut
       ref={ref}
       type="button"
       data-testid="filter-open"
+      aria-haspopup="dialog"
       onClick={onClick}
       className={cn(
         "inline-flex min-h-touch items-center justify-center gap-1.5 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",

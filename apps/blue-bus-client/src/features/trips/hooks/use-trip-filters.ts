@@ -40,7 +40,7 @@ export function useTripFilters(leg: FilterLeg, trips: TripSummary[] | undefined)
   const visible = useMemo(() => applyFilters(trips ?? [], effective), [trips, effective]);
 
   useEffect(() => {
-    rememberResultsUrl(`${pathname}?${query}`);
+    rememberResultsUrl(`${pathname}?${queryString(new URLSearchParams(query))}`);
   }, [pathname, query]);
 
   const setFilters = useCallback(
