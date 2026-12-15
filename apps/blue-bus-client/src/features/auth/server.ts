@@ -18,6 +18,7 @@ export {
   shouldEndSession,
   type NextTokenInput,
 } from "./utils/next-token";
+export { applyProfileUpdate } from "./utils/profile-update";
 export { createKeyedSingleFlight, type SingleFlightEntry } from "./utils/single-flight";
 export { isSignedIn } from "@/lib/session-state";
 export { safeCallbackUrl } from "./utils/callback-url";
