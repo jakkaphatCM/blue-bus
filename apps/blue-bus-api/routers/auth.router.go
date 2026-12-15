@@ -11,7 +11,7 @@ import (
 )
 
 // RegisterAuthRoutes mounts the auth endpoints under /api/v1/auth. Only
-// logout and me require a session; the rest are public.
+// logout, me, profile update and password change require a session; the rest are public.
 func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlewares.Authenticator) {
 	g := e.Group("/api/v1/auth")
 	tags := engine.Tags("auth")
@@ -88,5 +88,26 @@ func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlew
 		engine.In[requestForm.BearerAuth](),
 		engine.Out[responseForm.UserEnvelope](http.StatusOK),
 		errorOut(http.StatusUnauthorized),
+	)
+	g.PATCH("/me", authn.Require(), h.UpdateProfile).Doc(
+		engine.Summary("Update the signed-in user's profile"),
+		engine.Description("Replaces name, phone and language for any role. Field errors come back as VALIDATION_FAILED with fields[] (REQUIRED, TOO_LONG, INVALID_PHONE, INVALID_VALUE). An empty phone clears it."),
+		tags,
+		engine.In[requestForm.UpdateProfileRequest](),
+		engine.Out[responseForm.UserEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+	)
+	g.POST("/me/password", authn.Require(), h.ChangePassword).Doc(
+		engine.Summary("Change the signed-in user's password"),
+		engine.Description("Needs the current password; ends every other session of the account and keeps the caller's. Errors: CURRENT_PASSWORD_INVALID (422), PASSWORD_NOT_SET (409, Google-only account), RATE_LIMITED (429, Retry-After) after repeated wrong current passwords."),
+		tags,
+		engine.In[requestForm.ChangePasswordRequest](),
+		engine.Out[responseForm.UserEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+		errorOut(http.StatusConflict),
+		errorOut(http.StatusUnprocessableEntity),
+		errorOut(http.StatusTooManyRequests),
 	)
 }

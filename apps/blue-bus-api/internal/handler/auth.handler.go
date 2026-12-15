@@ -168,3 +168,45 @@ func sessionResponse(r *usecase.AuthResult) responseForm.AuthSessionResponse {
 		User:                  responseForm.NewUserResponse(&r.User),
 	}
 }
+
+// UpdateProfile replaces the caller's name, phone and language.
+func (h *AuthHandler) UpdateProfile(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	var req requestForm.UpdateProfileRequest
+	if !bind(c, &req) {
+		return
+	}
+	user, err := h.uc.UpdateProfile(c.Request.Context(), p, usecase.UpdateProfileInput{
+		Name: req.Name, Phone: req.Phone, Language: req.Language,
+	})
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAuthUser, Item: responseForm.NewUserResponse(user)})
+}
+
+// ChangePassword sets a new password and ends the caller's other sessions.
+func (h *AuthHandler) ChangePassword(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	var req requestForm.ChangePasswordRequest
+	if !bind(c, &req) {
+		return
+	}
+	user, err := h.uc.ChangePassword(c.Request.Context(), p, usecase.ChangePasswordInput{
+		CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword,
+	})
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAuthUser, Item: responseForm.NewUserResponse(user)})
+}
