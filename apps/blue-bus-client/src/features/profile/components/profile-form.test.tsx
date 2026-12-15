@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "@/features/auth/server";
-import { localeCookieString } from "@/i18n/locale-cookie";
 import type { Locale } from "@/i18n/locales";
 import en from "../../../../messages/en.json";
 import th from "../../../../messages/th.json";
@@ -126,8 +125,61 @@ describe("ProfileForm", () => {
     });
     expect(document.cookie).toContain("NEXT_LOCALE=en");
     expect(sessionUpdate).toHaveBeenCalledWith({ name: USER.name, language: "en" });
-    // the cookie string is the shared helper's
-    expect(localeCookieString("en")).toContain("NEXT_LOCALE=en");
+  });
+
+  it("writes exactly the locale cookie string when the language changed", async () => {
+    const setCookie = vi.spyOn(document, "cookie", "set");
+    mutateAsync.mockResolvedValue({ ...USER, language: "en" });
+    renderForm();
+    await userEvent.click(screen.getByRole("radio", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+    await waitFor(() => {
+      expect(refresh).toHaveBeenCalled();
+    });
+    expect(setCookie).toHaveBeenCalledWith(
+      "NEXT_LOCALE=en; path=/; max-age=31536000; samesite=lax",
+    );
+    setCookie.mockRestore();
+  });
+
+  it("writes no cookie and does not refresh when the language is unchanged", async () => {
+    const setCookie = vi.spyOn(document, "cookie", "set");
+    mutateAsync.mockResolvedValue({ ...USER, name: "สมศรี" });
+    renderForm();
+    await userEvent.type(screen.getByLabelText(/ชื่อ-นามสกุล/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+    await screen.findByRole("status");
+    expect(setCookie).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    setCookie.mockRestore();
+  });
+
+  it("keeps a saved profile saved when the session update fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    sessionUpdate.mockRejectedValue(new Error("boom"));
+    mutateAsync.mockResolvedValue({ ...USER, language: "en" });
+    renderForm();
+    await userEvent.click(screen.getByRole("radio", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+    expect((await screen.findByRole("status")).textContent).toBe("✓ บันทึกแล้ว");
+    expect(screen.queryByTestId("form-error")).toBeNull();
+    expect(document.cookie).toContain("NEXT_LOCALE=en");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("hides the saved note once edits are made, even if they are reverted", async () => {
+    mutateAsync.mockResolvedValue({ ...USER, name: "สมศรี" });
+    renderForm();
+    const name = screen.getByLabelText(/ชื่อ-นามสกุล/);
+    await userEvent.clear(name);
+    await userEvent.type(name, "สมศรี");
+    await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+    await screen.findByRole("status");
+    await userEvent.type(name, "x");
+    await userEvent.type(name, "{Backspace}");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("saves the shown locale when the account has none", async () => {

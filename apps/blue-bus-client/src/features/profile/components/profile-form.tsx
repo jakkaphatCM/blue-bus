@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
@@ -52,17 +52,28 @@ export function ProfileForm({ user }: { user: AuthUser }) {
     defaultValues: valuesOf(user, activeLocale),
   });
 
+  useEffect(() => {
+    if (isDirty) setSaved(false);
+  }, [isDirty]);
+
   const onValid = async (values: ProfileInput) => {
     clearErrors("root");
+    setSaved(false);
     try {
       const next = await mutateAsync(values);
       const language = next.language ?? values.language;
       reset(valuesOf(next, language));
       setSaved(true);
-      await update({ name: next.name, language });
       if (language !== activeLocale) {
         document.cookie = localeCookieString(language);
         router.refresh();
+      }
+      // Best effort: the profile is already saved, so a failed session sync
+      // must not read as a failed save.
+      try {
+        await update({ name: next.name, language });
+      } catch (syncError) {
+        console.warn("session update failed after profile save", syncError);
       }
     } catch (error) {
       const apiError = parseApiError(error);
