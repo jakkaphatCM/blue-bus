@@ -74,10 +74,7 @@
       "bookings": "My bookings"
     },
     "account": {
-      "title": "My account",
-      "name": "Name",
-      "email": "Email",
-      "comingSoon": "For now this page shows your account details only. Profile settings are coming later."
+      "title": "My account"
     },
     "shell": {
       "headline": "Book your bus tickets anywhere, anytime",
@@ -805,6 +802,12 @@
     }
   },
   "profile": {
+    "page": {
+      "title": "My account",
+      "loading": "Loading your account",
+      "loadError": "Could not load your account",
+      "retry": "Try again"
+    },
     "personal": {
       "title": "Personal details",
       "name": "Full name",
