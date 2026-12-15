@@ -41,9 +41,16 @@ test.describe("profile", () => {
       "INVALID_CREDENTIALS",
     );
 
+    // The profile save wrote the locale cookie and it survives logout; clear
+    // it so the sign-in alone (events.signIn) has to set the stored language.
+    await page.context().clearCookies();
     await page.goto("/login");
     await submitLogin(page, { email: account.email, password: account.newPassword });
     await expect(page.getByTestId("user-name")).toBeVisible();
+    await page.goto("/staff/profile");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Profile", exact: true }),
+    ).toBeVisible();
   });
 
   test("an admin opens the profile from the header", async ({ page }) => {

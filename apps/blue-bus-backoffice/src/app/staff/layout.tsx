@@ -26,7 +26,7 @@ export async function StaffLayout({ children }: { children: ReactNode }) {
         user={{ name, email, role }}
         nav={<AppNav />}
         logout={<LogoutButton />}
-        menuLogout={<LogoutButton className={MENU_LOGOUT} />}
+        menuLogout={<LogoutButton className={MENU_LOGOUT} role="menuitem" />}
       >
         {children}
       </AppShell>

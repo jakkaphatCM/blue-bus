@@ -97,6 +97,9 @@ export function UserMenu({ name, email, badge, logout, profileHref }: UserMenuPr
           <Link
             href={profileHref}
             role="menuitem"
+            onClick={() => {
+              setOpen(false);
+            }}
             className="flex min-h-touch items-center rounded-md px-2 text-sm font-medium hover:bg-page focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             {t("profile")}
