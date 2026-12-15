@@ -35,7 +35,7 @@ Agreed 2026-11-30:
 - D8: Reset mail goes through Mailpit (SMTP `:1025`, UI `:8025`) — no real mail in dev.
 - D9: Reset link base follows the owner's role (customer → `CLIENT_URL`, admin/staff → `BACKOFFICE_URL`). Google-only accounts may use reset to set a first password.
 - D10: Error envelope has stable codes plus `fields[]`; the API never localizes, frontends translate.
-- D11: next-intl in both apps, `th` default and `en`, cookie `NEXT_LOCALE`, no locale in the URL. Auth strings only; the full switcher belongs to L10N.
+- D11: next-intl in both apps, `th` default and `en`, cookie `NEXT_LOCALE` in the client, but the backoffice uses its own `bluebus-bo.locale` (feature 02: both apps share the `localhost` cookie jar and the account's language now drives the cookie), no locale in the URL. Auth strings only; the full switcher belongs to L10N.
 - D12: Access TTL 24h, refresh 7 days sliding, absolute max 30 days; expiry goes to `/login?callbackUrl=` and back.
 - D13: App-role enforcement is in the API; a role/app mismatch at login returns `INVALID_CREDENTIALS`, same as a wrong password — no role enumeration.
 - D14: Backoffice `/` redirects by role; CASL role-only rules; two guard layers (`proxy.ts`, server layout). Client: home `/`, protected `/account`.
