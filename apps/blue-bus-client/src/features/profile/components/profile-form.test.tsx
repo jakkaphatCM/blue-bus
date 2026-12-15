@@ -58,7 +58,10 @@ beforeEach(() => {
   refresh.mockReset();
   document.cookie = "NEXT_LOCALE=; max-age=0; path=/";
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("ProfileForm", () => {
   it("shows the email read-only with its note, and Save disabled until dirty", async () => {
@@ -101,7 +104,9 @@ describe("ProfileForm", () => {
     await userEvent.clear(phone);
     await userEvent.type(phone, "089-999-9999");
     await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
-    expect((await screen.findByRole("status")).textContent).toBe("✓ บันทึกแล้ว");
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("✓ บันทึกแล้ว");
+    });
     expect(mutateAsync).toHaveBeenCalledWith({
       name: "สมศรี",
       phone: "089-999-9999",
@@ -112,7 +117,7 @@ describe("ProfileForm", () => {
     expect(refresh).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "บันทึก" })).toHaveProperty("disabled", true);
     await userEvent.type(name, "x");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("writes the locale cookie and refreshes when the language changed", async () => {
@@ -139,7 +144,6 @@ describe("ProfileForm", () => {
     expect(setCookie).toHaveBeenCalledWith(
       "NEXT_LOCALE=en; path=/; max-age=31536000; samesite=lax",
     );
-    setCookie.mockRestore();
   });
 
   it("writes no cookie and does not refresh when the language is unchanged", async () => {
@@ -148,10 +152,11 @@ describe("ProfileForm", () => {
     renderForm();
     await userEvent.type(screen.getByLabelText(/ชื่อ-นามสกุล/), "x");
     await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
-    await screen.findByRole("status");
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).not.toBe("");
+    });
     expect(setCookie).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
-    setCookie.mockRestore();
   });
 
   it("keeps a saved profile saved when the session update fails", async () => {
@@ -161,7 +166,9 @@ describe("ProfileForm", () => {
     renderForm();
     await userEvent.click(screen.getByRole("radio", { name: "English" }));
     await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
-    expect((await screen.findByRole("status")).textContent).toBe("✓ บันทึกแล้ว");
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("✓ บันทึกแล้ว");
+    });
     expect(screen.queryByTestId("form-error")).toBeNull();
     expect(document.cookie).toContain("NEXT_LOCALE=en");
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -176,10 +183,12 @@ describe("ProfileForm", () => {
     await userEvent.clear(name);
     await userEvent.type(name, "สมศรี");
     await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
-    await screen.findByRole("status");
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).not.toBe("");
+    });
     await userEvent.type(name, "x");
     await userEvent.type(name, "{Backspace}");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("saves the shown locale when the account has none", async () => {
@@ -188,7 +197,9 @@ describe("ProfileForm", () => {
     expect(screen.getByRole("radio", { name: "ไทย" })).toHaveProperty("checked", true);
     await userEvent.type(screen.getByLabelText(/ชื่อ-นามสกุล/), "x");
     await userEvent.click(screen.getByRole("button", { name: "บันทึก" }));
-    await screen.findByRole("status");
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).not.toBe("");
+    });
     expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ language: "th" }));
     expect(refresh).not.toHaveBeenCalled();
   });

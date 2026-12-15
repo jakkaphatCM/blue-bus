@@ -73,7 +73,9 @@ describe("PasswordCard with a password", () => {
     await userEvent.click(screen.getByRole("button", { name: "แสดง รหัสผ่านใหม่" }));
     expect(next.type).toBe("text");
     expect(current.type).toBe("password");
-    expect(screen.getByRole("button", { name: "ซ่อน รหัสผ่านใหม่" })).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "แสดง รหัสผ่านใหม่" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle.textContent).toBe("ซ่อน");
   });
 
   it("validates the new password length without calling the API", async () => {
@@ -131,9 +133,9 @@ describe("PasswordCard with a password", () => {
     await fill("oldpass1", "newpassword1");
     await userEvent.click(screen.getByRole("button", { name: "แสดง รหัสผ่านปัจจุบัน" }));
     await userEvent.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
-    expect((await screen.findByRole("status")).textContent).toBe(
-      "✓ เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นออกจากระบบแล้ว",
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("✓ เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นออกจากระบบแล้ว");
+    });
     expect(changeAsync).toHaveBeenCalledWith({
       currentPassword: "oldpass1",
       newPassword: "newpassword1",
@@ -149,9 +151,11 @@ describe("PasswordCard with a password", () => {
     renderCard();
     await fill("oldpass1", "newpassword1");
     await userEvent.click(screen.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }));
-    await screen.findByRole("status");
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).not.toBe("");
+    });
     await userEvent.type(screen.getByLabelText("รหัสผ่านปัจจุบัน"), "x");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("shows PASSWORD_NOT_SET as a form alert", async () => {

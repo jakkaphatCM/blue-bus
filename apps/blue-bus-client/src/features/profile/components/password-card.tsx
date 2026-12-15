@@ -70,7 +70,7 @@ function ShowToggle({
     <button
       type="button"
       onClick={onToggle}
-      aria-label={`${shown ? t("hide") : t("show")} ${label}`}
+      aria-label={`${t("show")} ${label}`}
       aria-controls={controls}
       aria-pressed={shown}
       className="min-h-touch rounded-field px-3 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
@@ -177,11 +177,9 @@ function ChangePasswordForm() {
           {...register("newPassword")}
         />
         <div className="flex items-center justify-end gap-3">
-          {done ? (
-            <span role="status" className="text-sm text-success-foreground">
-              {t("changed")}
-            </span>
-          ) : null}
+          <span role="status" className="text-sm text-success-foreground">
+            {done ? t("changed") : null}
+          </span>
           <Button type="submit" data-testid="password-submit" disabled={isSubmitting}>
             {t("submit")}
           </Button>
@@ -217,11 +215,9 @@ function SetPasswordLink({ email }: { email: string }) {
       <p className="text-sm text-muted">{t("sendTo", { email })}</p>
       {failure ? <FailureAlert failure={failure} /> : null}
       <div className="flex items-center justify-end gap-3">
-        {sent ? (
-          <span role="status" className="text-sm text-success-foreground">
-            {t("sent")}
-          </span>
-        ) : null}
+        <span role="status" className="text-sm text-success-foreground">
+          {sent ? t("sent") : null}
+        </span>
         <Button
           type="button"
           data-testid="password-send-link"

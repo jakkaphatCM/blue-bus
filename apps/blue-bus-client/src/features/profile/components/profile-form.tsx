@@ -162,11 +162,9 @@ export function ProfileForm({ user }: { user: AuthUser }) {
         </fieldset>
 
         <div className="flex items-center justify-end gap-3">
-          {saved && !isDirty ? (
-            <span role="status" className="text-sm text-success-foreground">
-              {t("saved")}
-            </span>
-          ) : null}
+          <span role="status" className="text-sm text-success-foreground">
+            {saved && !isDirty ? t("saved") : null}
+          </span>
           <Button type="submit" data-testid="profile-save" disabled={!isDirty || isSubmitting}>
             {t("save")}
           </Button>
