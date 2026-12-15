@@ -53,7 +53,7 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full max-w-xl flex-col gap-6">
       <h1 className="text-title leading-tight font-bold">{t("title")}</h1>
       {body}
     </div>
