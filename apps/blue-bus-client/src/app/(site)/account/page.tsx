@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { PageMain } from "@/components/page-main";
-import { AccountSummary, isSignedIn } from "@/features/auth";
+import { isSignedIn } from "@/features/auth";
+import { ProfilePage } from "@/features/profile";
 
 export async function generateMetadata() {
   const t = await getTranslations("auth.account");
@@ -15,7 +16,7 @@ export async function AccountPage() {
   if (!isSignedIn(session)) redirect(`/login?callbackUrl=${encodeURIComponent("/account")}`);
   return (
     <PageMain data-testid="account-page" className="gap-5">
-      <AccountSummary name={session.user.name} email={session.user.email} />
+      <ProfilePage />
     </PageMain>
   );
 }

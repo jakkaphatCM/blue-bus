@@ -7,7 +7,7 @@ import { Providers } from "./providers";
 vi.mock("@/service/api", () => ({ api: {} }));
 
 const session: Session = {
-  user: { id: "U1", name: "Malee", email: "m@example.com", role: "customer" },
+  user: { id: "U1", name: "Malee", email: "m@example.com", role: "customer", language: null },
   accessToken: "access-1",
   expires: "2099-01-01T00:00:00Z",
 };

@@ -10,6 +10,8 @@ export type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   /** Already translated error text. */
   error?: string;
   hint?: ReactNode;
+  /** Control placed inside the input's right edge, e.g. a show/hide button. */
+  suffix?: ReactNode;
   /** Extra label classes, e.g. a label that is visible only from lg. */
   labelClassName?: string;
   ref?: Ref<HTMLInputElement>;
@@ -22,6 +24,7 @@ export function TextField({
   field,
   error,
   hint,
+  suffix,
   labelClassName,
   className,
   ...inputProps
@@ -36,18 +39,22 @@ export function TextField({
       <label htmlFor={id} className={cn("text-sm font-medium", labelClassName)}>
         {label}
       </label>
-      <input
-        id={id}
-        data-testid={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy || undefined}
-        className={cn(
-          "h-field rounded-field border border-line-strong bg-surface px-3.5 text-base text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand",
-          error && "border-danger-strong",
-          className,
-        )}
-        {...inputProps}
-      />
+      <div className="relative flex flex-col">
+        <input
+          id={id}
+          data-testid={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          className={cn(
+            "h-field rounded-field border border-line-strong bg-surface px-3.5 text-base text-ink focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand",
+            error && "border-danger-strong",
+            suffix && "pe-20",
+            className,
+          )}
+          {...inputProps}
+        />
+        {suffix ? <div className="absolute inset-y-0 end-1 flex items-center">{suffix}</div> : null}
+      </div>
       {error ? (
         <p id={errorId} data-testid={`field-error-${field}`} className="text-caption text-danger">
           {error}

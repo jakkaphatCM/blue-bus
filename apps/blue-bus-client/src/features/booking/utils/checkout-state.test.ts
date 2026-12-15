@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkoutView,
+  isProfileSettled,
   countFieldErrors,
   focusAfterStepChange,
   formFieldPath,
@@ -15,6 +16,7 @@ import { holdFixture, valuesFixture } from "./test-fixtures";
 const base: CheckoutViewInput = {
   ready: true,
   holdLoaded: true,
+  profileSettled: true,
   holdFailed: false,
   orderLoaded: true,
   hasHold: true,
@@ -34,6 +36,13 @@ describe("checkoutView", () => {
 
   it("waits for the clock before judging a hold", () => {
     expect(checkoutView({ ...base, holdTone: null }).kind).toBe("loading");
+  });
+
+  it("waits for the profile before the form, but not before other views", () => {
+    expect(checkoutView({ ...base, profileSettled: false }).kind).toBe("loading");
+    expect(
+      checkoutView({ ...base, profileSettled: false, hasHold: false, pendingOrderId: "o1" }).kind,
+    ).toBe("redirect");
   });
 
   it("shows the form for a live hold, also in its last minute", () => {
@@ -68,7 +77,7 @@ describe("checkoutView", () => {
 
 describe("initialCheckoutValues", () => {
   it("starts empty with the account email and one passenger per seat", () => {
-    expect(initialCheckoutValues(null, 2, "me@example.com")).toEqual({
+    expect(initialCheckoutValues(null, 2, "me@example.com", "")).toEqual({
       passengers: [
         { fullName: "", idType: "national_id", idNumber: "" },
         { fullName: "", idType: "national_id", idNumber: "" },
@@ -77,9 +86,20 @@ describe("initialCheckoutValues", () => {
     });
   });
 
+  it("fills the contact phone from the profile", () => {
+    expect(initialCheckoutValues(null, 1, "a@b.c", "0812345678").contact.phone).toBe("0812345678");
+  });
+
+  it("lets the draft phone win over the profile phone", () => {
+    const values = valuesFixture();
+    expect(initialCheckoutValues(values, 1, "a@b.c", "0899999999").contact.phone).toBe(
+      values.contact.phone,
+    );
+  });
+
   it("restores the draft fitted to the seat count", () => {
     const values = valuesFixture();
-    const restored = initialCheckoutValues(values, 1, "other@example.com");
+    const restored = initialCheckoutValues(values, 1, "other@example.com", "");
     expect(restored.passengers).toEqual([values.passengers[0]]);
     expect(restored.contact).toEqual(values.contact);
   });
@@ -153,5 +173,17 @@ describe("focusAfterStepChange", () => {
   it("focuses the heading otherwise", () => {
     expect(focusAfterStepChange(1, null)).toEqual({ kind: "heading" });
     expect(focusAfterStepChange(2, "contact.phone")).toEqual({ kind: "heading" });
+  });
+});
+
+describe("isProfileSettled", () => {
+  it("is settled once the profile answered", () => {
+    expect(isProfileSettled({ data: { phone: null }, isError: false })).toBe(true);
+  });
+  it("is settled when the request failed", () => {
+    expect(isProfileSettled({ data: undefined, isError: true })).toBe(true);
+  });
+  it("is not settled while pending", () => {
+    expect(isProfileSettled({ data: undefined, isError: false })).toBe(false);
   });
 });

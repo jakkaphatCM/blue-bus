@@ -10,6 +10,7 @@ import { FormProvider, useForm, type FieldPath } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { PageMain } from "@/components/page-main";
+import { useMe } from "@/features/profile";
 import { useCountdown, type Countdown } from "@/hooks/use-countdown";
 import { holdDeadline, holdKeys, useCreateHold, useCurrentHold } from "@/hooks/use-current-hold";
 import { orderKeys, useCurrentOrder } from "@/hooks/use-current-order";
@@ -26,6 +27,7 @@ import {
   focusAfterStepChange,
   formFieldPath,
   initialCheckoutValues,
+  isProfileSettled,
 } from "../utils/checkout-state";
 import {
   clearDraft,
@@ -123,13 +125,15 @@ interface CheckoutFormProps {
   countdown: Countdown;
   userId: string;
   email: string;
+  /** The profile phone; a saved draft's phone wins over it. */
+  phone: string;
 }
 
 /**
  * Steps 1 and 2 for one live hold (keyed by hold ID, so a new hold starts
  * again from the draft at step 1). Every change is saved to the draft (B9).
  */
-function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
+function CheckoutForm({ hold, countdown, userId, email, phone }: CheckoutFormProps) {
   const t = useTranslations("booking");
   const { formError, fieldError } = useErrorText();
   const router = useRouter();
@@ -138,7 +142,7 @@ function CheckoutForm({ hold, countdown, userId, email }: CheckoutFormProps) {
   const passengersHeadingId = useId();
   const [initial] = useState(() => {
     const draft = loadDraft({ userId, tripKey: draftTripKey(hold) });
-    return initialCheckoutValues(draft?.values ?? null, seatCount(hold), email);
+    return initialCheckoutValues(draft?.values ?? null, seatCount(hold), email, phone);
   });
   const form = useForm<CheckoutValues, unknown, CheckoutParsed>({
     resolver: zodResolver(checkoutSchema),
@@ -402,10 +406,12 @@ export function CheckoutPage() {
   const { known, signedIn, userId, email } = useSessionUser();
   const holdQuery = useCurrentHold({ enabled: signedIn });
   const orderQuery = useCurrentOrder({ enabled: signedIn });
+  const meQuery = useMe({ enabled: signedIn });
   const countdown = useCountdown(holdDeadline(holdQuery.data));
   const hold = holdQuery.data?.hold ?? null;
   const view = checkoutView({
     ready: known && signedIn && userId !== "",
+    profileSettled: isProfileSettled(meQuery),
     holdLoaded: holdQuery.data !== undefined,
     holdFailed: holdQuery.isError && holdQuery.data === undefined,
     orderLoaded: orderQuery.data !== undefined || orderQuery.isError,
@@ -422,7 +428,14 @@ export function CheckoutPage() {
   let body;
   if (view.kind === "form" && hold && countdown) {
     body = (
-      <CheckoutForm key={hold.id} hold={hold} countdown={countdown} userId={userId} email={email} />
+      <CheckoutForm
+        key={hold.id}
+        hold={hold}
+        countdown={countdown}
+        userId={userId}
+        email={email}
+        phone={meQuery.data?.phone ?? ""}
+      />
     );
   } else if (view.kind === "expired") {
     body = <ExpiredSection userId={userId} tripKey={hold ? draftTripKey(hold) : undefined} />;

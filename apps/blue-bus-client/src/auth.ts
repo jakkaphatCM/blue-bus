@@ -2,6 +2,7 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import {
+  applyProfileUpdate,
   createKeyedSingleFlight,
   googleRequest,
   isTransientRefreshError,
@@ -13,6 +14,8 @@ import {
   type BackendSession,
   type SingleFlightEntry,
 } from "@/features/auth/server";
+import { LOCALE_COOKIE_OPTIONS } from "@/i18n/locale-cookie";
+import { LOCALE_COOKIE } from "@/i18n/locales";
 import { parseApiError } from "@/lib/api-error";
 
 /**
@@ -124,7 +127,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return `/login?error=${encodeURIComponent(parseApiError(error).code)}`;
       }
     },
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, trigger, session }) {
+      // Profile saved in the browser: mirror name and language into the JWT
+      // copy of the user, no refresh round trip.
+      if (trigger === "update" && token.user) {
+        return { ...token, user: applyProfileUpdate(token.user, session) };
+      }
       // `user` and `account` are only present on the sign-in call; next-auth's
       // types declare `user` non-optional (known quirk), so widen it first.
       const signInUser = user as typeof user | undefined;
@@ -141,13 +149,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       session.error = token.error;
       session.refreshPending = token.refreshPending;
       if (token.user) {
-        const { id, name, email, role } = token.user;
-        session.user = { ...session.user, id, name, email, role };
+        const { id, name, email, role, language } = token.user;
+        session.user = { ...session.user, id, name, email, role, language };
       }
       return session;
     },
   },
   events: {
+    // The account's saved language wins over the cookie on a new sign-in
+    // (credentials and Google alike). Runs inside the route handler / server
+    // action, where cookies() is writable.
+    async signIn({ user, account }) {
+      const signInUser = user as typeof user | undefined;
+      const language = (signInUser?.backendSession ?? account?.backendSession)?.user.language;
+      if (!language) return;
+      try {
+        // Imported here: auth.ts also lands in the client graph through the
+        // lazy `import("@/auth")` in service/api.ts, and a top-level
+        // `next/headers` import fails that graph's build.
+        const { cookies } = await import("next/headers");
+        (await cookies()).set(LOCALE_COOKIE, language, LOCALE_COOKIE_OPTIONS);
+      } catch (error) {
+        // A locale cookie must never fail a sign-in.
+        console.warn("could not set the locale cookie on sign-in", error);
+      }
+    },
     // D24: revoke the current API session. Best effort: the cookie is cleared
     // either way, and an expired access token just gets a 401 here.
     async signOut(message) {

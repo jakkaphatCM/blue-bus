@@ -22,6 +22,8 @@ const SESSION: BackendSession = {
     email: "somchai@example.com",
     role: "customer",
     hasPassword: true,
+    phone: null,
+    language: null,
   },
 };
 

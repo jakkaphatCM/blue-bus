@@ -8,6 +8,8 @@ import { normalizeIdNumber, normalizeName, type CheckoutValues } from "./passeng
 export interface CheckoutViewInput {
   /** The session is known and signed in. */
   ready: boolean;
+  /** GET /auth/me has settled (answered or failed): the form's starting phone is known. */
+  profileSettled: boolean;
   /** GET /holds/current has answered (data in the cache). */
   holdLoaded: boolean;
   /** GET /holds/current failed and there is nothing cached. */
@@ -39,21 +41,28 @@ export function checkoutView(input: CheckoutViewInput): CheckoutView {
   if (!input.holdLoaded) return { kind: "loading" };
   if (input.hasHold) {
     if (input.holdTone === null) return { kind: "loading" };
-    if (input.holdTone !== "expired") return { kind: "form" };
+    if (input.holdTone !== "expired") {
+      // The form takes its starting values once, so it must not mount before /me settles.
+      return input.profileSettled ? { kind: "form" } : { kind: "loading" };
+    }
   }
   if (!input.orderLoaded) return { kind: "loading" };
   if (input.pendingOrderId) return { kind: "redirect", orderId: input.pendingOrderId };
   return { kind: "expired" };
 }
 
-/** The form's starting values: the draft fitted to the seats, or empty with the account email. */
+/**
+ * The form's starting values: the draft fitted to the seats (the draft wins,
+ * its phone too), or empty with the account email and the profile phone.
+ */
 export function initialCheckoutValues(
   draftValues: CheckoutValues | null,
   seatCount: number,
   email: string,
+  phone: string,
 ): CheckoutValues {
   if (draftValues) return fitDraftToSeats(draftValues, seatCount);
-  return fitDraftToSeats({ passengers: [], contact: { phone: "", email } }, seatCount);
+  return fitDraftToSeats({ passengers: [], contact: { phone, email } }, seatCount);
 }
 
 type PassengerField = "fullName" | "idType" | "idNumber";
@@ -136,4 +145,9 @@ export function focusAfterStepChange(
   pendingField: FieldPath<CheckoutValues> | null,
 ): StepFocus {
   return step === 1 && pendingField ? { kind: "field", path: pendingField } : { kind: "heading" };
+}
+
+/** GET /auth/me has answered or failed, so the form's starting phone is known. */
+export function isProfileSettled(query: { data: unknown; isError: boolean }): boolean {
+  return query.data !== undefined || query.isError;
 }
