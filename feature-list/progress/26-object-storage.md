@@ -1,15 +1,15 @@
 # 26 — Object storage
 
 Spec: [features/26-object-storage.md](../features/26-object-storage.md)
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | done (PR #48, branch `feat/bus-images-api`) | MinIO in compose, S3 adapter, presign, attach, delete, deletion queue and worker, seat map `busImages`, seed images. Rules in CLAUDE.md "Bus images". |
-| Client | not started | Gallery and viewer on the seat page: PR 2 (`feat/bus-images-ui`, after PR 1 merges). |
-| Backoffice | not started | "รูปรถ" card on the bus page: PR 2. |
+| Client | done (PR #49, branch `feat/bus-images-ui`) | Gallery and full-screen viewer on the seat page, shown only while the bus's switch is on. |
+| Backoffice | done (PR #49, branch `feat/bus-images-ui`) | "รูปรถ" card on the bus page: add, replace, remove, retry, and the show-images switch. E2E `e2e/bus-images.spec.ts`. |
 
 ## Decisions
 
@@ -29,11 +29,15 @@ Design: `.context/plans/2026-12-14-03-bus-images-design.md`.
 - 2026-12-14 (final review): `Done` and `Retry` are conditional on the claim's `leased_until`, and `Enqueue` resets a merged row (`attempts = 0`, no lease), so a deletion re-queued while a worker holds a claim is not dropped.
 - 2026-12-14 (final review, ruling R8): the deletion queue never abandons a row (security L4, OBJ-05); after 10 attempts it retries every 60m and logs at error on each failure. Rejected: a cap, which left a removed image public forever.
 - 2026-12-14 (final review): `storeErr` keeps the store error as the cause and `WriteError` records it on the gin context, so a storage outage shows in the access log; the body still carries only the code.
+- 2026-12-15 (user decision, PR 2): customers see a bus's images only while the per-bus `show_images` switch is on (default off, may be on with no images; the seat map sends `[]` while off). Rides `PATCH /admin/buses/:busId` as `showImages`; the seed turns it on for the buses it adds images to.
+- 2026-12-15 (PR 2 UI decisions): one add tile instead of 3 empty slots; the wording "รถปิดใช้งาน" everywhere; the inactive intro text follows what is left.
+- 2026-12-15 (PR 2 final review): the card keeps keyboard focus: the switch and the add tile are `aria-disabled` (not `disabled`) while a write runs, and when a write removes the focused control (a deleted row, the add tile at 3 images, a replaced slot) focus moves to the card heading. Rejected: `disabled`, which drops focus to `<body>`.
+- 2026-12-15 (PR 2 final review): a production client build refuses to start without `NEXT_PUBLIC_BUS_IMAGE_ORIGIN` and never sets `dangerouslyAllowLocalIP`; a silent localhost default in production would have let the optimizer fetch private addresses.
+- 2026-12-15 (PR 2 final review): the client viewer closes for good once no image is left (all failed to load, or the switch went off), so a later snapshot with images never opens it unasked.
 
 ## Open items / next steps
 
-- [ ] PR 2: backoffice card and client gallery (mockups first, in `.context/mockups/bus-images/`, user gate).
-- [ ] PR 2: set the client's `images.minimumCacheTTL` to 3600.
+- [ ] PR 2 (#49, `feat/bus-images-ui`): merge; the backoffice card, the client gallery and `images.minimumCacheTTL` 3600 are done on the branch.
 - [ ] Minor, deferred from reviews:
   - every `BUS_IMAGE_INVALID` uses `CONTENT_MISMATCH`, also for too large;
   - the worker's `ExistsByKey` has no own timeout;

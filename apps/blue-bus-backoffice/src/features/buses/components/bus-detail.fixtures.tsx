@@ -47,6 +47,8 @@ export const unusedBus: BusDetail = {
   upcomingTrips: [],
   layoutVerdict: { allowed: true, reason: null, tripCount: 0 },
   delete: { allowed: true, reason: null, tripCount: 0, scheduleCount: 0 },
+  images: [],
+  showImages: false,
 };
 
 /** In use: one active slot, 3 booked and 11 movable upcoming trips, 65 trips in all. */
@@ -75,6 +77,18 @@ export const busInUse: BusDetail = {
   layoutVerdict: { allowed: false, reason: "has_trips", tripCount: 65 },
   delete: { allowed: false, reason: "has_trips", tripCount: 65, scheduleCount: 1 },
 };
+
+/** `count` images at positions 1..count, each with its own URL. */
+export function withImages(count: number, bus: BusDetail = unusedBus): BusDetail {
+  return {
+    ...bus,
+    images: Array.from({ length: count }, (_, i) => ({
+      id: `img${String(i + 1)}`,
+      url: `https://cdn.example/bus-images/${bus.id}/u${String(i + 1)}.jpg`,
+      position: i + 1,
+    })),
+  };
+}
 
 export function wrap(node: ReactNode): string {
   return renderToStaticMarkup(

@@ -190,7 +190,7 @@ func (r *busRepository) Seats(ctx context.Context, busID uint) ([]models.BusSeat
 
 func (r *busRepository) UpdateInfo(ctx context.Context, b *models.Bus) error {
 	// GORM's autoUpdateTime sets updated_at (and b.UpdatedAt) to now.
-	return mapErr(r.db.Conn(ctx).Model(b).Select("plate_number", "bus_type", "updated_at").Updates(b).Error)
+	return mapErr(r.db.Conn(ctx).Model(b).Select("plate_number", "bus_type", "show_images", "updated_at").Updates(b).Error)
 }
 
 func (r *busRepository) ReplaceSeats(ctx context.Context, b *models.Bus, seats []seatlayout.Seat) error {

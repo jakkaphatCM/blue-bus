@@ -13,7 +13,8 @@ export async function BusDetailRoute({ params }: { params: Promise<{ busId: stri
   const ability = await getServerAbility();
   if (ability.cannot("manage", "Bus")) redirect("/");
   const { busId } = await params;
-  return <BusPage busId={busId} />;
+  // Keyed on the id: a move to another bus remounts the page, so no hook keeps the old id.
+  return <BusPage key={busId} busId={busId} />;
 }
 
 // Next.js requires route files as default exports (eslint carve-out).

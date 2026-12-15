@@ -78,7 +78,9 @@ func (u *seedUsecase) seedBusImages(ctx context.Context, now time.Time, res *See
 				}
 				added++
 			}
-			return nil
+			// The demo shows the images: switch on in the same transaction.
+			b.ShowImages = true
+			return u.buses.UpdateInfo(ctx, b)
 		})
 		if err != nil || added == 0 {
 			if err != nil {

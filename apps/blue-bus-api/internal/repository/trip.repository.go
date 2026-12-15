@@ -159,6 +159,7 @@ type TripSearch struct {
 type TripSummaryRow struct {
 	TripID              uint `gorm:"column:trip_id"`
 	BusID               uint `gorm:"column:bus_id"`
+	ShowImages          bool `gorm:"column:show_images"`
 	PublicID            string
 	DepartureAt         time.Time
 	ArrivalAt           time.Time

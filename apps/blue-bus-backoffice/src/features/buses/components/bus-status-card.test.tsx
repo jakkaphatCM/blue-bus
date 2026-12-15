@@ -120,6 +120,17 @@ describe("BusStatusPanel", () => {
     expect(button(html, "bus-activate")).not.toBe("");
   });
 
+  it("names the timetable, not trips, on an inactive bus that has only active slots left", () => {
+    const html = panel({ ...busInUse, status: "inactive", upcomingTrips: [] });
+    expect(text(html)).toContain("รถคันนี้ปิดใช้งานแล้ว ตารางเดินรถด้านล่างยังใช้รถคันนี้อยู่");
+    expect(text(html)).not.toContain("เที่ยวด้านล่าง");
+  });
+
+  it("names the trips on an inactive bus with upcoming trips and no slot", () => {
+    const html = panel({ ...busInUse, status: "inactive", activeSchedules: [] });
+    expect(text(html)).toContain("รถคันนี้ปิดใช้งานแล้ว เที่ยวด้านล่างยังใช้รถคันนี้อยู่");
+  });
+
   it("lists nothing on an inactive bus nothing uses", () => {
     const html = panel({ ...unusedBus, status: "inactive" });
     expect(html).not.toContain('data-testid="bus-in-use"');

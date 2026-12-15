@@ -41,6 +41,7 @@ export function seatMap(seats: Seat[] = ["1A", "1B", "1C", "1D"].map((n) => seat
     rows: 1,
     aisleAfterCol: 1,
     seats,
+    busImages: [],
     serverTime: "2026-12-02T10:00:00Z",
   };
 }

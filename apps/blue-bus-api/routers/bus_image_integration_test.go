@@ -172,6 +172,7 @@ func TestSeatMap_BusImages(t *testing.T) {
 		t.Errorf("busImages = %v, want []", got)
 	}
 
+	h.setShowImages(t, bus.ID, true)
 	imgs := repository.NewBusImageRepository(h.db)
 	for i, key := range []string{"bus-images/x/a.png", "bus-images/x/b.png"} {
 		if err := imgs.Insert(t.Context(), &models.BusImage{
@@ -196,6 +197,7 @@ func TestSeatMap_ImagesWithStoreDown(t *testing.T) {
 	h := newHoldHarness(t)
 	bus := h.cat.Buses[0]
 	trip := h.cat.Trip(t, h.cat.RouteAB, time.Date(2026, 12, 3, 8, 0, 0, 0, clock.Bangkok), func(tr *models.Trip) { tr.BusID = bus.ID })
+	h.setShowImages(t, bus.ID, true)
 	if err := repository.NewBusImageRepository(h.db).Insert(t.Context(), &models.BusImage{
 		PublicID: id.New(), BusID: bus.ID, Position: 1, ObjectKey: "bus-images/x/a.png", ContentType: "image/png", SizeBytes: 10,
 	}); err != nil {
@@ -231,5 +233,41 @@ func TestBusImageRoutes_OpenAPISpec(t *testing.T) {
 		if _, ok := spec.Paths.MapOfPathItemValues[path].MapOfOperationValues[m]; !ok {
 			t.Errorf("%s %s is not documented", m, path)
 		}
+	}
+}
+
+func (h *holdHarness) setShowImages(t *testing.T, busID uint, on bool) {
+	t.Helper()
+	if err := h.db.Conn(t.Context()).Exec("UPDATE buses SET show_images = ? WHERE id = ?", on, busID).Error; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBusShowImagesSwitch_Routes(t *testing.T) {
+	h := newHoldHarness(t)
+	admin := h.token("admin@example.com", enums.RoleAdmin)
+	bus := h.cat.Buses[0]
+	trip := h.cat.Trip(t, h.cat.RouteAB, time.Date(2026, 12, 3, 8, 0, 0, 0, clock.Bangkok), func(tr *models.Trip) { tr.BusID = bus.ID })
+	if err := repository.NewBusImageRepository(h.db).Insert(t.Context(), &models.BusImage{
+		PublicID: id.New(), BusID: bus.ID, Position: 1, ObjectKey: "bus-images/x/a.png", ContentType: "image/png", SizeBytes: 10,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/trips/" + trip.PublicID + "/seats"
+
+	r := h.do(http.MethodGet, busesBase+"/"+bus.PublicID, admin, nil)
+	if r.Status != http.StatusOK || r.Body.Data.Item["showImages"] != false {
+		t.Fatalf("default = %d %s, want showImages false", r.Status, r.Raw)
+	}
+	if got := seatMapImages(t, h.get(path)); len(got) != 0 {
+		t.Errorf("switch off: busImages = %v, want []", got)
+	}
+
+	r = h.do(http.MethodPatch, busesBase+"/"+bus.PublicID, admin, map[string]any{"showImages": true})
+	if r.Status != http.StatusOK || r.Body.Data.Item["showImages"] != true {
+		t.Fatalf("patch = %d %s", r.Status, r.Raw)
+	}
+	if got := seatMapImages(t, h.get(path)); len(got) != 1 {
+		t.Errorf("switch on: busImages = %v, want 1", got)
 	}
 }

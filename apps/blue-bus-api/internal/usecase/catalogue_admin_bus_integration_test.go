@@ -277,6 +277,35 @@ func TestUpdateBus_TypeChangeAllowedWhenLocked(t *testing.T) {
 	}
 }
 
+func TestUpdateBus_ShowImages(t *testing.T) {
+	e := newBusEnv(t)
+	bus := e.createBus(t, "20-0006", "2-2", 10)
+	d, err := e.bus.GetBus(t.Context(), bus.PublicID)
+	if err != nil || d.ShowImages {
+		t.Fatalf("default = %+v, %v; want off", d, err)
+	}
+	d, err = e.bus.UpdateBus(t.Context(), bus.PublicID, BusPatch{ShowImages: ptr(true)})
+	if err != nil || !d.ShowImages || !e.busModel(t, bus.PublicID).ShowImages {
+		t.Fatalf("on = %+v, %v", d, err)
+	}
+	// A patch without the field keeps it.
+	if d, err = e.bus.UpdateBus(t.Context(), bus.PublicID, BusPatch{Type: ptr("vip")}); err != nil || !d.ShowImages {
+		t.Fatalf("keep = %+v, %v", d, err)
+	}
+	// Layout-locked bus (has trips): the switch alone is not a layout change.
+	e.tripOn(t, bus, bangkok(1, 8, 0), enums.TripStatusCancelled)
+	if d, err = e.bus.UpdateBus(t.Context(), bus.PublicID, BusPatch{ShowImages: ptr(false)}); err != nil || d.ShowImages {
+		t.Fatalf("locked off = %+v, %v", d, err)
+	}
+	// Inactive bus.
+	if _, err = e.bus.SetBusActive(t.Context(), bus.PublicID, false); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = e.bus.UpdateBus(t.Context(), bus.PublicID, BusPatch{ShowImages: ptr(true)}); err != nil || !d.ShowImages || d.Status != enums.CatalogueStatusInactive {
+		t.Fatalf("inactive on = %+v, %v", d, err)
+	}
+}
+
 func TestSetBusActive_DeactivateNeverRefused(t *testing.T) {
 	e := newBusEnv(t)
 	bus := e.createBus(t, "20-0006", "2-2", 10)

@@ -244,6 +244,16 @@
     "arrive": "Arrives",
     "bus": "Bus",
     "busDetail": "{capacity} seats · {left} left",
+    "busImages": {
+      "alt": "Bus photo {n} of {m}",
+      "viewAll": "View {count, plural, one {# bus photo} other {# bus photos}}",
+      "open": "View bus photos",
+      "dialog": "Bus photos",
+      "close": "Close",
+      "prev": "Previous photo",
+      "next": "Next photo",
+      "thumbs": "Choose a bus photo"
+    },
     "legend": {
       "label": "Legend",
       "available": "Available",

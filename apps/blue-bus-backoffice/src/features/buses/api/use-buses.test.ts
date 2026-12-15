@@ -8,9 +8,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as catalogueKeys from "@/lib/catalogue-keys";
 import { busKeys } from "@/lib/catalogue-keys";
 import type { BusDetail } from "../types";
-import { createBus, deleteBus, setBusActive, updateBus } from "./buses-api";
 import {
+  attachBusImage,
+  createBus,
+  deleteBus,
+  deleteBusImage,
+  setBusActive,
+  updateBus,
+} from "./buses-api";
+import {
+  attachBusImageMutationOptions,
   busListQueryOptions,
+  deleteBusImageMutationOptions,
   createBusMutationOptions,
   deleteBusMutationOptions,
   setBusActiveMutationOptions,
@@ -22,6 +31,8 @@ vi.mock("./buses-api", () => ({
   updateBus: vi.fn(),
   setBusActive: vi.fn(),
   deleteBus: vi.fn(),
+  attachBusImage: vi.fn(),
+  deleteBusImage: vi.fn(),
 }));
 
 const detail: BusDetail = {
@@ -37,6 +48,8 @@ const detail: BusDetail = {
   upcomingTrips: [],
   layoutVerdict: { allowed: true, reason: null, tripCount: 0 },
   delete: { allowed: true, reason: null, tripCount: 0, scheduleCount: 0 },
+  images: [],
+  showImages: false,
 };
 
 function clientWithSpy() {
@@ -121,5 +134,54 @@ describe("bus list query", () => {
     expect(busListQueryOptions({ q: "11", status: "active", type: "vip" }).placeholderData).toBe(
       keepPreviousData,
     );
+  });
+});
+
+describe("bus image mutations", () => {
+  it("attach puts the returned bus into the detail cache", async () => {
+    const qc = new QueryClient();
+    const bus = { ...detail, images: [{ id: "i1", url: "u", position: 1 }] };
+    vi.mocked(attachBusImage).mockResolvedValue(bus);
+    await new MutationObserver(qc, attachBusImageMutationOptions(qc, "b1")).mutate({
+      uploadId: "u1",
+    });
+    expect(attachBusImage).toHaveBeenCalledWith("b1", { uploadId: "u1" });
+    expect(qc.getQueryData(busKeys.detail("b1"))).toBe(bus);
+  });
+
+  it("the show-images switch patches only showImages through the update hook", async () => {
+    const qc = new QueryClient();
+    await new MutationObserver(qc, updateBusMutationOptions(qc, "b1")).mutate({
+      showImages: true,
+    });
+    expect(updateBus).toHaveBeenCalledWith("b1", { showImages: true });
+  });
+
+  it("a refused attach refetches the bus (another tab may have changed its images)", async () => {
+    vi.mocked(attachBusImage).mockRejectedValue(new Error("409"));
+    const { client, invalidated } = clientWithSpy();
+    await expect(
+      new MutationObserver(client, attachBusImageMutationOptions(client, "b1")).mutate({
+        uploadId: "u1",
+      }),
+    ).rejects.toThrow("409");
+    expect(invalidated()).toContainEqual(busKeys.detail("b1"));
+  });
+
+  it("a refused image delete refetches the bus", async () => {
+    vi.mocked(deleteBusImage).mockRejectedValue(new Error("404"));
+    const { client, invalidated } = clientWithSpy();
+    await expect(
+      new MutationObserver(client, deleteBusImageMutationOptions(client, "b1")).mutate("i1"),
+    ).rejects.toThrow("404");
+    expect(invalidated()).toContainEqual(busKeys.detail("b1"));
+  });
+
+  it("delete puts the returned bus into the detail cache", async () => {
+    const qc = new QueryClient();
+    vi.mocked(deleteBusImage).mockResolvedValue(detail);
+    await new MutationObserver(qc, deleteBusImageMutationOptions(qc, "b1")).mutate("i1");
+    expect(deleteBusImage).toHaveBeenCalledWith("b1", "i1");
+    expect(qc.getQueryData(busKeys.detail("b1"))).toBe(detail);
   });
 });

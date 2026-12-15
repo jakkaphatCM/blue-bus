@@ -1,6 +1,13 @@
 import { api } from "@/service/api";
 import type { ItemEnvelope } from "@/types/api";
-import type { BusDetail, BusInput, BusList, BusListQuery, BusPatch } from "../types";
+import type {
+  BusDetail,
+  BusImageUpload,
+  BusInput,
+  BusList,
+  BusListQuery,
+  BusPatch,
+} from "../types";
 
 const BASE = "/api/v1/admin/buses";
 
@@ -42,4 +49,27 @@ export async function setBusActive(id: string, active: boolean): Promise<BusDeta
 /** Answers 204 with no body. */
 export async function deleteBus(id: string): Promise<void> {
   await api.delete(busPath(id));
+}
+
+export async function presignBusImage(
+  id: string,
+  body: { contentType: string; size: number; replaceImageId?: string },
+): Promise<BusImageUpload> {
+  const res = await api.post<ItemEnvelope<BusImageUpload>>(`${busPath(id)}/images/uploads`, body);
+  return res.data.data.item;
+}
+
+export async function attachBusImage(
+  id: string,
+  body: { uploadId: string; replaceImageId?: string },
+): Promise<BusDetail> {
+  const res = await api.post<ItemEnvelope<BusDetail>>(`${busPath(id)}/images`, body);
+  return res.data.data.item;
+}
+
+export async function deleteBusImage(id: string, imageId: string): Promise<BusDetail> {
+  const res = await api.delete<ItemEnvelope<BusDetail>>(
+    `${busPath(id)}/images/${encodeURIComponent(imageId)}`,
+  );
+  return res.data.data.item;
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
@@ -123,9 +124,14 @@ func (u *catalogueUsecase) SeatMap(ctx context.Context, tripPublicID string) (*S
 
 	// Only the DB is read here; store.PublicURL is a pure string join, so a
 	// storage outage cannot touch the seat map.
-	imgRows, err := u.images.ListByBus(ctx, row.BusID)
-	if err != nil {
-		return nil, apperror.Internal(err)
+	// The switch comes with the trip summary row; while off, the image query
+	// is skipped and busImages is [].
+	var imgRows []models.BusImage
+	if row.ShowImages {
+		imgRows, err = u.images.ListByBus(ctx, row.BusID)
+		if err != nil {
+			return nil, apperror.Internal(err)
+		}
 	}
 	images := make([]BusImageView, len(imgRows))
 	for i, img := range imgRows {

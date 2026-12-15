@@ -1,10 +1,12 @@
 export * from "./types";
 export {
   busKeys,
+  useAttachBusImage,
   useBus,
   useBusList,
   useCreateBus,
   useDeleteBus,
+  useDeleteBusImage,
   useSetBusActive,
   useUpdateBus,
 } from "./api/use-buses";

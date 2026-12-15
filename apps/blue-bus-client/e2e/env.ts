@@ -29,6 +29,8 @@ export const API_ENV = {
 
 export const CLIENT_ENV = {
   NEXT_PUBLIC_API_BASE_URL: API_URL,
+  // Origin of API_ENV.STORAGE_PUBLIC_BASE_URL, for next/image.
+  NEXT_PUBLIC_BUS_IMAGE_ORIGIN: "http://localhost:9000",
   AUTH_URL: CLIENT_URL,
   AUTH_TRUST_HOST: "true",
   AUTH_SECRET: "e2e-only-auth-secret-0123456789abcdef0123456789",
