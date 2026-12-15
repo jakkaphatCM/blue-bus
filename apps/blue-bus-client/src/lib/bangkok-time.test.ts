@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   bangkokDateKey,
+  bangkokHour,
   dayOffset,
   durationMinutes,
   formatClock,
@@ -107,5 +108,13 @@ describe("bangkok-time", () => {
 
   it("measures the trip duration in minutes", () => {
     expect(durationMinutes("2026-12-02T13:00:00Z", "2026-12-02T23:00:00Z")).toBe(600);
+  });
+});
+
+describe("bangkokHour", () => {
+  it("reads the Bangkok hour whatever the offset", () => {
+    expect(bangkokHour("2026-12-15T22:30:00Z")).toBe(5);
+    expect(bangkokHour("2026-12-16T00:05:00+07:00")).toBe(0);
+    expect(bangkokHour("2026-12-16T23:59:00+07:00")).toBe(23);
   });
 });
