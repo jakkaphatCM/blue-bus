@@ -1826,6 +1826,7 @@
       "title": "Status",
       "inUse": "This bus is still in use. If you deactivate it:",
       "inUseInactive": "This bus is inactive. The trips below still use it.",
+      "inUseInactiveSchedules": "This bus is inactive. The timetable below still uses it.",
       "unused": "No timetable slot or trip uses this bus yet.",
       "schedulesTitle": "Active timetable slots ({count}) · no new trips will be created",
       "schedulesTitleInactive": "Active timetable slots ({count}) · days not created show as “Bus inactive”",

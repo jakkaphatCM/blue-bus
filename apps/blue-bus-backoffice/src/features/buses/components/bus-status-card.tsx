@@ -59,6 +59,12 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
   // Narrow screens hide every row until expanded.
   const rowClass = expanded ? undefined : "max-md:hidden";
   const inactive = bus.status === "inactive";
+  // An inactive bus names what is left below it: trips, or only the timetable.
+  const introKey = !inactive
+    ? "inUse"
+    : bus.upcomingTrips.length > 0
+      ? "inUseInactive"
+      : "inUseInactiveSchedules";
   // Every row the toggle reveals: a narrow screen hides the slots too.
   const totalRows = activeSchedules.length + bus.upcomingTrips.length;
 
@@ -70,7 +76,7 @@ function UsageWarning({ bus }: { bus: BusDetail }) {
       className="[&>div:last-child]:min-w-0 [&>div:last-child]:flex-1"
     >
       <div id={listId} className="flex flex-col gap-1.5">
-        <span>{inactive ? t("inUseInactive") : t("inUse")}</span>
+        <span>{t(introKey)}</span>
         {activeSchedules.length > 0 ? (
           <div className="flex flex-col" data-testid="bus-active-schedules">
             <h3 className={TITLE}>
