@@ -73,6 +73,9 @@ type AuthResult struct {
 // clears it.
 type UpdateProfileInput struct{ Name, Phone, Language string }
 
+// ChangePasswordInput is the caller's current and desired password.
+type ChangePasswordInput struct{ CurrentPassword, NewPassword string }
+
 // Principal is the authenticated caller of a request.
 type Principal struct {
 	User            models.User
@@ -102,4 +105,9 @@ type AuthUsecase interface {
 	// UpdateProfile saves the caller's name, phone and language and returns
 	// the updated user. Sessions are untouched.
 	UpdateProfile(ctx context.Context, p *Principal, in UpdateProfileInput) (*models.User, error)
+	// ChangePassword verifies the caller's current password (5 wrong answers
+	// per 15 minutes block the user), sets the new one, invalidates unused
+	// reset tokens and revokes every session except the caller's. A
+	// Google-only account is PASSWORD_NOT_SET.
+	ChangePassword(ctx context.Context, p *Principal, in ChangePasswordInput) (*models.User, error)
 }

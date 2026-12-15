@@ -62,6 +62,8 @@ type authUsecase struct {
 	// requests, both per normalized email (SEC-08, ratelimits.go).
 	loginLimit *ratelimit.Limiter
 	resetLimit *ratelimit.Limiter
+	// passwordChangeLimit counts wrong current passwords per user public ID.
+	passwordChangeLimit *ratelimit.Limiter
 }
 
 // resetMailTimeout bounds one reset mail send, which runs after the request
@@ -85,6 +87,8 @@ func NewAuthUsecase(p AuthDeps) AuthUsecase {
 
 		loginLimit: ratelimit.New(LoginFailureLimit, LoginFailureWindow),
 		resetLimit: ratelimit.New(PasswordResetRequestLimit, PasswordResetRequestWindow),
+
+		passwordChangeLimit: ratelimit.New(PasswordChangeFailureLimit, PasswordChangeFailureWindow),
 	}
 }
 
@@ -854,5 +858,92 @@ func (uc *authUsecase) UpdateProfile(ctx context.Context, p *Principal, in Updat
 	if err != nil {
 		return nil, err
 	}
+	return out, nil
+}
+
+// ChangePassword follows the Login pattern: validate, refuse a Google-only
+// account, reserve a failure slot (Acquire) before the argon2 verify so a
+// concurrent burst cannot exceed the limit, verify and hash outside any
+// transaction, then lock the user row and re-check that the hash is still
+// the one that was verified (a reset or Admin set that committed meanwhile
+// wins). A wrong current password keeps its slot; every other outcome takes
+// it back, and success clears it. The caller's session is the only one kept.
+func (uc *authUsecase) ChangePassword(ctx context.Context, p *Principal, in ChangePasswordInput) (*models.User, error) {
+	var fields []apperror.FieldError
+	if in.CurrentPassword == "" {
+		fields = append(fields, apperror.Required("currentPassword"))
+	}
+	fields = append(fields, validatePasswordField("newPassword", in.NewPassword)...)
+	if len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	if p.User.PasswordHash == nil {
+		return nil, apperror.ErrPasswordNotSet
+	}
+	verifiedHash := *p.User.PasswordHash
+
+	key := p.User.PublicID
+	stamp, wait, ok := uc.passwordChangeLimit.Acquire(key, uc.now())
+	if !ok {
+		return nil, apperror.RateLimited(wait)
+	}
+	wrongCurrent := func() error {
+		e := *apperror.ErrCurrentPasswordInvalid
+		e.Fields = []apperror.FieldError{{Field: "currentPassword", Code: "CURRENT_PASSWORD_INVALID"}}
+		return &e
+	}
+	if utf8.RuneCountInString(in.CurrentPassword) > passwordMaxRunes {
+		// No stored password can be this long (D15); keep the timing.
+		password.VerifyDummy(in.CurrentPassword)
+		return nil, wrongCurrent()
+	}
+	ok, err := password.Verify(in.CurrentPassword, verifiedHash)
+	if err != nil {
+		uc.passwordChangeLimit.Release(key, stamp)
+		return nil, apperror.Internal(err)
+	}
+	if !ok {
+		return nil, wrongCurrent() // the reserved attempt stays as a failure
+	}
+	hash, err := password.Hash(in.NewPassword)
+	if err != nil {
+		uc.passwordChangeLimit.Release(key, stamp)
+		return nil, apperror.Internal(err)
+	}
+
+	var out *models.User
+	err = uc.tx.InTx(ctx, func(ctx context.Context) error {
+		locked, err := uc.users.FindByIDForUpdate(ctx, p.User.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrUnauthorized
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if locked.PasswordHash == nil || *locked.PasswordHash != verifiedHash {
+			return wrongCurrent()
+		}
+		now := uc.now() // after the lock wait
+		if err := uc.users.SetPasswordHash(ctx, locked.ID, &hash); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := uc.resets.InvalidateUnused(ctx, locked.ID, now); err != nil {
+			return apperror.Internal(err)
+		}
+		if err := uc.sessions.RevokeAllForUserExcept(ctx, locked.ID, p.SessionID, now); err != nil {
+			return apperror.Internal(err)
+		}
+		out, err = uc.users.FindByID(ctx, locked.ID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
+	if err != nil {
+		uc.passwordChangeLimit.Release(key, stamp)
+		return nil, err
+	}
+	uc.passwordChangeLimit.Reset(key)
+	uc.loginLimit.Reset(normalizeEmail(out.Email))
 	return out, nil
 }
