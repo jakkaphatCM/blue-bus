@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
@@ -165,6 +164,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const language = (signInUser?.backendSession ?? account?.backendSession)?.user.language;
       if (!language) return;
       try {
+        // Imported here: auth.ts also lands in the client graph through the
+        // lazy `import("@/auth")` in service/api.ts, and a top-level
+        // `next/headers` import fails that graph's build.
+        const { cookies } = await import("next/headers");
         (await cookies()).set(LOCALE_COOKIE, language, LOCALE_COOKIE_OPTIONS);
       } catch (error) {
         // A locale cookie must never fail a sign-in.
