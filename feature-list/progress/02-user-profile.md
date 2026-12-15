@@ -8,7 +8,7 @@ Last updated: 2026-12-15
 | App | State | Notes |
 | --- | --- | --- |
 | API | done | Branch `feat/auth-profile-api`: `PATCH /api/v1/auth/me`, `POST /api/v1/auth/me/password`, migration 000025. |
-| Client | not started | Next PR: `/account` forms, checkout phone prefill, locale cookie from the account. |
+| Client | done | Branch `feat/auth-profile-client`: `/account` forms, checkout phone prefill, locale cookie at sign-in, `session.update`; E2E `e2e/profile.spec.ts`. |
 | Backoffice | not started | PR after the client: `/admin/profile`, `/staff/profile`. |
 
 ## Decisions
@@ -25,10 +25,13 @@ Design: `.context/plans/2026-12-15-03-user-profile-design.md`.
 - 2026-12-15: Other devices pick up a language change at their next sign-in, and a name change at their next token refresh — no cookie write on refresh.
 - 2026-12-15 (API): both routes lock the `users` row first and refuse an inactive account with `UNAUTHORIZED` under that lock (a deactivation racing the write wins). `ChangePassword` also invalidates unused reset tokens (a mailed link cannot undo it) and clears the login block.
 - 2026-12-15 (backoffice, planned): own locale cookie `bluebus-bo.locale`, because both apps share the `localhost` cookie jar. Update D11's cookie note in progress 01 when it lands.
+- 2026-12-15 (client): the sign-in locale cookie is written by Auth.js `events.signIn` (credentials and Google), the primary approach; the E2E test with a fresh browser context proves it, so the client-effect fallback was not needed. `next/headers` is imported lazily inside the event: `auth.ts` also reaches the client graph through the lazy `import("@/auth")` in `service/api.ts`, and a top-level import failed the dev build.
+- 2026-12-15 (client): jsdom and Testing Library are new client test deps, because the interactive form tests (profile, password card) need a DOM.
+- 2026-12-15 (API): CORS now exposes `Retry-After`, so the client can show minutes on a 429.
 
 ## Open items / next steps
 
-- [ ] Client PR (`/account`, checkout prefill, locale cookie at sign-in, `session.update`).
+- [x] Client PR (`/account`, checkout prefill, locale cookie at sign-in, `session.update`).
 - [ ] Backoffice PR (profile pages, header link, mobile menu item, own locale cookie).
 - [ ] Password-change notification email (not in spec).
 - [ ] Language on other devices before their next sign-in (feature 28 may revisit).
