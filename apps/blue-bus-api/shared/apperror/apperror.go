@@ -78,6 +78,8 @@ var (
 	ErrInvalidCredentials      = New(http.StatusUnauthorized, "INVALID_CREDENTIALS")
 	ErrRateLimited             = New(http.StatusTooManyRequests, "RATE_LIMITED")
 	ErrAccountDisabled         = New(http.StatusForbidden, "ACCOUNT_DISABLED")
+	ErrCurrentPasswordInvalid  = New(http.StatusUnprocessableEntity, "CURRENT_PASSWORD_INVALID")
+	ErrPasswordNotSet          = New(http.StatusConflict, "PASSWORD_NOT_SET")
 	ErrGoogleTokenInvalid      = New(http.StatusUnauthorized, "GOOGLE_TOKEN_INVALID")
 	ErrGoogleNotAllowedForRole = New(http.StatusForbidden, "GOOGLE_NOT_ALLOWED_FOR_ROLE")
 	ErrGoogleAccountConflict   = New(http.StatusConflict, "GOOGLE_ACCOUNT_CONFLICT")

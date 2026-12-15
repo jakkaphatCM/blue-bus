@@ -36,6 +36,19 @@ type ResetPasswordRequest struct {
 	Password string `json:"password" binding:"required" required:"true" description:"8 to 128 characters"`
 }
 
+// UpdateProfileRequest replaces the caller's editable profile. The usecase
+// reports every field error with its own code, so binding requires nothing.
+type UpdateProfileRequest struct {
+	Name     string `json:"name" example:"Somchai Jaidee"`
+	Phone    string `json:"phone" description:"Optional; empty clears it" example:"0812345678"`
+	Language string `json:"language" enum:"th,en" example:"th"`
+}
+
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword" example:"correct horse battery"`
+	NewPassword     string `json:"newPassword" description:"8 to 128 characters"`
+}
+
 // BearerAuth documents the Authorization header of a protected route. It is
 // not bound; the auth middleware reads the header.
 type BearerAuth struct {

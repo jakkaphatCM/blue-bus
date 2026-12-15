@@ -225,6 +225,15 @@ func (r *fakeUserRepo) SetName(_ context.Context, userID uint, name string) erro
 	})
 }
 
+func (r *fakeUserRepo) UpdateProfile(_ context.Context, userID uint, name string, phone *string, language string) error {
+	return r.update(userID, func(u *models.User) error {
+		u.Name = name
+		u.Phone = phone
+		u.Language = &language
+		return nil
+	})
+}
+
 // LinkGoogle mirrors the real guarded UPDATE: it only links an active
 // customer with no Google account yet, and otherwise (including a missing
 // user) returns ErrLinkRefused.
@@ -414,6 +423,21 @@ func (r *fakeSessionRepo) RevokeAllForUser(_ context.Context, userID uint, now t
 	}
 	for _, s := range r.sessions {
 		if s.UserID == userID && s.RevokedAt == nil {
+			t := now
+			s.RevokedAt = &t
+		}
+	}
+	return nil
+}
+
+func (r *fakeSessionRepo) RevokeAllForUserExcept(_ context.Context, userID, keepSessionID uint, now time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.err != nil {
+		return r.err
+	}
+	for _, s := range r.sessions {
+		if s.UserID == userID && s.ID != keepSessionID && s.RevokedAt == nil {
 			t := now
 			s.RevokedAt = &t
 		}

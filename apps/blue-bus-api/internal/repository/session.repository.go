@@ -23,4 +23,7 @@ type SessionRepository interface {
 	// Revoke is idempotent: an already revoked session keeps its revoked_at.
 	Revoke(ctx context.Context, sessionID uint, now time.Time) error
 	RevokeAllForUser(ctx context.Context, userID uint, now time.Time) error
+	// RevokeAllForUserExcept revokes every active session of the user except
+	// keepSessionID (the caller's own, kept signed in after a password change).
+	RevokeAllForUserExcept(ctx context.Context, userID, keepSessionID uint, now time.Time) error
 }

@@ -170,11 +170,17 @@ func assertUser(t *testing.T, item map[string]any, email string, role enums.Role
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	if want := []string{"email", "hasPassword", "id", "name", "role"}; !reflect.DeepEqual(keys, want) {
+	if want := []string{"email", "hasPassword", "id", "language", "name", "phone", "role"}; !reflect.DeepEqual(keys, want) {
 		t.Fatalf("user keys = %v, want %v (%v)", keys, want, item)
 	}
 	if id, ok := item["id"].(string); !ok || len(id) != 26 {
 		t.Errorf("id = %#v, want a 26-char ULID string", item["id"])
+	}
+	if v, ok := item["phone"]; !ok || v != nil {
+		t.Errorf("phone = %#v, want null", v)
+	}
+	if v, ok := item["language"]; !ok || v != nil {
+		t.Errorf("language = %#v, want null", v)
 	}
 	if item["email"] != email || item["role"] != string(role) || item["hasPassword"] != hasPassword {
 		t.Errorf("user = %v, want email %s role %s hasPassword %v", item, email, role, hasPassword)
@@ -461,4 +467,98 @@ func TestResetPassword_ConcurrentUseOfOneTokenOneWins(t *testing.T) {
 		t.Fatal("no reset succeeded")
 	}
 	h.login("race@example.com", fmt.Sprintf("new password %02d", winner), "client")
+}
+
+func TestMe_UpdateProfile(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("p@example.com", enums.RoleCustomer)
+	lr := h.do(http.MethodPost, "/api/v1/auth/login", "", map[string]string{"email": "p@example.com", "password": testPassword, "app": "client"})
+	h.expect(lr, http.StatusOK, "auth.session")
+	tok := lr.Body.Data.Item["accessToken"].(string)
+	refresh := lr.Body.Data.Item["refreshToken"].(string)
+
+	r := h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "New Name", "phone": "081-234 5678", "language": "en"})
+	h.expect(r, http.StatusOK, "auth.user")
+	if r.Body.Data.Item["name"] != "New Name" || r.Body.Data.Item["language"] != "en" {
+		t.Fatalf("patch item = %v", r.Body.Data.Item)
+	}
+
+	r = h.do(http.MethodGet, "/api/v1/auth/me", tok, nil)
+	h.expect(r, http.StatusOK, "auth.user")
+	item := r.Body.Data.Item
+	if item["name"] != "New Name" || item["language"] != "en" || item["phone"] != "0812345678" {
+		t.Fatalf("GET /me after patch = %v", item)
+	}
+
+	rr := h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": refresh})
+	h.expect(rr, http.StatusOK, "auth.session")
+	u, _ := rr.Body.Data.Item["user"].(map[string]any)
+	if u["phone"] != "0812345678" || u["language"] != "en" {
+		t.Fatalf("refresh user = %v", rr.Body.Data.Item["user"])
+	}
+
+	r = h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "New Name", "phone": "123", "language": "en"})
+	h.expect(r, http.StatusBadRequest, "VALIDATION_FAILED")
+	var f struct{ Field, Code string }
+	if len(r.Body.Error.Fields) == 0 {
+		t.Fatalf("no fields: %s", r.Raw)
+	}
+	if err := json.Unmarshal(r.Body.Error.Fields[0], &f); err != nil || f.Field != "phone" || f.Code != "INVALID_PHONE" {
+		t.Fatalf("fields[0] = %s", r.Body.Error.Fields[0])
+	}
+}
+
+func TestMe_ChangePassword_EndsOtherSessions(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("cp@example.com", enums.RoleCustomer)
+	login := func() (string, string) {
+		r := h.do(http.MethodPost, "/api/v1/auth/login", "", map[string]string{"email": "cp@example.com", "password": testPassword, "app": "client"})
+		h.expect(r, http.StatusOK, "auth.session")
+		return r.Body.Data.Item["accessToken"].(string), r.Body.Data.Item["refreshToken"].(string)
+	}
+	tokA, _ := login()
+	tokB, refB := login()
+
+	r := h.do(http.MethodPost, "/api/v1/auth/me/password", tokA, map[string]string{"currentPassword": testPassword, "newPassword": "another long password"})
+	h.expect(r, http.StatusOK, "auth.user")
+
+	h.expect(h.do(http.MethodGet, "/api/v1/auth/me", tokA, nil), http.StatusOK, "auth.user")
+	h.expect(h.do(http.MethodGet, "/api/v1/auth/me", tokB, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	h.expect(h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": refB}), http.StatusUnauthorized, "REFRESH_TOKEN_INVALID")
+	h.login("cp@example.com", "another long password", "client")
+}
+
+func TestMe_ChangePassword_WrongCurrent(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("wc@example.com", enums.RoleCustomer)
+	tok := h.login("wc@example.com", testPassword, "client")
+	r := h.do(http.MethodPost, "/api/v1/auth/me/password", tok, map[string]string{"currentPassword": "nope nope nope", "newPassword": "another long password"})
+	h.expect(r, http.StatusUnprocessableEntity, "CURRENT_PASSWORD_INVALID")
+}
+
+func TestMe_ChangePassword_GoogleOnly(t *testing.T) {
+	h := newHarness(t)
+	h.google.Add("tok", google.Identity{Sub: "g-2", Email: "go@example.com", Name: "Go", EmailVerified: true})
+	r := h.do(http.MethodPost, "/api/v1/auth/google", "", map[string]string{"idToken": "tok"})
+	h.expect(r, http.StatusOK, "auth.session")
+	tok := r.Body.Data.Item["accessToken"].(string)
+	r = h.do(http.MethodPost, "/api/v1/auth/me/password", tok, map[string]string{"currentPassword": "whatever1", "newPassword": "another long password"})
+	h.expect(r, http.StatusConflict, "PASSWORD_NOT_SET")
+}
+
+func TestMe_StaffAndAdminCanUpdate(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("a@example.com", enums.RoleAdmin)
+	h.createUser("s@example.com", enums.RoleStaff)
+	for _, email := range []string{"a@example.com", "s@example.com"} {
+		tok := h.login(email, testPassword, "backoffice")
+		r := h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "Renamed", "language": "th"})
+		h.expect(r, http.StatusOK, "auth.user")
+	}
+}
+
+func TestMe_ProfileRoutesNeedAuth(t *testing.T) {
+	h := newHarness(t)
+	h.expect(h.do(http.MethodPatch, "/api/v1/auth/me", "", map[string]string{"name": "x", "language": "en"}), http.StatusUnauthorized, "UNAUTHORIZED")
+	h.expect(h.do(http.MethodPost, "/api/v1/auth/me/password", "", map[string]string{"currentPassword": "x", "newPassword": "y"}), http.StatusUnauthorized, "UNAUTHORIZED")
 }

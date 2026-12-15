@@ -13,6 +13,12 @@ const (
 	LoginFailureLimit  = 5
 	LoginFailureWindow = 15 * time.Minute
 
+	// PasswordChangeFailureLimit wrong current passwords per user within
+	// PasswordChangeFailureWindow block that user's password changes, a
+	// correct one too. Keyed by the user's public ID.
+	PasswordChangeFailureLimit  = 5
+	PasswordChangeFailureWindow = 15 * time.Minute
+
 	// PasswordResetRequestLimit reset requests per email within
 	// PasswordResetRequestWindow; the D16 cooldown still applies inside it.
 	PasswordResetRequestLimit  = 5

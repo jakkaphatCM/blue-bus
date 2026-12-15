@@ -52,17 +52,42 @@ func validateEmailField(field, email string) []apperror.FieldError {
 
 // validatePassword counts characters (runes), not bytes (D15): 8..128.
 func validatePassword(plain string) []apperror.FieldError {
+	return validatePasswordField("password", plain)
+}
+
+// validatePasswordField is validatePassword for a named request field.
+func validatePasswordField(field, plain string) []apperror.FieldError {
 	switch n := utf8.RuneCountInString(plain); {
 	case n == 0:
-		return []apperror.FieldError{apperror.Required("password")}
+		return []apperror.FieldError{apperror.Required(field)}
 	case n < passwordMinRunes:
-		return []apperror.FieldError{apperror.TooShort("password", passwordMinRunes)}
+		return []apperror.FieldError{apperror.TooShort(field, passwordMinRunes)}
 	case n > passwordMaxRunes:
-		return []apperror.FieldError{apperror.TooLong("password", passwordMaxRunes)}
+		return []apperror.FieldError{apperror.TooLong(field, passwordMaxRunes)}
 	}
 	return nil
 }
 
 func validRole(r enums.Role) bool {
 	return r == enums.RoleCustomer || r == enums.RoleAdmin || r == enums.RoleStaff
+}
+
+// validateProfile trims and checks a profile edit, reporting every bad field
+// at once. It returns the trimmed input and the normalized phone (nil when
+// empty).
+func validateProfile(in UpdateProfileInput) (UpdateProfileInput, *string, []apperror.FieldError) {
+	in.Name = strings.TrimSpace(in.Name)
+	fields := validateName(in.Name)
+	var phone *string
+	if p := normalizePhone(strings.TrimSpace(in.Phone)); p != "" {
+		if phonePattern.MatchString(p) {
+			phone = &p
+		} else {
+			fields = append(fields, apperror.InvalidPhone("phone"))
+		}
+	}
+	if in.Language != "th" && in.Language != "en" {
+		fields = append(fields, apperror.InvalidValue("language"))
+	}
+	return in, phone, fields
 }

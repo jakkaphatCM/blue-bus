@@ -48,6 +48,8 @@ SELECT
   u.role                AS u_role,
   u.status              AS u_status,
   u.staff_preset        AS u_staff_preset,
+  u.phone               AS u_phone,
+  u.language            AS u_language,
   u.created_at          AS u_created_at,
   u.updated_at          AS u_updated_at
 FROM sessions s
@@ -78,6 +80,8 @@ type authContextRow struct {
 	URole              string     `gorm:"column:u_role"`
 	UStatus            string     `gorm:"column:u_status"`
 	UStaffPreset       *string    `gorm:"column:u_staff_preset"`
+	UPhone             *string    `gorm:"column:u_phone"`
+	ULanguage          *string    `gorm:"column:u_language"`
 	UCreatedAt         time.Time  `gorm:"column:u_created_at"`
 	UUpdatedAt         time.Time  `gorm:"column:u_updated_at"`
 }
@@ -106,6 +110,8 @@ func (row authContextRow) toModel() *composeModel.AuthContext {
 			GoogleSub:    row.UGoogleSub,
 			Role:         enums.Role(row.URole),
 			Status:       enums.UserStatus(row.UStatus),
+			Phone:        row.UPhone,
+			Language:     row.ULanguage,
 			CreatedAt:    row.UCreatedAt,
 			UpdatedAt:    row.UUpdatedAt,
 		},
@@ -160,5 +166,11 @@ func (r *sessionRepository) Revoke(ctx context.Context, sessionID uint, now time
 func (r *sessionRepository) RevokeAllForUser(ctx context.Context, userID uint, now time.Time) error {
 	return mapErr(r.db.Conn(ctx).Exec(
 		`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now, userID,
+	).Error)
+}
+
+func (r *sessionRepository) RevokeAllForUserExcept(ctx context.Context, userID, keepSessionID uint, now time.Time) error {
+	return mapErr(r.db.Conn(ctx).Exec(
+		`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL`, now, userID, keepSessionID,
 	).Error)
 }
