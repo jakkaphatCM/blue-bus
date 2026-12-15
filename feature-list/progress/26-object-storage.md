@@ -8,8 +8,8 @@ Last updated: 2026-12-15
 | App | State | Notes |
 | --- | --- | --- |
 | API | done (PR #48, branch `feat/bus-images-api`) | MinIO in compose, S3 adapter, presign, attach, delete, deletion queue and worker, seat map `busImages`, seed images. Rules in CLAUDE.md "Bus images". |
-| Client | done (branch `feat/bus-images-ui`, PR pending) | Gallery and full-screen viewer on the seat page, shown only while the bus's switch is on. |
-| Backoffice | done (branch `feat/bus-images-ui`, PR pending) | "รูปรถ" card on the bus page: add, replace, remove, retry, and the show-images switch. E2E `e2e/bus-images.spec.ts`. |
+| Client | done (PR #49, branch `feat/bus-images-ui`) | Gallery and full-screen viewer on the seat page, shown only while the bus's switch is on. |
+| Backoffice | done (PR #49, branch `feat/bus-images-ui`) | "รูปรถ" card on the bus page: add, replace, remove, retry, and the show-images switch. E2E `e2e/bus-images.spec.ts`. |
 
 ## Decisions
 
@@ -37,7 +37,7 @@ Design: `.context/plans/2026-12-14-03-bus-images-design.md`.
 
 ## Open items / next steps
 
-- [ ] PR 2 (`feat/bus-images-ui`): open the PR and merge; the backoffice card, the client gallery and `images.minimumCacheTTL` 3600 are done on the branch.
+- [ ] PR 2 (#49, `feat/bus-images-ui`): merge; the backoffice card, the client gallery and `images.minimumCacheTTL` 3600 are done on the branch.
 - [ ] Minor, deferred from reviews:
   - every `BUS_IMAGE_INVALID` uses `CONTENT_MISMATCH`, also for too large;
   - the worker's `ExistsByKey` has no own timeout;

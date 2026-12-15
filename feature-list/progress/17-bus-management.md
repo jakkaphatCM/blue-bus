@@ -8,8 +8,8 @@ Last updated: 2026-12-15
 | App | State | Notes |
 | --- | --- | --- |
 | API | done, BUS-04 done | Bus list, detail, create, edit (plate, type, layout), activate/deactivate and delete (PR #46, branch `feat/bus-api`). Rules and lock order in CLAUDE.md "Bus management". BUS-04 images (upload, replace, remove, up to 3 per bus) in PR #48 (branch `feat/bus-images-api`), rules in CLAUDE.md "Bus images". |
-| Client | n/a | Customers see bus images on the seat page while the bus's switch is on (feature 26, branch `feat/bus-images-ui`). |
-| Backoffice | done, BUS-04 done (PR pending) | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (PR #47, branch `feat/bus-backoffice`). E2E `e2e/buses.spec.ts`. BUS-04: the "รูปรถ" card with the show-images switch (branch `feat/bus-images-ui`, E2E `e2e/bus-images.spec.ts`). |
+| Client | n/a | Customers see bus images on the seat page while the bus's switch is on (feature 26, PR #49). |
+| Backoffice | done, BUS-04 done (PR #49) | `/admin/buses` list (tabs, plate search, type chips), create dialog with live seat preview, detail (info, layout card and dialog, status card with booked / movable trip groups) and deactivate/activate/delete confirms (PR #47, branch `feat/bus-backoffice`). E2E `e2e/buses.spec.ts`. BUS-04: the "รูปรถ" card with the show-images switch (branch `feat/bus-images-ui`, E2E `e2e/bus-images.spec.ts`). |
 
 ## Decisions
 
