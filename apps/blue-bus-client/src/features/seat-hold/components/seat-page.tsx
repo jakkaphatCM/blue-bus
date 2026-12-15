@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { PageMain } from "@/components/page-main";
+import { useResultsHref } from "@/hooks/use-results-href";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { formatClock, formatTripDay } from "@/lib/bangkok-time";
 import { resultsHref } from "@/lib/trip-urls";
@@ -177,14 +178,11 @@ function OneWaySeatPage({ leg: { tripId, initialSeats } }: { leg: SeatPageLeg })
   const { dismiss, submit } = flow;
   const own = flow.ownByLeg[0] ?? NO_SEATS;
   const { selection, lost, fullTaps, toggle, clear } = useSeatSelection({ map, initialSeats, own });
+  const backHref = useResultsHref(map ? resultsHref(map.trip) : "/trips");
 
   return (
     <>
-      <SeatPageFrame
-        href={map ? resultsHref(map.trip) : "/trips"}
-        live={live}
-        showStream={map !== undefined && !live.notFound}
-      >
+      <SeatPageFrame href={backHref} live={live} showStream={map !== undefined && !live.notFound}>
         <LegBody live={live} notFound={live.notFound}>
           {(loaded) => (
             <SeatBoard
@@ -242,6 +240,11 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
   const live1 = useLiveSeatMap(ret.tripId, { enabled: !sameTrip });
   const map0 = live0.query.data;
   const map1 = sameTrip ? undefined : live1.query.data;
+  const shortHref = useResultsHref(map0 && map1 ? resultsHref(map0.trip, map1.trip) : "/trips");
+  const bothHref = useResultsHref(
+    map0 ? (map1 ? resultsHref(map0.trip, map1.trip) : resultsHref(map0.trip)) : "/trips",
+  );
+  const outboundHref = useResultsHref(map0 ? resultsHref(map0.trip) : "/trips");
   const notFound: [boolean, boolean] = [live0.notFound, sameTrip || live1.notFound];
   const flow = useSeatHoldFlow([
     { tripId: outbound.tripId, map: map0 },
@@ -384,7 +387,7 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
             {t.rich("round.returnShort", {
               x: left,
               link: (chunks: ReactNode) => (
-                <Link href={resultsHref(map0.trip, map.trip)} className="font-semibold underline">
+                <Link href={shortHref} className="font-semibold underline">
                   {chunks}
                 </Link>
               ),
@@ -470,13 +473,11 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
   const lives = [live0, live1] as const;
   const activeMap = active === 0 ? map0 : map1;
   const other: LegIndex = active === 0 ? 1 : 0;
-  let href = "/trips";
-  if (map0) href = map1 ? resultsHref(map0.trip, map1.trip) : resultsHref(map0.trip);
 
   return (
     <>
       <SeatPageFrame
-        href={href}
+        href={bothHref}
         hint={t("round.maxHint", { max: MAX_SEATS_PER_BOOKING })}
         live={lives[active]}
         showStream={activeMap !== undefined && !notFound[active]}
@@ -495,7 +496,7 @@ function RoundTripSeatPage({ outbound, ret }: { outbound: SeatPageLeg; ret: Seat
             live={lives[active]}
             notFound={notFound[active]}
             // The return is gone: back to the outbound's results.
-            notFoundHref={active === 1 && map0 ? resultsHref(map0.trip) : undefined}
+            notFoundHref={active === 1 && map0 ? outboundHref : undefined}
             panel={panel(active)}
           >
             {board(active)}

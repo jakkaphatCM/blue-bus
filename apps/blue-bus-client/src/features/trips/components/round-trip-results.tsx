@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { LegChip, type LegTone } from "@/components/leg-chip";
@@ -10,11 +11,15 @@ import { seatsHref } from "@/lib/trip-urls";
 import { cn } from "@/lib/utils";
 import { useStations } from "../api/use-stations";
 import { useTripSearch } from "../api/use-trip-search";
+import { useTripFilters } from "../hooks/use-trip-filters";
 import { hasSelectableReturn, returnCardState, selectedReturn } from "../utils/return-choice";
-import { toSearchUrl, type SearchCriteria } from "../utils/search-params";
+import { withOut, type SearchCriteria } from "../utils/search-params";
+import type { FilterLeg } from "../utils/trip-filters";
+import { FilterControls } from "./filter-controls";
+import { FilterSidebar } from "./filter-sidebar";
 import { NoReturnNotice } from "./no-return-notice";
 import { OutboundSummary } from "./outbound-summary";
-import { EmptyResults, ResultsError, SkeletonList } from "./results-states";
+import { EmptyResults, NoMatchResults, ResultsError, SkeletonList } from "./results-states";
 import { RoundTripBar } from "./round-trip-bar";
 import { RoundTripSteps } from "./round-trip-steps";
 import { TripCard } from "./trip-card";
@@ -36,6 +41,10 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     outbound ? { from: criteria.to, to: criteria.from, date: returnDate } : null,
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const outFilters = useTripFilters("out", outSearch.data);
+  const retFilters = useTripFilters("ret", retSearch.data);
+  // Picking or changing the outbound keeps both legs' filter params.
+  const searchParams = useSearchParams();
 
   const origin = stations.data?.find((s) => s.id === criteria.from);
   const destination = stations.data?.find((s) => s.id === criteria.to);
@@ -43,9 +52,21 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     a && b ? t("route", { from: stationLabel(a, locale), to: stationLabel(b, locale) }) : "";
 
   const rets = retSearch.data ?? [];
-  // A card that turned full after the click is no longer the selection.
-  const selected = outbound ? selectedReturn(outbound, rets, selectedId) : null;
+  // A card that turned full, or that a filter hides, after the click is no longer the selection.
+  const selected = outbound ? selectedReturn(outbound, retFilters.visible, selectedId) : null;
+  // Judged from the whole day's list: filters only hide and order.
   const selectable = outbound ? hasSelectableReturn(outbound, rets) : false;
+
+  function countText(state: typeof outFilters, total: number, date: string) {
+    const day = formatTripDate(date, locale);
+    return state.activeCount > 0
+      ? t("filters.countFiltered", { shown: state.visible.length, total, date: day })
+      : t("count", { count: total, date: day });
+  }
+  const outCount = outSearch.data
+    ? countText(outFilters, outSearch.data.length, criteria.date)
+    : "";
+  const retCount = retSearch.data ? countText(retFilters, rets.length, returnDate) : "";
 
   function heading(tone: LegTone, label: string, text: string) {
     return (
@@ -55,6 +76,17 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
       </h2>
     );
   }
+
+  // From lg the shown leg's filters sit in a side bar, on both steps alike
+  // (the return summary is a bottom bar, so it takes no column).
+  const sidebarLeg: FilterLeg | null = outbound
+    ? retSearch.isSuccess && rets.length > 0
+      ? "ret"
+      : null
+    : outSearch.isSuccess && outSearch.data.length > 0
+      ? "out"
+      : null;
+  const sidebarState = sidebarLeg === "ret" ? retFilters : outFilters;
 
   let body;
   if (outSearch.isPending) body = <SkeletonList />;
@@ -67,21 +99,27 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
       ) : (
         <>
           {heading("outbound", t("outboundHeading"), route(origin, destination))}
-          <ul aria-label={t("listLabel")} className="flex flex-col gap-2.5">
-            {outSearch.data.map((trip) => (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                action={{ kind: "link", href: toSearchUrl(criteria, trip.id) }}
-              />
-            ))}
-          </ul>
+          <FilterControls leg="out" state={outFilters} sidebar summary={outCount} />
+          {outFilters.visible.length === 0 ? (
+            <NoMatchResults total={outFilters.facets.total} onClear={outFilters.clear} />
+          ) : (
+            <ul aria-label={t("listLabel")} className="flex flex-col gap-2.5">
+              {outFilters.visible.map((trip) => (
+                <TripCard
+                  key={trip.id}
+                  trip={trip}
+                  narrow
+                  action={{ kind: "link", href: withOut(searchParams, trip.id) }}
+                />
+              ))}
+            </ul>
+          )}
         </>
       );
   } else {
     body = (
       <>
-        <OutboundSummary trip={outbound} changeHref={toSearchUrl(criteria)} />
+        <OutboundSummary trip={outbound} changeHref={withOut(searchParams, null)} />
         {heading("return", t("returnHeading"), route(destination, origin))}
         {retSearch.isPending ? (
           <SkeletonList />
@@ -93,8 +131,14 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
               <NoReturnNotice returnDate={returnDate} oneWayHref={seatsHref(outbound.id)} />
             )}
             {rets.length > 0 ? (
+              <FilterControls leg="ret" state={retFilters} sidebar summary={retCount} />
+            ) : null}
+            {rets.length > 0 && retFilters.visible.length === 0 ? (
+              <NoMatchResults total={rets.length} onClear={retFilters.clear} />
+            ) : null}
+            {retFilters.visible.length > 0 ? (
               <ul aria-label={t("listLabel")} className="flex flex-col gap-2.5">
-                {rets.map((trip) => {
+                {retFilters.visible.map((trip) => {
                   const state = returnCardState(outbound, trip);
                   return (
                     <TripCard
@@ -126,14 +170,25 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
     <section
       aria-label={t("title")}
       data-testid="trip-results"
-      className={cn("flex flex-col gap-2.5 lg:gap-3", selected && "max-lg:pb-24")}
+      className={cn("flex flex-col gap-2.5 lg:gap-3", selected && "pb-24 lg:pb-28")}
     >
       <h1 className="sr-only">{t("title")}</h1>
       <div
         className={cn(
-          outbound && "lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-5",
+          sidebarLeg && "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-5",
         )}
       >
+        {sidebarLeg ? (
+          <FilterSidebar
+            key={sidebarLeg}
+            leg={sidebarLeg}
+            filters={sidebarState.effective}
+            facets={sidebarState.facets}
+            activeCount={sidebarState.activeCount}
+            onChange={sidebarState.setFilters}
+            onClear={sidebarState.clear}
+          />
+        ) : null}
         <div className="flex min-w-0 flex-col gap-2.5 lg:gap-3">
           <RoundTripSteps
             date={criteria.date}
@@ -146,9 +201,7 @@ export function RoundTripResults({ criteria, outId }: RoundTripResultsProps) {
         {outbound && selected ? <RoundTripBar outbound={outbound} ret={selected} /> : null}
       </div>
       <span className="sr-only" aria-live="polite">
-        {outbound && retSearch.data
-          ? t("count", { count: rets.length, date: formatTripDate(returnDate, locale) })
-          : ""}
+        {outbound ? retCount : outCount}
       </span>
     </section>
   );

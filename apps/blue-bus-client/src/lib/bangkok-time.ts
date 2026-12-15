@@ -186,3 +186,14 @@ export function dayOffset(departureIso: string, arrivalIso: string): number {
 export function durationMinutes(departureIso: string, arrivalIso: string): number {
   return Math.round((new Date(arrivalIso).getTime() - new Date(departureIso).getTime()) / 60_000);
 }
+
+const hourFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The hour of day (0-23) of an instant in Asia/Bangkok. */
+export function bangkokHour(iso: string): number {
+  return Number(hourFormat.format(new Date(iso)));
+}

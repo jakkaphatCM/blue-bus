@@ -61,3 +61,12 @@ describe("selectedReturn", () => {
     expect(selectedReturn(out, [free], "R9")).toBeNull();
   });
 });
+
+describe("selectedReturn on the filtered list", () => {
+  const free = trip({ id: "R1" });
+  const other = trip({ id: "R2" });
+  it("is null while a filter hides the chosen card, and the card again once shown", () => {
+    expect(selectedReturn(out, [other], "R1")).toBeNull();
+    expect(selectedReturn(out, [other, free], "R1")).toBe(free);
+  });
+});
