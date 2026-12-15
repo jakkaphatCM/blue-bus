@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { DESKTOP_MEDIA, useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { TRIP_SORTS, type TripSort } from "../utils/trip-filters";
 import { ModalDialog } from "./filter-sheet";
@@ -18,6 +19,11 @@ export function SortControl({ sort, onChange }: SortControlProps) {
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  const wide = useMediaQuery(DESKTOP_MEDIA);
+  // From lg the sheet is hidden and the select takes over: close it so the page is not left inert.
+  useEffect(() => {
+    if (wide) setOpen(false);
+  }, [wide]);
 
   return (
     <>

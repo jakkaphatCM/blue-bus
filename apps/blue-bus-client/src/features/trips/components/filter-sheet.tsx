@@ -1,15 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import {
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, type ReactNode, type Ref, type RefObject } from "react";
 import { Button } from "@/components/button";
+import { DESKTOP_MEDIA, useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import type { TripFacets, TripFilters } from "../utils/trip-filters";
 import { FilterFields } from "./filter-fields";
@@ -82,8 +76,15 @@ export function ModalDialog({
       dialog.removeEventListener("close", onNativeClose);
       dialog.removeEventListener("pointerdown", onPointerDown);
       dialog.removeEventListener("click", onClick);
+      // Unmounting an open modal skips its close steps and drops focus to <body>.
+      if (dialog.open) {
+        dialog.close();
+        if (document.activeElement === null || document.activeElement === document.body) {
+          triggerRef?.current?.focus();
+        }
+      }
     };
-  }, []);
+  }, [triggerRef]);
 
   return (
     <dialog
@@ -104,20 +105,6 @@ export function ModalDialog({
       </div>
     </dialog>
   );
-}
-
-const WIDE = "(min-width: 1024px)";
-
-function subscribeWide(notify: () => void) {
-  const mq = window.matchMedia(WIDE);
-  mq.addEventListener("change", notify);
-  return () => {
-    mq.removeEventListener("change", notify);
-  };
-}
-
-function wideNow() {
-  return window.matchMedia(WIDE).matches;
 }
 
 export interface FilterSheetProps {
@@ -148,7 +135,7 @@ export function FilterSheet({
   triggerRef,
 }: FilterSheetProps) {
   const t = useTranslations("trips.filters");
-  const wide = useSyncExternalStore(subscribeWide, wideNow, () => false);
+  const wide = useMediaQuery(DESKTOP_MEDIA);
   return (
     <ModalDialog
       open={open}
