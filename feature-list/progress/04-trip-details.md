@@ -8,7 +8,7 @@ Last updated: 2026-12-15
 | App | State | Notes |
 | --- | --- | --- |
 | API | bus images done | The seat map carries `busImages` (feature 26, PR #48). The rest of the feature predates this file. |
-| Client | bus images done (PR #49) | TDET-01 bus images on the seat page (branch `feat/bus-images-ui`). The rest of the feature predates this file. |
+| Client | bus images done (PR #49 merged) | TDET-01 bus images on the seat page. The rest of the feature predates this file. |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -19,7 +19,7 @@ Last updated: 2026-12-15
 
 ## Open items / next steps
 
-- [ ] Merge PR #49 (`feat/bus-images-ui`).
+- None for bus images. Follow-ups for the upload card live in progress 26.
 
 ## Gotchas
 
