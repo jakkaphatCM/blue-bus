@@ -31,22 +31,35 @@ export function SortControl({ sort, onChange }: SortControlProps) {
         <label htmlFor={selectId} className="text-sm text-muted">
           {t("sort")}
         </label>
-        <select
-          id={selectId}
-          data-testid="sort-select"
-          value={sort}
-          onChange={(e) => {
-            const next = TRIP_SORTS.find((s) => s === e.target.value);
-            if (next) onChange(next);
-          }}
-          className="h-10 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
-          {TRIP_SORTS.map((s) => (
-            <option key={s} value={s}>
-              {t(`sorts.${s}`)}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            id={selectId}
+            data-testid="sort-select"
+            value={sort}
+            onChange={(e) => {
+              const next = TRIP_SORTS.find((s) => s === e.target.value);
+              if (next) onChange(next);
+            }}
+            // The native arrow sits on the rounded edge; draw our own inside the padding.
+            className="h-10 cursor-pointer appearance-none rounded-full border border-line-strong bg-surface pr-9 pl-4 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {TRIP_SORTS.map((s) => (
+              <option key={s} value={s}>
+                {t(`sorts.${s}`)}
+              </option>
+            ))}
+          </select>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </div>
       </div>
 
       <button
