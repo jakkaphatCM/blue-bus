@@ -8,7 +8,7 @@ Last updated: 2026-12-15
 | App | State | Notes |
 | --- | --- | --- |
 | API | n/a | Filters run in the client over the day's results; no API change. |
-| Client | done | On `feat/trips-advanced-filters`. One-way and round-trip (outbound and return lists): desktop filter side bar on every list, mobile bottom sheets. |
+| Client | done | PR #51 (`feat/trips-advanced-filters`). One-way and round-trip (outbound and return lists): desktop filter side bar on every list, mobile bottom sheets. |
 | Backoffice | n/a | |
 
 ## Decisions
