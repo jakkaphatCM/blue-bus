@@ -1,7 +1,7 @@
 # 01 — Authentication
 
 Spec: [features/01-authentication.md](../features/01-authentication.md)
-Last updated: 2026-12-10
+Last updated: 2026-12-16
 
 ## Status
 
@@ -85,9 +85,9 @@ Phase C (backoffice), 2026-12-02:
   - Done (PR #37): a completed password reset clears the login block (`loginLimit.Reset` after the commit), because it proves access to the mailbox, so the new password signs in at once.
   - One login key serves both apps, and a correct password in the wrong app counts as a failure (D13), so five tries in the wrong app lock the right one for 15 minutes.
   - **Decided (2026-12-10):** a targeted lockout of a known staff or admin email stays possible; the current rule (a blocked email is refused, even with the right password) stays until deploy. Then key the login and reset limits on (email, client IP), together with the trusted-proxies work and the Next server forwarding the client IP. Rejected: letting a correct password through while still counting it (verifying every attempt even while blocked gives an attacker unlimited guesses) and a growing delay (holds requests open, costs the server, still slows the real user). Device cookies (OWASP) were the bigger alternative the user did not choose.
-- [ ] Per-IP rate limits (SEC-08 follow-up) need trusted proxies (below) and the Next server forwarding the client IP; the in-memory limiter is per process.
+- [ ] Per-IP rate limits (SEC-08 follow-up) need `TRUSTED_PROXIES` set for the deploy and the Next server forwarding the client IP; the in-memory limiter is per process.
 - [ ] Clean up old session and password-reset rows.
-- [ ] Set gin trusted proxies before deploy; `ClientIP` is spoofable until then.
+- [x] Gin trusted proxies are set from `TRUSTED_PROXIES` (2026-12-16; empty by default, so `ClientIP` is the TCP peer and `X-Forwarded-For` is ignored). A deploy behind a proxy must list it.
 - [ ] An in-flight reset mail is lost on shutdown (async send).
 - [x] PROF-02 (feature 02, 2026-12-15): a password change calls `RevokeAllForUserExcept` (the calling session stays) plus `InvalidateUnused`, not `RevokeAllForUser`; D3 is fulfilled by `users.phone` / `users.language` (migration 000025). (STF-04/07 use `RevokeAllForUser`, PR #38.) The API middleware already refuses inactive users on the next request, but a deactivated or demoted staff member keeps the backoffice shell until the next token refresh or the first API call that returns 401/403; the API still enforces everything.
 - [ ] L10N: language switcher and persistence.

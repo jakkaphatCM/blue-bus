@@ -1,7 +1,7 @@
 # 11 — Payment simulation
 
 Spec: [features/11-payment-simulation.md](../features/11-payment-simulation.md)
-Last updated: 2026-12-11
+Last updated: 2026-12-16
 
 ## Status
 
@@ -43,7 +43,8 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - [ ] Refund execution (`refund_required` to `refunded`): feature 15. `PaymentSummary` ignores `refunded`; revisit there.
 - [x] E-ticket view, QR token, PDF: done in feature 12 (the confirmed page's "ดู e-ticket" button opens `/bookings/{id}/tickets`).
 - [x] Explain a trip-closed refund on the admin booking page (feature 21, 2026-12-11); the client booking and pay pages are unchanged. Before this: today the booking just reads expired with a refund notice and the API only logs it at Warn.
-- [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting; sequential callback delivery can exceed the 30s lease under a hanging URL.
+- [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting.
+- [x] Sequential callback delivery no longer outlasts its lease (2026-12-16): `CallbackBatch` is 5, so a batch takes at most 25s against the 30s lease. Shrinking the batch keeps the 30s retry delay; a longer lease would have slowed the retry after a failed delivery. Pinned by `TestCallbackLease_CoversFullBatch`.
 - Known difference: the expired + `refund_required` page still shows the feature-10 "หมดเวลา 00:00" strip on desktop (mockup D5 has none).
 - Known difference: the mockup is inconsistent on the "กลับหน้าแรก" link colour (D4 brand, D5 ink); the app uses brand everywhere.
 

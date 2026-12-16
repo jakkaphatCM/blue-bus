@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ func isolate(t *testing.T) {
 		"SESSION_MAX_AGE", "PASSWORD_RESET_TTL", "PASSWORD_RESET_COOLDOWN", "APP_ENV", "SEAT_HOLD_TTL", "SEAT_HOLD_SWEEP_INTERVAL",
 		"TICKET_QR_SECRET", "PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL", "EMAIL_OUTBOX_POLL_INTERVAL",
 		"STORAGE_ENDPOINT", "STORAGE_REGION", "STORAGE_BUCKET", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY",
-		"STORAGE_PUBLIC_BASE_URL", "STORAGE_PATH_STYLE",
+		"STORAGE_PUBLIC_BASE_URL", "STORAGE_PATH_STYLE", "TRUSTED_PROXIES",
 	} {
 		t.Setenv(k, "")
 	}
@@ -461,5 +462,34 @@ func TestLoad_TicketQRSecretDiffersFromPaymentSecret(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), testSecret) {
 		t.Error("error leaks the secret value")
+	}
+}
+
+// TRUSTED_PROXIES is empty by default (no proxy trusted) and takes a comma
+// list of IPs and CIDRs; anything else stops startup.
+func TestLoad_TrustedProxies(t *testing.T) {
+	valid(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.TrustedProxies) != 0 {
+		t.Errorf("default TrustedProxies = %v, want none", cfg.TrustedProxies)
+	}
+
+	t.Setenv("TRUSTED_PROXIES", "10.0.0.0/8, 192.0.2.1 ,::1")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"10.0.0.0/8", "192.0.2.1", "::1"}; !slices.Equal(cfg.TrustedProxies, want) {
+		t.Errorf("TrustedProxies = %v, want %v", cfg.TrustedProxies, want)
+	}
+
+	for _, bad := range []string{"proxy.local", "10.0.0.0/33", "*"} {
+		t.Setenv("TRUSTED_PROXIES", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TRUSTED_PROXIES") {
+			t.Errorf("%q: err = %v, want an error naming TRUSTED_PROXIES", bad, err)
+		}
 	}
 }

@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"sort"
 	"strconv"
@@ -28,6 +29,10 @@ type Config struct {
 	DBMaxConns int
 
 	CORSAllowOrigins []string
+	// TrustedProxies are the IPs and CIDRs of the reverse proxies allowed to
+	// name the client in X-Forwarded-For / X-Real-IP. Empty (the default)
+	// trusts none, so the client IP is always the TCP peer.
+	TrustedProxies []string
 
 	DocsEnabled bool
 
@@ -122,6 +127,7 @@ func Load() (*Config, error) {
 		DBMaxConns: envInt("DB_MAX_CONNS", 20),
 
 		CORSAllowOrigins: envList("CORS_ALLOW_ORIGINS", []string{"http://localhost:3000", "http://localhost:3001"}),
+		TrustedProxies:   envList("TRUSTED_PROXIES", nil),
 
 		DocsEnabled: envBool("DOCS_ENABLED", true),
 
@@ -184,6 +190,12 @@ func Load() (*Config, error) {
 			return nil, fmt.Errorf("config: STORAGE_PATH_STYLE: %w", err)
 		}
 		cfg.Storage.PathStyle = b
+	}
+
+	for _, p := range cfg.TrustedProxies {
+		if !validProxy(p) {
+			return nil, fmt.Errorf("config: TRUSTED_PROXIES entry %q is not an IP or CIDR", p)
+		}
 	}
 
 	switch {
@@ -293,6 +305,15 @@ func envBool(key string, def bool) bool {
 		return b
 	}
 	return def
+}
+
+// validProxy reports whether p is an IP address or a CIDR range.
+func validProxy(p string) bool {
+	if _, err := netip.ParsePrefix(p); err == nil {
+		return true
+	}
+	_, err := netip.ParseAddr(p)
+	return err == nil
 }
 
 func envList(key string, def []string) []string {
