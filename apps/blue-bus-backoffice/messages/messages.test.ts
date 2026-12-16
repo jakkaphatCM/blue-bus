@@ -1,27 +1,10 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
-import { API_ERROR_CODES } from "@/features/auth/server";
+import { readFileSync } from "node:fs";
+import { API_ERROR_CODES, FIELD_ERROR_CODES } from "@/features/auth/server";
+import { BACKOFFICE_IGNORED_ERRORS, BACKOFFICE_IGNORED_FIELDS } from "./api-codes";
 import en from "./en.json";
 import th from "./th.json";
-
-const FIELD_ERROR_CODES = [
-  "REQUIRED",
-  "INVALID_EMAIL",
-  "TOO_SHORT",
-  "TOO_LONG",
-  "INVALID_VALUE",
-  "DATE_IN_PAST",
-  "SCHEDULE_BUS_CONFLICT",
-  "NAME_TAKEN",
-  "ROUTE_EXISTS",
-  "STATION_INACTIVE",
-  "SAME_AS_ORIGIN",
-  "PLATE_TAKEN",
-  "UNSUPPORTED_TYPE",
-  "TOO_LARGE",
-  "LIMIT_REACHED",
-  "CONTENT_MISMATCH",
-] as const;
 
 const CATALOGUE_BLOCK_REASONS = [
   "has_active_routes",
@@ -68,6 +51,14 @@ function placeholders(message: string): string[] {
   return [...message.matchAll(/\{(\w+)/g)].map((m) => m[1] ?? "").sort();
 }
 
+const api = JSON.parse(
+  readFileSync(new URL("../../blue-bus-api/docs/error-codes.json", import.meta.url), "utf8"),
+) as { errors: string[]; fields: string[] };
+
+function needed(codes: string[], ignored: readonly string[]): string[] {
+  return codes.filter((c) => !ignored.includes(c));
+}
+
 const flatTh = flatten(th);
 const flatEn = flatten(en);
 
@@ -82,18 +73,32 @@ describe("message catalogs", () => {
     }
   });
 
-  it("every API error code has a translation", () => {
-    for (const code of API_ERROR_CODES) {
+  it("every API error code the backoffice can receive has a translation", () => {
+    for (const code of needed(api.errors, BACKOFFICE_IGNORED_ERRORS)) {
       expect(flatTh[`errors.${code}`], `th errors.${code}`).toBeTruthy();
       expect(flatEn[`errors.${code}`], `en errors.${code}`).toBeTruthy();
     }
   });
 
-  it("every API field error code has a translation", () => {
-    for (const code of FIELD_ERROR_CODES) {
+  it("every API field error code the backoffice can receive has a translation", () => {
+    for (const code of needed(api.fields, BACKOFFICE_IGNORED_FIELDS)) {
       expect(flatTh[`fieldErrors.${code}`], `th fieldErrors.${code}`).toBeTruthy();
       expect(flatEn[`fieldErrors.${code}`], `en fieldErrors.${code}`).toBeTruthy();
     }
+  });
+
+  it("the runtime allow-lists are exactly the API codes minus the ignored ones", () => {
+    expect([...API_ERROR_CODES].sort()).toEqual(
+      needed(api.errors, BACKOFFICE_IGNORED_ERRORS).sort(),
+    );
+    expect([...FIELD_ERROR_CODES].sort()).toEqual(
+      needed(api.fields, BACKOFFICE_IGNORED_FIELDS).sort(),
+    );
+  });
+
+  it("ignored codes exist in the API list", () => {
+    expect(BACKOFFICE_IGNORED_ERRORS.filter((c) => !api.errors.includes(c))).toEqual([]);
+    expect(BACKOFFICE_IGNORED_FIELDS.filter((c) => !api.fields.includes(c))).toEqual([]);
   });
 
   it("every catalogue refusal reason has a sentence", () => {

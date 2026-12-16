@@ -14,7 +14,7 @@ export {
   type NextTokenInput,
 } from "./utils/next-token";
 export { createKeyedSingleFlight, type SingleFlightEntry } from "./utils/single-flight";
-export { API_ERROR_CODES } from "./utils/error-messages";
+export { API_ERROR_CODES, FIELD_ERROR_CODES } from "./utils/error-messages";
 export { homePathFor, isBackofficeSession, isSignedIn } from "./utils/session-state";
 export { proxyDecision, type ProxyDecision } from "./utils/proxy-decision";
 export { safeCallbackUrl } from "./utils/callback-url";

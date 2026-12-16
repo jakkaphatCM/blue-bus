@@ -54,9 +54,14 @@ export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "STORAGE_UNAVAILABLE",
   "CURRENT_PASSWORD_INVALID",
   "PASSWORD_NOT_SET",
+  "NOT_FOUND",
+  "ENDPOINT_NOT_FOUND",
+  "METHOD_NOT_ALLOW",
+  "SERVICE_UNAVAILABLE",
+  "TICKETS_NOT_AVAILABLE",
 ]);
 
-const FIELD_ERROR_CODES = new Set([
+export const FIELD_ERROR_CODES: ReadonlySet<string> = new Set([
   "REQUIRED",
   "INVALID_EMAIL",
   "TOO_SHORT",
@@ -81,6 +86,11 @@ const FIELD_ERROR_CODES = new Set([
   "CONTENT_MISMATCH",
   "INVALID_PHONE",
   "CURRENT_PASSWORD_INVALID",
+  "STATION_NOT_FOUND",
+  "TRIP_NOT_FOUND",
+  "SEAT_UNAVAILABLE",
+  "TRIP_NOT_ASSIGNABLE",
+  "TRIP_NOT_DELETABLE",
 ]);
 
 export function errorMessageKey(code: string): string {
