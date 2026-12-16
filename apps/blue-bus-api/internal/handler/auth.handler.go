@@ -190,6 +190,25 @@ func (h *AuthHandler) UpdateProfile(c *engine.Context) {
 	c.OK(engine.Data{Kind: KindAuthUser, Item: responseForm.NewUserResponse(user)})
 }
 
+// SetLanguage writes only the caller's language.
+func (h *AuthHandler) SetLanguage(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	var req requestForm.SetLanguageRequest
+	if !bind(c, &req) {
+		return
+	}
+	user, err := h.uc.SetLanguage(c.Request.Context(), p, req.Language)
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAuthUser, Item: responseForm.NewUserResponse(user)})
+}
+
 // ChangePassword sets a new password and ends the caller's other sessions.
 func (h *AuthHandler) ChangePassword(c *engine.Context) {
 	p, ok := middlewares.PrincipalFrom(c)

@@ -44,6 +44,11 @@ type UpdateProfileRequest struct {
 	Language string `json:"language" enum:"th,en" example:"th"`
 }
 
+// SetLanguageRequest writes only the caller's language.
+type SetLanguageRequest struct {
+	Language string `json:"language" enum:"th,en" example:"en"`
+}
+
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"currentPassword" example:"correct horse battery"`
 	NewPassword     string `json:"newPassword" description:"8 to 128 characters"`

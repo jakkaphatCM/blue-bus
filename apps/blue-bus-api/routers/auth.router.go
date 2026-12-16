@@ -98,6 +98,15 @@ func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlew
 		errorOut(http.StatusBadRequest),
 		errorOut(http.StatusUnauthorized),
 	)
+	g.PUT("/me/language", authn.Require(), h.SetLanguage).Doc(
+		engine.Summary("Set the signed-in user's language"),
+		engine.Description("Writes only the language (th or en) for any role; name and phone are untouched. Field errors: REQUIRED, INVALID_VALUE."),
+		tags,
+		engine.In[requestForm.SetLanguageRequest](),
+		engine.Out[responseForm.UserEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+	)
 	g.POST("/me/password", authn.Require(), h.ChangePassword).Doc(
 		engine.Summary("Change the signed-in user's password"),
 		engine.Description("Needs the current password; ends every other session of the account and keeps the caller's. Errors: CURRENT_PASSWORD_INVALID (422), PASSWORD_NOT_SET (409, Google-only account), RATE_LIMITED (429, Retry-After) after repeated wrong current passwords."),

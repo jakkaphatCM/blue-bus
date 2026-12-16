@@ -91,3 +91,15 @@ func validateProfile(in UpdateProfileInput) (UpdateProfileInput, *string, []appe
 	}
 	return in, phone, fields
 }
+
+// validateLanguage checks a language on its own: empty is REQUIRED, anything
+// but th or en is INVALID_VALUE.
+func validateLanguage(language string) []apperror.FieldError {
+	switch language {
+	case "th", "en":
+		return nil
+	case "":
+		return []apperror.FieldError{apperror.Required("language")}
+	}
+	return []apperror.FieldError{apperror.InvalidValue("language")}
+}

@@ -405,3 +405,30 @@ func TestUserRepo_UpdateProfile_UnknownIsNotFound(t *testing.T) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestUserRepo_UpdateLanguage_Persists(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+	u := newUser(t, db, "lang@example.com")
+	if err := users.UpdateProfile(ctx, u.ID, "Keep", ptr("0812345678"), "th"); err != nil {
+		t.Fatal(err)
+	}
+	if err := users.UpdateLanguage(ctx, u.ID, "en"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := users.FindByID(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Language == nil || *got.Language != "en" || got.Name != "Keep" || got.Phone == nil || *got.Phone != "0812345678" {
+		t.Fatalf("user = %q %v %v, want Keep 0812345678 en", got.Name, got.Phone, got.Language)
+	}
+}
+
+func TestUserRepo_UpdateLanguage_UnknownIsNotFound(t *testing.T) {
+	db, ctx := setup(t)
+	users := repository.NewUserRepository(db)
+	if err := users.UpdateLanguage(ctx, 999, "en"); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}

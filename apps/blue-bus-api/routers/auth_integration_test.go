@@ -508,6 +508,30 @@ func TestMe_UpdateProfile(t *testing.T) {
 	}
 }
 
+func TestAuth_SetLanguage(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("sl@example.com", enums.RoleCustomer)
+	tok := h.login("sl@example.com", testPassword, "client")
+
+	h.expect(h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "New Name", "phone": "0812345678", "language": "th"}), http.StatusOK, "auth.user")
+
+	r := h.do(http.MethodPut, "/api/v1/auth/me/language", tok, map[string]string{"language": "en"})
+	h.expect(r, http.StatusOK, "auth.user")
+	if r.Body.Data.Item["language"] != "en" {
+		t.Fatalf("put item = %v", r.Body.Data.Item)
+	}
+
+	r = h.do(http.MethodGet, "/api/v1/auth/me", tok, nil)
+	h.expect(r, http.StatusOK, "auth.user")
+	item := r.Body.Data.Item
+	if item["language"] != "en" || item["name"] != "New Name" || item["phone"] != "0812345678" {
+		t.Fatalf("GET /me after put = %v", item)
+	}
+
+	h.expect(h.do(http.MethodPut, "/api/v1/auth/me/language", tok, map[string]string{"language": "xx"}), http.StatusBadRequest, "VALIDATION_FAILED")
+	h.expect(h.do(http.MethodPut, "/api/v1/auth/me/language", "", map[string]string{"language": "en"}), http.StatusUnauthorized, "UNAUTHORIZED")
+}
+
 func TestMe_ChangePassword_EndsOtherSessions(t *testing.T) {
 	h := newHarness(t)
 	h.createUser("cp@example.com", enums.RoleCustomer)

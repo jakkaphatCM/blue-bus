@@ -864,6 +864,39 @@ func (uc *authUsecase) UpdateProfile(ctx context.Context, p *Principal, in Updat
 	return out, nil
 }
 
+// SetLanguage validates first (no DB on failure), then locks the caller's
+// user row, writes only the language and re-reads the user.
+func (uc *authUsecase) SetLanguage(ctx context.Context, p *Principal, language string) (*models.User, error) {
+	if fields := validateLanguage(language); len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	var out *models.User
+	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
+		user, err := uc.users.FindByIDForUpdate(ctx, p.User.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrUnauthorized
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if user.Status != enums.UserStatusActive {
+			return apperror.ErrUnauthorized
+		}
+		if err := uc.users.UpdateLanguage(ctx, user.ID, language); err != nil {
+			return apperror.Internal(err)
+		}
+		out, err = uc.users.FindByID(ctx, user.ID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ChangePassword follows the Login pattern: validate, refuse a Google-only
 // account, reserve a failure slot (Acquire) before the argon2 verify so a
 // concurrent burst cannot exceed the limit, verify and hash outside any

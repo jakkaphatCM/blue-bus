@@ -105,6 +105,9 @@ type AuthUsecase interface {
 	// UpdateProfile saves the caller's name, phone and language and returns
 	// the updated user. Sessions are untouched.
 	UpdateProfile(ctx context.Context, p *Principal, in UpdateProfileInput) (*models.User, error)
+	// SetLanguage writes only the caller's language (th or en) and returns the
+	// updated user. Sessions are untouched.
+	SetLanguage(ctx context.Context, p *Principal, language string) (*models.User, error)
 	// ChangePassword verifies the caller's current password (5 wrong answers
 	// per 15 minutes block the user), sets the new one, invalidates unused
 	// reset tokens and revokes every session except the caller's. A
