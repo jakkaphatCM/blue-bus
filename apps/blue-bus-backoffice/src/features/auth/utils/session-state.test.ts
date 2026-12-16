@@ -10,6 +10,7 @@ const SESSION: Session = {
     name: "Somchai",
     email: "somchai@example.com",
     role: "admin",
+    language: null,
   },
 };
 

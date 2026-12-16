@@ -8,7 +8,7 @@ function sessionWith(role: string, error?: "RefreshFailed"): Session {
     accessToken: "access-1",
     error,
     // The decoded cookie may carry a role the type does not list.
-    user: { id: "01J", name: "N", email: "n@example.com", role: role as "admin" },
+    user: { id: "01J", name: "N", email: "n@example.com", role: role as "admin", language: null },
   };
 }
 

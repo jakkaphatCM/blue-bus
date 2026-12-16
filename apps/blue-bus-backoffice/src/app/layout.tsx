@@ -23,7 +23,7 @@ export async function generateMetadata() {
 }
 
 export async function RootLayout({ children }: { children: ReactNode }) {
-  // Locale comes from the NEXT_LOCALE cookie via src/i18n/request.ts.
+  // Locale comes from the bluebus-bo.locale cookie via src/i18n/request.ts.
   const locale = await getLocale();
   // Seeds the client session so the first queries carry the token.
   const session = await auth();

@@ -9,12 +9,13 @@ import { cn } from "@/lib/utils";
  * Signs out and returns to /login. The Auth.js signOut event in src/auth.ts
  * revokes the API session (D24).
  */
-export function LogoutButton({ className }: { className?: string }) {
+export function LogoutButton({ className, role }: { className?: string; role?: "menuitem" }) {
   const t = useTranslations("auth");
   const [pending, setPending] = useState(false);
   return (
     <button
       type="button"
+      role={role}
       data-testid="logout-button"
       disabled={pending}
       onClick={() => {

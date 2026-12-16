@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/locales";
+
 /** The signed-in user as the API returns it (`user` in AuthSessionResponse). */
 export interface AuthUser {
   id: string;
@@ -5,6 +7,8 @@ export interface AuthUser {
   email: string;
   role: "admin" | "staff";
   hasPassword: boolean;
+  phone: string | null;
+  language: Locale | null;
 }
 
 /**

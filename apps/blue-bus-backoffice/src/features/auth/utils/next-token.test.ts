@@ -9,6 +9,8 @@ const USER: BackendSession["user"] = {
   email: "somchai@example.com",
   role: "admin",
   hasPassword: true,
+  phone: null,
+  language: null,
 };
 
 const NOW = new Date("2026-12-01T09:00:00Z");

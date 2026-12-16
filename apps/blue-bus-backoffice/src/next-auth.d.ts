@@ -12,7 +12,7 @@ declare module "next-auth" {
      * now means "API unreachable", not "signed out" (see nextToken).
      */
     refreshPending?: true;
-    user: Pick<AuthUser, "id" | "name" | "email" | "role">;
+    user: Pick<AuthUser, "id" | "name" | "email" | "role" | "language">;
   }
 
   interface User {

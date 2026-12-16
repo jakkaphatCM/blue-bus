@@ -4,8 +4,11 @@ export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "th";
 
-/** Cookie that holds the visitor's locale (D11: no locale in the URL). */
-export const LOCALE_COOKIE = "NEXT_LOCALE";
+/**
+ * Cookie that holds the visitor's locale (D11: no locale in the URL). Own name:
+ * the client app shares the `localhost` cookie jar and keeps `NEXT_LOCALE`.
+ */
+export const LOCALE_COOKIE = "bluebus-bo.locale";
 
 function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);

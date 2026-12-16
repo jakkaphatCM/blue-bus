@@ -52,6 +52,8 @@ export const API_ERROR_CODES: ReadonlySet<string> = new Set([
   "BUS_IMAGE_UPLOAD_NOT_FOUND",
   "BUS_IMAGE_NOT_FOUND",
   "STORAGE_UNAVAILABLE",
+  "CURRENT_PASSWORD_INVALID",
+  "PASSWORD_NOT_SET",
 ]);
 
 const FIELD_ERROR_CODES = new Set([
@@ -77,6 +79,8 @@ const FIELD_ERROR_CODES = new Set([
   "TOO_LARGE",
   "LIMIT_REACHED",
   "CONTENT_MISMATCH",
+  "INVALID_PHONE",
+  "CURRENT_PASSWORD_INVALID",
 ]);
 
 export function errorMessageKey(code: string): string {

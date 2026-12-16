@@ -5,6 +5,7 @@
 // index.ts re-exports all of this.
 export type { AuthUser, BackendSession, SessionJwtFields } from "./types";
 export { loginRequest, logoutRequest, refreshRequest } from "./api/auth-api";
+export { applyProfileUpdate } from "./utils/profile-update";
 export { needsRefresh, toJwtFields } from "./utils/session-tokens";
 export {
   isTransientRefreshError,
