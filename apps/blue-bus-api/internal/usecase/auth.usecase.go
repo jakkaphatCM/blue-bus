@@ -33,6 +33,8 @@ type CreateUserInput struct {
 	Role     enums.Role
 	// StaffPreset is for staff only; nil means the default (checker).
 	StaffPreset *enums.StaffPreset
+	// Language is the page language (th or en); nil leaves it unset.
+	Language *string
 }
 
 // RegisterInput is a customer self-registration.
@@ -42,6 +44,8 @@ type RegisterInput struct {
 	Password  string
 	UserAgent string
 	IP        string
+	// Language is the page language (th or en); "" means not sent.
+	Language string
 }
 
 // LoginInput is a password sign-in from one of the two frontends.
@@ -58,6 +62,8 @@ type GoogleLoginInput struct {
 	IDToken   string
 	UserAgent string
 	IP        string
+	// Language is stored on a new account only; "" means not sent.
+	Language string
 }
 
 // AuthResult is a freshly issued session.
@@ -105,6 +111,9 @@ type AuthUsecase interface {
 	// UpdateProfile saves the caller's name, phone and language and returns
 	// the updated user. Sessions are untouched.
 	UpdateProfile(ctx context.Context, p *Principal, in UpdateProfileInput) (*models.User, error)
+	// SetLanguage writes only the caller's language (th or en) and returns the
+	// updated user. Sessions are untouched.
+	SetLanguage(ctx context.Context, p *Principal, language string) (*models.User, error)
 	// ChangePassword verifies the caller's current password (5 wrong answers
 	// per 15 minutes block the user), sets the new one, invalidates unused
 	// reset tokens and revokes every session except the caller's. A

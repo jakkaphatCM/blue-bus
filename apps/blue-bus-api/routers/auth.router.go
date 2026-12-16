@@ -11,7 +11,7 @@ import (
 )
 
 // RegisterAuthRoutes mounts the auth endpoints under /api/v1/auth. Only
-// logout, me, profile update and password change require a session; the rest are public.
+// logout, me, profile update, language and password change require a session; the rest are public.
 func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlewares.Authenticator) {
 	g := e.Group("/api/v1/auth")
 	tags := engine.Tags("auth")
@@ -19,7 +19,7 @@ func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlew
 
 	g.POST("/register", h.Register).Doc(
 		engine.Summary("Register a customer account"),
-		engine.Description("Creates a customer with a password and signs them in. Field errors come back as VALIDATION_FAILED with fields[]; a used email is EMAIL_TAKEN."),
+		engine.Description("Creates a customer with a password and signs them in. Field errors come back as VALIDATION_FAILED with fields[]; a used email is EMAIL_TAKEN. An optional language other than th or en is INVALID_VALUE."),
 		tags,
 		engine.In[requestForm.RegisterRequest](),
 		engine.Out[responseForm.AuthSessionEnvelope](http.StatusCreated),
@@ -39,7 +39,7 @@ func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlew
 	)
 	g.POST("/google", h.Google).Doc(
 		engine.Summary("Sign in with a Google ID token"),
-		engine.Description("Customers only. Errors: GOOGLE_TOKEN_INVALID, GOOGLE_NOT_ALLOWED_FOR_ROLE, GOOGLE_ACCOUNT_CONFLICT, ACCOUNT_DISABLED."),
+		engine.Description("Customers only. Errors: GOOGLE_TOKEN_INVALID, GOOGLE_NOT_ALLOWED_FOR_ROLE, GOOGLE_ACCOUNT_CONFLICT, ACCOUNT_DISABLED, VALIDATION_FAILED (INVALID_VALUE on language)."),
 		tags,
 		engine.In[requestForm.GoogleLoginRequest](),
 		engine.Out[responseForm.AuthSessionEnvelope](http.StatusOK),
@@ -94,6 +94,15 @@ func RegisterAuthRoutes(e *engine.Engine, h *handler.AuthHandler, authn *middlew
 		engine.Description("Replaces name, phone and language for any role. Field errors come back as VALIDATION_FAILED with fields[] (REQUIRED, TOO_LONG, INVALID_PHONE, INVALID_VALUE). An empty phone clears it."),
 		tags,
 		engine.In[requestForm.UpdateProfileRequest](),
+		engine.Out[responseForm.UserEnvelope](http.StatusOK),
+		errorOut(http.StatusBadRequest),
+		errorOut(http.StatusUnauthorized),
+	)
+	g.PUT("/me/language", authn.Require(), h.SetLanguage).Doc(
+		engine.Summary("Set the signed-in user's language"),
+		engine.Description("Writes only the language (th or en) for any role; name and phone are untouched. Field errors: REQUIRED, INVALID_VALUE."),
+		tags,
+		engine.In[requestForm.SetLanguageRequest](),
 		engine.Out[responseForm.UserEnvelope](http.StatusOK),
 		errorOut(http.StatusBadRequest),
 		errorOut(http.StatusUnauthorized),

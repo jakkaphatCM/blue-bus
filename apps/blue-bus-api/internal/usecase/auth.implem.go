@@ -109,11 +109,16 @@ func (uc *authUsecase) CreateUser(ctx context.Context, in CreateUserInput) (*mod
 // argon2 hash is computed before the transaction opens so it does not hold a
 // pooled connection.
 func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthResult, error) {
+	var language *string
+	if in.Language != "" {
+		language = &in.Language
+	}
 	user, err := newPasswordUser(CreateUserInput{
 		Name:     in.Name,
 		Email:    in.Email,
 		Password: in.Password,
 		Role:     enums.RoleCustomer,
+		Language: language,
 	})
 	if err != nil {
 		return nil, err
@@ -149,6 +154,9 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 	if in.StaffPreset != nil && (in.Role != enums.RoleStaff || !in.StaffPreset.Valid()) {
 		fields = append(fields, apperror.InvalidValue("staffPreset"))
 	}
+	if in.Language != nil && !validLanguage(*in.Language) {
+		fields = append(fields, apperror.InvalidValue("language"))
+	}
 	if len(fields) > 0 {
 		return nil, apperror.Validation(fields...)
 	}
@@ -165,6 +173,7 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 		Role:         in.Role,
 		Status:       enums.UserStatusActive,
 		StaffPreset:  in.StaffPreset,
+		Language:     in.Language,
 	}, nil
 }
 
@@ -322,6 +331,11 @@ func (uc *authUsecase) issueSession(ctx context.Context, user *models.User, user
 // email is linked (D7), and otherwise a new customer is created. Staff and
 // admin accounts are refused so they keep using their password.
 func (uc *authUsecase) LoginWithGoogle(ctx context.Context, in GoogleLoginInput) (*AuthResult, error) {
+	if in.Language != "" {
+		if fields := validateLanguage(in.Language); len(fields) > 0 {
+			return nil, apperror.Validation(fields...)
+		}
+	}
 	ident, err := uc.google.Verify(ctx, in.IDToken)
 	if err != nil {
 		// Network and validation failures alike: the client only learns that
@@ -414,6 +428,10 @@ func (uc *authUsecase) createGoogleUser(ctx context.Context, ident *google.Ident
 		GoogleSub: &sub,
 		Role:      enums.RoleCustomer,
 		Status:    enums.UserStatusActive,
+	}
+	if in.Language != "" {
+		language := in.Language
+		user.Language = &language
 	}
 	var result *AuthResult
 	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
@@ -850,6 +868,39 @@ func (uc *authUsecase) UpdateProfile(ctx context.Context, p *Principal, in Updat
 			return apperror.ErrUnauthorized
 		}
 		if err := uc.users.UpdateProfile(ctx, user.ID, in.Name, phone, in.Language); err != nil {
+			return apperror.Internal(err)
+		}
+		out, err = uc.users.FindByID(ctx, user.ID)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetLanguage validates first (no DB on failure), then locks the caller's
+// user row, writes only the language and re-reads the user.
+func (uc *authUsecase) SetLanguage(ctx context.Context, p *Principal, language string) (*models.User, error) {
+	if fields := validateLanguage(language); len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	var out *models.User
+	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
+		user, err := uc.users.FindByIDForUpdate(ctx, p.User.ID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.ErrUnauthorized
+		}
+		if err != nil {
+			return apperror.Internal(err)
+		}
+		if user.Status != enums.UserStatusActive {
+			return apperror.ErrUnauthorized
+		}
+		if err := uc.users.UpdateLanguage(ctx, user.ID, language); err != nil {
 			return apperror.Internal(err)
 		}
 		out, err = uc.users.FindByID(ctx, user.ID)

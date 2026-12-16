@@ -40,6 +40,7 @@ func (h *AuthHandler) Register(c *engine.Context) {
 		Name:      req.Name,
 		Email:     req.Email,
 		Password:  req.Password,
+		Language:  req.Language,
 		UserAgent: c.Request.UserAgent(),
 		IP:        c.ClientIP(),
 	})
@@ -76,6 +77,7 @@ func (h *AuthHandler) Google(c *engine.Context) {
 	}
 	res, err := h.uc.LoginWithGoogle(c.Request.Context(), usecase.GoogleLoginInput{
 		IDToken:   req.IDToken,
+		Language:  req.Language,
 		UserAgent: c.Request.UserAgent(),
 		IP:        c.ClientIP(),
 	})
@@ -183,6 +185,25 @@ func (h *AuthHandler) UpdateProfile(c *engine.Context) {
 	user, err := h.uc.UpdateProfile(c.Request.Context(), p, usecase.UpdateProfileInput{
 		Name: req.Name, Phone: req.Phone, Language: req.Language,
 	})
+	if err != nil {
+		response.WriteError(c, err)
+		return
+	}
+	c.OK(engine.Data{Kind: KindAuthUser, Item: responseForm.NewUserResponse(user)})
+}
+
+// SetLanguage writes only the caller's language.
+func (h *AuthHandler) SetLanguage(c *engine.Context) {
+	p, ok := middlewares.PrincipalFrom(c)
+	if !ok {
+		response.WriteError(c, apperror.ErrUnauthorized)
+		return
+	}
+	var req requestForm.SetLanguageRequest
+	if !bind(c, &req) {
+		return
+	}
+	user, err := h.uc.SetLanguage(c.Request.Context(), p, req.Language)
 	if err != nil {
 		response.WriteError(c, err)
 		return

@@ -508,6 +508,30 @@ func TestMe_UpdateProfile(t *testing.T) {
 	}
 }
 
+func TestAuth_SetLanguage(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("sl@example.com", enums.RoleCustomer)
+	tok := h.login("sl@example.com", testPassword, "client")
+
+	h.expect(h.do(http.MethodPatch, "/api/v1/auth/me", tok, map[string]string{"name": "New Name", "phone": "0812345678", "language": "th"}), http.StatusOK, "auth.user")
+
+	r := h.do(http.MethodPut, "/api/v1/auth/me/language", tok, map[string]string{"language": "en"})
+	h.expect(r, http.StatusOK, "auth.user")
+	if r.Body.Data.Item["language"] != "en" {
+		t.Fatalf("put item = %v", r.Body.Data.Item)
+	}
+
+	r = h.do(http.MethodGet, "/api/v1/auth/me", tok, nil)
+	h.expect(r, http.StatusOK, "auth.user")
+	item := r.Body.Data.Item
+	if item["language"] != "en" || item["name"] != "New Name" || item["phone"] != "0812345678" {
+		t.Fatalf("GET /me after put = %v", item)
+	}
+
+	h.expect(h.do(http.MethodPut, "/api/v1/auth/me/language", tok, map[string]string{"language": "xx"}), http.StatusBadRequest, "VALIDATION_FAILED")
+	h.expect(h.do(http.MethodPut, "/api/v1/auth/me/language", "", map[string]string{"language": "en"}), http.StatusUnauthorized, "UNAUTHORIZED")
+}
+
 func TestMe_ChangePassword_EndsOtherSessions(t *testing.T) {
 	h := newHarness(t)
 	h.createUser("cp@example.com", enums.RoleCustomer)
@@ -561,4 +585,18 @@ func TestMe_ProfileRoutesNeedAuth(t *testing.T) {
 	h := newHarness(t)
 	h.expect(h.do(http.MethodPatch, "/api/v1/auth/me", "", map[string]string{"name": "x", "language": "en"}), http.StatusUnauthorized, "UNAUTHORIZED")
 	h.expect(h.do(http.MethodPost, "/api/v1/auth/me/password", "", map[string]string{"currentPassword": "x", "newPassword": "y"}), http.StatusUnauthorized, "UNAUTHORIZED")
+}
+
+func TestRegister_StoresLanguage(t *testing.T) {
+	h := newHarness(t)
+	r := h.do(http.MethodPost, "/api/v1/auth/register", "", map[string]string{
+		"name": "Lang", "email": "lang@example.com", "password": testPassword, "language": "en",
+	})
+	h.expect(r, http.StatusCreated, "auth.session")
+	access := r.Body.Data.Item["accessToken"].(string)
+	r = h.do(http.MethodGet, "/api/v1/auth/me", access, nil)
+	h.expect(r, http.StatusOK, "auth.user")
+	if r.Body.Data.Item["language"] != "en" {
+		t.Fatalf("me language = %v, want en: %s", r.Body.Data.Item["language"], r.Raw)
+	}
 }

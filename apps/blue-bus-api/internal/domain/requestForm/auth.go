@@ -11,6 +11,7 @@ type RegisterRequest struct {
 	Name     string `json:"name" binding:"required" required:"true" example:"Somchai Jaidee"`
 	Email    string `json:"email" binding:"required" required:"true" example:"somchai@example.com"`
 	Password string `json:"password" binding:"required" required:"true" description:"8 to 128 characters" example:"correct horse battery"`
+	Language string `json:"language,omitempty" enum:"th,en" description:"Optional: the page language, stored on a new account"`
 }
 
 type LoginRequest struct {
@@ -20,7 +21,8 @@ type LoginRequest struct {
 }
 
 type GoogleLoginRequest struct {
-	IDToken string `json:"idToken" binding:"required" required:"true" description:"Google ID token from the client app's OAuth flow"`
+	IDToken  string `json:"idToken" binding:"required" required:"true" description:"Google ID token from the client app's OAuth flow"`
+	Language string `json:"language,omitempty" enum:"th,en" description:"Optional: the page language, stored on a new account"`
 }
 
 type RefreshRequest struct {
@@ -42,6 +44,11 @@ type UpdateProfileRequest struct {
 	Name     string `json:"name" example:"Somchai Jaidee"`
 	Phone    string `json:"phone" description:"Optional; empty clears it" example:"0812345678"`
 	Language string `json:"language" enum:"th,en" example:"th"`
+}
+
+// SetLanguageRequest writes only the caller's language.
+type SetLanguageRequest struct {
+	Language string `json:"language" required:"true" enum:"th,en" example:"en"`
 }
 
 type ChangePasswordRequest struct {

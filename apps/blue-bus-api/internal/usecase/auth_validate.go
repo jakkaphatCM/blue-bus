@@ -86,8 +86,23 @@ func validateProfile(in UpdateProfileInput) (UpdateProfileInput, *string, []appe
 			fields = append(fields, apperror.InvalidPhone("phone"))
 		}
 	}
-	if in.Language != "th" && in.Language != "en" {
+	if !validLanguage(in.Language) {
 		fields = append(fields, apperror.InvalidValue("language"))
 	}
 	return in, phone, fields
 }
+
+// validateLanguage checks a language on its own: empty is REQUIRED, anything
+// but th or en is INVALID_VALUE.
+func validateLanguage(language string) []apperror.FieldError {
+	if validLanguage(language) {
+		return nil
+	}
+	if language == "" {
+		return []apperror.FieldError{apperror.Required("language")}
+	}
+	return []apperror.FieldError{apperror.InvalidValue("language")}
+}
+
+// validLanguage is the one definition of a storable page language.
+func validLanguage(s string) bool { return s == "th" || s == "en" }

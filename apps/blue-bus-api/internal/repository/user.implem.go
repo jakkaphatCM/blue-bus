@@ -75,6 +75,10 @@ func (r *userRepository) UpdateProfile(ctx context.Context, userID uint, name st
 	return r.update(ctx, userID, map[string]any{"name": name, "phone": phone, "language": language})
 }
 
+func (r *userRepository) UpdateLanguage(ctx context.Context, userID uint, language string) error {
+	return r.update(ctx, userID, map[string]any{"language": language})
+}
+
 // LinkGoogle checks the guard in the UPDATE itself, so a deactivation, role
 // change or other link that commits after the caller's lookup is still seen.
 // The UPDATE also takes the row lock, which serializes it with

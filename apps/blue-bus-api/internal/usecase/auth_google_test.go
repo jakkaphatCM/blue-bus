@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -346,5 +347,66 @@ func TestGoogle_VerifyFailuresAreLoggedWithoutToken(t *testing.T) {
 				t.Errorf("log leaks the ID token: %+v", entries[0])
 			}
 		})
+	}
+}
+
+func googleLoginLang(e *authEnv, idToken, language string) (*AuthResult, error) {
+	return e.uc.LoginWithGoogle(context.Background(), GoogleLoginInput{
+		IDToken: idToken, UserAgent: "test-agent", IP: "203.0.113.7", Language: language,
+	})
+}
+
+func TestGoogle_NewAccountStoresLanguage(t *testing.T) {
+	e := newAuthEnv(t)
+	e.google.set("tok", google.Identity{Sub: "sub-1", Email: "new@example.com", Name: "New", EmailVerified: true})
+	res, err := googleLoginLang(e, "tok", "en")
+	if err != nil {
+		t.Fatalf("LoginWithGoogle: %v", err)
+	}
+	if res.User.Language == nil || *res.User.Language != "en" {
+		t.Fatalf("returned Language = %v, want en", res.User.Language)
+	}
+	if u := storedUserByEmail(t, e, "new@example.com"); u.Language == nil || *u.Language != "en" {
+		t.Fatalf("stored Language = %v, want en", u.Language)
+	}
+}
+
+func TestGoogle_ExistingAccountKeepsLanguage(t *testing.T) {
+	// A password account being linked, and an account already linked by sub.
+	for _, linked := range []bool{false, true} {
+		e := newAuthEnv(t)
+		if _, err := e.uc.Register(context.Background(), RegisterInput{Name: "Cust", Email: "cust@example.com", Password: goodPassword, Language: "th"}); err != nil {
+			t.Fatalf("Register: %v", err)
+		}
+		e.google.set("tok", google.Identity{Sub: "sub-1", Email: "cust@example.com", Name: "Cust", EmailVerified: true})
+		if linked {
+			if _, err := googleLoginLang(e, "tok", ""); err != nil {
+				t.Fatalf("first google login: %v", err)
+			}
+		}
+		res, err := googleLoginLang(e, "tok", "en")
+		if err != nil {
+			t.Fatalf("LoginWithGoogle (linked=%v): %v", linked, err)
+		}
+		if res.User.Language == nil || *res.User.Language != "th" {
+			t.Errorf("linked=%v returned Language = %v, want th", linked, res.User.Language)
+		}
+		if u := storedUserByEmail(t, e, "cust@example.com"); u.Language == nil || *u.Language != "th" {
+			t.Errorf("linked=%v stored Language = %v, want th", linked, u.Language)
+		}
+	}
+}
+
+func TestGoogle_BadLanguage(t *testing.T) {
+	e := newAuthEnv(t)
+	// The token is not registered with the fake verifier: a verify call would
+	// answer GOOGLE_TOKEN_INVALID, so VALIDATION_FAILED proves the check ran first.
+	_, err := googleLoginLang(e, "unknown-token", "fr")
+	ae := asAppError(t, err)
+	if ae.Code != "VALIDATION_FAILED" {
+		t.Fatalf("Code = %q, want VALIDATION_FAILED", ae.Code)
+	}
+	if want := []apperror.FieldError{apperror.InvalidValue("language")}; !reflect.DeepEqual(ae.Fields, want) {
+		t.Errorf("Fields = %+v, want %+v", ae.Fields, want)
 	}
 }

@@ -131,3 +131,44 @@ func TestUpdateProfile_DeactivatedWhileWaitingRefused(t *testing.T) {
 		t.Fatalf("profile written: %+v", got)
 	}
 }
+
+func TestSetLanguage_Valid(t *testing.T) {
+	e, p := profileEnv(t)
+	u, err := e.uc.SetLanguage(context.Background(), p, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Language == nil || *u.Language != "en" || u.Name != "Old" {
+		t.Fatalf("user = %+v", u)
+	}
+	if got := e.users.get(p.User.ID); got.Language == nil || *got.Language != "en" {
+		t.Fatalf("stored = %+v", got)
+	}
+}
+
+func TestSetLanguage_Empty(t *testing.T) {
+	e, p := profileEnv(t)
+	_, err := e.uc.SetLanguage(context.Background(), p, "")
+	wantProfileFields(t, err, apperror.FieldError{Field: "language", Code: "REQUIRED"})
+}
+
+func TestSetLanguage_Unknown(t *testing.T) {
+	e, p := profileEnv(t)
+	_, err := e.uc.SetLanguage(context.Background(), p, "fr")
+	wantProfileFields(t, err, apperror.FieldError{Field: "language", Code: "INVALID_VALUE"})
+	if e.tx.calls != 0 {
+		t.Fatal("validation failure must not open a transaction")
+	}
+}
+
+func TestSetLanguage_Inactive(t *testing.T) {
+	e, p := profileEnv(t)
+	e.users.onLockForUpdate = func(stored *models.User) { stored.Status = enums.UserStatusInactive }
+	_, err := e.uc.SetLanguage(context.Background(), p, "en")
+	if !errors.Is(err, apperror.ErrUnauthorized) {
+		t.Fatalf("err = %v, want UNAUTHORIZED", err)
+	}
+	if got := e.users.get(p.User.ID); got.Language != nil && *got.Language == "en" {
+		t.Fatalf("language written: %+v", got)
+	}
+}
