@@ -2,6 +2,7 @@
 package response
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
@@ -65,9 +66,17 @@ func WriteError(c *engine.Context, err error) {
 }
 
 // FromBinding converts a gin binding error into an AppError. Validator
-// errors become VALIDATION_FAILED with field codes; anything else (malformed
-// JSON, wrong types, empty body) becomes BAD_REQUEST.
+// errors become VALIDATION_FAILED with field codes, and so does a value of
+// the wrong JSON type (INVALID_VALUE on the JSON name of the innermost field,
+// like a validator error); anything else (malformed JSON, empty body, a body
+// that is not an object) becomes BAD_REQUEST.
 func FromBinding(err error) *apperror.AppError {
+	var te *json.UnmarshalTypeError
+	if errors.As(err, &te) {
+		if field := te.Field[strings.LastIndex(te.Field, ".")+1:]; field != "" {
+			return apperror.Validation(apperror.InvalidValue(field))
+		}
+	}
 	var ves validator.ValidationErrors
 	if !errors.As(err, &ves) {
 		return apperror.New(http.StatusBadRequest, engine.ErrBadRequest)
