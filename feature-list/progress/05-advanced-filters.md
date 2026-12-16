@@ -1,14 +1,14 @@
 # 05 — Advanced filters
 
 Spec: [features/05-advanced-filters.md](../features/05-advanced-filters.md)
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ## Status
 
 | App | State | Notes |
 | --- | --- | --- |
 | API | n/a | Filters run in the client over the day's results; no API change. |
-| Client | done | PR #51 (`feat/trips-advanced-filters`). One-way and round-trip (outbound and return lists): desktop filter side bar on every list, mobile bottom sheets. |
+| Client | merged | PR #51 (`feat/trips-advanced-filters`). One-way and round-trip (outbound and return lists): desktop filter side bar on every list, mobile bottom sheets. |
 | Backoffice | n/a | |
 
 ## Decisions
@@ -28,9 +28,9 @@ Last updated: 2026-12-15
 - [ ] `ModalDialog`'s `onClose` fires twice on a programmatic close (native `close` event after our own).
 - [ ] The sort sheet picks and closes on radio `onChange`, so arrow keys pick and close in one step.
 - [ ] `FilterSheet` hard-codes the title id `filter-sheet-title`; `FilterSheet` still takes an `activeCount` prop it does not use.
-- [ ] `FilterButton` lacks `aria-haspopup="dialog"`.
-- [ ] English `filters.countFiltered` is not pluralised ("of {total} trips").
 - [ ] Weak `toContain` assertions in some component tests; `FilterSidebar` and `FilterButton` have no tests of their own.
+- [ ] The bottom bar has no `env(safe-area-inset-bottom)` padding.
+- [ ] The sticky side bar can sit under the bottom bar on short desktop screens.
 - [ ] `ModalDialog` lives in `filter-sheet.tsx`; move it to `src/components/` if a third dialog needs it.
 - [ ] Below lg the hidden side bar stays mounted, so its field test ids are duplicated while the sheet is open (E2E scopes to `filter-sidebar`).
 

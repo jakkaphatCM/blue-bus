@@ -8,7 +8,7 @@ Last updated: 2026-12-16
 | App | State | Notes |
 | --- | --- | --- |
 | API | done | Branch `feat/l10n-api`: `PUT /api/v1/auth/me/language`, optional `language` on register and Google sign-in, `provinceEn` on station refs, English ticket PDF, `docs/error-codes.json`. Not merged yet. |
-| Client | not started | |
+| Client | done | Branch `feat/l10n-client` (PR against `feat/l10n-api`): `LanguageSwitcher` in the site header and on the sign-in pages, English provinces from `provinceEn`, sign-up language, ESLint rule `local/no-jsx-literal-text`, `error-codes.json` message test, E2E `e2e/language.spec.ts`. Not merged yet. |
 | Backoffice | not started | |
 
 ## Decisions
@@ -27,9 +27,11 @@ Design: `.context/plans/2026-12-16-01-localization-design.md`.
 
 ## Open items / next steps
 
-- [ ] Client PR (switcher, messages, audit, ESLint rule).
+- [x] Client (switcher, messages, audit, ESLint rule): done on `feat/l10n-client`.
 - [ ] Backoffice PR (same).
-- [ ] Frontend message tests read `apps/blue-bus-api/docs/error-codes.json`.
+- [x] Client message test reads `apps/blue-bus-api/docs/error-codes.json` (backoffice still to do).
+- [ ] A language save racing another switch can leave the account on the earlier choice until the next switch (two quick switches).
+- [ ] Ticket PDF and booking pages show station addresses (`address`) as the admin typed them, so a Thai address stays Thai in English (data, not localized).
 - [ ] The English half of customer emails still names the route in Thai (`emailRoute` in `internal/usecase/trip_edit.implem.go` uses `Province`/`NameTH`); `thaiprovince.English` now makes it an easy follow-up (out of feature 28 scope).
 
 ## Gotchas
