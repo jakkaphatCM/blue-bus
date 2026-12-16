@@ -43,7 +43,7 @@ Agreed 2026-11-30:
 - D16: Reset requests are rate limited per email (SEC-08, 2026-12-10, see CLAUDE.md "Rate limiting"). Reset mail is not re-sent if an unused token is under 60s old; the response is unchanged.
 - D17: Tests are API unit (fakes) and integration (`bluebus_test`), frontend unit, Playwright per app. Google is tested manually.
 - D18: After register: auto sign-in, then `callbackUrl` or `/`. After reset: `/login` with a notice.
-- D19: No refresh-token reuse detection; a rotated-out token returns `REFRESH_TOKEN_INVALID`.
+- D19: No refresh-token reuse detection; a rotated-out token returns `REFRESH_TOKEN_INVALID`. **Superseded 2026-12-16 (feature 27):** a previous token presented more than `RefreshReuseGrace` (1 min) after its rotation now revokes its session; see CLAUDE.md "Auth and sessions".
 - D20: Branches `feat/auth-api`, `feat/auth-client`, `feat/auth-backoffice`, merged in that order; each app's E2E lives in its own branch.
 - D21: API paths under `/api/v1/auth`; `/health` stays put.
 - D22: Email trimmed and lowercased before storage and lookup; name trimmed, 1–100 chars.

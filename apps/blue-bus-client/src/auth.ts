@@ -53,8 +53,10 @@ class ApiSignInError extends CredentialsSignin {
  * LIMITATION: this only covers one server process. With several instances,
  * two requests of one session routed to different instances can still race,
  * and the loser ends up RefreshFailed (the user signs in again). Fixing that
- * needs a shared store (e.g. Redis) or a grace window for the previous
- * refresh token in the API (D19 chose neither).
+ * needs a shared store (e.g. Redis), or the API accepting the previous token
+ * for a while; it does not. The API only refuses it for RefreshReuseGrace
+ * (1 min) after the rotation and revokes the session when it is presented
+ * later (refresh-token reuse detection, feature 27).
  */
 const REFRESH_REUSE_MS = 10_000;
 const REFRESH_FAILURE_REUSE_MS = 5_000;

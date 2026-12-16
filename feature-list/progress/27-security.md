@@ -20,7 +20,7 @@ Last updated: 2026-12-16
 | SEC-03 | met (fixed) | `TestCheckInRoutes_CheckerWithoutCoverage`, `TestStaffDeactivate_EndsOpenSession`, and the new `TestCheckInVerify_WrongTripOutsideScopeRevealsNothing`. |
 | SEC-04 | met (fixed) | `TestFromBinding_WrongTypeNamesItsField`, `TestSecurity_MalformedBodyWritesNothing`. |
 | SEC-05 | met (fixed) | **QR:** the exact token shape in `ticketqr` `TestSignVerify` allows only the ID and the signature. **SSE:** frames are compared exactly in `TestSeatStream_EndToEndFromDatabase`. **Staff:** `TestCheckInRoutes_SupervisorFlow` pins the exact field set of verify, lookup, manifest row and history (`assertKeys`). |
-| SEC-06 | met | `TestResetPassword_TokenIsSingleUse` with its concurrent variants. `TestFlow_RegisterMeRefreshLogout` shows no hash is returned. |
+| SEC-06 | met | `TestResetPassword_TokenIsSingleUse` with its concurrent variants. `TestFlow_RegisterMeRefreshLogout` shows no hash is returned. Reuse detection: `TestRefresh_ReuseAfterGraceRevokesSession` / `...WithinGraceKeepsSession`, `TestSessionRepo_RevokeReused`, `TestSecurity_RefreshTokenReuseEndsSession`. |
 | SEC-07 | met | `TestPaymentRoutes_CallbackRejectsBadSignature`. `TestSecurity_CallbackStaleOrForeignSignatureChangesNothing` adds stale, future and foreign-secret signatures and an oversized body (413). |
 | SEC-08 | met | `TestSecurity_{Login,Register,ResetRequest,Hold}RateLimitedOverHTTP`: each gets 429 with `Retry-After`. |
 
@@ -30,9 +30,15 @@ Last updated: 2026-12-16
 - 2026-12-16: **Field error for a wrong JSON type.** A value of the wrong JSON type now answers `VALIDATION_FAILED` with `INVALID_VALUE` on the innermost JSON field name, the same name style a validator error uses (`response.FromBinding`). Malformed JSON, an empty body or a body that is not an object stay `BAD_REQUEST`, because there is no field to name.
 - 2026-12-16: **`bookingId` removed from Staff responses.** The verify, lookup and manifest responses no longer carry it. Staff had no route that takes it, so they never needed it. `bookingStatus` and `paymentStatus` stay because they explain the verdict.
 - 2026-12-16: **Register rate limit.** `POST /auth/register` allows 5 valid requests per normalized email per hour (`RegisterLimit`). The check runs after validation and before the argon2 hash, so a burst on one email cannot keep the API hashing, and a customer's own typos never use up the budget. The key is the email, as for login and reset requests: the client registers through Auth.js on the Next server, so the API never sees the customer's IP. Limitation: this does not stop someone from trying many different emails, which needs a per-IP limit (see CLAUDE.md "Rate limiting").
+- 2026-12-16: **Refresh-token reuse detection (reverses feature 01's D19).**
+  - A session is one token family. Migration 000026 adds `previous_refresh_token_hash` and `rotated_at`, and only the last rotated-out token is remembered.
+  - If that token is presented more than `RefreshReuseGrace` (1 min) after the rotation, its session alone is revoked and a warning is logged.
+  - Within the grace it is only refused. Two refreshes from one browser can still race when the browser's requests reach different server instances, and the frontends' single-flight runs in one process only.
+  - Older tokens are refused like unknown ones. Remembering the whole chain would add a table and catch only a theft that the user has already rotated past twice.
+  - Rejected: revoking every session of the user. A theft lives in one family, so revoking the others would only sign out the user's other devices.
+  - Users see no difference: a refused refresh already ends the session in both frontends.
 - 2026-12-16: **Accepted, not changed:**
   - Register still answers `EMAIL_TAKEN`, so it reveals whether an account exists. The client needs the message.
-  - A refresh token that was rotated out is refused, but there is no reuse detection that would revoke its whole session family.
   - Unknown JSON fields are ignored.
   - A body over the global 1 MiB cap answers 400 instead of 413. The payment callback has its own 413.
   - In the check-in and trip-status usecases, only `staff` is scope-checked. The router's `RequireRoles` keeps out every other role.
@@ -41,7 +47,8 @@ Last updated: 2026-12-16
 ## Open items / next steps
 
 - [ ] PR #58 (`fix/security-audit-gaps`) is open. Merging is the user's call.
-- [ ] Optional, as the user decides: add refresh-token reuse detection, and a per-IP limit once trusted proxies forward the client's address.
+- [ ] Optional, as the user decides: a per-IP limit once trusted proxies forward the client's address.
+- [ ] After merging, run `task migrate:up` on the local dev DB (migration 000026). The E2E stacks migrate on their own.
 
 ## Key files
 
