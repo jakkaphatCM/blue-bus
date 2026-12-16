@@ -1,55 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { errorMessageKey, fieldErrorMessageKey } from "../src/lib/error-messages";
+import { CLIENT_IGNORED_ERRORS, CLIENT_IGNORED_FIELDS } from "./api-codes";
 import en from "./en.json";
 import th from "./th.json";
-
-const API_ERROR_CODES = [
-  "VALIDATION_FAILED",
-  "EMAIL_TAKEN",
-  "INVALID_CREDENTIALS",
-  "CURRENT_PASSWORD_INVALID",
-  "PASSWORD_NOT_SET",
-  "ACCOUNT_DISABLED",
-  "GOOGLE_TOKEN_INVALID",
-  "GOOGLE_NOT_ALLOWED_FOR_ROLE",
-  "GOOGLE_ACCOUNT_CONFLICT",
-  "REFRESH_TOKEN_INVALID",
-  "RESET_TOKEN_INVALID",
-  "UNAUTHORIZED",
-  "FORBIDDEN",
-  "BAD_REQUEST",
-  "INTERNAL_SERVER_ERROR",
-  "TRIP_NOT_FOUND",
-  "TRIP_NOT_BOOKABLE",
-  "SEATS_UNAVAILABLE",
-  "HOLD_NOT_FOUND",
-  "HOLD_EXPIRED",
-  "BOOKING_NOT_FOUND",
-  "PENDING_BOOKING_EXISTS",
-  "BOOKING_NOT_PAYABLE",
-  "PAYMENT_IN_PROGRESS",
-  "INVALID_SIGNATURE",
-  "TICKETS_NOT_AVAILABLE",
-] as const;
-
-const FIELD_ERROR_CODES = [
-  "REQUIRED",
-  "INVALID_EMAIL",
-  "TOO_SHORT",
-  "TOO_LONG",
-  "INVALID_VALUE",
-  "SAME_AS_ORIGIN",
-  "STATION_NOT_FOUND",
-  "DATE_IN_PAST",
-  "SEAT_UNAVAILABLE",
-  "SEAT_NOT_FOUND",
-  "SEAT_COUNT_MISMATCH",
-  "INVALID_RETURN_TRIP",
-  "INVALID_NAME",
-  "INVALID_PHONE",
-  "CURRENT_PASSWORD_INVALID",
-  "INVALID_ID_NUMBER",
-  "SEATS_MISMATCH",
-] as const;
 
 type Messages = Record<string, unknown>;
 
@@ -70,6 +24,14 @@ function placeholders(message: string): string[] {
   return [...message.matchAll(/\{(\w+)/g)].map((m) => m[1] ?? "").sort();
 }
 
+const api = JSON.parse(
+  readFileSync(new URL("../../blue-bus-api/docs/error-codes.json", import.meta.url), "utf8"),
+) as { errors: string[]; fields: string[] };
+
+function needed(codes: string[], ignored: readonly string[]): string[] {
+  return codes.filter((c) => !ignored.includes(c));
+}
+
 const flatTh = flatten(th);
 const flatEn = flatten(en);
 
@@ -84,18 +46,32 @@ describe("message catalogs", () => {
     }
   });
 
-  it("every API error code has a translation", () => {
-    for (const code of API_ERROR_CODES) {
+  it("every API error code the client can receive has a translation", () => {
+    for (const code of needed(api.errors, CLIENT_IGNORED_ERRORS)) {
       expect(flatTh[`errors.${code}`], `th errors.${code}`).toBeTruthy();
       expect(flatEn[`errors.${code}`], `en errors.${code}`).toBeTruthy();
     }
   });
 
-  it("every API field error code has a translation", () => {
-    for (const code of FIELD_ERROR_CODES) {
+  it("every API field error code the client can receive has a translation", () => {
+    for (const code of needed(api.fields, CLIENT_IGNORED_FIELDS)) {
       expect(flatTh[`fieldErrors.${code}`], `th fieldErrors.${code}`).toBeTruthy();
       expect(flatEn[`fieldErrors.${code}`], `en fieldErrors.${code}`).toBeTruthy();
     }
+  });
+
+  it("the runtime allow-lists map every translated code to its own message", () => {
+    for (const code of needed(api.errors, CLIENT_IGNORED_ERRORS)) {
+      expect(errorMessageKey(code), code).toBe(`errors.${code}`);
+    }
+    for (const code of needed(api.fields, CLIENT_IGNORED_FIELDS)) {
+      expect(fieldErrorMessageKey(code), code).toBe(`fieldErrors.${code}`);
+    }
+  });
+
+  it("ignored codes exist in the API list", () => {
+    expect(CLIENT_IGNORED_ERRORS.filter((c) => !api.errors.includes(c))).toEqual([]);
+    expect(CLIENT_IGNORED_FIELDS.filter((c) => !api.fields.includes(c))).toEqual([]);
   });
 
   it("ticket screen strings exist in both languages", () => {

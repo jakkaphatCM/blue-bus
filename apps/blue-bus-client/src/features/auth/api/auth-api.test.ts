@@ -45,17 +45,22 @@ describe("session requests", () => {
   });
 
   it("posts each session endpoint with its body", async () => {
-    await registerRequest("Somchai Jaidee", "somchai@example.com", "password-1");
-    await googleRequest("google-id-token");
+    await registerRequest("Somchai Jaidee", "somchai@example.com", "password-1", "en");
+    await googleRequest("google-id-token", "th");
     await refreshRequest("refresh-1");
 
     expect(post.mock.calls).toEqual([
       [
         "/api/v1/auth/register",
-        { name: "Somchai Jaidee", email: "somchai@example.com", password: "password-1" },
+        {
+          name: "Somchai Jaidee",
+          email: "somchai@example.com",
+          password: "password-1",
+          language: "en",
+        },
         { skipAuth: true },
       ],
-      ["/api/v1/auth/google", { idToken: "google-id-token" }, { skipAuth: true }],
+      ["/api/v1/auth/google", { idToken: "google-id-token", language: "th" }, { skipAuth: true }],
       ["/api/v1/auth/refresh", { refreshToken: "refresh-1" }, { skipAuth: true }],
     ]);
   });

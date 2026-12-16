@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
@@ -44,13 +44,24 @@ export function ProfileForm({ user }: { user: AuthUser }) {
     register,
     handleSubmit,
     reset,
+    resetField,
     setError,
     clearErrors,
-    formState: { errors, isDirty, isSubmitting },
+    formState: { errors, isDirty, isSubmitting, dirtyFields },
   } = useForm<ProfileInput>({
     resolver: zodResolver(profileSchema),
     defaultValues: valuesOf(user, activeLocale),
   });
+
+  // A header switch changes the page language: follow it unless the user is
+  // editing the radio (the name and phone they typed stay).
+  const languageDirty = Boolean(dirtyFields.language);
+  const seenLocale = useRef(activeLocale);
+  useEffect(() => {
+    if (seenLocale.current === activeLocale) return;
+    seenLocale.current = activeLocale;
+    if (!languageDirty) resetField("language", { defaultValue: activeLocale });
+  }, [activeLocale, languageDirty, resetField]);
 
   useEffect(() => {
     if (isDirty) setSaved(false);

@@ -11,6 +11,7 @@ const STATION: Station = {
   nameTh: "หมอชิต 2",
   nameEn: null,
   province: "กรุงเทพมหานคร",
+  provinceEn: null,
 };
 const TRIP = { id: "T1", seatsLeft: 3, capacity: 40 } as TripSummary;
 

@@ -5,7 +5,14 @@ import type { TripSummary } from "@/types/trip";
 import messages from "../../../../messages/th.json";
 import { RoundTripBar } from "./round-trip-bar";
 
-const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข", address: "ก road" };
+const station = {
+  id: "S",
+  nameTh: "ก",
+  nameEn: null,
+  province: "ข",
+  provinceEn: null,
+  address: "ก road",
+};
 const base: TripSummary = {
   id: "O",
   departureAt: "2026-12-11T21:00:00+07:00",

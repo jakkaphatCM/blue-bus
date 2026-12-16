@@ -19,6 +19,7 @@ const TRIP: TripSummary = {
     nameTh: "หมอชิต 2",
     nameEn: null,
     province: "กรุงเทพมหานคร",
+    provinceEn: null,
     address: "999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร",
   },
   destination: {
@@ -26,6 +27,7 @@ const TRIP: TripSummary = {
     nameTh: "อาเขต",
     nameEn: null,
     province: "เชียงใหม่",
+    provinceEn: null,
     address: "ถนนมหิดล ตำบลช้างคลาน อำเภอเมืองเชียงใหม่",
   },
   seatsLeft: 4,

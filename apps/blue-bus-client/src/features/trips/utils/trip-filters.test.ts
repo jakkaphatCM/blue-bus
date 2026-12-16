@@ -14,7 +14,14 @@ import {
   type TripFilters,
 } from "./trip-filters";
 
-const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข", address: "ก road" };
+const station = {
+  id: "S",
+  nameTh: "ก",
+  nameEn: null,
+  province: "ข",
+  provinceEn: null,
+  address: "ก road",
+};
 
 function trip(overrides: Partial<TripSummary> & { id: string }): TripSummary {
   return {

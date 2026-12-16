@@ -106,12 +106,27 @@ function BrandPanel() {
  * over a single column. From lg it splits: the brand panel on the left, the
  * header actions and the form on the right.
  */
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({
+  children,
+  language,
+}: {
+  children: ReactNode;
+  /** The language switcher, composed by the route layout (features cannot import each other). */
+  language: ReactNode;
+}) {
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
       <BrandPanel />
       <div className="flex min-w-0 flex-1 flex-col">
-        <SiteHeader split actions={<UserMenu />} />
+        <SiteHeader
+          split
+          actions={
+            <div className="flex items-center gap-1">
+              {language}
+              <UserMenu />
+            </div>
+          }
+        />
         {children}
       </div>
     </div>

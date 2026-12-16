@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { useTimeLocale } from "@/hooks/use-time-locale";
 import { orderHref } from "@/lib/order-urls";
+import { provinceName } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
 import { bookingSeatNos } from "../utils/booking-display";
@@ -166,7 +167,7 @@ export function CancellationBanner({ booking, card, className }: CancellationBan
                 ? t.rich("cancelled.withOrderCause", {
                     reference: booking.cancelledWith.reference,
                     when: formatDeparture(booking.cancelledWith.trip.departureAt, locale),
-                    route: `${booking.cancelledWith.trip.origin.province} → ${booking.cancelledWith.trip.destination.province}`,
+                    route: `${provinceName(booking.cancelledWith.trip.origin, locale)} → ${provinceName(booking.cancelledWith.trip.destination, locale)}`,
                     b: (chunks) => <b className="font-bold">{chunks}</b>,
                   })
                 : t("cancelled.withOrderBody")}{" "}
