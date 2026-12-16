@@ -78,6 +78,19 @@ func TestSecurity_ResetRequestRateLimitedOverHTTP(t *testing.T) {
 	}
 }
 
+// SEC-08: registrations per email are limited, before the password hash.
+func TestSecurity_RegisterRateLimitedOverHTTP(t *testing.T) {
+	h := newHarness(t)
+	body := `{"name":"N","email":"n@example.com","password":"` + testPassword + `"}`
+	want := []int{http.StatusCreated, http.StatusConflict, http.StatusConflict, http.StatusConflict, http.StatusConflict}
+	for i, status := range want {
+		if w := rawDo(h.h, http.MethodPost, "/api/v1/auth/register", "", body); w.Code != status {
+			t.Fatalf("request %d = %d %s, want %d", i+1, w.Code, w.Body, status)
+		}
+	}
+	expectRateLimited(t, "register request 6", rawDo(h.h, http.MethodPost, "/api/v1/auth/register", "", body))
+}
+
 // SEC-08: hold requests per user are limited, and the refusal leaves the
 // current hold as it is.
 func TestSecurity_HoldRateLimitedOverHTTP(t *testing.T) {

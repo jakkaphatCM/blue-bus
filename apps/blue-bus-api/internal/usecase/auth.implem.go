@@ -58,10 +58,12 @@ type authUsecase struct {
 	// goAsync runs fn in the background. Tests replace it to wait for the
 	// work to finish.
 	goAsync func(fn func())
-	// loginLimit counts INVALID_CREDENTIALS answers and resetLimit reset
-	// requests, both per normalized email (SEC-08, ratelimits.go).
-	loginLimit *ratelimit.Limiter
-	resetLimit *ratelimit.Limiter
+	// loginLimit counts INVALID_CREDENTIALS answers, registerLimit valid
+	// registrations and resetLimit reset requests, all per normalized email
+	// (SEC-08, ratelimits.go).
+	loginLimit    *ratelimit.Limiter
+	registerLimit *ratelimit.Limiter
+	resetLimit    *ratelimit.Limiter
 	// passwordChangeLimit counts wrong current passwords per user public ID.
 	passwordChangeLimit *ratelimit.Limiter
 }
@@ -85,8 +87,9 @@ func NewAuthUsecase(p AuthDeps) AuthUsecase {
 		log:      p.Log,
 		goAsync:  func(fn func()) { go fn() },
 
-		loginLimit: ratelimit.New(LoginFailureLimit, LoginFailureWindow),
-		resetLimit: ratelimit.New(PasswordResetRequestLimit, PasswordResetRequestWindow),
+		loginLimit:    ratelimit.New(LoginFailureLimit, LoginFailureWindow),
+		registerLimit: ratelimit.New(RegisterLimit, RegisterWindow),
+		resetLimit:    ratelimit.New(PasswordResetRequestLimit, PasswordResetRequestWindow),
 
 		passwordChangeLimit: ratelimit.New(PasswordChangeFailureLimit, PasswordChangeFailureWindow),
 	}
@@ -108,18 +111,29 @@ func (uc *authUsecase) CreateUser(ctx context.Context, in CreateUserInput) (*mod
 // Register creates a customer and signs them in, in one transaction. The
 // argon2 hash is computed before the transaction opens so it does not hold a
 // pooled connection.
+//
+// A valid request counts against its normalized email (SEC-08): beyond
+// RegisterLimit within RegisterWindow it is refused with RATE_LIMITED before
+// the hash. Invalid input is refused first and does not count.
 func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthResult, error) {
 	var language *string
 	if in.Language != "" {
 		language = &in.Language
 	}
-	user, err := newPasswordUser(CreateUserInput{
+	input := CreateUserInput{
 		Name:     in.Name,
 		Email:    in.Email,
 		Password: in.Password,
 		Role:     enums.RoleCustomer,
 		Language: language,
-	})
+	}
+	if fields := validatePasswordUser(input); len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	if wait, ok := uc.registerLimit.Allow(normalizeEmail(in.Email), uc.now()); !ok {
+		return nil, apperror.RateLimited(wait)
+	}
+	user, err := buildPasswordUser(input)
 	if err != nil {
 		return nil, err
 	}
@@ -141,6 +155,14 @@ func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthRes
 // newPasswordUser validates in and builds an unsaved active user with a
 // hashed password. It reports every invalid field at once.
 func newPasswordUser(in CreateUserInput) (*models.User, error) {
+	if fields := validatePasswordUser(in); len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	return buildPasswordUser(in)
+}
+
+// validatePasswordUser returns every invalid field of in.
+func validatePasswordUser(in CreateUserInput) []apperror.FieldError {
 	name := strings.TrimSpace(in.Name)
 	email := normalizeEmail(in.Email)
 
@@ -157,18 +179,20 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 	if in.Language != nil && !validLanguage(*in.Language) {
 		fields = append(fields, apperror.InvalidValue("language"))
 	}
-	if len(fields) > 0 {
-		return nil, apperror.Validation(fields...)
-	}
+	return fields
+}
 
+// buildPasswordUser builds an unsaved active user from a valid in, hashing
+// the password.
+func buildPasswordUser(in CreateUserInput) (*models.User, error) {
 	hash, err := password.Hash(in.Password)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
 	return &models.User{
 		PublicID:     id.New(),
-		Name:         name,
-		Email:        email,
+		Name:         strings.TrimSpace(in.Name),
+		Email:        normalizeEmail(in.Email),
 		PasswordHash: &hash,
 		Role:         in.Role,
 		Status:       enums.UserStatusActive,
