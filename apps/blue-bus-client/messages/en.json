@@ -118,7 +118,11 @@
     "CANCELLATION_REQUEST_NOT_PENDING": "This cancellation request is no longer awaiting review.",
     "CANCELLATION_REQUEST_NOT_FOUND": "Cancellation request not found.",
     "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
-    "PASSWORD_NOT_SET": "This account has no password yet. Use the button to send a set-password link instead."
+    "PASSWORD_NOT_SET": "This account has no password yet. Use the button to send a set-password link instead.",
+    "ENDPOINT_NOT_FOUND": "We couldn't find that page or service.",
+    "NOT_FOUND": "We couldn't find that.",
+    "METHOD_NOT_ALLOW": "That request isn't supported. Please try again.",
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Please try again in a moment."
   },
   "fieldErrors": {
     "REQUIRED": "Required",
@@ -138,7 +142,13 @@
     "INVALID_PHONE": "Phone must start with 0 and have 9 or 10 digits.",
     "INVALID_ID_NUMBER": "The document number is not valid. Check it again.",
     "SEATS_MISMATCH": "The seats do not match the ones held.",
-    "CURRENT_PASSWORD_INVALID": "The current password is not correct."
+    "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
+    "TRIP_NOT_FOUND": "We couldn't find this trip.",
+    "TRIP_NOT_BOOKABLE": "This trip is closed for booking.",
+    "BOOKING_NOT_PAYABLE": "This booking can no longer be paid.",
+    "PENDING_BOOKING_EXISTS": "You already have a booking waiting for payment.",
+    "PAYMENT_IN_PROGRESS": "A payment is still waiting for its result. Please wait a moment.",
+    "CANCELLATION_BLOCKED": "This can't be cancelled right now."
   },
   "search": {
     "formLabel": "Search trips",
