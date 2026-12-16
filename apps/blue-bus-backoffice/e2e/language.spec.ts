@@ -36,19 +36,17 @@ test("the language follows the switcher, keeps the page state, and is saved to t
   await expect(page.getByTestId("booking-search")).toHaveValue("zzzz");
   await expect(page).toHaveURL(/q=zzzz/);
 
-  // The save is best effort and runs after the refresh: wait for it before
-  // leaving, then start from a clean browser so only the account can say Thai.
-  await expect
-    .poll(
-      async () =>
-        (await page.context().cookies()).find((c) => c.name === "bluebus-bo.locale")?.value,
-    )
-    .toBe("th");
-  await page.waitForLoadState("networkidle");
+  // End on English: a fresh browser with no cookie shows Thai (the default),
+  // so only a language saved to the account can make the last sign-in English.
+  const saved = page.waitForResponse(
+    (r) => r.url().includes("/api/v1/auth/me/language") && r.request().method() === "PUT",
+  );
+  await choose(page, "English");
+  expect((await saved).ok()).toBe(true);
+  await expect(page.getByRole("heading", { level: 1, name: "Bookings" })).toBeVisible();
 
   await page.getByTestId("logout-button").click();
   await expect(page).toHaveURL(/\/login/);
-  await page.context().clearCookies();
 
   const fresh = await browser.newContext({ baseURL: BACKOFFICE_URL });
   const page2 = await fresh.newPage();
@@ -56,6 +54,6 @@ test("the language follows the switcher, keeps the page state, and is saved to t
   await expect(page2.getByLabel("อีเมล")).toBeVisible();
   await submitLogin(page2, account);
   await expect(page2.getByTestId("user-name")).toBeVisible();
-  await expect(page2.getByRole("heading", { level: 1, name: "ภาพรวม" })).toBeVisible();
+  await expect(page2.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await fresh.close();
 });
