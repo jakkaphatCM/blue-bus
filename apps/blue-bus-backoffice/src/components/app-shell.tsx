@@ -14,6 +14,8 @@ export interface AppShellProps {
   logout: ReactNode;
   /** The sign-out control inside the mobile user menu. */
   menuLogout: ReactNode;
+  /** The language switcher, composed by the area layout. */
+  language: ReactNode;
   children: ReactNode;
 }
 
@@ -24,7 +26,7 @@ export interface AppShellProps {
  * area. Below lg the sidebar is replaced by one 56px top bar with a hamburger that opens
  * a drawer holding the menu and an avatar menu holding the user and sign-out.
  */
-export function AppShell({ user, nav, logout, menuLogout, children }: AppShellProps) {
+export function AppShell({ user, nav, logout, menuLogout, language, children }: AppShellProps) {
   const t = useTranslations();
   const profileHref = user.role === "admin" ? "/admin/profile" : "/staff/profile";
   const brand = (
@@ -54,13 +56,16 @@ export function AppShell({ user, nav, logout, menuLogout, children }: AppShellPr
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-header flex-none items-center justify-between gap-4 border-b border-line bg-surface px-4 lg:static lg:h-auto lg:min-h-16 lg:justify-end lg:px-8 lg:py-2">
           <MobileNav brand={brand} nav={nav} />
-          <UserMenu
-            name={user.name}
-            email={user.email}
-            badge={badge()}
-            logout={menuLogout}
-            profileHref={profileHref}
-          />
+          <div className="flex items-center gap-1 lg:contents">
+            {language}
+            <UserMenu
+              name={user.name}
+              email={user.email}
+              badge={badge()}
+              logout={menuLogout}
+              profileHref={profileHref}
+            />
+          </div>
           {badge("hidden lg:inline")}
           <Link
             href={profileHref}

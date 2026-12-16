@@ -1985,5 +1985,14 @@
       "changed": "✓ Password changed. Other devices have been signed out.",
       "rateLimited": "Too many attempts. Please wait {minutes} min and try again."
     }
+  },
+  "language": {
+    "switcher": {
+      "label": "Change language"
+    },
+    "names": {
+      "th": "ไทย",
+      "en": "English"
+    }
   }
 }

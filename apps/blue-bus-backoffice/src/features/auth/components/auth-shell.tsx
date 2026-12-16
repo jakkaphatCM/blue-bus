@@ -29,13 +29,14 @@ function BrandPanel() {
 }
 
 /** Mobile-only bar: the logo and app name above the single column. */
-function MobileHeader() {
+function MobileHeader({ language }: { language: ReactNode }) {
   const t = useTranslations("auth.shell");
   return (
     <header className="border-b border-line bg-surface lg:hidden">
       <div className="mx-auto flex h-header max-w-5xl items-center gap-2 px-5 text-lg font-bold">
         <BrandMark height={32} />
         {t("brand")}
+        <div className="ml-auto text-base font-normal">{language}</div>
       </div>
     </header>
   );
@@ -46,12 +47,13 @@ function MobileHeader() {
  * header over a single column; from lg it splits into the navy brand panel
  * on the left and the form on the right.
  */
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({ children, language }: { children: ReactNode; language: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
       <BrandPanel />
       <div className="flex min-w-0 flex-1 flex-col">
-        <MobileHeader />
+        <MobileHeader language={language} />
+        <div className="hidden justify-end px-12 pt-6 lg:flex xl:px-14">{language}</div>
         {children}
       </div>
     </div>

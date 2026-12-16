@@ -23,6 +23,7 @@ const shell = (role: "admin" | "staff") => (
     nav={<nav />}
     logout={<button type="button">out</button>}
     menuLogout={<button type="button">menu-out</button>}
+    language={<span>lang</span>}
   >
     <p>page</p>
   </AppShell>
