@@ -121,7 +121,7 @@
     "PASSWORD_NOT_SET": "This account has no password yet. Use the button to send a set-password link instead.",
     "ENDPOINT_NOT_FOUND": "We couldn't find that page or service.",
     "NOT_FOUND": "We couldn't find that.",
-    "METHOD_NOT_ALLOW": "That request isn't supported. Please try again.",
+    "METHOD_NOT_ALLOW": "Something went wrong. Please contact support if it keeps happening.",
     "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Please try again in a moment."
   },
   "fieldErrors": {

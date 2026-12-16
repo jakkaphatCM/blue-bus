@@ -191,6 +191,34 @@ describe("ProfileForm", () => {
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
+  it("follows a header language switch and saves the new language", async () => {
+    mutateAsync.mockResolvedValue({ ...USER, language: "en" });
+    const view = renderForm();
+    await userEvent.type(screen.getByLabelText(/ชื่อ-นามสกุล/), "x");
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProfileForm user={{ ...USER, name: USER.name, language: "en" }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId("profile-language-en")).toHaveProperty("checked", true);
+    expect(screen.getByLabelText<HTMLInputElement>(/Full name/).value).toBe(`${USER.name}x`);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ language: "en" }));
+    });
+  });
+
+  it("leaves a language the user picked in the form alone", async () => {
+    const view = renderForm({ ...USER, language: "en" }, "en");
+    await userEvent.click(screen.getByTestId("profile-language-th"));
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProfileForm user={{ ...USER, language: "en", name: "other" }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId("profile-language-th")).toHaveProperty("checked", true);
+  });
+
   it("saves the shown locale when the account has none", async () => {
     mutateAsync.mockResolvedValue({ ...USER, language: "th" });
     renderForm({ ...USER, language: null }, "th");

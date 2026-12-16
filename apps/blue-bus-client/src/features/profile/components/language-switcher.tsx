@@ -58,6 +58,12 @@ export function LanguageSwitcher() {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  // The language last chosen: `current` lags until the refresh lands.
+  const pendingLocale = useRef<Locale | null>(null);
+
+  useEffect(() => {
+    pendingLocale.current = null;
+  }, [current]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,7 +87,8 @@ export function LanguageSwitcher() {
   const choose = async (next: Locale) => {
     setOpen(false);
     buttonRef.current?.focus();
-    if (next === current) return;
+    if (next === (pendingLocale.current ?? current)) return;
+    pendingLocale.current = next;
     document.cookie = localeCookieString(next);
     router.refresh();
     if (!isSignedIn(session)) return;

@@ -105,6 +105,16 @@ describe("LanguageSwitcher", () => {
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 
+  it("writes th when en then th are chosen before the refresh lands", async () => {
+    renderSwitcher();
+    await userEvent.click(screen.getByRole("button", { name: "เปลี่ยนภาษา" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: "เปลี่ยนภาษา" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "ไทย" }));
+    expect(document.cookie).toContain("NEXT_LOCALE=th");
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
   it("closes on Escape and returns focus to the button", async () => {
     renderSwitcher();
     const button = screen.getByRole("button", { name: "เปลี่ยนภาษา" });

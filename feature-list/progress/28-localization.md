@@ -30,7 +30,6 @@ Design: `.context/plans/2026-12-16-01-localization-design.md`.
 - [x] Client (switcher, messages, audit, ESLint rule): done on `feat/l10n-client`.
 - [ ] Backoffice PR (same).
 - [x] Client message test reads `apps/blue-bus-api/docs/error-codes.json` (backoffice still to do).
-- [ ] A language save racing another switch can leave the account on the earlier choice until the next switch (two quick switches).
 - [ ] Ticket PDF and booking pages show station addresses (`address`) as the admin typed them, so a Thai address stays Thai in English (data, not localized).
 - [ ] The English half of customer emails still names the route in Thai (`emailRoute` in `internal/usecase/trip_edit.implem.go` uses `Province`/`NameTH`); `thaiprovince.English` now makes it an easy follow-up (out of feature 28 scope).
 

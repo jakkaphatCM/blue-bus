@@ -67,6 +67,8 @@ export function useSetLanguage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: setLanguageRequest,
+    // Same scope id = run one at a time in call order, so the last click wins.
+    scope: { id: "auth.me.language" },
     onSuccess: (user) => queryClient.setQueryData(meQueryKey(user.id), user),
   });
 }
