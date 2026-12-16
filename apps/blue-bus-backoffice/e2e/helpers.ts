@@ -65,6 +65,12 @@ export const ACCOUNTS = {
     newPassword: "profile-new-pass-456",
     role: "staff",
   },
+  languageAdmin: {
+    name: "Lalita Language",
+    email: "language.admin@e2e-bo.bluebus.local",
+    password: "language-pass-123",
+    role: "admin",
+  },
   requester: {
     name: "Rungrat Requester",
     email: "requester@e2e-bo.bluebus.local",
@@ -88,6 +94,7 @@ export const SEEDED_ACCOUNTS: readonly Account[] = [
   ACCOUNTS.customer,
   ACCOUNTS.resetStaff,
   ACCOUNTS.profileStaff,
+  ACCOUNTS.languageAdmin,
   ACCOUNTS.requester,
   ACCOUNTS.booker,
 ];
