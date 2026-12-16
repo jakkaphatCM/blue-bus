@@ -23,6 +23,7 @@ const trip = {
     nameTh: "หมอชิต 2",
     nameEn: null,
     province: "กรุงเทพมหานคร",
+    provinceEn: null,
     address: "ถนนทดสอบ",
   },
   destination: {
@@ -30,6 +31,7 @@ const trip = {
     nameTh: "บขส. 2",
     nameEn: null,
     province: "เชียงใหม่",
+    provinceEn: null,
     address: "ถนนทดสอบ",
   },
 };

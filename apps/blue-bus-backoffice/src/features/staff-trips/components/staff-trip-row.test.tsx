@@ -250,6 +250,7 @@ describe("StaffTripList province filter", () => {
           nameTh: "อาเขต",
           nameEn: null,
           province: "เชียงใหม่",
+          provinceEn: null,
           address: "ถนนทดสอบ",
         },
       }),

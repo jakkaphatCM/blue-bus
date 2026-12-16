@@ -1,8 +1,18 @@
+import { compareShown, provinceLabels } from "@/lib/station-label";
 import type { StaffTripView } from "../types";
 
-/** The origin provinces of the trips, each once, in Thai order. */
-export function originProvinces(trips: readonly StaffTripView[]): string[] {
-  return [...new Set(trips.map((t) => t.origin.province))].sort((a, b) => a.localeCompare(b, "th"));
+/** The origin provinces (Thai values) of the trips, each once, in shown-name order. */
+export function originProvinces(
+  trips: readonly StaffTripView[],
+  locale: "th" | "en" = "th",
+): string[] {
+  const labels = provinceLabels(
+    trips.map((t) => t.origin),
+    locale,
+  );
+  return [...labels.keys()].sort((a, b) =>
+    compareShown(labels.get(a) ?? a, labels.get(b) ?? b, locale),
+  );
 }
 
 /**

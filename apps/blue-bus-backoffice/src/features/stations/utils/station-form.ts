@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { ApiError } from "@/lib/api-error";
 import type { StationDetail, UpdateStationInput } from "../types";
-import { PROVINCES } from "./provinces";
+import type { Locale } from "@/lib/format-date";
+import { PROVINCES, provinceLabel } from "./provinces";
 
 export const STATION_NAME_MAX = 100;
 export const STATION_ADDRESS_MAX = 500;
@@ -67,11 +68,17 @@ export function provinceOptions(current?: string): readonly string[] {
   return [current, ...PROVINCES];
 }
 
-/** The provinces that contain the typed text. */
-export function filterProvinces(options: readonly string[], query: string): string[] {
+/** The provinces whose Thai or `locale` name contains the typed text. */
+export function filterProvinces(
+  options: readonly string[],
+  query: string,
+  locale: Locale = "th",
+): string[] {
   const q = query.trim().toLowerCase();
   if (!q) return [...options];
-  return options.filter((p) => p.toLowerCase().includes(q));
+  return options.filter(
+    (p) => p.toLowerCase().includes(q) || provinceLabel(p, locale).toLowerCase().includes(q),
+  );
 }
 
 /** The PATCH body: only the fields that changed; an English name emptied is `null` (clears it). */

@@ -20,6 +20,7 @@ const st = (province: string) => ({
   nameTh: "x",
   nameEn: null,
   province,
+  provinceEn: null,
   address: "ถนนทดสอบ",
 });
 const route = (id: string, from: string, status: "active" | "inactive" = "active"): AdminRoute => ({

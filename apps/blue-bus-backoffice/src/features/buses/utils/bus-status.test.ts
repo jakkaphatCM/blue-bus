@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BusUpcomingTrip } from "../types";
 import { busBlockCount, busBlockReasonKey, deleteBlockKey, splitUpcomingTrips } from "./bus-status";
 
-const ref = { id: "s", nameTh: "ก", nameEn: "A", province: "p", address: "" };
+const ref = { id: "s", nameTh: "ก", nameEn: "A", province: "p", provinceEn: null, address: "" };
 const trip = (id: string, movable: boolean): BusUpcomingTrip => ({
   id,
   departureAt: "2026-01-01T00:00:00Z",

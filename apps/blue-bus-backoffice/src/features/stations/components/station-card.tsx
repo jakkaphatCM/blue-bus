@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/format-date";
+import { provinceName } from "@/lib/station-label";
 import type { AdminStation } from "../types";
 
 /** Below md: name and active-route count, then province · English name, then the address. */
 export function StationCard({ station }: { station: AdminStation }) {
   const t = useTranslations("stations.card");
+  const locale = useLocale() as Locale;
   return (
     <li>
       <article
@@ -25,7 +28,7 @@ export function StationCard({ station }: { station: AdminStation }) {
           </span>
         </div>
         <span className="text-sm text-muted">
-          {station.province}
+          {provinceName(station, locale)}
           {station.nameEn ? (
             <>
               {" · "}

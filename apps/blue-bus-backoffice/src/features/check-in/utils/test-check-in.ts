@@ -10,9 +10,17 @@ export const trip: CheckInTrip = {
     nameTh: "หมอชิต 2",
     nameEn: "Mo Chit 2",
     province: "กรุงเทพมหานคร",
+    provinceEn: null,
     address: "ถนนทดสอบ",
   },
-  destination: { id: "d", nameTh: "บขส. 2", nameEn: null, province: "ภูเก็ต", address: "ถนนทดสอบ" },
+  destination: {
+    id: "d",
+    nameTh: "บขส. 2",
+    nameEn: null,
+    province: "ภูเก็ต",
+    provinceEn: null,
+    address: "ถนนทดสอบ",
+  },
   busPlate: "11-1113 กรุงเทพมหานคร",
 };
 

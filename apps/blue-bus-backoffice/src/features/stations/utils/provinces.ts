@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/format-date";
+
 // A copy of apps/blue-bus-api/shared/thaiprovince/provinces.json (the API checks
 // a station's province against it). provinces.test.ts pins the two together.
 export const PROVINCES: readonly string[] = [
@@ -79,3 +81,92 @@ export const PROVINCES: readonly string[] = [
   "อุทัยธานี",
   "อุบลราชธานี",
 ];
+
+// A copy of apps/blue-bus-api/shared/thaiprovince/provinces_en.json, same order as
+// PROVINCES. provinces.test.ts pins the two together.
+export const PROVINCES_EN: readonly string[] = [
+  "Bangkok",
+  "Krabi",
+  "Kanchanaburi",
+  "Kalasin",
+  "Kamphaeng Phet",
+  "Khon Kaen",
+  "Chanthaburi",
+  "Chachoengsao",
+  "Chon Buri",
+  "Chai Nat",
+  "Chaiyaphum",
+  "Chumphon",
+  "Chiang Rai",
+  "Chiang Mai",
+  "Trang",
+  "Trat",
+  "Tak",
+  "Nakhon Nayok",
+  "Nakhon Pathom",
+  "Nakhon Phanom",
+  "Nakhon Ratchasima",
+  "Nakhon Si Thammarat",
+  "Nakhon Sawan",
+  "Nonthaburi",
+  "Narathiwat",
+  "Nan",
+  "Bueng Kan",
+  "Buri Ram",
+  "Pathum Thani",
+  "Prachuap Khiri Khan",
+  "Prachin Buri",
+  "Pattani",
+  "Phra Nakhon Si Ayutthaya",
+  "Phayao",
+  "Phang Nga",
+  "Phatthalung",
+  "Phichit",
+  "Phitsanulok",
+  "Phetchaburi",
+  "Phetchabun",
+  "Phrae",
+  "Phuket",
+  "Maha Sarakham",
+  "Mukdahan",
+  "Mae Hong Son",
+  "Yasothon",
+  "Yala",
+  "Roi Et",
+  "Ranong",
+  "Rayong",
+  "Ratchaburi",
+  "Lop Buri",
+  "Lampang",
+  "Lamphun",
+  "Loei",
+  "Si Sa Ket",
+  "Sakon Nakhon",
+  "Songkhla",
+  "Satun",
+  "Samut Prakan",
+  "Samut Songkhram",
+  "Samut Sakhon",
+  "Sa Kaeo",
+  "Saraburi",
+  "Sing Buri",
+  "Sukhothai",
+  "Suphan Buri",
+  "Surat Thani",
+  "Surin",
+  "Nong Khai",
+  "Nong Bua Lam Phu",
+  "Ang Thong",
+  "Amnat Charoen",
+  "Udon Thani",
+  "Uttaradit",
+  "Uthai Thani",
+  "Ubon Ratchathani",
+];
+
+/** A province's name in the locale; a province outside the list stays as given (Thai). */
+export function provinceLabel(th: string, locale: Locale): string {
+  if (locale !== "en") return th;
+  const index = PROVINCES.indexOf(th);
+  return PROVINCES_EN[index] ?? th;
+}

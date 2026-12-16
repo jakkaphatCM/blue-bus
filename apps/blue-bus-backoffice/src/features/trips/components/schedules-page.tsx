@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
 import { Dropdown } from "@/components/dropdown";
+import type { Locale } from "@/lib/format-date";
+import { provinceLabels } from "@/lib/station-label";
 import { useAdminRoutes, useSchedules } from "../api/use-schedules";
 import type { AdminRoute, Schedule, SyncReport } from "../types";
 import { busesWithActiveSlots } from "../utils/bus-usage";
@@ -58,17 +60,22 @@ export function SchedulesPage({
 }) {
   const t = useTranslations("trips.schedules");
   const router = useRouter();
+  const locale = useLocale() as Locale;
   const schedules = useSchedules();
   const routes = useAdminRoutes();
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [sync, setSync] = useState<(SyncState & { province: string }) | null>(null);
 
   const loaded = schedules.data && routes.data;
-  const { pinned, rest } = groupByOriginProvince(routes.data ?? [], schedules.data ?? []);
+  const { pinned, rest } = groupByOriginProvince(routes.data ?? [], schedules.data ?? [], locale);
   const all = [...pinned, ...rest];
   const current = all.find((g) => g.province === province) ?? all[0];
   const selected = current?.province ?? "";
-  const destinations = destinationProvinces(current?.routes ?? []);
+  const destinations = destinationProvinces(current?.routes ?? [], locale);
+  const destLabels = provinceLabels(
+    (current?.routes ?? []).map((r) => r.destination),
+    locale,
+  );
   const destination = to && destinations.includes(to) ? to : undefined;
   const shownRoutes = routesTo(current?.routes ?? [], destination);
   const byRoute = new Map<string, Schedule[]>();
@@ -160,10 +167,10 @@ export function SchedulesPage({
                         { value: "", label: t("province.allDestinations") },
                         ...destinations.map((p) => ({
                           value: p,
-                          label: p,
+                          label: destLabels.get(p) ?? p,
                           content: (
                             <span className="flex items-baseline justify-between gap-4">
-                              <span>{p}</span>
+                              <span>{destLabels.get(p) ?? p}</span>
                               <span className="text-xs font-normal text-muted">
                                 {t("province.routes", {
                                   count: routesTo(current.routes, p).length,

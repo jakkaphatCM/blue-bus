@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { RouteArrow } from "@/components/route-arrow";
 import type { Locale } from "@/lib/format-date";
-import { routeLabel, stationName } from "@/lib/station-label";
+import { provinceName, routeLabel, stationName } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
 import type { RouteListItem, StationRef } from "../types";
 import { routeHref } from "../utils/route-form";
@@ -13,7 +13,7 @@ function End({ station, locale }: { station: StationRef; locale: Locale }) {
   return (
     <>
       <div className="text-base font-semibold">{stationName(station, locale)}</div>
-      <div className="text-caption text-muted">{station.province}</div>
+      <div className="text-caption text-muted">{provinceName(station, locale)}</div>
     </>
   );
 }

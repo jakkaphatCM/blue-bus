@@ -8,7 +8,7 @@ import { Button } from "@/components/button";
 import { RouteArrow } from "@/components/route-arrow";
 import { parseApiError } from "@/lib/api-error";
 import type { Locale } from "@/lib/format-date";
-import { stationName } from "@/lib/station-label";
+import { provinceName, stationName } from "@/lib/station-label";
 import { useRoute } from "../api/use-routes";
 import { RouteInfoCard } from "./route-info-card";
 import { RouteStatusBadge } from "./route-status-badge";
@@ -92,7 +92,8 @@ export function RoutePage({ routeId }: { routeId: string }) {
           <RouteStatusBadge status={route.status} testId="route-status" />
         </div>
         <span className="text-sm text-muted">
-          {route.origin.province} <RouteArrow /> {route.destination.province}
+          {provinceName(route.origin, locale)} <RouteArrow />{" "}
+          {provinceName(route.destination, locale)}
         </span>
       </div>
       {route.status === "active" && !route.usable ? (

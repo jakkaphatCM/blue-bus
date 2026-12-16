@@ -16,6 +16,7 @@ const station = (id: string, nameTh: string, province: string): RouteStationOpti
   nameTh,
   nameEn: null,
   province,
+  provinceEn: null,
   address: "ถนน",
   status: "active",
   activeRouteCount: 0,

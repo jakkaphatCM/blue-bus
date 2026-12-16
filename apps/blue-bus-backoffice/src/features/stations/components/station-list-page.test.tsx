@@ -20,6 +20,7 @@ const list: StationList = {
       nameTh: "หมอชิต 2",
       nameEn: null,
       province: "กรุงเทพมหานคร",
+      provinceEn: null,
       address: "a",
       status: "active",
       activeRouteCount: 0,

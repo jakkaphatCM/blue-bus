@@ -13,6 +13,7 @@ const station = (province: string, nameTh: string) => ({
   nameTh,
   nameEn: null,
   province,
+  provinceEn: null,
   address: "ถนนทดสอบ",
 });
 const MOCHIT = station("กรุงเทพมหานคร", "หมอชิต 2");

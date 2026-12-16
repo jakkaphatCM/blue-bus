@@ -5,8 +5,22 @@ import { routeRefusal } from "./route-status";
 
 const route: RouteDetail = {
   id: "r1",
-  origin: { id: "s1", nameTh: "หมอชิต 2", nameEn: null, province: "กรุงเทพมหานคร", address: "a" },
-  destination: { id: "s2", nameTh: "อาเขต", nameEn: null, province: "เชียงใหม่", address: "b" },
+  origin: {
+    id: "s1",
+    nameTh: "หมอชิต 2",
+    nameEn: null,
+    province: "กรุงเทพมหานคร",
+    provinceEn: null,
+    address: "a",
+  },
+  destination: {
+    id: "s2",
+    nameTh: "อาเขต",
+    nameEn: null,
+    province: "เชียงใหม่",
+    provinceEn: null,
+    address: "b",
+  },
   status: "inactive",
   usable: false,
   reverse: null,

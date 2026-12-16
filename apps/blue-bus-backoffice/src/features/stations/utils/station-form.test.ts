@@ -15,6 +15,7 @@ const station: StationDetail = {
   nameTh: "หมอชิต 2",
   nameEn: "Mo Chit 2",
   province: "กรุงเทพมหานคร",
+  provinceEn: "Bangkok",
   address: "999 ถนนกำแพงเพชร 2",
   status: "active",
   activeRouteCount: 0,

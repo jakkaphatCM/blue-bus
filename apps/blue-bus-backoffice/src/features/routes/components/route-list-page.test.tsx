@@ -20,6 +20,7 @@ const item = (id: string, destination: string): RouteListItem => ({
     nameTh: "หมอชิต 2",
     nameEn: "Mo Chit 2",
     province: "กรุงเทพมหานคร",
+    provinceEn: null,
     address: "a",
   },
   destination: {
@@ -27,6 +28,7 @@ const item = (id: string, destination: string): RouteListItem => ({
     nameTh: destination,
     nameEn: null,
     province: "เชียงใหม่",
+    provinceEn: null,
     address: "b",
   },
   status: "active",

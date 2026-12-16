@@ -10,6 +10,7 @@ import { ModalDialog } from "@/components/modal-dialog";
 import { TextField } from "@/components/text-field";
 import { parseApiError } from "@/lib/api-error";
 import { formatTripDate, type Locale } from "@/lib/format-date";
+import { provinceLabels } from "@/lib/station-label";
 import { useAssignTrip, useTripsForDay } from "../api/use-staff";
 import type { PickerTrip, StaffMember } from "../types";
 import {
@@ -63,11 +64,20 @@ export function AddTripDialog({ member, onClose }: { member: StaffMember; onClos
   };
 
   const all = trips.data ?? [];
-  const origins = tripProvinces(all, "origin");
+  const origins = tripProvinces(all, "origin", locale);
   // Destinations reachable from the chosen origin; a stale choice reads as "all".
   const destinations = tripProvinces(
     filterTripsByProvince(all, origin || undefined, undefined),
     "destination",
+    locale,
+  );
+  const originLabels = provinceLabels(
+    all.map((t) => t.origin),
+    locale,
+  );
+  const destLabels = provinceLabels(
+    all.map((t) => t.destination),
+    locale,
   );
   const from = origins.includes(origin) ? origin : "";
   const to = destinations.includes(destination) ? destination : "";
@@ -154,7 +164,7 @@ export function AddTripDialog({ member, onClose }: { member: StaffMember; onClos
           value={from}
           options={[
             { value: "", label: t("allOrigins") },
-            ...origins.map((p) => ({ value: p, label: p })),
+            ...origins.map((p) => ({ value: p, label: originLabels.get(p) ?? p })),
           ]}
           onChange={(v) => {
             setOrigin(v);
@@ -175,7 +185,7 @@ export function AddTripDialog({ member, onClose }: { member: StaffMember; onClos
           value={to}
           options={[
             { value: "", label: t("allDestinations") },
-            ...destinations.map((p) => ({ value: p, label: p })),
+            ...destinations.map((p) => ({ value: p, label: destLabels.get(p) ?? p })),
           ]}
           onChange={setDestination}
           disabled={all.length === 0}
