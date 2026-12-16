@@ -44,7 +44,9 @@ const (
 )
 
 // TripCancelledData is the frozen payload of a trip_cancelled email. Route and
-// the departures are the cancelled trip's. Refund is the amount as "2,000.00"
+// the departures are the cancelled trip's; Route is named in Thai for the
+// Thai half and RouteEN in English for the English half (englishRoute), as in
+// every payload here. Refund is the amount as "2,000.00"
 // (FormatBaht) and is set only when the booking was paid; PaymentPending
 // marks a booking whose order's payment attempt was still open.
 //
@@ -55,6 +57,7 @@ const (
 type TripCancelledData struct {
 	Reference      string
 	Route          string
+	RouteEN        string `json:",omitempty"`
 	DepartureTH    string
 	DepartureEN    string
 	Paid           bool
@@ -70,6 +73,7 @@ type TripCancelledData struct {
 type TripTimeChangedData struct {
 	Reference      string
 	Route          string
+	RouteEN        string `json:",omitempty"`
 	OldDepartureTH string
 	NewDepartureTH string
 	OldDepartureEN string
@@ -86,10 +90,20 @@ type TripTimeChangedData struct {
 type BookingCancelledByAdminData struct {
 	Reference   string
 	Route       string
+	RouteEN     string `json:",omitempty"`
 	DepartureTH string
 	DepartureEN string
 	Refund      string
 	Link        string
+}
+
+// englishRoute is the route of an email's English half: routeEN, or route
+// for a payload queued before RouteEN existed. Route is the Thai half's.
+func englishRoute(route, routeEN string) string {
+	if routeEN != "" {
+		return routeEN
+	}
+	return route
 }
 
 // paidRefundLines are the Thai and English lines promising a paid booking's
@@ -142,13 +156,13 @@ func RenderTripCancelled(d TripCancelledData) Message {
 
 Dear Blue Bus customer,
 
-%[9]s%[2]s
+%[9]s%[10]s
 Original departure: %[4]s
 
 %[6]s
 
 View your booking: %[7]s
-`, headTH, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider, headEN)
+`, headTH, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider, headEN, englishRoute(d.Route, d.RouteEN))
 	return Message{Subject: subject, Body: body}
 }
 
@@ -173,7 +187,7 @@ func RenderTripTimeChanged(d TripTimeChangedData) Message {
 Dear Blue Bus customer,
 
 The departure time for booking %[1]s has changed.
-Route: %[2]s
+Route: %[11]s
 Old departure: %[5]s
 New departure: %[6]s
 Old arrival: %[7]s
@@ -182,7 +196,8 @@ New arrival: %[8]s
 Your tickets remain valid. If the new time does not suit you, please contact us.
 
 View your booking: %[9]s
-`, d.Reference, d.Route, d.OldDepartureTH, d.NewDepartureTH, d.OldDepartureEN, d.NewDepartureEN, d.OldArrival, d.NewArrival, d.Link, bilingualBodyDivider)
+`, d.Reference, d.Route, d.OldDepartureTH, d.NewDepartureTH, d.OldDepartureEN, d.NewDepartureEN, d.OldArrival, d.NewArrival, d.Link, bilingualBodyDivider,
+		englishRoute(d.Route, d.RouteEN))
 	return Message{Subject: tripTimeChangedSubject, Body: body}
 }
 
@@ -205,12 +220,13 @@ func RenderBookingCancelledByAdmin(d BookingCancelledByAdminData) Message {
 Dear Blue Bus customer,
 
 Booking %[1]s has been cancelled by our staff.
-Route: %[2]s
+Route: %[9]s
 Departure: %[4]s
 
 %[6]s
 
 View your booking: %[7]s
-`, d.Reference, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider)
+`, d.Reference, d.Route, d.DepartureTH, d.DepartureEN, th, en, d.Link, bilingualBodyDivider,
+		englishRoute(d.Route, d.RouteEN))
 	return Message{Subject: bookingCancelledByAdminSubject, Body: body}
 }

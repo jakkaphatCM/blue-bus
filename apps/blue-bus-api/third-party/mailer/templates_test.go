@@ -122,3 +122,51 @@ func TestRenderBookingCancelledByAdmin(t *testing.T) {
 		}
 	}
 }
+
+// routeHalves returns the route line of the Thai half and of the English half.
+func routeHalves(t *testing.T, body string) (th, en string) {
+	t.Helper()
+	parts := strings.SplitN(body, bilingualBodyDivider, 2)
+	if len(parts) != 2 {
+		t.Fatalf("no divider in body:\n%s", body)
+	}
+	line := func(half, prefix string) string {
+		for _, l := range strings.Split(half, "\n") {
+			if _, rest, ok := strings.Cut(l, prefix); ok {
+				return rest
+			}
+		}
+		t.Fatalf("no %q line in:\n%s", prefix, half)
+		return ""
+	}
+	return line(parts[0], "เส้นทาง"), line(parts[1], "oute: ")
+}
+
+// The English half names the route in English (RouteEN); the Thai half keeps
+// Route. A payload queued before RouteEN existed shows Route in both.
+func TestRender_RouteInEachLanguage(t *testing.T) {
+	const th, en = "กรุงเทพมหานคร (หมอชิต 2) → ชลบุรี (บขส. 2)", "Bangkok (Mo Chit 2) → Chon Buri (บขส. 2)"
+	bodies := map[string]func(routeEN string) string{
+		"trip cancelled": func(routeEN string) string {
+			return RenderTripCancelled(TripCancelledData{Reference: "A", Route: th, RouteEN: routeEN}).Body
+		},
+		"cancelled with": func(routeEN string) string {
+			return RenderTripCancelled(TripCancelledData{Reference: "A", CancelledWith: "B", Route: th, RouteEN: routeEN}).Body
+		},
+		"time changed": func(routeEN string) string {
+			return RenderTripTimeChanged(TripTimeChangedData{Reference: "A", Route: th, RouteEN: routeEN}).Body
+		},
+		"cancelled by admin": func(routeEN string) string {
+			return RenderBookingCancelledByAdmin(BookingCancelledByAdminData{Reference: "A", Route: th, RouteEN: routeEN}).Body
+		},
+	}
+	for name, render := range bodies {
+		gotTH, gotEN := routeHalves(t, render(en))
+		if !strings.HasSuffix(gotTH, th) || gotEN != en {
+			t.Errorf("%s: th %q, en %q", name, gotTH, gotEN)
+		}
+		if _, gotEN := routeHalves(t, render("")); gotEN != th {
+			t.Errorf("%s without RouteEN: en %q, want %q", name, gotEN, th)
+		}
+	}
+}

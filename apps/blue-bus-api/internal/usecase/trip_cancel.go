@@ -48,7 +48,7 @@ func (u *tripOpsUsecase) CancelPreview(ctx context.Context, tripID string) (*Can
 // tripCancelMail is the part of every cancellation email that comes from
 // the trip.
 type tripCancelMail struct {
-	route, departureTH, departureEN string
+	route, routeEN, departureTH, departureEN string
 }
 
 func (u *tripOpsUsecase) CancelTrip(ctx context.Context, adminID uint, tripID string) (*TripOpsView, error) {
@@ -96,8 +96,9 @@ func (u *tripOpsUsecase) CancelTrip(ctx context.Context, adminID uint, tripID st
 	if err != nil {
 		return nil, keepAppError(err)
 	}
+	route, routeEN := emailRoute(rr.Origin, rr.Destination)
 	mail := tripCancelMail{
-		route:       emailRoute(rr.Origin, rr.Destination),
+		route: route, routeEN: routeEN,
 		departureTH: mailer.DateTimeTH(trip.DepartureAt), departureEN: mailer.DateTimeEN(trip.DepartureAt),
 	}
 
@@ -198,7 +199,7 @@ func (u *tripOpsUsecase) cancelTripBooking(ctx context.Context, adminID, booking
 		now := u.d.Clock()
 
 		mail := func(bk *models.Booking) mailer.TripCancelledData {
-			return mailer.TripCancelledData{Reference: bk.Reference, Route: m.route, DepartureTH: m.departureTH, DepartureEN: m.departureEN}
+			return mailer.TripCancelledData{Reference: bk.Reference, Route: m.route, RouteEN: m.routeEN, DepartureTH: m.departureTH, DepartureEN: m.departureEN}
 		}
 		switch {
 		case b.StatusAt(now) == enums.BookingStatusConfirmed:
