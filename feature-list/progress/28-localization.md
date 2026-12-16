@@ -34,8 +34,11 @@ Design: `.context/plans/2026-12-16-01-localization-design.md`.
 - [ ] Bus plates (one stored registration string, e.g. "10-1008 กรุงเทพมหานคร") stay Thai on English screens, like addresses.
 - [ ] Other devices keep their old language until the next sign-in: the account language is applied only at sign-in, so a change on one device reaches the others then.
 - [ ] Emails are bilingual (Thai then English) and not routed by the account language; routing them is a follow-up.
-- [ ] The English half of customer emails still names the route in Thai (`emailRoute` in `internal/usecase/trip_edit.implem.go` uses `Province`/`NameTH`); `thaiprovince.English` now makes it an easy follow-up (out of feature 28 scope).
-- [ ] Client test "leaves a dirty language field alone" (profile form) passes even without the dirty guard, so it proves nothing; rewrite it like the backoffice one, which fails when the guard is removed.
+- [x] The English half of customer emails names the route in English (2026-12-16, branch `fix/l10n-leftovers`).
+  - `emailRoute` returns Thai and English strings, and the three payloads carry `RouteEN`.
+  - English falls back to the Thai station name when the station has no English one, and to the stored province when it is outside the 77.
+  - A payload already queued without `RouteEN` shows `Route` in both halves (`englishRoute`).
+- [x] The client test "leaves a language the user picked in the form alone" was rewritten like the backoffice one: the page goes from th to en after the pick. Checked: it fails when the dirty guard is removed (2026-12-16).
 
 ## Gotchas
 

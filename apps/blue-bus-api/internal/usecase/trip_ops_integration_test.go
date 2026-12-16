@@ -667,6 +667,10 @@ func TestEditTrip_LiveTimeChangeEmails(t *testing.T) {
 	e.clk.Advance(holdTTL + time.Second) // the third booking expires: no email for it
 	uc := e.tripOps()
 
+	// The email names the route in Thai and in English (feature 28).
+	mustExecUC(t, e.db, "UPDATE stations SET province = 'ชลบุรี'")
+	mustExecUC(t, e.db, "UPDATE stations SET name_en = 'Alpha' WHERE id = ?", e.cat.StationA.ID)
+
 	in := e.editOf(t, trip)
 	in.DepartureAt, in.ArrivalAt = rfc(dep.Add(30*time.Minute)), rfc(dep.Add(150*time.Minute))
 	if _, err := uc.EditTrip(t.Context(), trip.PublicID, in); err != nil {
@@ -689,7 +693,7 @@ func TestEditTrip_LiveTimeChangeEmails(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := mailer.TripTimeChangedData{
-			Reference: ref, Route: "Chonburi (A) → Chonburi (B)",
+			Reference: ref, Route: "ชลบุรี (A) → ชลบุรี (B)", RouteEN: "Chon Buri (Alpha) → Chon Buri (B)",
 			OldDepartureTH: "ส. 12 ธ.ค. 2569 08:00 น.", NewDepartureTH: "ส. 12 ธ.ค. 2569 08:30 น.",
 			OldDepartureEN: "Sat, 12 Dec 2026 08:00", NewDepartureEN: "Sat, 12 Dec 2026 08:30",
 			OldArrival: "2026-12-12 10:00", NewArrival: "2026-12-12 10:30",

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/thaiprovince"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/mailer"
 )
 
@@ -138,11 +140,11 @@ func (u *tripOpsUsecase) EditTrip(ctx context.Context, tripID string, in EditTri
 		if next.DepartureAt.Equal(cur.DepartureAt) && next.ArrivalAt.Equal(cur.ArrivalAt) {
 			return nil
 		}
-		route := emailRoute(rr.Origin, rr.Destination)
+		route, routeEN := emailRoute(rr.Origin, rr.Destination)
 		for _, lb := range live {
 			b := lb.Booking
 			if err := u.d.Emails.TripTimeChanged(ctx, b.ID, b.PublicID, b.ContactEmail, mailer.TripTimeChangedData{
-				Reference: b.Reference, Route: route,
+				Reference: b.Reference, Route: route, RouteEN: routeEN,
 				OldDepartureTH: mailer.DateTimeTH(cur.DepartureAt), NewDepartureTH: mailer.DateTimeTH(next.DepartureAt),
 				OldDepartureEN: mailer.DateTimeEN(cur.DepartureAt), NewDepartureEN: mailer.DateTimeEN(next.DepartureAt),
 				OldArrival: mailer.DateTime(cur.ArrivalAt), NewArrival: mailer.DateTime(next.ArrivalAt),
@@ -218,7 +220,25 @@ func editRefusals(cur, next models.Trip, locks EditLocks, live []repository.Live
 }
 
 // emailRoute is a route as customer emails show it, each station with its
-// province: "กรุงเทพมหานคร (หมอชิต 2) → ภูเก็ต (บขส. 2)".
-func emailRoute(origin, destination models.Station) string {
-	return fmt.Sprintf("%s (%s) → %s (%s)", origin.Province, origin.NameTH, destination.Province, destination.NameTH)
+// province, in Thai for the Thai half ("กรุงเทพมหานคร (หมอชิต 2) → ภูเก็ต
+// (บขส. 2)") and in English for the English half ("Bangkok (Mo Chit 2) →
+// Phuket (บขส. 2)"). English falls back to the Thai station name when the
+// station has none, and to the stored province outside the 77, like the
+// frontends' stationLabel.
+func emailRoute(origin, destination models.Station) (th, en string) {
+	th = fmt.Sprintf("%s (%s) → %s (%s)", origin.Province, origin.NameTH, destination.Province, destination.NameTH)
+	en = fmt.Sprintf("%s → %s", emailStationEN(origin), emailStationEN(destination))
+	return th, en
+}
+
+func emailStationEN(s models.Station) string {
+	province, ok := thaiprovince.English(s.Province)
+	if !ok {
+		province = s.Province
+	}
+	name := s.NameTH
+	if s.NameEN != nil && strings.TrimSpace(*s.NameEN) != "" {
+		name = *s.NameEN
+	}
+	return fmt.Sprintf("%s (%s)", province, name)
 }

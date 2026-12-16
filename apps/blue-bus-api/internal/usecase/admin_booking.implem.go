@@ -254,12 +254,12 @@ func (u *adminBookingUsecase) Cancel(ctx context.Context, adminID uint, bookingP
 		if err := u.b.bookings.SetCancellationNote(ctx, b.ID, note); err != nil {
 			return apperror.Internal(err)
 		}
-		route := emailRoute(
-			models.Station{Province: trip.OriginProvince, NameTH: trip.OriginNameTH},
-			models.Station{Province: trip.DestinationProvince, NameTH: trip.DestinationNameTH},
+		route, routeEN := emailRoute(
+			models.Station{Province: trip.OriginProvince, NameTH: trip.OriginNameTH, NameEN: trip.OriginNameEN},
+			models.Station{Province: trip.DestinationProvince, NameTH: trip.DestinationNameTH, NameEN: trip.DestinationNameEN},
 		)
 		if err := u.emails.BookingCancelledByAdmin(ctx, b.ID, b.PublicID, b.ContactEmail, mailer.BookingCancelledByAdminData{
-			Reference: b.Reference, Route: route,
+			Reference: b.Reference, Route: route, RouteEN: routeEN,
 			DepartureTH: mailer.DateTimeTH(locked.DepartureAt), DepartureEN: mailer.DateTimeEN(locked.DepartureAt),
 			Refund: mailer.FormatBaht(b.Total),
 		}); err != nil {

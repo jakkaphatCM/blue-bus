@@ -231,7 +231,7 @@ func TestCancelTrip_Full(t *testing.T) {
 		f.pending.PublicID:   {Reference: f.pending.Reference},
 		f.roundTrip.PublicID: {Reference: f.roundTrip.Reference, Paid: true, Refund: "650.00"},
 	} {
-		w.Route, w.DepartureTH, w.DepartureEN = route, th, en
+		w.Route, w.RouteEN, w.DepartureTH, w.DepartureEN = route, route, th, en
 		e.requireEmail(t, publicID, w)
 	}
 }
@@ -274,7 +274,7 @@ func TestCancelTrip_PaidRoundTripCancelsOnlyThatBooking(t *testing.T) {
 		t.Fatalf("outbox = %d rows, want 1", n)
 	}
 	e.requireEmail(t, out.PublicID, mailer.TripCancelledData{
-		Reference: out.Reference, Route: payOutRoute, DepartureTH: payOutDepTH, DepartureEN: payOutDepEN,
+		Reference: out.Reference, Route: payOutRoute, RouteEN: payOutRoute, DepartureTH: payOutDepTH, DepartureEN: payOutDepEN,
 		Paid: true, Refund: "1,300.00",
 	})
 }
@@ -315,11 +315,11 @@ func TestCancelTrip_PendingOrderCancelledWhole(t *testing.T) {
 		t.Fatalf("outbox = %d rows, want 2 (one per booking)", n)
 	}
 	e.requireEmail(t, out.PublicID, mailer.TripCancelledData{
-		Reference: out.Reference, Route: payOutRoute, DepartureTH: payOutDepTH, DepartureEN: payOutDepEN,
+		Reference: out.Reference, Route: payOutRoute, RouteEN: payOutRoute, DepartureTH: payOutDepTH, DepartureEN: payOutDepEN,
 		PaymentPending: true, AlsoCancelled: []string{ret.Reference},
 	})
 	e.requireEmail(t, ret.PublicID, mailer.TripCancelledData{
-		Reference: ret.Reference, Route: payOutRoute, DepartureTH: payOutDepTH, DepartureEN: payOutDepEN,
+		Reference: ret.Reference, Route: payOutRoute, RouteEN: payOutRoute, DepartureTH: payOutDepTH, DepartureEN: payOutDepEN,
 		PaymentPending: true, CancelledWith: out.Reference,
 	})
 

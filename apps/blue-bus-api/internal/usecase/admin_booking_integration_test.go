@@ -372,6 +372,9 @@ func TestAdminCancel_Paid(t *testing.T) {
 	// the order and its attempt on the test clock's timeline.
 	mustExecUC(t, e.db, "UPDATE orders SET created_at = ? WHERE public_id = ?", holdNow, e.order.PublicID)
 	mustExecUC(t, e.db, "UPDATE payments SET created_at = ?", holdNow)
+	// The email names the route in Thai and in English (feature 28).
+	mustExecUC(t, e.db, "UPDATE stations SET province = 'ชลบุรี'")
+	mustExecUC(t, e.db, "UPDATE stations SET name_en = 'Alpha' WHERE id = ?", e.cat.StationA.ID)
 	e.clk.Advance(time.Hour)
 	at := e.clk.Now()
 
@@ -380,6 +383,13 @@ func TestAdminCancel_Paid(t *testing.T) {
 		t.Fatalf("Cancel: %v", err)
 	}
 	requireAdminCancelled(t, e, admin, e.bk1, e.trip, at, "1A", "1B")
+	var mail mailer.BookingCancelledByAdminData
+	if err := json.Unmarshal(e.outbox(t)[0].Payload, &mail); err != nil {
+		t.Fatal(err)
+	}
+	if mail.Route != "ชลบุรี (A) → ชลบุรี (B)" || mail.RouteEN != "Chon Buri (Alpha) → Chon Buri (B)" {
+		t.Errorf("route = %q / %q", mail.Route, mail.RouteEN)
+	}
 
 	if v.Booking.Status != enums.BookingStatusCancelled || v.Booking.PaymentStatus != enums.PaymentStatusRefunded ||
 		v.Booking.Refund == nil || v.Booking.Refund.Amount.StringFixed(2) != "1300.00" {

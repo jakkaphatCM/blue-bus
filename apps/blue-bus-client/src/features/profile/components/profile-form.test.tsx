@@ -209,14 +209,18 @@ describe("ProfileForm", () => {
   });
 
   it("leaves a language the user picked in the form alone", async () => {
-    const view = renderForm({ ...USER, language: "en" }, "en");
-    await userEvent.click(screen.getByTestId("profile-language-th"));
+    // Account language th, page th: the user picks en (dirty), then the header
+    // switches the page to en. The default would become en and clear the dirt
+    // if the guard were missing; the pick must stay en and still be unsaved.
+    const view = renderForm({ ...USER, language: "th" }, "th");
+    await userEvent.click(screen.getByTestId("profile-language-en"));
     view.rerender(
       <NextIntlClientProvider locale="en" messages={en}>
-        <ProfileForm user={{ ...USER, language: "en", name: "other" }} />
+        <ProfileForm user={{ ...USER, language: "th" }} />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByTestId("profile-language-th")).toHaveProperty("checked", true);
+    expect(screen.getByTestId("profile-language-en")).toHaveProperty("checked", true);
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
   });
 
   it("saves the shown locale when the account has none", async () => {
