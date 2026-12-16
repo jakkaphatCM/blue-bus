@@ -5,6 +5,7 @@ package httpserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -29,8 +30,8 @@ var docsInfo = engine.DocsInfo{
 	Description: "Bus ticket booking API.",
 }
 
-// NewEngine returns the engine with recovery, a request body limit, request
-// logging, CORS and the standard 404/405 error envelopes. Feature routes are
+// NewEngine returns the engine with the trusted proxies, recovery, a request
+// body limit, request logging, CORS and the standard 404/405 error envelopes. Feature routes are
 // registered by routers/.
 func NewEngine(cfg *config.Config, log *zap.Logger) *engine.Engine {
 	if cfg.IsProduction() {
@@ -38,6 +39,12 @@ func NewEngine(cfg *config.Config, log *zap.Logger) *engine.Engine {
 	}
 
 	e := engine.New()
+	// Gin trusts every proxy by default, so any client could set its own IP
+	// with X-Forwarded-For. Trust only the configured proxies (none by
+	// default); config.Load has already validated them.
+	if err := e.Engine.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		panic(fmt.Sprintf("httpserver: TRUSTED_PROXIES: %v", err))
+	}
 	e.UseDefaultErrors()
 	e.Engine.Use(gin.Recovery())
 	e.Engine.Use(limitRequestBody(maxRequestBodyBytes))

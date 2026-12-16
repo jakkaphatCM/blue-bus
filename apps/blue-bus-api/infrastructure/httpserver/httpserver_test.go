@@ -56,3 +56,37 @@ func TestNewEngine_CORSExposesRetryAfter(t *testing.T) {
 		t.Errorf("Access-Control-Expose-Headers = %q, want Content-Length and Retry-After", expose)
 	}
 }
+
+// clientIP serves one request from remoteAddr carrying X-Forwarded-For and
+// returns the client IP the engine saw.
+func clientIP(t *testing.T, cfg *config.Config, remoteAddr, forwarded string) string {
+	t.Helper()
+	e := NewEngine(cfg, zap.NewNop())
+	e.GET("/ip", func(c *engine.Context) { c.String(http.StatusOK, c.ClientIP()) })
+	req := httptest.NewRequest(http.MethodGet, "/ip", nil)
+	req.RemoteAddr = remoteAddr
+	req.Header.Set("X-Forwarded-For", forwarded)
+	req.Header.Set("X-Real-IP", forwarded)
+	w := httptest.NewRecorder()
+	e.ServeHTTP(w, req)
+	return w.Body.String()
+}
+
+// By default no proxy is trusted: a client cannot pick its own IP with
+// X-Forwarded-For (session IP, access log, any future per-IP limit).
+func TestNewEngine_TrustsNoProxyByDefault(t *testing.T) {
+	if got := clientIP(t, &config.Config{}, "198.51.100.7:4321", "203.0.113.9"); got != "198.51.100.7" {
+		t.Errorf("client IP = %q, want the peer 198.51.100.7", got)
+	}
+}
+
+// A request from a listed proxy is attributed to the address it forwards.
+func TestNewEngine_TrustsListedProxies(t *testing.T) {
+	cfg := &config.Config{TrustedProxies: []string{"10.0.0.0/8"}}
+	if got := clientIP(t, cfg, "10.1.2.3:4321", "203.0.113.9"); got != "203.0.113.9" {
+		t.Errorf("via trusted proxy = %q, want 203.0.113.9", got)
+	}
+	if got := clientIP(t, cfg, "198.51.100.7:4321", "203.0.113.9"); got != "198.51.100.7" {
+		t.Errorf("via untrusted peer = %q, want 198.51.100.7", got)
+	}
+}
