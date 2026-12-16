@@ -263,6 +263,83 @@ func TestRefresh_LostRotationRaceFails(t *testing.T) {
 	}
 }
 
+// A rotated-out refresh token presented more than RefreshReuseGrace after its
+// rotation means two holders of one token family: the session is revoked, so
+// the current token dies too, and a warning is logged. The user's other
+// sessions stay.
+func TestRefresh_ReuseAfterGraceRevokesSession(t *testing.T) {
+	e := newAuthEnv(t)
+	first := signedInCustomer(t, e, "a@example.com")
+	other, err := login(e, "a@example.com", goodPassword, enums.AppClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(time.Hour)
+	second, err := refresh(e, first.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(RefreshReuseGrace + time.Second)
+
+	_, err = refresh(e, first.RefreshToken)
+	requireErrIs(t, err, apperror.ErrRefreshTokenInvalid)
+	_, err = refresh(e, second.RefreshToken)
+	requireErrIs(t, err, apperror.ErrRefreshTokenInvalid)
+	if _, err := e.uc.Authenticate(context.Background(), sessionIDOf(t, second)); err == nil {
+		t.Error("access token of the revoked session still authenticates")
+	}
+	if _, err := refresh(e, other.RefreshToken); err != nil {
+		t.Errorf("other session: %v", err)
+	}
+	if n := e.logs.FilterMessage("refresh token reused, session revoked").Len(); n != 1 {
+		t.Errorf("reuse warnings = %d, want 1", n)
+	}
+}
+
+// Within RefreshReuseGrace of the rotation the previous token is only
+// refused: concurrent refreshes of one browser (several server instances, a
+// render that cannot write the rotated cookie) must not end the session.
+func TestRefresh_ReuseWithinGraceKeepsSession(t *testing.T) {
+	e := newAuthEnv(t)
+	first := signedInCustomer(t, e, "a@example.com")
+	second, err := refresh(e, first.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(RefreshReuseGrace)
+
+	_, err = refresh(e, first.RefreshToken)
+	requireErrIs(t, err, apperror.ErrRefreshTokenInvalid)
+	if _, err := refresh(e, second.RefreshToken); err != nil {
+		t.Fatalf("current token after a reuse within grace: %v", err)
+	}
+	if n := e.logs.FilterMessage("refresh token reused, session revoked").Len(); n != 0 {
+		t.Errorf("reuse warnings = %d, want 0", n)
+	}
+}
+
+// Only the token rotated out last is remembered: an older one is refused
+// like an unknown token and revokes nothing.
+func TestRefresh_OlderTokenRefusedWithoutRevoke(t *testing.T) {
+	e := newAuthEnv(t)
+	first := signedInCustomer(t, e, "a@example.com")
+	second, err := refresh(e, first.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	third, err := refresh(e, second.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(RefreshReuseGrace + time.Second)
+
+	_, err = refresh(e, first.RefreshToken)
+	requireErrIs(t, err, apperror.ErrRefreshTokenInvalid)
+	if _, err := refresh(e, third.RefreshToken); err != nil {
+		t.Fatalf("current token after an older token: %v", err)
+	}
+}
+
 // racingSessionRepo rotates the session to another hash right before the
 // usecase's own Rotate, simulating a concurrent refresh that won.
 type racingSessionRepo struct {

@@ -395,6 +395,9 @@ func (r *fakeSessionRepo) Rotate(_ context.Context, sessionID uint, oldHash, new
 	}
 	for _, s := range r.sessions {
 		if s.ID == sessionID && s.RevokedAt == nil && bytes.Equal(s.RefreshTokenHash, oldHash) {
+			s.PreviousRefreshTokenHash = s.RefreshTokenHash
+			at := now
+			s.RotatedAt = &at
 			s.RefreshTokenHash = append([]byte(nil), newHash...)
 			s.ExpiresAt = newExpiresAt
 			s.LastUsedAt = now
@@ -402,6 +405,23 @@ func (r *fakeSessionRepo) Rotate(_ context.Context, sessionID uint, oldHash, new
 		}
 	}
 	return false, nil
+}
+
+func (r *fakeSessionRepo) RevokeReused(_ context.Context, previousHash []byte, rotatedBefore, now time.Time) (*models.Session, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.err != nil {
+		return nil, r.err
+	}
+	for _, s := range r.sessions {
+		if s.RevokedAt == nil && s.RotatedAt != nil && s.RotatedAt.Before(rotatedBefore) && bytes.Equal(s.PreviousRefreshTokenHash, previousHash) {
+			t := now
+			s.RevokedAt = &t
+			sc := *s
+			return &sc, nil
+		}
+	}
+	return nil, nil
 }
 
 func (r *fakeSessionRepo) Revoke(_ context.Context, sessionID uint, now time.Time) error {

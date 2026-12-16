@@ -498,16 +498,41 @@ func googleUserName(name, email string) string {
 	return name
 }
 
+// RefreshReuseGrace is how long after a rotation the token rotated out is
+// only refused. Later, presenting it revokes the session (SEC-06): two
+// holders of one token family. The grace covers concurrent refreshes of one
+// browser, which the frontends' per-process single-flight cannot prevent
+// across server instances.
+const RefreshReuseGrace = time.Minute
+
+// refusePreviousToken answers a refresh token that is not current. When it is
+// some session's previous token rotated out more than RefreshReuseGrace ago,
+// that session is revoked in one statement and a warning is logged. The
+// answer is REFRESH_TOKEN_INVALID either way, so it reveals nothing.
+func (uc *authUsecase) refusePreviousToken(ctx context.Context, hash []byte, now time.Time) error {
+	s, err := uc.sessions.RevokeReused(ctx, hash, now.Add(-RefreshReuseGrace), now)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	if s != nil {
+		uc.log.Warn("refresh token reused, session revoked",
+			zap.String("session", s.PublicID), zap.Uint("userId", s.UserID))
+	}
+	return apperror.ErrRefreshTokenInvalid
+}
+
 // Refresh rotates a session's refresh token. The token must belong to an
 // active session of an active user; the compare-and-swap in Rotate makes
-// exactly one of two concurrent refreshes win (D19). The sliding expiry never
-// passes the session's absolute lifetime.
+// exactly one of two concurrent refreshes win. The sliding expiry never
+// passes the session's absolute lifetime. A token that is not current is
+// refused, and revokes its session when it is the previous one presented
+// after RefreshReuseGrace (refusePreviousToken).
 func (uc *authUsecase) Refresh(ctx context.Context, refreshToken string) (*AuthResult, error) {
 	now := uc.now()
 	oldHash := securetoken.Hash(refreshToken)
 	ac, err := uc.sessions.FindActiveByRefreshHash(ctx, oldHash, now)
 	if errors.Is(err, repository.ErrNotFound) {
-		return nil, apperror.ErrRefreshTokenInvalid
+		return nil, uc.refusePreviousToken(ctx, oldHash, now)
 	}
 	if err != nil {
 		return nil, apperror.Internal(err)

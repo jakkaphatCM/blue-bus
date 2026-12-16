@@ -18,8 +18,13 @@ type SessionRepository interface {
 	// FindActiveByRefreshHash is FindAuthContext matched on refresh_token_hash.
 	FindActiveByRefreshHash(ctx context.Context, hash []byte, now time.Time) (*composeModel.AuthContext, error)
 	// Rotate swaps oldHash for newHash only if oldHash is still current and the
-	// session is not revoked (compare-and-swap). It reports whether it won.
+	// session is not revoked (compare-and-swap). It reports whether it won. A
+	// win keeps oldHash as the previous token, rotated at now.
 	Rotate(ctx context.Context, sessionID uint, oldHash, newHash []byte, newExpiresAt, now time.Time) (bool, error)
+	// RevokeReused revokes the unrevoked session whose previous token is
+	// previousHash, if it was rotated out before rotatedBefore, in one
+	// statement. It returns that session, or nil when none matched.
+	RevokeReused(ctx context.Context, previousHash []byte, rotatedBefore, now time.Time) (*models.Session, error)
 	// Revoke is idempotent: an already revoked session keeps its revoked_at.
 	Revoke(ctx context.Context, sessionID uint, now time.Time) error
 	RevokeAllForUser(ctx context.Context, userID uint, now time.Time) error

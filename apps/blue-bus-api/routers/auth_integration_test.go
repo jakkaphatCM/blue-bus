@@ -420,8 +420,9 @@ func TestRefresh_RotatedOutTokenIsInvalid(t *testing.T) {
 	r = h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": original})
 	h.expect(r, http.StatusUnauthorized, "REFRESH_TOKEN_INVALID")
 
-	// The reuse attempt does not revoke the session (D19): the current token
-	// still works.
+	// A reuse within RefreshReuseGrace does not revoke the session: the
+	// current token still works (after the grace it would, see
+	// TestSecurity_RefreshTokenReuseEndsSession).
 	r = h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": rotated})
 	h.expect(r, http.StatusOK, "auth.session")
 }

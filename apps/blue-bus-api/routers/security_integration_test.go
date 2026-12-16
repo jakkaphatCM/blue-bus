@@ -154,6 +154,33 @@ func TestSecurity_RoleChangeAppliesToNextRequest(t *testing.T) {
 	h.expect(h.do(http.MethodGet, "/probe/admin", tok, nil), http.StatusOK, "probe")
 }
 
+// SEC-06: a refresh token rotated out more than RefreshReuseGrace ago and
+// presented again ends its session; the access token and the current refresh
+// token stop working.
+func TestSecurity_RefreshTokenReuseEndsSession(t *testing.T) {
+	h := newHarness(t)
+	h.createUser("c@example.com", enums.RoleCustomer)
+	r := h.do(http.MethodPost, "/api/v1/auth/login", "", map[string]string{"email": "c@example.com", "password": testPassword, "app": "client"})
+	h.expect(r, http.StatusOK, "auth.session")
+	first := r.Body.Data.Item["refreshToken"].(string)
+	r = h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": first})
+	h.expect(r, http.StatusOK, "auth.session")
+	access := r.Body.Data.Item["accessToken"].(string)
+	current := r.Body.Data.Item["refreshToken"].(string)
+
+	// Within the grace the previous token is only refused.
+	h.expect(h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": first}), http.StatusUnauthorized, "REFRESH_TOKEN_INVALID")
+	h.expect(h.do(http.MethodGet, "/api/v1/auth/me", access, nil), http.StatusOK, "auth.user")
+
+	// Move the rotation out of the grace instead of waiting for it.
+	if err := h.db.Exec("UPDATE sessions SET rotated_at = rotated_at - interval '2 minutes'").Error; err != nil {
+		t.Fatal(err)
+	}
+	h.expect(h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": first}), http.StatusUnauthorized, "REFRESH_TOKEN_INVALID")
+	h.expect(h.do(http.MethodGet, "/api/v1/auth/me", access, nil), http.StatusUnauthorized, "UNAUTHORIZED")
+	h.expect(h.do(http.MethodPost, "/api/v1/auth/refresh", "", map[string]string{"refreshToken": current}), http.StatusUnauthorized, "REFRESH_TOKEN_INVALID")
+}
+
 // SEC-02: another customer's resource answers exactly like an unknown one
 // (same status, same body), on every customer route that takes an ID, and a
 // booking reference is not an ID.
