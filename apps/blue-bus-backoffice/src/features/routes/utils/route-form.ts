@@ -4,8 +4,10 @@ import type { ApiError } from "@/lib/api-error";
 import type { CatalogueStatus } from "@/lib/catalogue-query";
 import type { Locale } from "@/lib/format-date";
 import {
+  compareShown,
   provinceName,
   stationLabel,
+  stationName,
   type StationNameParts,
   type StationRef,
 } from "@/lib/station-label";
@@ -85,13 +87,12 @@ export function stationOptions(
   locale: Locale,
   inactiveSuffix = "",
 ): DropdownOption[] {
-  const sortLocale = locale === "th" ? "th" : "en";
   return stations
     .filter((s) => s.status === undefined || s.status === "active" || s.current)
     .sort(
       (a, b) =>
-        provinceName(a, locale).localeCompare(provinceName(b, locale), sortLocale) ||
-        a.nameTh.localeCompare(b.nameTh, "th"),
+        compareShown(provinceName(a, locale), provinceName(b, locale), locale) ||
+        compareShown(stationName(a, locale), stationName(b, locale), locale),
     )
     .map((s) => ({
       value: s.id,

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { ApiError } from "@/lib/api-error";
-import type { StationDetail, UpdateStationInput } from "../types";
 import type { Locale } from "@/lib/format-date";
+import { compareShown } from "@/lib/station-label";
+import type { StationDetail, UpdateStationInput } from "../types";
 import { PROVINCES, provinceLabel } from "./provinces";
 
 export const STATION_NAME_MAX = 100;
@@ -62,10 +63,20 @@ export function stationFormDefaults(station?: StationDetail): StationFormValues 
   };
 }
 
-/** The provinces to pick from; a current province outside the list comes first, so it still shows. */
-export function provinceOptions(current?: string): readonly string[] {
-  if (!current || PROVINCES.includes(current)) return PROVINCES;
-  return [current, ...PROVINCES];
+/**
+ * The provinces to pick from, sorted by the name shown in `locale`; a current
+ * province outside the list comes first, so it still shows.
+ */
+export function provinceOptions(current?: string, locale: Locale = "th"): readonly string[] {
+  // Thai keeps the list's own order; English sorts by the English name.
+  const sorted =
+    locale === "th"
+      ? PROVINCES
+      : [...PROVINCES].sort((a, b) =>
+          compareShown(provinceLabel(a, locale), provinceLabel(b, locale), locale),
+        );
+  if (!current || PROVINCES.includes(current)) return sorted;
+  return [current, ...sorted];
 }
 
 /** The provinces whose Thai or `locale` name contains the typed text. */
