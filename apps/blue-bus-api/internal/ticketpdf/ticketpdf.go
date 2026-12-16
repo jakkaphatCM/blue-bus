@@ -18,6 +18,7 @@ import (
 	"github.com/tdewolff/canvas/renderers/pdf"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/thaiprovince"
 )
 
 // Lang is the language the PDF's labels and dates are written in.
@@ -56,7 +57,13 @@ func StationLabel(s Station, lang Lang) string {
 	if lang == LangEN && s.NameEN != nil && *s.NameEN != "" {
 		name = *s.NameEN
 	}
-	return s.Province + " (" + name + ")"
+	province := s.Province
+	if lang == LangEN {
+		if e, ok := thaiprovince.English(province); ok {
+			province = e
+		}
+	}
+	return province + " (" + name + ")"
 }
 
 // Ticket is one page of the PDF. An empty QRToken means no QR: the page shows

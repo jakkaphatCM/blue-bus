@@ -102,6 +102,10 @@ func TestStations_PublicAndShape(t *testing.T) {
 	if v, ok := it["nameEn"]; !ok || v != nil {
 		t.Errorf("items[0].nameEn = %v (present %v), want null", v, ok)
 	}
+	// The fixture's province is not one of the 77, so provinceEn is present and null.
+	if v, ok := it["provinceEn"]; !ok || v != nil {
+		t.Errorf("items[0].provinceEn = %v (present %v), want null", v, ok)
+	}
 }
 
 func TestTripSearch_PublicAndShape(t *testing.T) {

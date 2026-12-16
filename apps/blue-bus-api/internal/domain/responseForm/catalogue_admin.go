@@ -32,6 +32,7 @@ type AdminStationResponse struct {
 	NameTh           string  `json:"nameTh" example:"หมอชิต 2"`
 	NameEn           *string `json:"nameEn" example:"Mo Chit 2"`
 	Province         string  `json:"province" example:"กรุงเทพมหานคร"`
+	ProvinceEn       *string `json:"provinceEn" example:"Bangkok"`
 	Address          string  `json:"address" example:"999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร"`
 	Status           string  `json:"status" enums:"active,inactive" example:"active"`
 	ActiveRouteCount int     `json:"activeRouteCount" example:"2"`
@@ -39,7 +40,7 @@ type AdminStationResponse struct {
 
 func NewAdminStationResponse(v usecase.AdminStationView) AdminStationResponse {
 	return AdminStationResponse{
-		ID: v.PublicID, NameTh: v.NameTH, NameEn: v.NameEN, Province: v.Province, Address: v.Address,
+		ID: v.PublicID, NameTh: v.NameTH, NameEn: v.NameEN, Province: v.Province, ProvinceEn: provinceEn(v.Province), Address: v.Address,
 		Status: string(v.Status), ActiveRouteCount: v.ActiveRouteCount,
 	}
 }

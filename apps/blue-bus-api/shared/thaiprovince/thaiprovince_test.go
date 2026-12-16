@@ -1,6 +1,7 @@
 package thaiprovince
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -42,4 +43,35 @@ func TestValid(t *testing.T) {
 			t.Errorf("Valid(%q) != %v", in, want)
 		}
 	}
+}
+
+func TestEnglish_All77(t *testing.T) {
+	if len(namesEn()) != 77 || len(names) != 77 {
+		t.Fatalf("lengths th=%d en=%d, want 77", len(names), len(namesEn()))
+	}
+	seen := map[string]bool{}
+	for _, th := range names {
+		e, ok := English(th)
+		if !ok || e == "" {
+			t.Errorf("no English name for %q", th)
+		}
+		if seen[e] {
+			t.Errorf("duplicate English name %q", e)
+		}
+		seen[e] = true
+	}
+	for in, want := range map[string]string{"กรุงเทพมหานคร": "Bangkok", " เชียงใหม่ ": "Chiang Mai"} {
+		if got, ok := English(in); !ok || got != want {
+			t.Errorf("English(%q) = %q, %v", in, got, ok)
+		}
+	}
+	if got, ok := English("ไม่มี"); ok || got != "" {
+		t.Errorf("English(unknown) = %q, %v", got, ok)
+	}
+}
+
+func namesEn() []string {
+	var out []string
+	_ = json.Unmarshal(rawEn, &out)
+	return out
 }

@@ -357,21 +357,36 @@ func TestWrapLines_KeepsExplicitBreak(t *testing.T) {
 
 func TestStationLabel_EnFallsBackToThai(t *testing.T) {
 	s := Station{NameTH: "อาเขต", NameEN: nil, Province: "เชียงใหม่"}
-	if got := StationLabel(s, LangEN); got != "เชียงใหม่ (อาเขต)" {
+	if got := StationLabel(s, LangEN); got != "Chiang Mai (อาเขต)" {
 		t.Errorf("en without name_en = %q", got)
 	}
 	empty := ""
 	s.NameEN = &empty
-	if got := StationLabel(s, LangEN); got != "เชียงใหม่ (อาเขต)" {
+	if got := StationLabel(s, LangEN); got != "Chiang Mai (อาเขต)" {
 		t.Errorf("en with empty name_en = %q", got)
 	}
 	arcade := "Arcade"
 	s.NameEN = &arcade
-	if got := StationLabel(s, LangEN); got != "เชียงใหม่ (Arcade)" {
+	if got := StationLabel(s, LangEN); got != "Chiang Mai (Arcade)" {
 		t.Errorf("en with name_en = %q", got)
 	}
 	if got := StationLabel(s, LangTH); got != "เชียงใหม่ (อาเขต)" {
 		t.Errorf("th = %q", got)
+	}
+}
+
+func TestStationLabel_EnglishProvince(t *testing.T) {
+	mc := "Mo Chit 2"
+	s := Station{NameTH: "หมอชิต 2", NameEN: &mc, Province: "กรุงเทพมหานคร"}
+	if got := StationLabel(s, LangEN); got != "Bangkok (Mo Chit 2)" {
+		t.Errorf("en = %q", got)
+	}
+	if got := StationLabel(s, LangTH); got != "กรุงเทพมหานคร (หมอชิต 2)" {
+		t.Errorf("th = %q", got)
+	}
+	s.Province = "Atlantis"
+	if got := StationLabel(s, LangEN); got != "Atlantis (Mo Chit 2)" {
+		t.Errorf("unknown province en = %q", got)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/thaiprovince"
 )
 
 // StationResponse is an active station for the search form.
@@ -12,10 +13,12 @@ type StationResponse struct {
 	NameTh   string  `json:"nameTh" example:"เอกมัย"`
 	NameEn   *string `json:"nameEn" example:"Ekkamai"`
 	Province string  `json:"province" example:"กรุงเทพมหานคร"`
+	// ProvinceEn is null when the province is not one of the 77 known names.
+	ProvinceEn *string `json:"provinceEn" example:"Bangkok"`
 }
 
 func NewStationResponse(s usecase.StationView) StationResponse {
-	return StationResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province}
+	return StationResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province, ProvinceEn: provinceEn(s.Province)}
 }
 
 // StationRefResponse names a trip's origin or destination. Station names do
@@ -25,11 +28,21 @@ type StationRefResponse struct {
 	NameTh   string  `json:"nameTh" example:"หมอชิต 2"`
 	NameEn   *string `json:"nameEn" example:"Mo Chit 2"`
 	Province string  `json:"province" example:"กรุงเทพมหานคร"`
-	Address  string  `json:"address" example:"999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร"`
+	// ProvinceEn is null when the province is not one of the 77 known names.
+	ProvinceEn *string `json:"provinceEn" example:"Bangkok"`
+	Address    string  `json:"address" example:"999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร"`
 }
 
 func newStationRefResponse(s usecase.StationRef) StationRefResponse {
-	return StationRefResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province, Address: s.Address}
+	return StationRefResponse{ID: s.PublicID, NameTh: s.NameTH, NameEn: s.NameEN, Province: s.Province, ProvinceEn: provinceEn(s.Province), Address: s.Address}
+}
+
+// provinceEn is the English name of a Thai province, nil when unknown.
+func provinceEn(th string) *string {
+	if e, ok := thaiprovince.English(th); ok {
+		return &e
+	}
+	return nil
 }
 
 // TripResponse is one trip in search results, the seat map and holds.
