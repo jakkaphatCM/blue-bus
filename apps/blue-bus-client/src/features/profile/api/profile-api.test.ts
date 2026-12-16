@@ -48,3 +48,14 @@ describe("meQueryKey", () => {
     expect(meQueryKey("a")).not.toEqual(meQueryKey("b"));
   });
 });
+
+describe("setLanguageRequest", () => {
+  it("puts the language and returns the user", async () => {
+    const put = vi.fn().mockResolvedValue(ENVELOPE);
+    const { api } = await import("@/service/api");
+    Object.assign(api, { put });
+    const { setLanguageRequest } = await import("./profile-api");
+    await expect(setLanguageRequest("en")).resolves.toEqual(USER);
+    expect(put).toHaveBeenCalledWith("/api/v1/auth/me/language", { language: "en" });
+  });
+});

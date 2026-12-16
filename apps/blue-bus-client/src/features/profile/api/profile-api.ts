@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import type { AuthUser } from "@/features/auth/server";
+import type { Locale } from "@/i18n/locales";
 import { api } from "@/service/api";
 import type { PasswordInput, ProfileInput } from "../types";
 
@@ -22,6 +23,11 @@ export async function fetchMe(): Promise<AuthUser> {
 
 export async function updateProfileRequest(input: ProfileInput): Promise<AuthUser> {
   const res = await api.patch<UserEnvelope>(ME_PATH, input);
+  return res.data.data.item;
+}
+
+export async function setLanguageRequest(language: Locale): Promise<AuthUser> {
+  const res = await api.put<UserEnvelope>(`${ME_PATH}/language`, { language });
   return res.data.data.item;
 }
 
@@ -53,6 +59,14 @@ export function useChangePassword() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: changePasswordRequest,
+    onSuccess: (user) => queryClient.setQueryData(meQueryKey(user.id), user),
+  });
+}
+
+export function useSetLanguage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: setLanguageRequest,
     onSuccess: (user) => queryClient.setQueryData(meQueryKey(user.id), user),
   });
 }

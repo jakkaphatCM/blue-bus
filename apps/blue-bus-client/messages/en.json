@@ -849,5 +849,14 @@
       "send": "Send set-password link",
       "sent": "✓ Link sent. Please check your email."
     }
+  },
+  "language": {
+    "switcher": {
+      "label": "Change language"
+    },
+    "names": {
+      "th": "ไทย",
+      "en": "English"
+    }
   }
 }
