@@ -3,7 +3,9 @@
 package routers_test
 
 import (
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -131,17 +133,19 @@ func TestCheckInRoutes_SupervisorFlow(t *testing.T) {
 		r.Body.Data.Item["ticketId"] != f.ticketIDs[0] || r.Body.Data.Item["checkIn"] != nil {
 		t.Fatalf("verify = %d %s", r.Status, r.Raw)
 	}
-	for _, k := range []string{"passengerName", "seatNo", "bookingId", "bookingReference", "bookingStatus", "paymentStatus", "realTrip", "opensAt"} {
-		if _, ok := r.Body.Data.Item[k]; !ok {
-			t.Errorf("verify lacks %q: %s", k, r.Raw)
-		}
-	}
+	// SEC-05: Staff see name, seat and reference plus the statuses behind the
+	// verdict, and nothing else about the passenger or booking.
+	verdictKeys := []string{"outcome", "ticketId", "passengerName", "seatNo", "bookingReference", "bookingStatus",
+		"paymentStatus", "checkIn", "realTrip", "opensAt"}
+	assertKeys(t, "verify", r.Body.Data.Item, verdictKeys...)
 
 	r = h.do(http.MethodGet, sbase+"/lookup?reference="+strings.ToLower(f.reference), sup, nil)
 	if r.Status != http.StatusOK || r.Body.Data.Kind != "staff.checkInLookup" || r.Body.Data.Item["bookingReference"] != f.reference ||
 		len(r.Body.Data.Item["tickets"].([]any)) != len(f.ticketIDs) {
 		t.Fatalf("lookup = %d %s", r.Status, r.Raw)
 	}
+	assertKeys(t, "lookup", r.Body.Data.Item, "bookingReference", "bookingStatus", "paymentStatus", "outcome", "tickets")
+	assertKeys(t, "lookup ticket", r.Body.Data.Item["tickets"].([]any)[0].(map[string]any), verdictKeys...)
 
 	r = h.do(http.MethodPost, sbase+"/check-ins", sup, map[string]any{"ticketIds": f.ticketIDs[:1], "method": "qr"})
 	if r.Status != http.StatusOK || !strings.Contains(r.Raw, `"kind":"staff.checkInResult"`) || !strings.Contains(r.Raw, `"outcome":"checked_in"`) ||
@@ -162,11 +166,23 @@ func TestCheckInRoutes_SupervisorFlow(t *testing.T) {
 			t.Errorf("manifest lacks %q", k)
 		}
 	}
+	assertKeys(t, "manifest row", r.Body.Data.Item["rows"].([]any)[0].(map[string]any),
+		"ticketId", "passengerName", "seatNo", "bookingReference", "checkIn", "bookingCancelled")
 
 	r = h.do(http.MethodGet, "/api/v1/trips/"+f.tripID+"/check-ins", sup, nil)
 	if r.Status != http.StatusOK || !strings.Contains(r.Raw, `"kind":"trip.checkIn"`) || strings.Count(r.Raw, `"ticketId"`) != 1 {
 		t.Fatalf("history = %d %s", r.Status, r.Raw)
 	}
+	var hist struct {
+		Data struct {
+			Items []map[string]any `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(r.Raw), &hist); err != nil || len(hist.Data.Items) != 1 {
+		t.Fatalf("history items: %v %s", err, r.Raw)
+	}
+	assertKeys(t, "history", hist.Data.Items[0], "ticketId", "passengerName", "seatNo", "bookingReference",
+		"staffId", "staffName", "method", "at", "bookingCancelled")
 
 	r = h.do(http.MethodGet, "/api/v1/bookings/"+f.bookingID, f.customer, nil)
 	if !strings.Contains(r.Raw, `"checkedInAt":"2026-12-02T18:30:00Z"`) {
@@ -245,5 +261,20 @@ func TestCheckInRoutes_OpenAPI(t *testing.T) {
 		if _, ok := spec.Paths.MapOfPathItemValues[path].MapOfOperationValues[m]; !ok {
 			t.Errorf("%s is not documented", method)
 		}
+	}
+}
+
+// assertKeys fails unless m has exactly the keys want.
+func assertKeys(t *testing.T, name string, m map[string]any, want ...string) {
+	t.Helper()
+	got := make([]string, 0, len(m))
+	for k := range m {
+		got = append(got, k)
+	}
+	slices.Sort(got)
+	w := slices.Clone(want)
+	slices.Sort(w)
+	if !slices.Equal(got, w) {
+		t.Errorf("%s keys = %v, want %v", name, got, w)
 	}
 }

@@ -168,7 +168,6 @@ export function LookupView({
             ticketId: "",
             passengerName: "",
             seatNo: "",
-            bookingId: result.bookingId,
             bookingReference: result.bookingReference,
             bookingStatus: result.bookingStatus,
             paymentStatus: result.paymentStatus,

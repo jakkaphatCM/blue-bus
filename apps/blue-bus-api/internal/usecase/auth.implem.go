@@ -58,10 +58,12 @@ type authUsecase struct {
 	// goAsync runs fn in the background. Tests replace it to wait for the
 	// work to finish.
 	goAsync func(fn func())
-	// loginLimit counts INVALID_CREDENTIALS answers and resetLimit reset
-	// requests, both per normalized email (SEC-08, ratelimits.go).
-	loginLimit *ratelimit.Limiter
-	resetLimit *ratelimit.Limiter
+	// loginLimit counts INVALID_CREDENTIALS answers, registerLimit valid
+	// registrations and resetLimit reset requests, all per normalized email
+	// (SEC-08, ratelimits.go).
+	loginLimit    *ratelimit.Limiter
+	registerLimit *ratelimit.Limiter
+	resetLimit    *ratelimit.Limiter
 	// passwordChangeLimit counts wrong current passwords per user public ID.
 	passwordChangeLimit *ratelimit.Limiter
 }
@@ -85,8 +87,9 @@ func NewAuthUsecase(p AuthDeps) AuthUsecase {
 		log:      p.Log,
 		goAsync:  func(fn func()) { go fn() },
 
-		loginLimit: ratelimit.New(LoginFailureLimit, LoginFailureWindow),
-		resetLimit: ratelimit.New(PasswordResetRequestLimit, PasswordResetRequestWindow),
+		loginLimit:    ratelimit.New(LoginFailureLimit, LoginFailureWindow),
+		registerLimit: ratelimit.New(RegisterLimit, RegisterWindow),
+		resetLimit:    ratelimit.New(PasswordResetRequestLimit, PasswordResetRequestWindow),
 
 		passwordChangeLimit: ratelimit.New(PasswordChangeFailureLimit, PasswordChangeFailureWindow),
 	}
@@ -108,18 +111,29 @@ func (uc *authUsecase) CreateUser(ctx context.Context, in CreateUserInput) (*mod
 // Register creates a customer and signs them in, in one transaction. The
 // argon2 hash is computed before the transaction opens so it does not hold a
 // pooled connection.
+//
+// A valid request counts against its normalized email (SEC-08): beyond
+// RegisterLimit within RegisterWindow it is refused with RATE_LIMITED before
+// the hash. Invalid input is refused first and does not count.
 func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthResult, error) {
 	var language *string
 	if in.Language != "" {
 		language = &in.Language
 	}
-	user, err := newPasswordUser(CreateUserInput{
+	input := CreateUserInput{
 		Name:     in.Name,
 		Email:    in.Email,
 		Password: in.Password,
 		Role:     enums.RoleCustomer,
 		Language: language,
-	})
+	}
+	if fields := validatePasswordUser(input); len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	if wait, ok := uc.registerLimit.Allow(normalizeEmail(in.Email), uc.now()); !ok {
+		return nil, apperror.RateLimited(wait)
+	}
+	user, err := buildPasswordUser(input)
 	if err != nil {
 		return nil, err
 	}
@@ -141,6 +155,14 @@ func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthRes
 // newPasswordUser validates in and builds an unsaved active user with a
 // hashed password. It reports every invalid field at once.
 func newPasswordUser(in CreateUserInput) (*models.User, error) {
+	if fields := validatePasswordUser(in); len(fields) > 0 {
+		return nil, apperror.Validation(fields...)
+	}
+	return buildPasswordUser(in)
+}
+
+// validatePasswordUser returns every invalid field of in.
+func validatePasswordUser(in CreateUserInput) []apperror.FieldError {
 	name := strings.TrimSpace(in.Name)
 	email := normalizeEmail(in.Email)
 
@@ -157,18 +179,20 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 	if in.Language != nil && !validLanguage(*in.Language) {
 		fields = append(fields, apperror.InvalidValue("language"))
 	}
-	if len(fields) > 0 {
-		return nil, apperror.Validation(fields...)
-	}
+	return fields
+}
 
+// buildPasswordUser builds an unsaved active user from a valid in, hashing
+// the password.
+func buildPasswordUser(in CreateUserInput) (*models.User, error) {
 	hash, err := password.Hash(in.Password)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
 	return &models.User{
 		PublicID:     id.New(),
-		Name:         name,
-		Email:        email,
+		Name:         strings.TrimSpace(in.Name),
+		Email:        normalizeEmail(in.Email),
 		PasswordHash: &hash,
 		Role:         in.Role,
 		Status:       enums.UserStatusActive,
@@ -474,16 +498,41 @@ func googleUserName(name, email string) string {
 	return name
 }
 
+// RefreshReuseGrace is how long after a rotation the token rotated out is
+// only refused. Later, presenting it revokes the session (SEC-06): two
+// holders of one token family. The grace covers concurrent refreshes of one
+// browser, which the frontends' per-process single-flight cannot prevent
+// across server instances.
+const RefreshReuseGrace = time.Minute
+
+// refusePreviousToken answers a refresh token that is not current. When it is
+// some session's previous token rotated out more than RefreshReuseGrace ago,
+// that session is revoked in one statement and a warning is logged. The
+// answer is REFRESH_TOKEN_INVALID either way, so it reveals nothing.
+func (uc *authUsecase) refusePreviousToken(ctx context.Context, hash []byte, now time.Time) error {
+	s, err := uc.sessions.RevokeReused(ctx, hash, now.Add(-RefreshReuseGrace), now)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	if s != nil {
+		uc.log.Warn("refresh token reused, session revoked",
+			zap.String("session", s.PublicID), zap.Uint("userId", s.UserID))
+	}
+	return apperror.ErrRefreshTokenInvalid
+}
+
 // Refresh rotates a session's refresh token. The token must belong to an
 // active session of an active user; the compare-and-swap in Rotate makes
-// exactly one of two concurrent refreshes win (D19). The sliding expiry never
-// passes the session's absolute lifetime.
+// exactly one of two concurrent refreshes win. The sliding expiry never
+// passes the session's absolute lifetime. A token that is not current is
+// refused, and revokes its session when it is the previous one presented
+// after RefreshReuseGrace (refusePreviousToken).
 func (uc *authUsecase) Refresh(ctx context.Context, refreshToken string) (*AuthResult, error) {
 	now := uc.now()
 	oldHash := securetoken.Hash(refreshToken)
 	ac, err := uc.sessions.FindActiveByRefreshHash(ctx, oldHash, now)
 	if errors.Is(err, repository.ErrNotFound) {
-		return nil, apperror.ErrRefreshTokenInvalid
+		return nil, uc.refusePreviousToken(ctx, oldHash, now)
 	}
 	if err != nil {
 		return nil, apperror.Internal(err)

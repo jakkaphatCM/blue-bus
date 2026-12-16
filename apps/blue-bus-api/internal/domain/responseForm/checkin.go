@@ -20,13 +20,15 @@ func newCheckInRecordResponse(r *usecase.CheckInRecordView) *CheckInRecordRespon
 }
 
 // CheckInVerdictResponse is one ticket judged against the selected trip. For
-// invalid_code only outcome is meaningful (the other strings are empty).
+// invalid_code only outcome is meaningful (the other strings are empty), and
+// so for wrong_trip when the Staff member does not cover the ticket's trip.
+// Staff see a passenger's name, seat and booking reference plus the statuses
+// behind the verdict, never the booking's ID or contact details (SEC-05).
 type CheckInVerdictResponse struct {
 	Outcome          string                 `json:"outcome" enums:"valid,checked_in,already_checked_in,ticket_cancelled,trip_cancelled,not_paid,wrong_trip,too_early,departed,invalid_code"`
 	TicketID         string                 `json:"ticketId"`
 	PassengerName    string                 `json:"passengerName"`
 	SeatNo           string                 `json:"seatNo" example:"1A"`
-	BookingID        string                 `json:"bookingId"`
 	BookingReference string                 `json:"bookingReference" example:"K7M2QX"`
 	BookingStatus    string                 `json:"bookingStatus"`
 	PaymentStatus    string                 `json:"paymentStatus"`
@@ -38,8 +40,8 @@ type CheckInVerdictResponse struct {
 func NewCheckInVerdictResponse(v usecase.CheckInTicketView) CheckInVerdictResponse {
 	out := CheckInVerdictResponse{
 		Outcome: string(v.Outcome), TicketID: v.TicketID, PassengerName: v.PassengerName, SeatNo: v.SeatNo,
-		BookingID: v.BookingID, BookingReference: v.BookingReference,
-		BookingStatus: string(v.BookingStatus), PaymentStatus: string(v.PaymentStatus),
+		BookingReference: v.BookingReference,
+		BookingStatus:    string(v.BookingStatus), PaymentStatus: string(v.PaymentStatus),
 		CheckIn: newCheckInRecordResponse(v.CheckIn), OpensAt: formatTimePtr(v.OpensAt),
 	}
 	if v.RealTrip != nil {
@@ -52,7 +54,6 @@ func NewCheckInVerdictResponse(v usecase.CheckInTicketView) CheckInVerdictRespon
 // CheckInLookupResponse is a booking found by reference on the selected trip.
 // outcome is set when the booking as a whole cannot board (tickets is then empty).
 type CheckInLookupResponse struct {
-	BookingID        string                   `json:"bookingId"`
 	BookingReference string                   `json:"bookingReference" example:"K7M2QX"`
 	BookingStatus    string                   `json:"bookingStatus"`
 	PaymentStatus    string                   `json:"paymentStatus"`
@@ -71,7 +72,7 @@ func NewCheckInLookupResponse(v *usecase.LookupView) CheckInLookupResponse {
 		outcome = &s
 	}
 	return CheckInLookupResponse{
-		BookingID: v.BookingID, BookingReference: v.BookingReference, BookingStatus: string(v.BookingStatus),
+		BookingReference: v.BookingReference, BookingStatus: string(v.BookingStatus),
 		PaymentStatus: string(v.PaymentStatus), Outcome: outcome, Tickets: tickets,
 	}
 }
@@ -83,7 +84,6 @@ type ManifestRowResponse struct {
 	TicketID         string                 `json:"ticketId"`
 	PassengerName    string                 `json:"passengerName"`
 	SeatNo           string                 `json:"seatNo" example:"1A"`
-	BookingID        string                 `json:"bookingId"`
 	BookingReference string                 `json:"bookingReference" example:"K7M2QX"`
 	CheckIn          *CheckInRecordResponse `json:"checkIn"`
 	BookingCancelled bool                   `json:"bookingCancelled"`
@@ -108,7 +108,7 @@ func NewManifestResponse(v *usecase.ManifestView) ManifestResponse {
 	rows := make([]ManifestRowResponse, len(v.Rows))
 	for i, r := range v.Rows {
 		rows[i] = ManifestRowResponse{
-			TicketID: r.TicketID, PassengerName: r.PassengerName, SeatNo: r.SeatNo, BookingID: r.BookingID,
+			TicketID: r.TicketID, PassengerName: r.PassengerName, SeatNo: r.SeatNo,
 			BookingReference: r.BookingReference, CheckIn: newCheckInRecordResponse(r.CheckIn), BookingCancelled: r.BookingCancelled,
 		}
 	}

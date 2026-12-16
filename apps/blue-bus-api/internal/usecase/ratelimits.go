@@ -3,7 +3,7 @@ package usecase
 import "time"
 
 // Rate limits (SEC-08), kept in this process by shared/utils/ratelimit.
-// Login and reset requests are keyed by the normalized email as typed, so an
+// Login, registration and reset requests are keyed by the normalized email as typed, so an
 // unknown email is limited exactly like a real one and a refusal reveals no
 // account. Login arrives from the Next server's IP, so there is no per-IP
 // limit until trusted proxies forward the client's address.
@@ -23,6 +23,12 @@ const (
 	// PasswordResetRequestWindow; the D16 cooldown still applies inside it.
 	PasswordResetRequestLimit  = 5
 	PasswordResetRequestWindow = time.Hour
+
+	// RegisterLimit registrations per email within RegisterWindow. Only a
+	// valid request counts: it is checked after validation and before the
+	// argon2 hash, so a burst on one email cannot keep the API hashing.
+	RegisterLimit  = 5
+	RegisterWindow = time.Hour
 
 	// HoldCreateLimit hold requests per user within HoldCreateWindow.
 	HoldCreateLimit  = 20

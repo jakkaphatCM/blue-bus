@@ -213,6 +213,39 @@ func TestSessionRepo_Rotate_RevokedSessionFails(t *testing.T) {
 	}
 }
 
+// Rotate keeps the token it replaces as the previous one; RevokeReused
+// revokes by it only when it was rotated out before the cutoff, once.
+func TestSessionRepo_RevokeReused(t *testing.T) {
+	db, ctx := setup(t)
+	sessions := repository.NewSessionRepository(db)
+	u := newUser(t, db, "reuse@example.com")
+	s := newSession(t, db, u.ID, "reuse-1", sessionOpts{})
+	newHash := securetoken.Hash("reuse-2")
+	if ok, err := sessions.Rotate(ctx, s.ID, s.RefreshTokenHash, newHash, fixedNow.Add(time.Hour), fixedNow); err != nil || !ok {
+		t.Fatalf("Rotate = (%v, %v)", ok, err)
+	}
+
+	// Rotated at fixedNow: a cutoff at fixedNow (inside the grace) matches nothing.
+	if got, err := sessions.RevokeReused(ctx, s.RefreshTokenHash, fixedNow, fixedNow); err != nil || got != nil {
+		t.Fatalf("inside grace = (%+v, %v), want (nil, nil)", got, err)
+	}
+	// The current token is not a previous one.
+	if got, err := sessions.RevokeReused(ctx, newHash, fixedNow.Add(time.Second), fixedNow); err != nil || got != nil {
+		t.Fatalf("current token = (%+v, %v), want (nil, nil)", got, err)
+	}
+	at := fixedNow.Add(2 * time.Minute)
+	got, err := sessions.RevokeReused(ctx, s.RefreshTokenHash, fixedNow.Add(time.Second), at)
+	if err != nil || got == nil || got.ID != s.ID || got.PublicID != s.PublicID || got.UserID != u.ID {
+		t.Fatalf("after grace = (%+v, %v), want session %d", got, err, s.ID)
+	}
+	if _, err := sessions.FindActiveByRefreshHash(ctx, newHash, at); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("current token of the revoked session still found: %v", err)
+	}
+	if got, err := sessions.RevokeReused(ctx, s.RefreshTokenHash, fixedNow.Add(time.Second), at); err != nil || got != nil {
+		t.Fatalf("second call = (%+v, %v), want (nil, nil)", got, err)
+	}
+}
+
 func TestSessionRepo_Revoke_IsIdempotent(t *testing.T) {
 	db, ctx := setup(t)
 	sessions := repository.NewSessionRepository(db)

@@ -8,7 +8,6 @@ import { bookingTicketIds, LookupView, type LookupViewProps } from "./lookup-dia
 
 function lookupResult(tickets: CheckInVerdict[], over: Partial<LookupResult> = {}): LookupResult {
   return {
-    bookingId: "01BOOKING3",
     bookingReference: "R2XH8M",
     bookingStatus: "confirmed",
     paymentStatus: "paid",

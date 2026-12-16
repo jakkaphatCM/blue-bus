@@ -39,7 +39,6 @@ export interface CheckInVerdict {
   ticketId: string;
   passengerName: string;
   seatNo: string;
-  bookingId: string;
   bookingReference: string;
   bookingStatus: string;
   paymentStatus: string;
@@ -54,7 +53,6 @@ export interface ManifestRow {
   ticketId: string;
   passengerName: string;
   seatNo: string;
-  bookingId: string;
   bookingReference: string;
   checkIn: CheckInRecord | null;
   /** A checked-in ticket whose booking was cancelled later. */
@@ -86,7 +84,6 @@ export interface CheckInHistoryItem {
 
 /** `outcome` is set when the booking as a whole cannot board (`tickets` is then empty). */
 export interface LookupResult {
-  bookingId: string;
   bookingReference: string;
   bookingStatus: string;
   paymentStatus: string;

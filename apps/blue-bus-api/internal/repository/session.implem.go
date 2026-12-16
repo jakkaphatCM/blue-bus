@@ -147,14 +147,32 @@ func (r *sessionRepository) FindActiveByRefreshHash(ctx context.Context, hash []
 
 func (r *sessionRepository) Rotate(ctx context.Context, sessionID uint, oldHash, newHash []byte, newExpiresAt, now time.Time) (bool, error) {
 	res := r.db.Conn(ctx).Exec(
-		`UPDATE sessions SET refresh_token_hash = ?, expires_at = ?, last_used_at = ?
+		`UPDATE sessions SET refresh_token_hash = ?, previous_refresh_token_hash = refresh_token_hash,
+		        rotated_at = ?, expires_at = ?, last_used_at = ?
 		 WHERE id = ? AND refresh_token_hash = ? AND revoked_at IS NULL`,
-		newHash, newExpiresAt, now, sessionID, oldHash,
+		newHash, now, newExpiresAt, now, sessionID, oldHash,
 	)
 	if res.Error != nil {
 		return false, mapErr(res.Error)
 	}
 	return res.RowsAffected == 1, nil
+}
+
+func (r *sessionRepository) RevokeReused(ctx context.Context, previousHash []byte, rotatedBefore, now time.Time) (*models.Session, error) {
+	var rows []models.Session
+	err := r.db.Conn(ctx).Raw(
+		`UPDATE sessions SET revoked_at = ?
+		 WHERE previous_refresh_token_hash = ? AND rotated_at < ? AND revoked_at IS NULL
+		 RETURNING id, public_id, user_id`,
+		now, previousHash, rotatedBefore,
+	).Scan(&rows).Error
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return &rows[0], nil
 }
 
 func (r *sessionRepository) Revoke(ctx context.Context, sessionID uint, now time.Time) error {

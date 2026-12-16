@@ -1,6 +1,7 @@
 package response_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -91,11 +92,30 @@ func TestFromBinding_MapsTagsToFieldCodes(t *testing.T) {
 }
 
 func TestFromBinding_MalformedJSONIsBadRequest(t *testing.T) {
-	for _, body := range []string{`{`, ``, `{"email":5}`} {
+	for _, body := range []string{`{`, ``, `5`, `[]`} {
 		e := response.FromBinding(bindErr(t, body))
 		if e.Status != 400 || e.Code != "BAD_REQUEST" {
 			t.Fatalf("%q: %+v", body, e)
 		}
+	}
+}
+
+// A value of the wrong JSON type names its field (SEC-04), like a validator
+// error: the JSON name of the innermost field, code INVALID_VALUE.
+func TestFromBinding_WrongTypeNamesItsField(t *testing.T) {
+	e := response.FromBinding(bindErr(t, `{"email":5,"name":"a"}`))
+	if e.Code != "VALIDATION_FAILED" || len(e.Fields) != 1 || e.Fields[0].Field != "email" || e.Fields[0].Code != "INVALID_VALUE" {
+		t.Fatalf("%+v", e)
+	}
+	var nested struct {
+		Passengers []struct {
+			Name string `json:"fullName"`
+		} `json:"passengers"`
+	}
+	err := json.Unmarshal([]byte(`{"passengers":[{"fullName":7}]}`), &nested)
+	e = response.FromBinding(err)
+	if e.Code != "VALIDATION_FAILED" || len(e.Fields) != 1 || e.Fields[0].Field != "fullName" || e.Fields[0].Code != "INVALID_VALUE" {
+		t.Fatalf("%+v", e)
 	}
 }
 

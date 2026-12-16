@@ -160,3 +160,42 @@ func TestResetPassword_ClearsLoginBlock(t *testing.T) {
 		t.Fatalf("login with the new password after the reset: %v", err)
 	}
 }
+
+// Every registration that reaches the password hash counts against its
+// normalized email (SEC-08): after RegisterLimit of them within
+// RegisterWindow that email is refused before the hash. Another email is not
+// affected.
+func TestRegister_RateLimitedPerEmail(t *testing.T) {
+	e := newAuthEnv(t)
+	if _, err := register(t, e, "C", "c@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i < RegisterLimit; i++ {
+		if _, err := register(t, e, "C", " C@Example.com "); !errors.Is(err, apperror.ErrEmailTaken) {
+			t.Fatalf("attempt %d: err = %v, want EMAIL_TAKEN", i+1, err)
+		}
+	}
+	_, err := register(t, e, "C", "c@example.com")
+	var ae *apperror.AppError
+	if !errors.As(err, &ae) || !errors.Is(err, apperror.ErrRateLimited) || ae.RetryAfter <= 0 || ae.RetryAfter > RegisterWindow {
+		t.Fatalf("err = %v, want RATE_LIMITED with 0 < retry <= %v", err, RegisterWindow)
+	}
+	if _, err := register(t, e, "D", "d@example.com"); err != nil {
+		t.Fatalf("other email: %v", err)
+	}
+}
+
+// Invalid input is refused before the limit, so a customer's own typos never
+// use up their email's registrations.
+func TestRegister_InvalidInputNotCounted(t *testing.T) {
+	e := newAuthEnv(t)
+	for range RegisterLimit + 1 {
+		_, err := e.uc.Register(t.Context(), RegisterInput{Name: "C", Email: "c@example.com", Password: "short"})
+		if ae := asAppError(t, err); ae.Code != "VALIDATION_FAILED" {
+			t.Fatalf("err = %v, want VALIDATION_FAILED", err)
+		}
+	}
+	if _, err := register(t, e, "C", "c@example.com"); err != nil {
+		t.Fatalf("valid registration after typos: %v", err)
+	}
+}
