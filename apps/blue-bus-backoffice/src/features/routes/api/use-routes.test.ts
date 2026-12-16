@@ -28,6 +28,7 @@ const stop = (id: string, province: string) => ({
   nameTh: "บขส.",
   nameEn: null,
   province,
+  provinceEn: null,
   address: "ถนนมิตรภาพ",
 });
 

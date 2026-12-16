@@ -49,7 +49,7 @@ function ProvinceLink({
         )}
       >
         <span className={cn("min-w-0 flex-1", dim && !selected && "text-disabled")}>
-          {group.province}
+          {group.label}
         </span>
         {group.warningCount > 0 ? <WarningBadge count={group.warningCount} /> : null}
         <span

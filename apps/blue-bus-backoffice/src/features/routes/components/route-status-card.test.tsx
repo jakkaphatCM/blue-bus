@@ -19,6 +19,7 @@ const route: RouteDetail = {
     nameTh: "หมอชิต 2",
     nameEn: "Mo Chit 2",
     province: "กรุงเทพมหานคร",
+    provinceEn: null,
     address: "999 ถนนกำแพงเพชร 2",
   },
   destination: {
@@ -26,6 +27,7 @@ const route: RouteDetail = {
     nameTh: "อาเขต",
     nameEn: "Arcade",
     province: "เชียงใหม่",
+    provinceEn: null,
     address: "ถนนมหิดล ตำบลช้างคลาน",
   },
   status: "active",

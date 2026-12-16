@@ -5,5 +5,7 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
-  test: { include: ["src/**/*.test.{ts,tsx}", "messages/**/*.test.ts"] },
+  test: {
+    include: ["src/**/*.test.{ts,tsx}", "messages/**/*.test.ts", "eslint-rules/**/*.test.js"],
+  },
 });

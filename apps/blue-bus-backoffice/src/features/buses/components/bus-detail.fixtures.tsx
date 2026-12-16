@@ -12,6 +12,7 @@ const moChit = {
   nameTh: "หมอชิต 2",
   nameEn: "Mo Chit 2",
   province: "กรุงเทพมหานคร",
+  provinceEn: null,
   address: "999 ถนนกำแพงเพชร 2",
 };
 const arcade = {
@@ -19,6 +20,7 @@ const arcade = {
   nameTh: "อาเขต",
   nameEn: "Arcade",
   province: "เชียงใหม่",
+  provinceEn: null,
   address: "ถนนมหิดล",
 };
 

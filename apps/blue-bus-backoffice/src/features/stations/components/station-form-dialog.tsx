@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Alert } from "@/components/alert";
@@ -10,6 +10,7 @@ import { DIALOG_ACTIONS, ModalDialog } from "@/components/modal-dialog";
 import { TextField } from "@/components/text-field";
 import { errorMessageKey, fieldErrorMessageKey } from "@/features/auth";
 import { parseApiError } from "@/lib/api-error";
+import type { Locale } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { useCreateStation, useUpdateStation } from "../api/use-stations";
 import type { StationDetail } from "../types";
@@ -56,7 +57,11 @@ export function StationFormDialog({ station, onClose, onSaved }: StationFormDial
   // Also given to the inputs as `defaultValue`: register() fills them through
   // refs, which the first (server) render does not have.
   const [defaults] = useState(() => stationFormDefaults(station));
-  const options = useMemo(() => provinceOptions(station?.province), [station?.province]);
+  const locale = useLocale() as Locale;
+  const options = useMemo(
+    () => provinceOptions(station?.province, locale),
+    [station?.province, locale],
+  );
   const {
     register,
     control,

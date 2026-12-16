@@ -13,6 +13,7 @@ const here = {
   nameTh: "หมอชิต 2",
   nameEn: "Mo Chit 2",
   province: "กรุงเทพมหานคร",
+  provinceEn: null,
   address: "999 ถนนกำแพงเพชร 2",
 };
 
@@ -25,6 +26,7 @@ function routes(count: number): StationRoute[] {
       nameTh: `บขส. ${String(i + 1)}`,
       nameEn: null,
       province: "เชียงใหม่",
+      provinceEn: null,
       address: "a",
     },
     status: "active",

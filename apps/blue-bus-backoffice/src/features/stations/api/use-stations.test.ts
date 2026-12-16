@@ -28,6 +28,7 @@ const station = {
   nameTh: "หมอชิต 2",
   nameEn: null,
   province: "กรุงเทพมหานคร",
+  provinceEn: null,
   address: "999 ถนนกำแพงเพชร 2",
   status: "active",
   activeRouteCount: 0,

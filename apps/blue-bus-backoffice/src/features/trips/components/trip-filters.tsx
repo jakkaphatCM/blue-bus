@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { CalendarIcon, DatePicker } from "@/components/date-picker";
 import { Dropdown, type DropdownOption } from "@/components/dropdown";
 import { formatTripDate, type Locale } from "@/lib/format-date";
+import { provinceLabels } from "@/lib/station-label";
 import type { AdminRoute, TripStatus } from "../types";
 import {
   changeFilters,
@@ -72,7 +73,11 @@ export function TripFilters({
   const t = useTranslations("trips.list");
   const locale = useLocale() as Locale;
   const known = routes ?? [];
-  const provinces = originProvinces(known);
+  const provinces = originProvinces(known, locale);
+  const labels = provinceLabels(
+    known.map((r) => r.origin),
+    locale,
+  );
   const arrow =
     "flex min-h-touch w-11 items-center justify-center text-xl font-semibold text-brand no-underline hover:bg-brand-subtle hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand max-md:w-12";
   return (
@@ -153,7 +158,7 @@ export function TripFilters({
           // A province from the URL stays visible while the routes load.
           ...(query.province && !provinces.includes(query.province) ? [query.province] : [])
             .concat(provinces)
-            .map((p) => ({ value: p, label: p })),
+            .map((p) => ({ value: p, label: labels.get(p) ?? p })),
         ]}
       />
       <FilterDropdown

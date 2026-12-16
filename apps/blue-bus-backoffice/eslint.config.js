@@ -3,6 +3,7 @@
 // type-only imports.
 import tseslint from "typescript-eslint";
 import jsxA11y from "eslint-plugin-jsx-a11y";
+import { rule as noJsxLiteralText } from "./eslint-rules/no-jsx-literal-text.js";
 
 export default tseslint.config(
   {
@@ -69,7 +70,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["*.config.ts", "*.config.js", "*.config.mjs", "scripts/*.mjs"],
+    files: ["*.config.ts", "*.config.js", "*.config.mjs", "scripts/*.mjs", "eslint-rules/**/*.js"],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { parserOptions: { projectService: false, project: null } },
   },
@@ -100,5 +101,12 @@ export default tseslint.config(
   {
     files: ["src/service/**"],
     rules: { "no-restricted-imports": "off" },
+  },
+  {
+    // Human-readable text lives in messages/{th,en}.json (feature 28).
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    plugins: { local: { rules: { "no-jsx-literal-text": noJsxLiteralText } } },
+    rules: { "local/no-jsx-literal-text": ["error", { allow: ["Blue Bus"] }] },
   },
 );

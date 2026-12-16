@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiError } from "@/lib/api-error";
 import type { StationDetail } from "../types";
+import { provinceLabel } from "./provinces";
 import {
   filterProvinces,
   provinceOptions,
@@ -15,6 +16,7 @@ const station: StationDetail = {
   nameTh: "หมอชิต 2",
   nameEn: "Mo Chit 2",
   province: "กรุงเทพมหานคร",
+  provinceEn: "Bangkok",
   address: "999 ถนนกำแพงเพชร 2",
   status: "active",
   activeRouteCount: 0,
@@ -108,6 +110,19 @@ describe("provinceOptions", () => {
     const options = provinceOptions("เมืองพัทยา");
     expect(options[0]).toBe("เมืองพัทยา");
     expect(options).toHaveLength(78);
+  });
+
+  it("sorts English by the English name, Thai unchanged", () => {
+    const en = provinceOptions(undefined, "en").map((p) => provinceLabel(p, "en"));
+    expect(en).toEqual([...en].sort((a, b) => a.localeCompare(b, "en")));
+    expect(en[0]).toBe("Amnat Charoen");
+    const th = provinceOptions(undefined, "th");
+    expect(th[0]).toBe("กรุงเทพมหานคร");
+    expect(th[1]).toBe("กระบี่");
+  });
+
+  it("keeps a legacy current province first in English too", () => {
+    expect(provinceOptions("เมืองพัทยา", "en")[0]).toBe("เมืองพัทยา");
   });
 });
 

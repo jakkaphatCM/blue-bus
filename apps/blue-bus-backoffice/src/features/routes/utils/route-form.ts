@@ -3,7 +3,14 @@ import type { DropdownOption } from "@/components/dropdown";
 import type { ApiError } from "@/lib/api-error";
 import type { CatalogueStatus } from "@/lib/catalogue-query";
 import type { Locale } from "@/lib/format-date";
-import { stationLabel, type StationNameParts, type StationRef } from "@/lib/station-label";
+import {
+  compareShown,
+  provinceName,
+  stationLabel,
+  stationName,
+  type StationNameParts,
+  type StationRef,
+} from "@/lib/station-label";
 
 interface Pair {
   id: string;
@@ -84,7 +91,8 @@ export function stationOptions(
     .filter((s) => s.status === undefined || s.status === "active" || s.current)
     .sort(
       (a, b) =>
-        a.province.localeCompare(b.province, "th") || a.nameTh.localeCompare(b.nameTh, "th"),
+        compareShown(provinceName(a, locale), provinceName(b, locale), locale) ||
+        compareShown(stationName(a, locale), stationName(b, locale), locale),
     )
     .map((s) => ({
       value: s.id,
@@ -92,7 +100,7 @@ export function stationOptions(
         s.current && s.status !== "active" && inactiveSuffix
           ? `${stationLabel(s, locale)} ${inactiveSuffix}`
           : stationLabel(s, locale),
-      group: s.province,
+      group: provinceName(s, locale),
     }));
 }
 

@@ -11,6 +11,7 @@ const station = (id: string, province: string, nameTh: string) => ({
   nameTh,
   nameEn: null,
   province,
+  provinceEn: null,
   address: "ถนนทดสอบ",
 });
 

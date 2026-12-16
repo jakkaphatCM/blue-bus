@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/format-date";
+import { provinceName } from "@/lib/station-label";
 import type { AdminStation } from "../types";
 
 /** md and up: station (Thai over English name), province, address, active routes, "ดู". */
 export function StationTable({ items }: { items: AdminStation[] }) {
   const t = useTranslations("stations.columns");
+  const locale = useLocale() as Locale;
   const th = "px-3.5 pt-3 pb-2.5 text-left text-caption font-semibold whitespace-nowrap text-muted";
   return (
     <div className="overflow-hidden rounded-card border border-line bg-surface px-5 py-2">
@@ -51,7 +54,7 @@ export function StationTable({ items }: { items: AdminStation[] }) {
                   </div>
                 ) : null}
               </td>
-              <td className="px-3.5 py-3 whitespace-nowrap">{station.province}</td>
+              <td className="px-3.5 py-3 whitespace-nowrap">{provinceName(station, locale)}</td>
               <td className="max-w-[20.625rem] px-3.5 py-3 text-muted">{station.address}</td>
               <td className="px-3.5 py-3 tabular-nums">{station.activeRouteCount}</td>
               <td aria-hidden="true" className="px-3.5 py-3 font-semibold text-brand">

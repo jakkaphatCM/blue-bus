@@ -1,40 +1,58 @@
-import { stationLabel, type StationRef } from "@/lib/station-label";
+import {
+  compareShown,
+  provinceLabels,
+  provinceName,
+  stationLabel,
+  type StationRef,
+} from "@/lib/station-label";
 import type { AdminRoute, Schedule } from "../types";
 
 export interface ProvinceGroup {
+  /** The Thai province: the value in URLs and filters. */
   province: string;
+  /** The province in the active locale. */
+  label: string;
   routes: AdminRoute[];
   slotCount: number;
   /** Slots of this province with at least one gap. */
   warningCount: number;
 }
 
-const byThai = (a: ProvinceGroup, b: ProvinceGroup) => a.province.localeCompare(b.province, "th");
+const byLabel = (locale: "th" | "en") => (a: ProvinceGroup, b: ProvinceGroup) =>
+  compareShown(a.label, b.label, locale);
 
 /** Routes grouped by origin province; provinces with a warning are pinned above the rest. */
 export function groupByOriginProvince(
   routes: AdminRoute[],
   schedules: Schedule[],
+  locale: "th" | "en" = "th",
 ): { pinned: ProvinceGroup[]; rest: ProvinceGroup[] } {
   const groups = new Map<string, ProvinceGroup>();
-  const group = (province: string): ProvinceGroup => {
+  const group = (station: StationRef): ProvinceGroup => {
+    const province = station.province;
     let g = groups.get(province);
     if (!g) {
-      g = { province, routes: [], slotCount: 0, warningCount: 0 };
+      g = {
+        province,
+        label: provinceName(station, locale),
+        routes: [],
+        slotCount: 0,
+        warningCount: 0,
+      };
       groups.set(province, g);
     }
     return g;
   };
-  for (const route of routes) group(route.origin.province).routes.push(route);
+  for (const route of routes) group(route.origin).routes.push(route);
   for (const slot of schedules) {
-    const g = group(slot.route.origin.province);
+    const g = group(slot.route.origin);
     g.slotCount += 1;
     if (slot.gaps.length > 0) g.warningCount += 1;
   }
   const all = [...groups.values()];
   return {
-    pinned: all.filter((g) => g.warningCount > 0).sort(byThai),
-    rest: all.filter((g) => g.warningCount === 0).sort(byThai),
+    pinned: all.filter((g) => g.warningCount > 0).sort(byLabel(locale)),
+    rest: all.filter((g) => g.warningCount === 0).sort(byLabel(locale)),
   };
 }
 
@@ -42,13 +60,22 @@ export function groupByOriginProvince(
 export function filterProvinces(groups: ProvinceGroup[], query: string): ProvinceGroup[] {
   const q = query.trim();
   if (q === "") return groups;
-  return groups.filter((g) => g.province.includes(q));
+  return groups.filter(
+    (g) => g.province.includes(q) || g.label.toLowerCase().includes(q.toLowerCase()),
+  );
 }
 
-/** The destination provinces of these routes, each once, in Thai order. */
-export function destinationProvinces(routes: readonly AdminRoute[]): string[] {
-  return [...new Set(routes.map((r) => r.destination.province))].sort((a, b) =>
-    a.localeCompare(b, "th"),
+/** The destination provinces (Thai values) of these routes, each once, in shown-name order. */
+export function destinationProvinces(
+  routes: readonly AdminRoute[],
+  locale: "th" | "en" = "th",
+): string[] {
+  const labels = provinceLabels(
+    routes.map((r) => r.destination),
+    locale,
+  );
+  return [...labels.keys()].sort((a, b) =>
+    compareShown(labels.get(a) ?? a, labels.get(b) ?? b, locale),
   );
 }
 

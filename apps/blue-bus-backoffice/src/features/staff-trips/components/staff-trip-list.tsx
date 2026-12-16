@@ -1,8 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Dropdown, type DropdownOption } from "@/components/dropdown";
 import type { TripStep } from "@/features/trips";
+import type { Locale } from "@/lib/format-date";
+import { provinceLabels } from "@/lib/station-label";
 import { cn } from "@/lib/utils";
 import type { StaffTripView } from "../types";
 import {
@@ -73,10 +75,15 @@ export function StaffTripList({
   onStep,
 }: StaffTripListProps) {
   const t = useTranslations("staffTrips");
+  const locale = useLocale() as Locale;
+  const labels = provinceLabels(
+    trips.map((t) => t.origin),
+    locale,
+  );
   const filtered = filterByProvince(trips, resolveProvince(province, trips));
   const options: DropdownOption[] = [
     { value: "", label: t("allProvinces") },
-    ...originProvinces(trips).map((p) => ({ value: p, label: p })),
+    ...originProvinces(trips, locale).map((p) => ({ value: p, label: labels.get(p) ?? p })),
   ];
   const rows = (layout: "card" | "row") =>
     filtered.map((trip) => (

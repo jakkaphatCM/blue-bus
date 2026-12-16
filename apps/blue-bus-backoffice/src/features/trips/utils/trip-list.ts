@@ -1,6 +1,13 @@
 import type { DropdownOption } from "@/components/dropdown";
 import type { Locale } from "@/lib/format-date";
-import { routeLabel, stationLabel, stationName } from "@/lib/station-label";
+import {
+  compareShown,
+  provinceLabels,
+  provinceName,
+  routeLabel,
+  stationLabel,
+  stationName,
+} from "@/lib/station-label";
 import type { AdminRoute, AdminTrip, TripStatus } from "../types";
 
 const TRIP_STATUSES: readonly TripStatus[] = ["scheduled", "departed", "completed", "cancelled"];
@@ -125,10 +132,14 @@ export function tripHref(id: string): string {
   return `/admin/trips/${encodeURIComponent(id)}`;
 }
 
-/** Origin provinces of the routes, once each, in Thai order. */
-export function originProvinces(routes: AdminRoute[]): string[] {
-  return [...new Set(routes.map((r) => r.origin.province))].sort((a, b) =>
-    a.localeCompare(b, "th"),
+/** Origin provinces (Thai values) of the routes, once each, in shown-name order. */
+export function originProvinces(routes: AdminRoute[], locale: Locale = "th"): string[] {
+  const labels = provinceLabels(
+    routes.map((r) => r.origin),
+    locale,
+  );
+  return [...labels.keys()].sort((a, b) =>
+    compareShown(labels.get(a) ?? a, labels.get(b) ?? b, locale),
   );
 }
 
@@ -182,7 +193,9 @@ export function routeOptions(
   mark?: (text: string) => string,
 ): DropdownOption[] {
   return [...routes]
-    .sort((a, b) => a.origin.province.localeCompare(b.origin.province, "th"))
+    .sort((a, b) =>
+      compareShown(provinceName(a.origin, locale), provinceName(b.origin, locale), locale),
+    )
     .map((r) => {
       const label = routeLabel(r.origin, r.destination, locale);
       const row = `${stationName(r.origin, locale)} → ${stationLabel(r.destination, locale)}`;
@@ -191,7 +204,7 @@ export function routeOptions(
         value: r.id,
         label: inactive ? mark(label) : label,
         content: inactive ? mark(row) : row,
-        group: r.origin.province,
+        group: provinceName(r.origin, locale),
       };
     });
 }

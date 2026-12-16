@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { AppNav } from "@/components/nav/app-nav";
 import { isBackofficeSession, LogoutButton } from "@/features/auth";
+import { LanguageSwitcher } from "@/features/profile";
 import { AbilityProvider, defineRulesFor } from "@/lib/casl";
 import { getServerAbility } from "@/lib/casl/server";
 import { currentSession } from "@/lib/session";
@@ -25,6 +26,7 @@ export async function StaffLayout({ children }: { children: ReactNode }) {
       <AppShell
         user={{ name, email, role }}
         nav={<AppNav />}
+        language={<LanguageSwitcher />}
         logout={<LogoutButton />}
         menuLogout={<LogoutButton className={MENU_LOGOUT} role="menuitem" />}
       >

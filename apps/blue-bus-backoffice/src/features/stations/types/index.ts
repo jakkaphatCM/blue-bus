@@ -11,6 +11,7 @@ export interface AdminStation {
   nameTh: string;
   nameEn: string | null;
   province: string;
+  provinceEn: string | null;
   address: string;
   status: CatalogueStatus;
   activeRouteCount: number;

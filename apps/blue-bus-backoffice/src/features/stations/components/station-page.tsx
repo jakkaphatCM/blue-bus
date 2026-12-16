@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import type { Locale } from "@/lib/format-date";
+import { provinceName } from "@/lib/station-label";
 import { useState, type ReactNode } from "react";
 import { Alert } from "@/components/alert";
 import { Button } from "@/components/button";
@@ -77,6 +79,7 @@ function Fact({
 function StationInfoCard({ station }: { station: StationDetail }) {
   const t = useTranslations("stations.info");
   const tForm = useTranslations("stations.form");
+  const locale = useLocale() as Locale;
   const [editing, setEditing] = useState(false);
   return (
     <section
@@ -108,7 +111,7 @@ function StationInfoCard({ station }: { station: StationDetail }) {
         <Fact label={tForm("nameEn")} className="max-md:hidden">
           {station.nameEn ? <span lang="en">{station.nameEn}</span> : "–"}
         </Fact>
-        <Fact label={tForm("province")}>{station.province}</Fact>
+        <Fact label={tForm("province")}>{provinceName(station, locale)}</Fact>
         <Fact label={tForm("address")}>
           <span data-testid="station-address-text">{station.address}</span>
         </Fact>
@@ -132,6 +135,7 @@ function StationInfoCard({ station }: { station: StationDetail }) {
 /** STN-01/03: one station: its details, the routes through it, and its status actions. */
 export function StationPage({ stationId }: { stationId: string }) {
   const t = useTranslations("stations");
+  const locale = useLocale() as Locale;
   const router = useRouter();
   const query = useStation(stationId);
 
@@ -166,7 +170,7 @@ export function StationPage({ stationId }: { stationId: string }) {
           <StationStatusBadge status={station.status} testId="station-status" />
         </div>
         <span className="text-sm text-muted">
-          {station.province}
+          {provinceName(station, locale)}
           {station.nameEn ? (
             <>
               {" · "}

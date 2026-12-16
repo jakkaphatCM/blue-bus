@@ -54,7 +54,7 @@ export function ProvinceSelect({
       >
         <SearchIcon className="size-4 text-faint" />
         <span className="min-w-0">
-          {t("current")} <b className="font-semibold">{current?.province ?? "–"}</b>
+          {t("current")} <b className="font-semibold">{current?.label ?? "–"}</b>
         </span>
         <ChevronIcon className={cn("size-4 text-muted", open && "rotate-180")} />
         <span className="flex-1" />

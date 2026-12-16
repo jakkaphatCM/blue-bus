@@ -2,8 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RouteArrow, RouteLabel } from "./route-arrow";
 
-const bkk = { id: "s1", nameTh: "หมอชิต 2", nameEn: "Mo Chit 2", province: "กรุงเทพมหานคร" };
-const cnx = { id: "s2", nameTh: "อาเขต", nameEn: "Arcade", province: "เชียงใหม่" };
+const bkk = {
+  id: "s1",
+  nameTh: "หมอชิต 2",
+  nameEn: "Mo Chit 2",
+  province: "กรุงเทพมหานคร",
+  provinceEn: null,
+};
+const cnx = { id: "s2", nameTh: "อาเขต", nameEn: "Arcade", province: "เชียงใหม่", provinceEn: null };
 
 describe("RouteArrow", () => {
   it("draws a decorative icon and keeps the arrow as text for screen readers", () => {

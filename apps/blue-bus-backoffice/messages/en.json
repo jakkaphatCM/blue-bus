@@ -124,7 +124,12 @@
     "BUS_IMAGE_NOT_FOUND": "This image has already been deleted",
     "STORAGE_UNAVAILABLE": "File storage is temporarily unreachable",
     "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
-    "PASSWORD_NOT_SET": "This account has no password yet. Contact an administrator."
+    "PASSWORD_NOT_SET": "This account has no password yet. Contact an administrator.",
+    "NOT_FOUND": "We could not find what you asked for",
+    "ENDPOINT_NOT_FOUND": "This page is out of date. Refresh and try again.",
+    "METHOD_NOT_ALLOW": "This action is not available",
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment",
+    "TICKETS_NOT_AVAILABLE": "This booking has no tickets yet"
   },
   "fieldErrors": {
     "REQUIRED": "This field is required",
@@ -150,7 +155,12 @@
     "LIMIT_REACHED": "This bus already has 3 images",
     "CONTENT_MISMATCH": "This file is not a supported image, or it is larger than 5 MB",
     "INVALID_PHONE": "Phone must start with 0 and have 9 or 10 digits.",
-    "CURRENT_PASSWORD_INVALID": "The current password is not correct."
+    "CURRENT_PASSWORD_INVALID": "The current password is not correct.",
+    "STATION_NOT_FOUND": "Station not found",
+    "TRIP_NOT_FOUND": "Trip not found",
+    "SEAT_UNAVAILABLE": "This seat is held, booked or blocked",
+    "TRIP_NOT_ASSIGNABLE": "This trip is cancelled or already past and cannot be assigned",
+    "TRIP_NOT_DELETABLE": "This trip cannot be deleted"
   },
   "cancellations": {
     "title": "Cancellation requests",
@@ -1974,6 +1984,15 @@
       "submit": "Change password",
       "changed": "✓ Password changed. Other devices have been signed out.",
       "rateLimited": "Too many attempts. Please wait {minutes} min and try again."
+    }
+  },
+  "language": {
+    "switcher": {
+      "label": "Change language"
+    },
+    "names": {
+      "th": "ไทย",
+      "en": "English"
     }
   }
 }

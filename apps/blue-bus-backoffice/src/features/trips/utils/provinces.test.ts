@@ -9,7 +9,7 @@ import {
 } from "./provinces";
 
 function st(id: string, province: string, nameTh = "บขส."): StationRef {
-  return { id, nameTh, nameEn: null, province, address: "ถนนทดสอบ" };
+  return { id, nameTh, nameEn: null, province, provinceEn: null, address: "ถนนทดสอบ" };
 }
 
 function route(id: string, origin: StationRef, destination: StationRef): AdminRoute {
@@ -60,6 +60,22 @@ describe("groupByOriginProvince", () => {
     const { pinned, rest } = groupByOriginProvince(routes, schedules);
     expect(pinned.map((g) => g.province)).toEqual(["กรุงเทพมหานคร"]);
     expect(rest.map((g) => g.province)).toEqual(["ขอนแก่น", "เชียงราย", "เชียงใหม่"]);
+  });
+
+  it("labels and sorts the groups by the English province in en, keeping the Thai value", () => {
+    const en = (s: StationRef, provinceEn: string): StationRef => ({ ...s, provinceEn });
+    const rs = [
+      route("e1", en(cnx, "Chiang Mai"), dest),
+      route("e2", en(kkn, "Khon Kaen"), dest),
+      route("e3", en(bkk, "Bangkok"), dest),
+    ];
+    const { rest } = groupByOriginProvince(rs, [], "en");
+    expect(rest.map((g) => [g.province, g.label])).toEqual([
+      ["กรุงเทพมหานคร", "Bangkok"],
+      ["เชียงใหม่", "Chiang Mai"],
+      ["ขอนแก่น", "Khon Kaen"],
+    ]);
+    expect(filterProvinces(rest, "khon").map((g) => g.province)).toEqual(["ขอนแก่น"]);
   });
 
   it("counts slots and warning slots per province", () => {

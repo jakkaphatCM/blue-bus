@@ -1,8 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import type { Locale } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
+import { provinceLabel } from "../utils/provinces";
 import { filterProvinces } from "../utils/station-form";
 
 export interface ProvinceComboboxProps {
@@ -32,12 +34,13 @@ export function ProvinceCombobox({
   disabled,
 }: ProvinceComboboxProps) {
   const t = useTranslations("stations.form");
+  const locale = useLocale() as Locale;
   const listId = useId();
   const errorId = `${id}-error`;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(-1);
-  const matches = open ? filterProvinces(options, query ?? "") : [];
+  const matches = open ? filterProvinces(options, query ?? "", locale) : [];
   const optionId = (index: number) => `${listId}-${String(index)}`;
   // Keep the option the arrows reached in view.
   useEffect(() => {
@@ -104,7 +107,7 @@ export function ProvinceCombobox({
         autoComplete="off"
         placeholder={t("provincePlaceholder")}
         disabled={disabled}
-        value={query ?? value}
+        value={query ?? (value ? provinceLabel(value, locale) : "")}
         onFocus={() => {
           setOpen(true);
         }}
@@ -153,7 +156,7 @@ export function ProvinceCombobox({
                   province === value && "font-semibold text-brand",
                 )}
               >
-                {province}
+                {provinceLabel(province, locale)}
               </div>
             ))
           )}

@@ -78,9 +78,26 @@ const ref = (id: string, nameTh: string, province: string, status: CatalogueStat
   nameTh,
   nameEn: null,
   province,
+  provinceEn: null,
   address: "ถนน",
   status,
   activeRouteCount: 0,
+});
+
+describe("stationOptions in en", () => {
+  it("groups under the English province and falls back to Thai without one", () => {
+    const options = stationOptions(
+      [
+        { ...ref("s1", "อาเขต", "เชียงใหม่"), provinceEn: "Chiang Mai", nameEn: "Arcade" },
+        ref("s2", "ก", "เมืองพัทยา"),
+      ],
+      "en",
+    );
+    expect(options.map((o) => [o.label, o.group])).toEqual([
+      ["Chiang Mai (Arcade)", "Chiang Mai"],
+      ["เมืองพัทยา (ก)", "เมืองพัทยา"],
+    ]);
+  });
 });
 
 describe("stationOptions", () => {
@@ -157,7 +174,14 @@ describe("withCurrentEnds", () => {
   const arcade = ref("s1", "อาเขต", "เชียงใหม่");
   const moChit = ref("s2", "หมอชิต 2", "กรุงเทพมหานคร");
   const active = [arcade, moChit];
-  const closedEnd = { id: "s9", nameTh: "เก่า", nameEn: null, province: "ลำปาง", address: "ถนน" };
+  const closedEnd = {
+    id: "s9",
+    nameTh: "เก่า",
+    nameEn: null,
+    province: "ลำปาง",
+    provinceEn: null,
+    address: "ถนน",
+  };
 
   it("adds an inactive current end missing from the active list, flagged as the current value", () => {
     const list = withCurrentEnds(active, [moChit, closedEnd]);
