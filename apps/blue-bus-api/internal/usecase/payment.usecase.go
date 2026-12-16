@@ -48,11 +48,17 @@ type PaymentCallback struct {
 const CallbackIgnored = "ignored"
 
 // Callback delivery limits: a claimed row is leased for CallbackLease, at
-// most CallbackBatch rows are claimed per tick, and a row is given up after
-// CallbackMaxAttempts claims.
+// most CallbackBatch rows are claimed per tick and delivered one after
+// another, each POST bounded by CallbackSendTimeout, and a row is given up
+// after CallbackMaxAttempts claims. The lease is also the retry delay after
+// a failed delivery (callback_next_at = claim + lease), so it stays short and
+// the batch is sized to fit inside it: CallbackLease must exceed
+// CallbackBatch*CallbackSendTimeout (25s), pinned by
+// TestCallbackLease_CoversFullBatch.
 const (
 	CallbackLease       = 30 * time.Second
-	CallbackBatch       = 20
+	CallbackBatch       = 5
+	CallbackSendTimeout = 5 * time.Second
 	CallbackMaxAttempts = 10
 )
 

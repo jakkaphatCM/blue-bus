@@ -19,8 +19,6 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/paysig"
 )
 
-const callbackHTTPTimeout = 5 * time.Second
-
 // RunPaymentCallbacks delivers due simulated-payment callbacks every
 // PaymentCallbackPollInterval: claim (a short statement), POST the signed
 // body to the API's callback URL with no transaction open, and mark the row
@@ -111,7 +109,7 @@ type CallbackSender struct {
 // NewCallbackSender builds a sender with the 5s HTTP timeout. now stamps the
 // signature.
 func NewCallbackSender(url string, secret []byte, now func() time.Time) *CallbackSender {
-	return &CallbackSender{client: &http.Client{Timeout: callbackHTTPTimeout}, url: url, secret: secret, now: now}
+	return &CallbackSender{client: &http.Client{Timeout: usecase.CallbackSendTimeout}, url: url, secret: secret, now: now}
 }
 
 // deliver sends the job's callback and succeeds when a request got a 2xx. A
