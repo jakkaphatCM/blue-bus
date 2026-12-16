@@ -154,7 +154,7 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 	if in.StaffPreset != nil && (in.Role != enums.RoleStaff || !in.StaffPreset.Valid()) {
 		fields = append(fields, apperror.InvalidValue("staffPreset"))
 	}
-	if in.Language != nil && *in.Language != "th" && *in.Language != "en" {
+	if in.Language != nil && !validLanguage(*in.Language) {
 		fields = append(fields, apperror.InvalidValue("language"))
 	}
 	if len(fields) > 0 {
@@ -173,16 +173,8 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 		Role:         in.Role,
 		Status:       enums.UserStatusActive,
 		StaffPreset:  in.StaffPreset,
-		Language:     clonePtrString(in.Language),
+		Language:     in.Language,
 	}, nil
-}
-
-func clonePtrString(p *string) *string {
-	if p == nil {
-		return nil
-	}
-	v := *p
-	return &v
 }
 
 // insertUser stores user, mapping a duplicate email to EMAIL_TAKEN.

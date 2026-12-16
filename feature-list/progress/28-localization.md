@@ -30,6 +30,7 @@ Design: `.context/plans/2026-12-16-01-localization-design.md`.
 - [ ] Client PR (switcher, messages, audit, ESLint rule).
 - [ ] Backoffice PR (same).
 - [ ] Frontend message tests read `apps/blue-bus-api/docs/error-codes.json`.
+- [ ] The English half of customer emails still names the route in Thai (`emailRoute` in `internal/usecase/trip_edit.implem.go` uses `Province`/`NameTH`); `thaiprovince.English` now makes it an easy follow-up (out of feature 28 scope).
 
 ## Gotchas
 

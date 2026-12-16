@@ -1,7 +1,7 @@
 # 02 — User profile
 
 Spec: [features/02-user-profile.md](../features/02-user-profile.md)
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ## Status
 

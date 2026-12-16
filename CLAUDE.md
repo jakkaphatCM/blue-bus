@@ -125,7 +125,7 @@ Spaced single colon, then a double colon. Standard `type(scope): subject` is rej
 - Anything that deactivates a user or changes their credentials must call `SessionRepository.RevokeAllForUser`; a user changing their own password (`POST /auth/me/password`) keeps the calling session (`RevokeAllForUserExcept`).
 - `/me` and the refresh response read the user from the auth context row (`authContextSelect` in `session.implem.go`): a new `users` column the frontends need must be added there too.
 - Lock order is the `users` row first, then tokens and sessions.
-- **Language** (feature 28): `PUT /api/v1/auth/me/language` `{language: "th"|"en"}` saves the caller's language (`AuthUsecase.SetLanguage`, locks the `users` row first, `VALIDATION_FAILED` on `language`). `POST /auth/register` and `POST /auth/google` take an optional `language` that is stored only when the account is created; an existing Google account keeps its own.
+- **Language** (feature 28): `PUT /api/v1/auth/me/language` `{language: "th"|"en"}` saves the caller's language (`AuthUsecase.SetLanguage`, locks the `users` row first, `VALIDATION_FAILED` on `language`). `POST /auth/register` and `POST /auth/google` take an optional `language` that is stored only when the account is created; an existing account (linked or not) keeps its own.
 - ULID public IDs are predictable. Never use them as secrets.
 
 ## Frontend architecture
