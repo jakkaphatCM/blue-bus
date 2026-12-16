@@ -146,6 +146,19 @@ func (u *checkInUsecase) Verify(ctx context.Context, actor models.User, tripID, 
 		if err != nil {
 			return err
 		}
+		// A ticket of a trip this Staff member does not cover is only the
+		// wrong trip: no passenger, booking or trip, as Lookup refuses a
+		// reference on another trip (SEC-03, SEC-05).
+		if actor.Role == enums.RoleStaff && tc.Item.TripID != sel.Trip.ID {
+			ok, err := u.d.Access.CanAccessTrip(ctx, actor, tc.Item.TripID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				out = &CheckInTicketView{Outcome: enums.CheckInWrongTrip}
+				return nil
+			}
+		}
 		views, err := u.judgeTickets(ctx, &sel.Trip, &tc.Booking, []ticketRow{{
 			Ticket: tc.Ticket, Item: tc.Item, PassengerName: tc.Passenger.FullName, TripPublicID: tc.TripPublicID,
 		}}, now)

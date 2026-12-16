@@ -104,6 +104,43 @@ func TestCheckInVerify_WrongTripNamesRealTrip(t *testing.T) {
 	}
 }
 
+// A Checker who scans a ticket of a trip they do not cover learns only that
+// it is the wrong trip: no passenger, booking or trip (SEC-03, SEC-05), as
+// Lookup answers a reference on another trip with BOOKING_NOT_FOUND. Once
+// they cover that trip too, the full view comes back.
+func TestCheckInVerify_WrongTripOutsideScopeRevealsNothing(t *testing.T) {
+	e := newHoldEnv(t)
+	a := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))
+	b := e.cat.Trip(t, e.cat.RouteBA, holdNow.Add(5*time.Hour))
+	bk := e.paidOn(t, e.customer(t, "c@example.com"), leg(a, "1A")).Bookings[0]
+	tk := e.ticketsOf(t, bk.PublicID)[0]
+	admin := e.admin(t, "Admin Somsri", "admin@example.com")
+	chk := e.statusActor(t, "ck@example.com", enums.StaffPresetChecker)
+	access := repository.NewStaffAccessRepository(e.db)
+	if err := access.AddHomeStation(t.Context(), chk.ID, e.cat.StationB.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+	uc := e.checkInUC()
+	tok := ticketqr.Sign(checkInQRSecret, tk.PublicID)
+	v, err := uc.Verify(t.Context(), chk, b.PublicID, tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (CheckInTicketView{Outcome: enums.CheckInWrongTrip}); *v != want {
+		t.Fatalf("out of scope view = %+v", v)
+	}
+	if err := access.AddHomeStation(t.Context(), chk.ID, e.cat.StationA.ID, admin.ID, holdNow); err != nil {
+		t.Fatal(err)
+	}
+	v, err = uc.Verify(t.Context(), chk, b.PublicID, tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Outcome != enums.CheckInWrongTrip || v.RealTrip == nil || v.RealTrip.PublicID != a.PublicID || v.PassengerName == "" {
+		t.Fatalf("in scope view = %+v", v)
+	}
+}
+
 func TestCheckInVerify_TooEarlyGivesOpensAt(t *testing.T) {
 	e := newHoldEnv(t)
 	dep := holdNow.Add(3 * time.Hour)
