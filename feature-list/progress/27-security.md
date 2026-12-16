@@ -7,7 +7,7 @@ Last updated: 2026-12-16
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done | Most of SEC-01..08 had already been built by the features they depend on. A 2026-12-16 audit compared each acceptance criterion with the code. Branch `fix/security-audit-gaps` closes the gaps it found (see Decisions) and adds `routers/security_integration_test.go`, which checks over HTTP the criteria that until then were tested only in the usecase. |
+| API | done | Most of SEC-01..08 had already been built by the features they depend on. A 2026-12-16 audit compared each acceptance criterion with the code. Branch `fix/security-audit-gaps` closes the gaps it found (see Decisions) and adds `routers/security_integration_test.go`, which checks over HTTP the criteria that until then were tested only in the usecase. Merged as PR #58. |
 | Client | n/a | The API enforces every SEC item. `RATE_LIMITED` was already mapped in feature 01. |
 | Backoffice | done | The check-in types drop `bookingId`, which the API no longer sends to Staff. No UI change: `VerdictCard` already hides empty fields. |
 
@@ -46,9 +46,9 @@ Last updated: 2026-12-16
 
 ## Open items / next steps
 
-- [ ] PR #58 (`fix/security-audit-gaps`) is open. Merging is the user's call.
+- [x] PR #58 (`fix/security-audit-gaps`) merged.
 - [ ] Optional, as the user decides: a per-IP limit once trusted proxies forward the client's address.
-- [ ] After merging, run `task migrate:up` on the local dev DB (migration 000026). The E2E stacks migrate on their own.
+- [x] `task migrate:up` run on the local dev DB (migration 000026). Other checkouts need it too; the E2E stacks migrate on their own.
 
 ## Key files
 
