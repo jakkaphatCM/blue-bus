@@ -7,9 +7,9 @@ Last updated: 2026-12-16
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done | Branch `feat/l10n-api`: `PUT /api/v1/auth/me/language`, optional `language` on register and Google sign-in, `provinceEn` on station refs, English ticket PDF, `docs/error-codes.json`. Not merged yet. |
-| Client | done | Branch `feat/l10n-client` (PR against `feat/l10n-api`): `LanguageSwitcher` in the site header and on the sign-in pages, English provinces from `provinceEn`, sign-up language, ESLint rule `local/no-jsx-literal-text`, `error-codes.json` message test, E2E `e2e/language.spec.ts`. Not merged yet. |
-| Backoffice | not started | |
+| API | done | Branch `feat/l10n-api`: `PUT /api/v1/auth/me/language`, optional `language` on register and Google sign-in, `provinceEn` on station refs, English ticket PDF, `docs/error-codes.json`. PR #55, opened, not merged. |
+| Client | done | Branch `feat/l10n-client` (PR against `feat/l10n-api`): `LanguageSwitcher` in the site header and on the sign-in pages, English provinces from `provinceEn`, sign-up language, ESLint rule `local/no-jsx-literal-text`, `error-codes.json` message test, E2E `e2e/language.spec.ts`. PR #56 (against `feat/l10n-api`), opened, not merged. |
+| Backoffice | done | Branch `feat/l10n-backoffice` (PR against `feat/l10n-client`, opened by the controller): `LanguageSwitcher` in the `/admin` and `/staff` top bars and on the sign-in pages, English provinces through `provinceName`/`provinceLabels`, ESLint rule, `error-codes.json` message test with `BACKOFFICE_IGNORED_*`, E2E `e2e/language.spec.ts` (own account `languageAdmin`). |
 
 ## Decisions
 
@@ -28,9 +28,11 @@ Design: `.context/plans/2026-12-16-01-localization-design.md`.
 ## Open items / next steps
 
 - [x] Client (switcher, messages, audit, ESLint rule): done on `feat/l10n-client`.
-- [ ] Backoffice PR (same).
-- [x] Client message test reads `apps/blue-bus-api/docs/error-codes.json` (backoffice still to do).
-- [ ] Ticket PDF and booking pages show station addresses (`address`) as the admin typed them, so a Thai address stays Thai in English (data, not localized).
+- [x] Backoffice (same): done on `feat/l10n-backoffice`.
+- [x] Client message test reads `apps/blue-bus-api/docs/error-codes.json` (both apps).
+- [ ] Ticket PDF, booking pages and the backoffice station list show station addresses (`address`) as the admin typed them, so a Thai address stays Thai in English (data, not localized).
+- [ ] Other devices keep their old language until the next sign-in: the account language is applied only at sign-in, so a change on one device reaches the others then.
+- [ ] Emails are bilingual (Thai then English) and not routed by the account language; routing them is a follow-up.
 - [ ] The English half of customer emails still names the route in Thai (`emailRoute` in `internal/usecase/trip_edit.implem.go` uses `Province`/`NameTH`); `thaiprovince.English` now makes it an easy follow-up (out of feature 28 scope).
 
 ## Gotchas
