@@ -39,7 +39,7 @@ Last updated: 2026-12-16
 
 ## Open items / next steps
 
-- [ ] Open the PR for `fix/security-audit-gaps`. Merging is the user's call.
+- [ ] PR #58 (`fix/security-audit-gaps`) is open. Merging is the user's call.
 - [ ] Optional, as the user decides: put a rate limit on register (the endpoint costs one argon2 hash per call), and add refresh-token reuse detection.
 
 ## Key files
