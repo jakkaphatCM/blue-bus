@@ -577,3 +577,44 @@ func TestCreateUser_StaffPreset(t *testing.T) {
 		})
 	}
 }
+
+func TestRegister_StoresLanguage(t *testing.T) {
+	e := newAuthEnv(t)
+	res, err := e.uc.Register(context.Background(), RegisterInput{Name: "Somchai", Email: "lang@example.com", Password: goodPassword, Language: "en"})
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if res.User.Language == nil || *res.User.Language != "en" {
+		t.Fatalf("returned Language = %v, want en", res.User.Language)
+	}
+	if u := storedUserByEmail(t, e, "lang@example.com"); u.Language == nil || *u.Language != "en" {
+		t.Fatalf("stored Language = %v, want en", u.Language)
+	}
+}
+
+func TestRegister_NoLanguage(t *testing.T) {
+	e := newAuthEnv(t)
+	res, err := e.uc.Register(context.Background(), RegisterInput{Name: "Somchai", Email: "nolang@example.com", Password: goodPassword})
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if res.User.Language != nil {
+		t.Fatalf("Language = %v, want nil", *res.User.Language)
+	}
+}
+
+func TestRegister_BadLanguage(t *testing.T) {
+	e := newAuthEnv(t)
+	_, err := e.uc.Register(context.Background(), RegisterInput{Name: "Somchai", Email: "bad@example.com", Password: "short", Language: "fr"})
+	ae := asAppError(t, err)
+	if ae.Code != "VALIDATION_FAILED" {
+		t.Fatalf("Code = %q, want VALIDATION_FAILED", ae.Code)
+	}
+	want := []apperror.FieldError{apperror.TooShort("password", 8), apperror.InvalidValue("language")}
+	if !reflect.DeepEqual(ae.Fields, want) {
+		t.Errorf("Fields = %+v, want %+v", ae.Fields, want)
+	}
+	if e.users.count() != 0 {
+		t.Error("nothing should be stored on validation failure")
+	}
+}

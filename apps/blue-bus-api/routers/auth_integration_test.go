@@ -586,3 +586,17 @@ func TestMe_ProfileRoutesNeedAuth(t *testing.T) {
 	h.expect(h.do(http.MethodPatch, "/api/v1/auth/me", "", map[string]string{"name": "x", "language": "en"}), http.StatusUnauthorized, "UNAUTHORIZED")
 	h.expect(h.do(http.MethodPost, "/api/v1/auth/me/password", "", map[string]string{"currentPassword": "x", "newPassword": "y"}), http.StatusUnauthorized, "UNAUTHORIZED")
 }
+
+func TestRegister_StoresLanguage(t *testing.T) {
+	h := newHarness(t)
+	r := h.do(http.MethodPost, "/api/v1/auth/register", "", map[string]string{
+		"name": "Lang", "email": "lang@example.com", "password": testPassword, "language": "en",
+	})
+	h.expect(r, http.StatusCreated, "auth.session")
+	access := r.Body.Data.Item["accessToken"].(string)
+	r = h.do(http.MethodGet, "/api/v1/auth/me", access, nil)
+	h.expect(r, http.StatusOK, "auth.user")
+	if r.Body.Data.Item["language"] != "en" {
+		t.Fatalf("me language = %v, want en: %s", r.Body.Data.Item["language"], r.Raw)
+	}
+}

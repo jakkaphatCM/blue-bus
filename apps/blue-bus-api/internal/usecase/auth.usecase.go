@@ -33,6 +33,8 @@ type CreateUserInput struct {
 	Role     enums.Role
 	// StaffPreset is for staff only; nil means the default (checker).
 	StaffPreset *enums.StaffPreset
+	// Language is the page language (th or en); nil leaves it unset.
+	Language *string
 }
 
 // RegisterInput is a customer self-registration.
@@ -42,6 +44,8 @@ type RegisterInput struct {
 	Password  string
 	UserAgent string
 	IP        string
+	// Language is the page language (th or en); "" means not sent.
+	Language string
 }
 
 // LoginInput is a password sign-in from one of the two frontends.
@@ -58,6 +62,8 @@ type GoogleLoginInput struct {
 	IDToken   string
 	UserAgent string
 	IP        string
+	// Language is stored on a new account only; "" means not sent.
+	Language string
 }
 
 // AuthResult is a freshly issued session.

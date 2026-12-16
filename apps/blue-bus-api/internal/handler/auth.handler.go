@@ -40,6 +40,7 @@ func (h *AuthHandler) Register(c *engine.Context) {
 		Name:      req.Name,
 		Email:     req.Email,
 		Password:  req.Password,
+		Language:  req.Language,
 		UserAgent: c.Request.UserAgent(),
 		IP:        c.ClientIP(),
 	})
@@ -76,6 +77,7 @@ func (h *AuthHandler) Google(c *engine.Context) {
 	}
 	res, err := h.uc.LoginWithGoogle(c.Request.Context(), usecase.GoogleLoginInput{
 		IDToken:   req.IDToken,
+		Language:  req.Language,
 		UserAgent: c.Request.UserAgent(),
 		IP:        c.ClientIP(),
 	})

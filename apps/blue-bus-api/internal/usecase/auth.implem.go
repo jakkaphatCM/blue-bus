@@ -109,11 +109,16 @@ func (uc *authUsecase) CreateUser(ctx context.Context, in CreateUserInput) (*mod
 // argon2 hash is computed before the transaction opens so it does not hold a
 // pooled connection.
 func (uc *authUsecase) Register(ctx context.Context, in RegisterInput) (*AuthResult, error) {
+	var language *string
+	if in.Language != "" {
+		language = &in.Language
+	}
 	user, err := newPasswordUser(CreateUserInput{
 		Name:     in.Name,
 		Email:    in.Email,
 		Password: in.Password,
 		Role:     enums.RoleCustomer,
+		Language: language,
 	})
 	if err != nil {
 		return nil, err
@@ -149,6 +154,9 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 	if in.StaffPreset != nil && (in.Role != enums.RoleStaff || !in.StaffPreset.Valid()) {
 		fields = append(fields, apperror.InvalidValue("staffPreset"))
 	}
+	if in.Language != nil && *in.Language != "th" && *in.Language != "en" {
+		fields = append(fields, apperror.InvalidValue("language"))
+	}
 	if len(fields) > 0 {
 		return nil, apperror.Validation(fields...)
 	}
@@ -165,7 +173,16 @@ func newPasswordUser(in CreateUserInput) (*models.User, error) {
 		Role:         in.Role,
 		Status:       enums.UserStatusActive,
 		StaffPreset:  in.StaffPreset,
+		Language:     clonePtrString(in.Language),
 	}, nil
+}
+
+func clonePtrString(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }
 
 // insertUser stores user, mapping a duplicate email to EMAIL_TAKEN.
@@ -322,6 +339,11 @@ func (uc *authUsecase) issueSession(ctx context.Context, user *models.User, user
 // email is linked (D7), and otherwise a new customer is created. Staff and
 // admin accounts are refused so they keep using their password.
 func (uc *authUsecase) LoginWithGoogle(ctx context.Context, in GoogleLoginInput) (*AuthResult, error) {
+	if in.Language != "" {
+		if fields := validateLanguage(in.Language); len(fields) > 0 {
+			return nil, apperror.Validation(fields...)
+		}
+	}
 	ident, err := uc.google.Verify(ctx, in.IDToken)
 	if err != nil {
 		// Network and validation failures alike: the client only learns that
@@ -414,6 +436,10 @@ func (uc *authUsecase) createGoogleUser(ctx context.Context, ident *google.Ident
 		GoogleSub: &sub,
 		Role:      enums.RoleCustomer,
 		Status:    enums.UserStatusActive,
+	}
+	if in.Language != "" {
+		language := in.Language
+		user.Language = &language
 	}
 	var result *AuthResult
 	err := uc.tx.InTx(ctx, func(ctx context.Context) error {
