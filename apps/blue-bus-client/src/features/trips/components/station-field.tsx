@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useId, useRef, useState, type Ref } from "react";
 import { PopoverSheet } from "@/components/popover-sheet";
 import type { TimeLocale } from "@/lib/bangkok-time";
-import { stationName } from "@/lib/station-name";
+import { provinceName, stationName } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { Station } from "@/types/trip";
 import { StationPicker } from "./station-picker";
@@ -58,7 +58,7 @@ export function StationField({
   const errorId = `search-${kind}-error`;
   const aria = selected
     ? t(kind === "from" ? "fromAria" : "toAria", {
-        province: selected.province,
+        province: provinceName(selected, locale),
         station: stationName(selected, locale),
       })
     : placeholder;
@@ -92,7 +92,8 @@ export function StationField({
         >
           <span className="text-xs text-muted">{label}</span>
           <span className="truncate text-[1.0625rem] font-bold text-brand-subtle-foreground lg:text-xl">
-            {selected?.province ?? (loading ? t("loadingStations") : placeholder)}
+            {(selected ? provinceName(selected, locale) : undefined) ??
+              (loading ? t("loadingStations") : placeholder)}
           </span>
           <span className="truncate text-caption text-muted">{station ?? " "}</span>
         </button>

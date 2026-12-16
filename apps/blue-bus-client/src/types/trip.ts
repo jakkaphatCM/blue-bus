@@ -11,6 +11,8 @@ export interface Station {
   nameTh: string;
   nameEn: string | null;
   province: string;
+  /** English province name; null when outside the 77 (show Thai). */
+  provinceEn: string | null;
 }
 
 /**

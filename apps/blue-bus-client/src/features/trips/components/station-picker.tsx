@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { TimeLocale } from "@/lib/bangkok-time";
-import { stationLabel, stationName } from "@/lib/station-name";
+import { provinceName, stationLabel, stationName } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
 import type { Station } from "@/types/trip";
 import { filterStations, sortStations } from "../utils/station-filter";
@@ -192,7 +192,9 @@ export function StationPicker({
                 </svg>
               </span>
               <span className={cn("flex min-w-0 flex-1 flex-col", taken && "opacity-55")}>
-                <span className="truncate text-base leading-snug font-semibold">{s.province}</span>
+                <span className="truncate text-base leading-snug font-semibold">
+                  {provinceName(s, locale)}
+                </span>
                 <span
                   className={cn(
                     "truncate text-caption leading-snug",

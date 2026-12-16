@@ -1,5 +1,5 @@
 import type { TimeLocale } from "@/lib/bangkok-time";
-import { stationName } from "@/lib/station-name";
+import { provinceName, stationName } from "@/lib/station-name";
 import type { Station } from "@/types/trip";
 
 const collator = new Intl.Collator("th");
@@ -11,7 +11,7 @@ const collator = new Intl.Collator("th");
 export function sortStations(stations: readonly Station[], locale: TimeLocale): Station[] {
   return [...stations].sort(
     (a, b) =>
-      collator.compare(a.province, b.province) ||
+      collator.compare(provinceName(a, locale), provinceName(b, locale)) ||
       collator.compare(stationName(a, locale), stationName(b, locale)),
   );
 }
@@ -28,6 +28,8 @@ export function filterStations(stations: readonly Station[], query: string): Sta
   const needle = normalize(query);
   if (needle === "") return [...stations];
   return stations.filter((s) =>
-    [s.nameTh, s.nameEn ?? "", s.province].some((text) => normalize(text).includes(needle)),
+    [s.nameTh, s.nameEn ?? "", s.province, s.provinceEn ?? ""].some((text) =>
+      normalize(text).includes(needle),
+    ),
   );
 }

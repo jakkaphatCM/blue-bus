@@ -15,7 +15,7 @@ import {
   type SingleFlightEntry,
 } from "@/features/auth/server";
 import { LOCALE_COOKIE_OPTIONS } from "@/i18n/locale-cookie";
-import { LOCALE_COOKIE } from "@/i18n/locales";
+import { LOCALE_COOKIE, resolveLocale } from "@/i18n/locales";
 import { parseApiError } from "@/lib/api-error";
 
 /**
@@ -74,6 +74,17 @@ function asString(value: unknown): string {
 }
 
 /**
+ * The page language from the locale cookie, sent when an account is created.
+ * `next/headers` is imported here: auth.ts also lands in the client graph
+ * through the lazy `import("@/auth")` in service/api.ts, and a top-level
+ * import fails that graph's build.
+ */
+async function requestLocale() {
+  const { cookies } = await import("next/headers");
+  return resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+}
+
+/**
  * Auth.js (next-auth v5) instance. The JWT cookie owns the backend session
  * (access + refresh token); the jwt callback is the single place that stores
  * and refreshes it.
@@ -102,7 +113,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           backendSession =
             credentials.mode === "register"
-              ? await registerRequest(asString(credentials.name), email, password)
+              ? await registerRequest(
+                  asString(credentials.name),
+                  email,
+                  password,
+                  await requestLocale(),
+                )
               : await loginRequest(email, password);
         } catch (error) {
           throw new ApiSignInError(parseApiError(error).code);
@@ -121,7 +137,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account?.provider !== "google") return true;
       if (!account.id_token) return "/login?error=GOOGLE_TOKEN_INVALID";
       try {
-        account.backendSession = await googleRequest(account.id_token);
+        account.backendSession = await googleRequest(account.id_token, await requestLocale());
         return true;
       } catch (error) {
         return `/login?error=${encodeURIComponent(parseApiError(error).code)}`;

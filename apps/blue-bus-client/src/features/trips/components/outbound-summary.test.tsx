@@ -6,7 +6,14 @@ import type { TripSummary } from "@/types/trip";
 import messages from "../../../../messages/th.json";
 import { OutboundSummary } from "./outbound-summary";
 
-const station = { id: "S", nameTh: "ก", nameEn: null, province: "ข", address: "ก road" };
+const station = {
+  id: "S",
+  nameTh: "ก",
+  nameEn: null,
+  province: "ข",
+  provinceEn: null,
+  address: "ก road",
+};
 const trip: TripSummary = {
   id: "O",
   departureAt: "2026-12-11T21:00:00+07:00",

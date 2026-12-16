@@ -11,6 +11,7 @@ const MOCHIT: StationRef = {
   nameTh: "หมอชิต 2",
   nameEn: "Mo Chit 2",
   province: "กรุงเทพมหานคร",
+  provinceEn: null,
   address: "999 ถนนกำแพงเพชร 2 แขวงจตุจักร เขตจตุจักร",
 };
 const ARCADE: StationRef = {
@@ -18,6 +19,7 @@ const ARCADE: StationRef = {
   nameTh: "อาเขต",
   nameEn: null,
   province: "เชียงใหม่",
+  provinceEn: null,
   address: "ถนนมหิดล ตำบลช้างคลาน อำเภอเมืองเชียงใหม่",
 };
 

@@ -463,6 +463,7 @@ describe("withOrderActions", () => {
     nameTh: id,
     nameEn: null,
     province: id,
+    provinceEn: null,
     address: `${id} road`,
   });
   const cancelledTrip = (id: string, departureAt: string, from: string, to: string) => ({

@@ -7,10 +7,29 @@ const MOCHIT: Station = {
   nameTh: "หมอชิต 2",
   nameEn: "Mo Chit 2",
   province: "กรุงเทพมหานคร",
+  provinceEn: null,
 };
-const EKKAMAI: Station = { id: "s4", nameTh: "เอกมัย", nameEn: "Ekkamai", province: "กรุงเทพมหานคร" };
-const ARCADE: Station = { id: "s2", nameTh: "อาเขต", nameEn: "Arcade", province: "เชียงใหม่" };
-const PATTAYA: Station = { id: "s3", nameTh: "พัทยา", nameEn: null, province: "ชลบุรี" };
+const EKKAMAI: Station = {
+  id: "s4",
+  nameTh: "เอกมัย",
+  nameEn: "Ekkamai",
+  province: "กรุงเทพมหานคร",
+  provinceEn: null,
+};
+const ARCADE: Station = {
+  id: "s2",
+  nameTh: "อาเขต",
+  nameEn: "Arcade",
+  province: "เชียงใหม่",
+  provinceEn: null,
+};
+const PATTAYA: Station = {
+  id: "s3",
+  nameTh: "พัทยา",
+  nameEn: null,
+  province: "ชลบุรี",
+  provinceEn: null,
+};
 const ALL = [MOCHIT, ARCADE, PATTAYA];
 
 describe("filterStations", () => {

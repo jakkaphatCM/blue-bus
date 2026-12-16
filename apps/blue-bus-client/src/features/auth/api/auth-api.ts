@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/locales";
 import { api } from "@/service/api";
 import type { BackendSession } from "../types";
 
@@ -27,12 +28,13 @@ export function registerRequest(
   name: string,
   email: string,
   password: string,
+  language: Locale,
 ): Promise<BackendSession> {
-  return postSession("/register", { name, email, password });
+  return postSession("/register", { name, email, password, language });
 }
 
-export function googleRequest(idToken: string): Promise<BackendSession> {
-  return postSession("/google", { idToken });
+export function googleRequest(idToken: string, language: Locale): Promise<BackendSession> {
+  return postSession("/google", { idToken, language });
 }
 
 export function refreshRequest(refreshToken: string): Promise<BackendSession> {
