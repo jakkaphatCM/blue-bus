@@ -887,6 +887,19 @@ func TestCallback_MismatchedPayload(t *testing.T) {
 	requireOrderPending(t, e.holdEnv, e.order, e.orderHold, e.heldSeats())
 }
 
+// A callback naming an Omise attempt (no stored outcome) is ignored, not a panic.
+func TestCallback_GatewayPaymentWithoutOutcomeIgnored(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	if err := e.db.Exec(`UPDATE payments SET gateway = 'omise', outcome = NULL, gateway_charge_id = 'chrg_test_x' WHERE public_id = ?`, p.PublicID).Error; err != nil {
+		t.Fatal(err)
+	}
+	e.callback(t, e.pay, PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeSuccess}, "ignored")
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusPending {
+		t.Errorf("payment status %s, want pending", pr.Status)
+	}
+}
+
 // holdOfOrder reads the hold the order was converted from.
 func (e *holdEnv) holdOfOrder(t *testing.T, orderPublicID string) models.Hold {
 	t.Helper()

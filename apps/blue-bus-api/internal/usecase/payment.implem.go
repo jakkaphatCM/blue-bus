@@ -138,9 +138,13 @@ func (u *paymentUsecase) HandleCallback(ctx context.Context, cb PaymentCallback)
 		return "", apperror.Internal(err)
 	}
 	if p.Outcome == nil || *p.Outcome != cb.Outcome || !sameReason(p.FailureReason, cb.FailureReason) {
+		stored := "" // a gateway attempt has no simulator outcome
+		if p.Outcome != nil {
+			stored = string(*p.Outcome)
+		}
 		u.log.Warn("payment callback does not match the stored attempt",
 			zap.String("payment", p.PublicID),
-			zap.String("storedOutcome", string(*p.Outcome)), zap.String("callbackOutcome", string(cb.Outcome)))
+			zap.String("storedOutcome", stored), zap.String("callbackOutcome", string(cb.Outcome)))
 		return CallbackIgnored, nil
 	}
 
