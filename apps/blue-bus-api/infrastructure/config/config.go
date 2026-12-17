@@ -53,6 +53,11 @@ type Config struct {
 	PaymentCallbackPollInterval time.Duration
 	EmailOutboxPollInterval     time.Duration
 
+	// PaymentGateway is "simulator" (default) or "omise" (test mode only).
+	PaymentGateway string
+	OmiseSecretKey string
+	OmiseAPIBase   string
+
 	ClientURL     string
 	BackofficeURL string
 
@@ -97,6 +102,10 @@ const (
 	paymentSecretPlaceholder = "change-me-to-32-random-bytes"
 	paymentSecretMinBytes    = 32
 
+	PaymentGatewaySimulator = "simulator"
+	PaymentGatewayOmise     = "omise"
+	omiseTestKeyPrefix      = "skey_test_"
+
 	// PAYMENT_CALLBACK_DELAY bounds (0s fires the callback on the next poll).
 	paymentCallbackDelayMax = 30 * time.Second
 	// PAYMENT_CALLBACK_POLL_INTERVAL bounds.
@@ -137,6 +146,10 @@ func Load() (*Config, error) {
 
 		PaymentCallbackSecret: os.Getenv("PAYMENT_CALLBACK_SECRET"),
 		PaymentCallbackURL:    env("PAYMENT_CALLBACK_URL", "http://localhost:8080/api/v1/payments/callback"),
+
+		PaymentGateway: env("PAYMENT_GATEWAY", PaymentGatewaySimulator),
+		OmiseSecretKey: os.Getenv("OMISE_SECRET_KEY"),
+		OmiseAPIBase:   env("OMISE_API_BASE", "https://api.omise.co"),
 
 		ClientURL:     env("CLIENT_URL", "http://localhost:3000"),
 		BackofficeURL: env("BACKOFFICE_URL", "http://localhost:3001"),
@@ -210,6 +223,16 @@ func Load() (*Config, error) {
 		return nil, errors.New("config: PAYMENT_CALLBACK_SECRET is the .env.example placeholder; generate one with `openssl rand -base64 48`")
 	case len(cfg.PaymentCallbackSecret) < paymentSecretMinBytes:
 		return nil, fmt.Errorf("config: PAYMENT_CALLBACK_SECRET must be at least %d bytes; generate one with `openssl rand -base64 48`", paymentSecretMinBytes)
+	}
+
+	switch cfg.PaymentGateway {
+	case PaymentGatewaySimulator:
+	case PaymentGatewayOmise:
+		if !strings.HasPrefix(cfg.OmiseSecretKey, omiseTestKeyPrefix) {
+			return nil, errors.New("config: OMISE_SECRET_KEY is required with PAYMENT_GATEWAY=omise and must be a test key (skey_test_...)")
+		}
+	default:
+		return nil, errors.New("config: PAYMENT_GATEWAY must be simulator or omise")
 	}
 
 	switch {
