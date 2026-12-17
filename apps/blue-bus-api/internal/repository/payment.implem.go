@@ -60,7 +60,7 @@ UPDATE payments
 SET callback_next_at = ?, callback_attempts = callback_attempts + 1
 WHERE id IN (
   SELECT id FROM payments
-  WHERE callback_delivered_at IS NULL AND callback_next_at <= ? AND callback_attempts < ?
+  WHERE gateway = 'simulator' AND callback_delivered_at IS NULL AND callback_next_at <= ? AND callback_attempts < ?
   ORDER BY callback_next_at, id
   LIMIT ?
   FOR UPDATE SKIP LOCKED

@@ -118,7 +118,7 @@ func TestCreatePayment_AmountIsOrderTotal(t *testing.T) {
 	if !p.CallbackDueAt.Equal(want) || !p.CallbackNextAt.Equal(want) || p.CallbackAttempts != 0 || p.CallbackDeliveredAt != nil {
 		t.Errorf("callback due %s next %s attempts %d, want %s / 0", p.CallbackDueAt, p.CallbackNextAt, p.CallbackAttempts, want)
 	}
-	if p.Status != enums.PaymentStatusPending || p.Outcome != enums.PaymentOutcomeSuccess || p.IdempotencyKey != "key-success-1" {
+	if p.Status != enums.PaymentStatusPending || p.Outcome == nil || *p.Outcome != enums.PaymentOutcomeSuccess || p.IdempotencyKey != "key-success-1" {
 		t.Errorf("row = %+v", p)
 	}
 }

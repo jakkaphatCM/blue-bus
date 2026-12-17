@@ -32,7 +32,7 @@ func ValidatePaymentRequest(in CreatePaymentInput) []apperror.FieldError {
 		switch {
 		case in.FailureReason == nil:
 			fields = append(fields, apperror.Required("failureReason"))
-		case !in.FailureReason.Valid():
+		case !in.FailureReason.SimulatorValid():
 			fields = append(fields, apperror.InvalidValue("failureReason"))
 		}
 	case in.FailureReason != nil:

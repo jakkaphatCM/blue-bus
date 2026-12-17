@@ -98,7 +98,8 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 			IdempotencyKey:    in.IdempotencyKey,
 			Amount:            o.Total,
 			Status:            enums.PaymentStatusPending,
-			Outcome:           in.Outcome,
+			Gateway:           enums.PaymentGatewaySimulator,
+			Outcome:           &in.Outcome,
 			FailureReason:     in.FailureReason,
 			DuplicateCallback: in.DuplicateCallback,
 			LateCallback:      in.LateCallback,
@@ -136,15 +137,15 @@ func (u *paymentUsecase) HandleCallback(ctx context.Context, cb PaymentCallback)
 	case err != nil:
 		return "", apperror.Internal(err)
 	}
-	if p.Outcome != cb.Outcome || !sameReason(p.FailureReason, cb.FailureReason) {
+	if p.Outcome == nil || *p.Outcome != cb.Outcome || !sameReason(p.FailureReason, cb.FailureReason) {
 		u.log.Warn("payment callback does not match the stored attempt",
 			zap.String("payment", p.PublicID),
-			zap.String("storedOutcome", string(p.Outcome)), zap.String("callbackOutcome", string(cb.Outcome)))
+			zap.String("storedOutcome", string(*p.Outcome)), zap.String("callbackOutcome", string(cb.Outcome)))
 		return CallbackIgnored, nil
 	}
 
 	settle := u.settleSuccess
-	if p.Outcome == enums.PaymentOutcomeFailure {
+	if *p.Outcome == enums.PaymentOutcomeFailure {
 		settle = u.settleFailure
 	}
 	var status string
@@ -425,7 +426,7 @@ func (u *paymentUsecase) ClaimDueCallbacks(ctx context.Context) ([]CallbackJob, 
 	for _, p := range rows {
 		jobs = append(jobs, CallbackJob{
 			PaymentID: p.ID, Attempt: p.CallbackAttempts, Duplicate: p.DuplicateCallback,
-			Body: PaymentCallback{PaymentID: p.PublicID, Outcome: p.Outcome, FailureReason: p.FailureReason},
+			Body: PaymentCallback{PaymentID: p.PublicID, Outcome: *p.Outcome, FailureReason: p.FailureReason},
 		})
 	}
 	return jobs, nil

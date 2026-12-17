@@ -32,15 +32,45 @@ const (
 	FailureCardDeclined      PaymentFailureReason = "card_declined"
 	FailureInsufficientFunds PaymentFailureReason = "insufficient_funds"
 	FailureBankUnavailable   PaymentFailureReason = "bank_unavailable"
+	FailureExpiredCard       PaymentFailureReason = "expired_card"
+	FailurePaymentCancelled  PaymentFailureReason = "payment_cancelled"
 )
 
+// Valid accepts every stored reason, gateway ones included.
 func (r PaymentFailureReason) Valid() bool {
+	switch r {
+	case FailureCardDeclined, FailureInsufficientFunds, FailureBankUnavailable,
+		FailureExpiredCard, FailurePaymentCancelled:
+		return true
+	}
+	return false
+}
+
+// SimulatorValid accepts only the reasons the simulator request offers.
+func (r PaymentFailureReason) SimulatorValid() bool {
 	switch r {
 	case FailureCardDeclined, FailureInsufficientFunds, FailureBankUnavailable:
 		return true
 	}
 	return false
 }
+
+// PaymentGateway is which processor took a payment attempt.
+type PaymentGateway string
+
+const (
+	PaymentGatewaySimulator PaymentGateway = "simulator"
+	PaymentGatewayOmise     PaymentGateway = "omise"
+)
+
+// RefundJobStatus is the state of one payment_refunds job.
+type RefundJobStatus string
+
+const (
+	RefundJobPending   RefundJobStatus = "pending"
+	RefundJobSucceeded RefundJobStatus = "succeeded"
+	RefundJobFailed    RefundJobStatus = "failed"
+)
 
 // TicketStatus is the state of an e-ticket.
 type TicketStatus string

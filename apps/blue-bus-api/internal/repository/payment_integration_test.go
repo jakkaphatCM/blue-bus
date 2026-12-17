@@ -28,7 +28,7 @@ func newPayment(orderID, userID uint, key string, due time.Time) *models.Payment
 		IdempotencyKey: key,
 		Amount:         decimal.RequireFromString("650.00"),
 		Status:         enums.PaymentStatusPending,
-		Outcome:        enums.PaymentOutcomeSuccess,
+		Outcome:        outcomeOf(enums.PaymentOutcomeSuccess),
 		CallbackDueAt:  due,
 		CallbackNextAt: due,
 	}
@@ -201,7 +201,7 @@ func TestPaymentRepo_ListByOrders(t *testing.T) {
 	mk := func(o *models.Order, key string, age time.Duration) uint {
 		p := &models.Payment{
 			PublicID: id.New(), OrderID: o.ID, UserID: u.ID, IdempotencyKey: key,
-			Amount: decimal.RequireFromString("650.00"), Status: enums.PaymentStatusFailed, Outcome: enums.PaymentOutcomeFailure,
+			Amount: decimal.RequireFromString("650.00"), Status: enums.PaymentStatusFailed, Outcome: outcomeOf(enums.PaymentOutcomeFailure),
 			CallbackDueAt: now, CallbackNextAt: now, CreatedAt: now.Add(-age), UpdatedAt: now,
 		}
 		if err := db.Conn(t.Context()).Create(p).Error; err != nil {
@@ -229,3 +229,5 @@ func TestPaymentRepo_ListByOrders(t *testing.T) {
 		t.Errorf("empty input = %v, %v", got, err)
 	}
 }
+
+func outcomeOf(o enums.PaymentOutcome) *enums.PaymentOutcome { return &o }

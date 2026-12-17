@@ -8,8 +8,9 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
-// Payment is one simulated payment attempt on an order. The callback_*
-// columns drive the worker that delivers the simulated gateway callback.
+// Payment is one payment attempt on an order. For a simulator attempt Outcome
+// is set and the callback_* columns drive the worker that delivers the
+// simulated gateway callback; an Omise attempt has no Outcome.
 type Payment struct {
 	ID                  uint   `gorm:"primaryKey" json:"-"`
 	PublicID            string `gorm:"column:public_id"`
@@ -18,7 +19,11 @@ type Payment struct {
 	IdempotencyKey      string `gorm:"column:idempotency_key"`
 	Amount              decimal.Decimal
 	Status              enums.PaymentStatus
-	Outcome             enums.PaymentOutcome
+	Outcome             *enums.PaymentOutcome
+	Gateway             enums.PaymentGateway        `gorm:"column:gateway;default:simulator"`
+	GatewayChargeID     *string                     `gorm:"column:gateway_charge_id"`
+	AuthorizeURI        *string                     `gorm:"column:authorize_uri"`
+	GatewayFailureCode  *string                     `gorm:"column:gateway_failure_code"`
 	FailureReason       *enums.PaymentFailureReason `gorm:"column:failure_reason"`
 	DuplicateCallback   bool                        `gorm:"column:duplicate_callback"`
 	LateCallback        bool                        `gorm:"column:late_callback"`
