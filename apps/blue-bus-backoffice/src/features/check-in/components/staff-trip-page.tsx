@@ -31,6 +31,7 @@ import { CheckInTabs, type CheckInTab } from "./check-in-tabs";
 import { HistoryPanel } from "./history-panel";
 import { LookupDialog } from "./lookup-dialog";
 import { ManifestList } from "./manifest-list";
+import { SeatView } from "./seat-view";
 import { VerdictCard } from "./verdict-card";
 
 const STATUS_TONE: Record<TripStatus, string> = {
@@ -412,6 +413,7 @@ export function StaffTripBody({
             onTab={onTab}
             manifestCount={manifest.total}
             historyCount={manifest.checkedIn}
+            withSeats
           />
           <div
             role="tabpanel"
@@ -436,7 +438,17 @@ export function StaffTripBody({
                 {errorText}
               </Alert>
             ) : null}
-            {tab === "manifest" ? (
+            {tab === "seats" ? (
+              <SeatView
+                manifest={manifest}
+                viewerId={viewerId}
+                canCheckIn={controls.show}
+                disabled={controls.disabled}
+                waiting={checkInPending}
+                busyTicketId={busyTicketId}
+                onCheckIn={onCheckIn}
+              />
+            ) : tab === "manifest" ? (
               <ManifestList
                 rows={manifest.rows}
                 query={query}

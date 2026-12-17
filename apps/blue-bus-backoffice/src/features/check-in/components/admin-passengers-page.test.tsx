@@ -38,6 +38,7 @@ describe("AdminPassengersPage", () => {
     expect(html).toContain(`ประวัติ ${String(m.checkedIn)}`);
     expect(html).toContain('href="/admin/trips/01TRIP0000000000000000000A"');
     expect(html).not.toContain("manifest-check-in");
+    expect(html).not.toContain("admin-passengers-tab-seats"); // MAN-02 is Staff only
   });
 
   it("shows a not-found state with a link to the trip list on 404", () => {

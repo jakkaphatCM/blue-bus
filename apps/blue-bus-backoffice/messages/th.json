@@ -1082,7 +1082,8 @@
     "scanOpensAt": "สแกน QR · เปิด {time}",
     "tabs": {
       "manifest": "รายชื่อ {count}",
-      "history": "ประวัติ {count}"
+      "history": "ประวัติ {count}",
+      "seats": "ผังที่นั่ง"
     },
     "search": "ค้นชื่อ ที่นั่ง หรือเลขการจอง",
     "checkInAction": "เช็กอิน",
@@ -1174,6 +1175,27 @@
       "verifyError": "ตรวจตั๋วไม่สำเร็จ ลองสแกนอีกครั้ง",
       "checkIn": "เช็กอิน",
       "checkInError": "เช็กอินไม่สำเร็จ สแกนตั๋วอีกครั้งเพื่อดูสถานะล่าสุด"
+    },
+    "seats": {
+      "countsLabel": "สรุปที่นั่ง",
+      "counts": {
+        "checkedIn": "มาแล้ว {count}",
+        "notArrived": "ยังไม่มา {count}",
+        "empty": "ว่าง {count}"
+      },
+      "look": {
+        "checkedIn": "เช็กอินแล้ว",
+        "notArrived": "ยังไม่มา",
+        "empty": "ว่าง"
+      },
+      "seatLabel": "ที่นั่ง {seatNo} {look}",
+      "mapLabel": "ผังที่นั่ง",
+      "front": "หน้ารถ",
+      "legendLabel": "ความหมายของสี",
+      "cardLabel": "ผู้โดยสารที่นั่ง {seatNo}",
+      "booking": "การจอง {reference}",
+      "notCheckedIn": "ยังไม่เช็กอิน",
+      "checkedIn": "เช็กอินแล้ว"
     }
   },
   "bookings": {
