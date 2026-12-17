@@ -532,7 +532,7 @@
     "boughtWithLine": "Bought together · {reference}",
     "thisBookingAmount": "This booking {amount}",
     "payTogetherNote": "Bought together with booking <b>{references}</b>, so both are paid in one payment.",
-    "refundAtOrder": "A payment arrived but could not confirm this booking. <b>The money will be refunded (simulated).</b> See the amount on the payment page."
+    "refundAtOrder": "A payment arrived but could not confirm this booking. <b>The money will be refunded.</b> See the amount on the payment page."
   },
   "payment": {
     "title": "Payment",
@@ -576,11 +576,12 @@
     "duplicateHint": "The system must confirm the booking only once",
     "late": "Send the result after the deadline",
     "lateHint": "The result arrives after the booking has expired",
-    "lateNote": "You chose to have the result arrive after the deadline. It will arrive around {time}. The booking will expire first, and this payment will be recorded as needing a refund (simulated).",
+    "lateNote": "You chose to have the result arrive after the deadline. It will arrive around {time}. The booking will expire first, and this payment will be recorded as needing a refund.",
     "submit": "Pay {amount}",
     "seatsLine": "{seats} ({count, plural, one {# passenger} other {# passengers}})",
     "summary": "Booking summary",
     "waitingTitle": "Waiting for the payment result…",
+    "authorizeLink": "Continue to bank verification",
     "waitingBody": "We received your payment of {amount} and are waiting for the result from the payment provider. You can close this page. The booking will be confirmed when the result arrives.",
     "failedAlert": "<b>Payment failed:</b> {reason}. Your seats are still held. You can try again within the time left.",
     "failedLabel": "Payment failed:",
@@ -593,7 +594,7 @@
       "failed": "Failed",
       "expired": "Timed out",
       "refund_required": "Refund required",
-      "refunded": "Refunded (simulated)"
+      "refunded": "Refunded"
     },
     "confirmedTitle": "Payment successful",
     "confirmedBody": "The booking was confirmed at {time}.",
@@ -610,7 +611,7 @@
     "ticketUsedAt": "Used · checked in {time}",
     "viewTicket": "View e-ticket",
     "refundNotice": "We received your payment result of {amount} after the booking expired ({time}), so the booking cannot be confirmed.",
-    "refundNote": "This amount will be refunded (simulated).",
+    "refundNote": "This amount will be refunded.",
     "seatsReleased": "Seats {seats} have been released for others to book.",
     "pickNewSeats": "Pick new seats",
     "seatSheet": {
@@ -643,7 +644,7 @@
     "refundExpiredOne": "We received your payment result of {amount} after the order expired ({time}), so the booking cannot be confirmed.",
     "refundOther": "We received your payment result of {amount}, but the booking cannot be confirmed.",
     "tripCancelTitle": "The operator cancelled a trip",
-    "tripCancelRefundBody": "A trip in this order was cancelled before the payment completed, so the whole order was cancelled. Refunded (simulated) <b>{amount}</b>.",
+    "tripCancelRefundBody": "A trip in this order was cancelled before the payment completed, so the whole order was cancelled. Refunded <b>{amount}</b>.",
     "tripCancelBody": "A trip in this order was cancelled, so the whole order was cancelled.",
     "expiredBody": "This order expired at {time} because it was not paid in time. Seats {seats} are free for others again.",
     "customerTitle": "You cancelled this order",
@@ -652,11 +653,11 @@
     "summaryTitle": "Payment summary",
     "summaryLine": "{reference} · {count, plural, one {# seat} other {# seats}} × {price}",
     "orderTotal": "Order total",
-    "refundDue": "Refund due (simulated)",
+    "refundDue": "Refund due",
     "refundDueLate": "The payment result arrived after the deadline",
     "refundedLate": "The payment result arrived at {time}, after the order was cancelled",
     "paidAt": "Paid on {time}",
-    "bookingRefunded": "Refunded (simulated) · {reference}",
+    "bookingRefunded": "Refunded · {reference}",
     "searchTrips": "Search trips",
     "cancelLink": "Cancel all {count} bookings",
     "cancelTitle": "Cancel all {count} bookings?",
@@ -731,8 +732,8 @@
     "payTogether": "Paid together with {references}, bought at the same time"
   },
   "cancellation": {
-    "refunded": "Refunded (simulated)",
-    "noRealTransfer": "No real money is transferred",
+    "refunded": "Refunded",
+    "refundToPaymentMethod": "Back to the payment method used",
     "requestPendingBadge": "Cancellation request under review",
     "card": {
       "title": "Request cancellation",
@@ -752,7 +753,7 @@
       "reasonRequired": "Choose a reason",
       "noteRequired": "Add details when you choose \"Other\"",
       "noteTooLong": "Details are longer than {max} characters",
-      "consequence": "If approved, all {tickets} tickets stop working and {total} becomes \"Refunded (simulated)\". No real money is transferred.",
+      "consequence": "If approved, all {tickets} tickets stop working and {total} becomes \"Refunded\".",
       "submit": "Send request",
       "cancel": "Don't send"
     },
@@ -820,7 +821,7 @@
       "adminBody": "On {time}. Seats {seats} have been released.",
       "operatorTitle": "The operator cancelled this trip",
       "operatorUnpaidBody": "You were not charged.",
-      "operatorRefundBody": "Refunded (simulated) <b>{amount}</b>.",
+      "operatorRefundBody": "Refunded <b>{amount}</b>.",
       "operatorPendingBody": "If you were charged, it will be refunded in full.",
       "withOrderTitle": "This booking was cancelled with its order",
       "withOrderBody": "because the trip of another booking in the same order was cancelled.",

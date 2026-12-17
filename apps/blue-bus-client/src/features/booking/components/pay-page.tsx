@@ -269,11 +269,14 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
   const cardReady = !omise || isTestPublicKey(publicKey);
 
   // 3-D Secure: leave for the bank's page once per URI, whether it came from
-  // the create response or from the order while the page polls.
+  // the create response or from the order while the page polls. Only after
+  // this page's own submit: a page opened later (Back from the bank, a link
+  // to the wait) shows a link instead, so Back never bounces to the bank.
   const authorizedRef = useRef<string | null>(null);
+  const submittedRef = useRef(false);
   const pollAuthorizeUri = pendingAuthorizeUri(latestPayment(order));
   useEffect(() => {
-    authorizeOnce(authorizedRef, pollAuthorizeUri);
+    if (submittedRef.current) authorizeOnce(authorizedRef, pollAuthorizeUri);
   }, [pollAuthorizeUri]);
   const [prevStage, setPrevStage] = useState(stage);
   if (stage !== prevStage) {
@@ -309,6 +312,7 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
     // each submit tokenizes again; a replayed key never charges the new one).
     keyRef.current = keyForSubmit(keyRef.current, latest?.id ?? null, newKey);
     const idempotencyKey = keyRef.current.key;
+    submittedRef.current = true;
     setSubmitError(null);
     setLateChosen("lateCallback" in body && body.lateCallback);
     createPayment.mutate(
@@ -363,6 +367,7 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
             <PaymentWaiting
               amount={money(latest?.amount ?? order.total)}
               lateAt={lateChosen ? formatClock(order.expiresAt, locale) : undefined}
+              authorizeUri={pollAuthorizeUri ?? undefined}
               className="max-lg:order-3"
             />
           ) : (

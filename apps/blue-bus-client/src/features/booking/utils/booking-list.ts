@@ -133,7 +133,7 @@ export interface SummaryCardModel {
   showCountdown: boolean;
   /** A confirmed booking with a cancellation request awaiting review. */
   requestPending: boolean;
-  /** Cancelled after payment and the money is returned (simulated). */
+  /** Cancelled after payment and the money is returned. */
   refunded: boolean;
   /** Cancelled by the operator (its own trip was cancelled): the badge differs. */
   operator: boolean;
@@ -145,7 +145,7 @@ export interface SummaryCardModel {
   operatorKey: OperatorNoticeKey | null;
   /** The booking whose trip cancel cancelled this one with its order; null otherwise. */
   cancelledWithReference: string | null;
-  /** The generic "refunded (simulated)" tag: not with a trip-cancel notice, its line says it. */
+  /** The generic "refunded" tag: not with a trip-cancel notice, its line says it. */
   refundTag: boolean;
 }
 
@@ -190,7 +190,7 @@ export function summaryCardModel(
       ? operatorNoticeKey(operatorRefund, operatorAttemptUndecided(s.latestPaymentStatus))
       : null,
     cancelledWithReference: notice === "withOrder" ? (s.cancelledWith?.reference ?? null) : null,
-    // C9: a paid cancelled booking keeps its total with "refunded (simulated)" beside it.
+    // C9: a paid cancelled booking keeps its total with "refunded" beside it.
     refundTag: s.paymentStatus === "refunded" && action === null && !tripCancel,
   };
 }

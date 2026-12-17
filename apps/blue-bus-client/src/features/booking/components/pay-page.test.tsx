@@ -170,14 +170,51 @@ describe("PayPage gateways", () => {
     expect(screen.getByTestId<HTMLButtonElement>("pay-submit").disabled).toBe(true);
   });
 
-  it("sends the 3-D Secure page once when the pending attempt has an authorize URI", async () => {
-    const attempt = { ...paymentFixture("pending"), authorizeUri: AUTHORIZE };
-    const page = renderPage(pending({ paymentGateway: "omise", payments: [attempt] }));
+  async function submitCard() {
+    window.Omise = {
+      setPublicKey: vi.fn(),
+      createToken: vi.fn<OmiseJs["createToken"]>((_type, _card, cb) => {
+        cb(200, { object: "token", id: "tokn_test_x" });
+      }),
+    };
+    await userEvent.type(await screen.findByLabelText(messages.payment.card.name), "Somchai");
+    await userEvent.type(screen.getByLabelText(messages.payment.card.number), "4242424242424242");
+    await userEvent.type(screen.getByLabelText(messages.payment.card.expiry), "1230");
+    await userEvent.type(screen.getByLabelText(messages.payment.card.cvc), "123");
+    fireEvent.submit(screen.getByTestId("card-form"));
+    await waitFor(() => {
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it("follows the authorize URI the order shows after this page's submit, once", async () => {
+    // A replay during the in-flight create answers without the URI.
+    mocks.mutate.mockImplementation((_vars, opts) => {
+      opts.onSuccess({ payment: paymentFixture("pending"), created: false });
+    });
+    const order = pending({ paymentGateway: "omise" });
+    const page = renderPage(order);
+    await submitCard();
+    expect(assign).not.toHaveBeenCalled();
+    mocks.order = {
+      ...order,
+      payments: [{ ...paymentFixture("pending"), authorizeUri: AUTHORIZE }],
+    };
+    page.rerender();
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith(AUTHORIZE);
     });
     page.rerender();
     expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a link to the bank, without leaving, on a page that did not submit", async () => {
+    const attempt = { ...paymentFixture("pending"), authorizeUri: AUTHORIZE };
+    renderPage(pending({ paymentGateway: "omise", payments: [attempt] }));
+    const link = await screen.findByTestId("pay-authorize-link");
+    expect(link.getAttribute("href")).toBe(AUTHORIZE);
+    expect(link.textContent).toBe(messages.payment.authorizeLink);
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("pays with the card token and follows the authorize URI of the new attempt", async () => {

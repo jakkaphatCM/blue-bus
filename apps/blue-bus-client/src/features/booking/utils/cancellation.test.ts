@@ -439,8 +439,8 @@ describe("operatorNoticeKey", () => {
   it("has th and en copy for the pending variant", () => {
     expect(th.cancellation.cancelled.operatorPendingBody).toContain("คืน");
     expect(en.cancellation.cancelled.operatorPendingBody).toContain("refunded");
-    expect(th.cancellation.cancelled.operatorRefundBody).toContain("จำลอง");
-    expect(en.cancellation.cancelled.operatorRefundBody).toContain("simulated");
+    expect(th.cancellation.cancelled.operatorRefundBody).toContain("คืนเงินแล้ว");
+    expect(en.cancellation.cancelled.operatorRefundBody).toContain("Refunded");
   });
 });
 
