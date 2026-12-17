@@ -78,14 +78,23 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("omise: status %d code %s", e.Status, e.Code)
 }
 
-// IsDefinitive reports a 4xx answer (except 408/429): Omise refused the
-// request, so nothing happened. Network errors, timeouts and 5xx are not.
+// IsDefinitive reports a 4xx answer (except 401/403, 408 and 429): Omise
+// refused the request itself, so nothing happened. Network errors, timeouts
+// and 5xx are not. A rejected key (401/403, IsAuthFailure) is not either: it
+// is our configuration, never the customer's card.
 func IsDefinitive(err error) bool {
 	var ae *APIError
-	if !errors.As(err, &ae) {
+	if !errors.As(err, &ae) || IsAuthFailure(err) {
 		return false
 	}
 	return ae.Status >= 400 && ae.Status < 500 && ae.Status != 408 && ae.Status != 429
+}
+
+// IsAuthFailure reports a 401 or 403: Omise rejected our key (wrong, revoked
+// or lacking permission). Nothing was done.
+func IsAuthFailure(err error) bool {
+	var ae *APIError
+	return errors.As(err, &ae) && (ae.Status == 401 || ae.Status == 403)
 }
 
 func (c *Client) do(ctx context.Context, method, path string, form url.Values, out any) error {

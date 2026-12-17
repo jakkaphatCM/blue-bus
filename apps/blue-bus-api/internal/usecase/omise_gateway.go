@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"go.uber.org/zap"
+
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/omise"
 )
 
@@ -59,6 +61,28 @@ func (g omiseGateway) IsDefinitive(err error) (string, bool) {
 		return "", false
 	}
 	return ae.Code, true
+}
+
+// gatewayAuthFailure reports the HTTP status and error code of an Omise
+// answer that rejected our key (401/403); status 0 means it is not one. Such
+// an error names the status and code only, never the key.
+func gatewayAuthFailure(err error) (status int, code string) {
+	var ae *omise.APIError
+	if !omise.IsAuthFailure(err) || !errors.As(err, &ae) {
+		return 0, ""
+	}
+	return ae.Status, ae.Code
+}
+
+// logGatewayErr logs a failed Omise call at warn, or at error when Omise
+// rejected our key, which needs someone to fix OMISE_SECRET_KEY.
+func logGatewayErr(log *zap.Logger, msg string, err error, fields ...zap.Field) {
+	if st, _ := gatewayAuthFailure(err); st != 0 {
+		log.Error(msg+": omise rejected the API key; check OMISE_SECRET_KEY",
+			append(fields, zap.Int("status", st), zap.Error(err))...)
+		return
+	}
+	log.Warn(msg, append(fields, zap.Error(err))...)
 }
 
 // omiseRefunds adapts the Omise client to RefundGateway.

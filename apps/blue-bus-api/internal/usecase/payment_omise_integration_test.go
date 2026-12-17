@@ -5,13 +5,16 @@ package usecase
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/omise"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
@@ -297,5 +300,56 @@ func TestCreatePayment_Omise_SlowChargeBoundedAndAmbiguous(t *testing.T) {
 	}
 	if row := e.paymentRow(t, v.PublicID); row.GatewayChargeID != nil || row.Status != enums.PaymentStatusPending {
 		t.Errorf("row charge %v status %s, want pending without a charge", row.GatewayChargeID, row.Status)
+	}
+}
+
+// Omise refusing our key (401/403) is not the customer's card: the attempt
+// fails bank_unavailable (nothing was charged) with the code kept, and it is
+// logged at error naming the status, never the key.
+func TestCreatePayment_Omise_RejectedKeyFailsBankUnavailable(t *testing.T) {
+	for _, st := range []int{401, 403} {
+		t.Run(strconv.Itoa(st), func(t *testing.T) {
+			f := &fakeCharges{create: chargeError(&omise.APIError{Status: st, Code: "authentication_failure"})}
+			e := newOmisePayEnv(t, f)
+			core, logs := observer.New(zap.ErrorLevel)
+			e.pay.(*paymentUsecase).log = zap.New(core)
+			v, created, err := e.pay.CreatePayment(t.Context(), e.omiseIn("key-omise-auth"))
+			if err != nil || !created {
+				t.Fatalf("CreatePayment: created=%v err=%v", created, err)
+			}
+			if v.Status != enums.PaymentStatusFailed || v.FailureReason == nil || *v.FailureReason != enums.FailureBankUnavailable {
+				t.Fatalf("view = %+v, want failed bank_unavailable", v)
+			}
+			row := e.paymentRow(t, v.PublicID)
+			if row.GatewayFailureCode == nil || *row.GatewayFailureCode != "authentication_failure" {
+				t.Errorf("code = %v, want authentication_failure", row.GatewayFailureCode)
+			}
+			entries := logs.All()
+			if len(entries) != 1 || entries[0].ContextMap()["status"] != int64(st) {
+				t.Fatalf("error logs = %+v, want one naming status %d", entries, st)
+			}
+		})
+	}
+}
+
+// Omise may answer an authorize_uri on a charge that is already final; it is
+// stored only while the charge waits for 3-D Secure.
+func TestCreatePayment_Omise_FinalChargeStoresNoAuthorizeURI(t *testing.T) {
+	code := "insufficient_fund"
+	for name, info := range map[string]ChargeInfo{
+		"successful": {Status: "successful", Currency: "THB", Amount: 260000},
+		"failed":     {Status: "failed", Currency: "THB", Amount: 260000, FailureCode: &code},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeCharges{create: chargeAnswer(info, "chrg_test_final", omiseURI)}
+			e := newOmisePayEnv(t, f)
+			v, _, err := e.pay.CreatePayment(t.Context(), e.omiseIn("key-omise-fin"))
+			if err != nil || v.AuthorizeURI != nil {
+				t.Fatalf("view = %+v err = %v, want no authorizeUri", v, err)
+			}
+			if row := e.paymentRow(t, v.PublicID); row.AuthorizeURI != nil || row.GatewayChargeID == nil {
+				t.Errorf("row uri %v charge %v, want NULL uri with the charge", row.AuthorizeURI, row.GatewayChargeID)
+			}
+		})
 	}
 }

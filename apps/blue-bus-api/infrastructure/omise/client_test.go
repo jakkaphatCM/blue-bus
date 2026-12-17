@@ -148,3 +148,19 @@ func TestListRefunds_ToleratesNonStringMetadata(t *testing.T) {
 		t.Errorf("string value = %q %v, want p1", v, ok)
 	}
 }
+
+// A rejected key (401/403) is our configuration, not the customer's card:
+// it is not a definitive refusal of the charge, and it is told apart.
+func TestAuthFailure_NotDefinitive(t *testing.T) {
+	for _, st := range []int{401, 403} {
+		err := error(&APIError{Status: st, Code: "authentication_failure"})
+		if IsDefinitive(err) || !IsAuthFailure(err) {
+			t.Errorf("%d: definitive %v auth %v, want false / true", st, IsDefinitive(err), IsAuthFailure(err))
+		}
+	}
+	for _, err := range []error{&APIError{Status: 400, Code: "used_token"}, &APIError{Status: 503}, context.DeadlineExceeded} {
+		if IsAuthFailure(err) {
+			t.Errorf("%v: auth failure, want not", err)
+		}
+	}
+}

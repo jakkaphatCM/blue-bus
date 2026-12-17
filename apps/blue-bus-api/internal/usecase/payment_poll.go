@@ -62,7 +62,7 @@ func (u *paymentUsecase) pollOne(ctx context.Context, p *models.Payment) (bool, 
 		switch {
 		case err != nil:
 			// Omise unreachable says nothing about whether a charge exists.
-			log.Warn("omise poll: charge search failed", zap.Error(err))
+			logGatewayErr(log, "omise poll: charge search failed", err)
 			return false, u.payments.Reschedule(ctx, p.ID, now.Add(omisePollDelay(p, now)))
 		case found == nil && now.Sub(p.CreatedAt) < OmiseChargelessGiveUp:
 			// Search lags behind charge creation: a miss this early proves nothing.
@@ -96,7 +96,7 @@ func (u *paymentUsecase) pollOne(ctx context.Context, p *models.Payment) (bool, 
 	info, err := u.charges.RetrieveCharge(ctx, chargeID)
 	now := u.now()
 	if err != nil {
-		log.Warn("omise poll: charge retrieval failed", zap.String("charge", chargeID), zap.Error(err))
+		logGatewayErr(log, "omise poll: charge retrieval failed", err, zap.String("charge", chargeID))
 		return false, u.payments.Reschedule(ctx, p.ID, now.Add(omisePollDelay(p, now)))
 	}
 	want, err := satangOf(p.Amount)

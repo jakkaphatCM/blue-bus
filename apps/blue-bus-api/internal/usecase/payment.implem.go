@@ -153,7 +153,8 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 //   - a final charge (non-3DS card) is settled at once through Settle;
 //   - a pending charge (3-D Secure) keeps the attempt pending with its
 //     authorize URI, rechecked by the poller after OmisePollFast;
-//   - a refusal (4xx) fails the attempt as card_declined with the code;
+//   - a refusal (4xx) fails the attempt as card_declined with the code, or
+//     as bank_unavailable when Omise rejected our key (401/403);
 //   - anything else, a call cut off at OmiseCreateChargeTimeout included, is
 //     ambiguous (a charge may exist): the attempt stays pending without a
 //     charge id and the poller resolves it.
@@ -172,12 +173,18 @@ func (u *paymentUsecase) chargeCard(ctx context.Context, p *models.Payment, orde
 	})
 	cancel()
 	if err != nil {
+		reason := enums.FailureCardDeclined
 		code, definitive := u.charges.IsDefinitive(err)
+		if st, authCode := gatewayAuthFailure(err); st != 0 {
+			// Omise rejected our key, so nothing was charged; the card is
+			// not at fault.
+			logGatewayErr(log, "omise charge refused", err)
+			code, definitive, reason = authCode, true, enums.FailureBankUnavailable
+		}
 		if !definitive {
 			log.Warn("omise charge outcome unknown; the poller resolves it", zap.Error(err))
 			return u.attemptView(ctx, p.ID, nil)
 		}
-		reason := enums.FailureCardDeclined
 		var codePtr *string
 		if code != "" {
 			codePtr = &code
@@ -188,6 +195,11 @@ func (u *paymentUsecase) chargeCard(ctx context.Context, p *models.Payment, orde
 		return u.attemptView(ctx, p.ID, nil)
 	}
 
+	if info.Status != "pending" {
+		// Only a charge waiting for 3-D Secure has somewhere to send the
+		// browser; Omise may answer a URI on a final charge too.
+		uri = ""
+	}
 	if err := u.tx.InTx(ctx, func(ctx context.Context) error {
 		return u.payments.SetCharge(ctx, p.ID, chargeID, uri, u.now().Add(OmisePollFast))
 	}); err != nil {
