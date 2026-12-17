@@ -58,7 +58,7 @@ describe("Timeline", () => {
       "ลูกค้าขอยกเลิก",
       "อนุมัติคำขอยกเลิก",
       "Admin ยกเลิกการจอง",
-      "คืนเงิน ฿540.00 (จำลอง)",
+      "คืนเงิน ฿540.00",
     ]);
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -173,7 +173,7 @@ describe("Timeline", () => {
     expect(html).toContain("ยืนยันการจอง ออกตั๋ว");
     expect(html).toContain("เช็กอิน");
     expect(html).toContain("ยกเลิกการจอง");
-    expect(html).toContain("คืนเงิน (จำลอง)");
+    expect(html).toContain("คืนเงิน");
     expect(html).toContain("ลูกค้าขอยกเลิก");
     expect(html).not.toContain("undefined");
     expect(html).not.toContain("NaN");

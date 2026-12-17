@@ -108,7 +108,7 @@ describe("CancellationCard", () => {
     expect(html).toContain("ปรีชา (Admin)");
     expect(html).toContain("11 ธ.ค. 69 10:31");
     expect(html).toContain("ลูกค้าโทรแจ้งป่วย ยืนยันตัวตนแล้ว");
-    expect(html).toContain("฿540.00 (จำลอง)");
+    expect(html).toContain("฿540.00");
     expect(html).not.toContain("ยกเลิกไม่ได้");
   });
 
@@ -161,6 +161,6 @@ describe("CancellationCard", () => {
     expect(html).not.toContain("ไปที่คำขอยกเลิก");
     expect(html).not.toContain("อนุมัติแล้ว");
     expect(html).toContain("ลูกค้าโทรแจ้งป่วย ยืนยันตัวตนแล้ว");
-    expect(html).toContain("฿540.00 (จำลอง)");
+    expect(html).toContain("฿540.00");
   });
 });

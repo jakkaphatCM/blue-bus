@@ -67,7 +67,7 @@ describe("PaymentCard", () => {
     expect(html).toContain(WARNING);
     expect(html).toContain("ต้องคืนเงิน");
     expect(html).toContain(
-      "เงินเข้ามาหลังหมดเวลาชำระ (11 ธ.ค. 69 09:24 · เกินมา 9 วินาที) การจองนี้จึงไม่ได้ยืนยัน ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า (จำลอง)",
+      "เงินเข้ามาหลังหมดเวลาชำระ (11 ธ.ค. 69 09:24 · เกินมา 9 วินาที) การจองนี้จึงไม่ได้ยืนยัน ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า",
     );
     expect(html).toContain("ส่ง 11 ธ.ค. 69 09:23 · ผลกลับ 09:24");
     expect(html).not.toContain("คืนเงินแล้ว");
@@ -79,7 +79,7 @@ describe("PaymentCard", () => {
       attempts: late.attempts.map((a) => ({ ...a, late: false })),
     });
     expect(html).toContain(WARNING);
-    expect(html).toContain("เงินเข้าแล้วแต่ยืนยันการจองไม่ได้ ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า (จำลอง)");
+    expect(html).toContain("เงินเข้าแล้วแต่ยืนยันการจองไม่ได้ ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า");
   });
 
   it("shows the D3 warning only for refund_required", () => {

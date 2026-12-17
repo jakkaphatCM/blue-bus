@@ -30,7 +30,7 @@ function overrunOf(expiresAt: string, resolvedAt: string): Overrun {
   return { unit: "hours", count: Math.floor(seconds / 3600) };
 }
 
-/** D3: why this attempt's money is owed back. No action: refunds are simulated. */
+/** D3: why this attempt's money is owed back. No action here: refunds are settled by the payment gateway. */
 function RefundWarning({ booking, attempt }: { booking: BookingDetail; attempt?: BookingAttempt }) {
   const t = useTranslations("bookings.detail.payment");
   const locale = useLocale() as Locale;
