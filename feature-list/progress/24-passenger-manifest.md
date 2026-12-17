@@ -7,9 +7,9 @@ Last updated: 2026-12-17
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done, PR #26 | `GET /api/v1/trips/:tripId/manifest` (Admin and Staff, Staff through `CanAccessTrip`). MAN-02 (2026-12-17, branch `feat/manifest-seat-view`): the manifest also carries `layout`. |
+| API | done, PR #26 | `GET /api/v1/trips/:tripId/manifest` (Admin and Staff, Staff through `CanAccessTrip`). MAN-02 (2026-12-17, merged as PR #62): the manifest also carries `layout`. |
 | Client | n/a | Customers never use this screen. |
-| Backoffice | done, PR #27 | Staff manifest with client-side search and history tab; Admin read-only box and passengers page. MAN-02 (2026-12-17): the "ผังที่นั่ง" tab on the Staff trip page. |
+| Backoffice | done, PR #27 | Staff manifest with client-side search and history tab; Admin read-only box and passengers page. MAN-02 (2026-12-17, PR #62): the "ผังที่นั่ง" tab on the Staff trip page. |
 
 ## Decisions
 
@@ -31,7 +31,7 @@ Last updated: 2026-12-17
 ## Open items / next steps
 
 - [x] Backoffice manifest with client-side search; Admin read-only box on the trip page (part 2)
-- [x] MAN-02 seat-information view (2026-12-17, branch `feat/manifest-seat-view`). Design: `.context/plans/2026-12-17-01-seat-view-design.md`; plan: `.context/plans/2026-12-17-02-seat-view.md`; mockup: `.context/mockups/seat-view/`; screenshots: `.context/screenshots/seat-view/`.
+- [x] MAN-02 seat-information view (2026-12-17, merged as PR #62). Design: `.context/plans/2026-12-17-01-seat-view-design.md`; plan: `.context/plans/2026-12-17-02-seat-view.md`; mockup: `.context/mockups/seat-view/`; screenshots: `.context/screenshots/seat-view/`.
 
 ## Gotchas
 
