@@ -7,7 +7,7 @@ import { clockOffsetMs } from "@/lib/countdown";
 import { isAwaitingResult, latestPayment } from "@/lib/order-payment";
 import type { Booking } from "@/types/booking";
 import type { Order, OrderSnapshot } from "@/types/order";
-import type { CreatePaymentBody } from "../utils/payment-form";
+import type { CardPaymentBody, CreatePaymentBody } from "../utils/payment-form";
 import { shouldPollForLateResult } from "../utils/payment-state";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 import { cancelOrder, createOrder, createPayment, fetchOrder } from "./orders-api";
@@ -232,8 +232,13 @@ export async function applyOrderPayment(queryClient: QueryClient, orderId: strin
 export function useCreatePayment(orderId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ body, idempotencyKey }: { body: CreatePaymentBody; idempotencyKey: string }) =>
-      createPayment(orderId, body, idempotencyKey),
+    mutationFn: ({
+      body,
+      idempotencyKey,
+    }: {
+      body: CreatePaymentBody | CardPaymentBody;
+      idempotencyKey: string;
+    }) => createPayment(orderId, body, idempotencyKey),
     onSuccess: () => applyOrderPayment(queryClient, orderId),
   });
 }

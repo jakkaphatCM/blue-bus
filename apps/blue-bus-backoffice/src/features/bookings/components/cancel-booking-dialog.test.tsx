@@ -62,7 +62,7 @@ describe("CancelBookingDialog (X1)", () => {
   });
 
   it("names the refund, the seats and the email", () => {
-    expect(html).toContain("คืนเงิน <b>฿1,300.00</b> ให้ลูกค้า (จำลอง)");
+    expect(html).toContain("คืนเงิน <b>฿1,300.00</b> ให้ลูกค้า");
     expect(html).toContain("ที่นั่ง 3A, 3B ว่างให้คนอื่นจองทันที ตั๋วทุกใบใช้ไม่ได้");
     expect(html).toContain("ส่งอีเมลแจ้ง somchai@example.com");
   });

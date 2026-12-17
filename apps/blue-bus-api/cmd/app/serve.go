@@ -10,6 +10,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/database"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/httpserver"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/omise"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/realtime"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
@@ -89,6 +90,8 @@ func newServeCmd() *cobra.Command {
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
+					worker.RunPaymentGatewayPoll,
+					worker.RunPaymentRefunds,
 					worker.RunEmailOutbox,
 					worker.RunObjectDeletions,
 					worker.RunTripGenerator,
@@ -118,6 +121,7 @@ func coreProviders() fx.Option {
 		newTokenIssuer,
 		newHoldDeps,
 		newBookingDeps,
+		newOmiseGateways,
 		newPaymentDeps,
 		objectstore.NewS3Store, // no network call at startup
 
@@ -141,6 +145,7 @@ func coreProviders() fx.Option {
 		repository.NewOrderRepository,
 		repository.NewBookingRepository,
 		repository.NewPaymentRepository,
+		repository.NewPaymentRefundRepository,
 		repository.NewEmailOutboxRepository,
 		repository.NewTicketRepository,
 		repository.NewCancellationRequestRepository,
@@ -155,6 +160,7 @@ func coreProviders() fx.Option {
 		usecase.NewBookingUsecase,
 		usecase.NewOrderUsecase,
 		usecase.NewPaymentUsecase,
+		newPaymentRefundUsecase,
 		usecase.NewEmailOutboxUsecase,
 		usecase.NewEmailEnqueuer,
 		usecase.NewObjectDeletionUsecase,
@@ -218,10 +224,11 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
 	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
 	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
-	c clock.Clock, cfg *config.Config) usecase.BookingDeps {
+	refunds repository.PaymentRefundRepository, c clock.Clock, cfg *config.Config) usecase.BookingDeps {
 	return usecase.BookingDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
-		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, CheckIns: checkIns, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
+		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, CheckIns: checkIns,
+		PaymentRefunds: refunds, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 }
 
@@ -277,24 +284,48 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 	orders repository.OrderRepository, bookings repository.BookingRepository, access repository.StaffAccessRepository,
 	users repository.UserRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
 	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
-	emails usecase.EmailEnqueuer, c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
+	refunds repository.PaymentRefundRepository, emails usecase.EmailEnqueuer, c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
 	return usecase.TripOpsDeps{
 		Tx: tx, Trips: trips, Routes: routes, Buses: buses, Holds: holds, Seats: seats, Orders: orders, Bookings: bookings,
 		Access: access, Users: users, Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests,
-		CheckIns: checkIns, Emails: emails, Clock: c, Log: log,
+		CheckIns: checkIns, PaymentRefunds: refunds, Emails: emails, Clock: c, Log: log,
 	}
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the
-// configured simulated callback delay.
+// configured gateway and simulated callback delay. Charges is nil unless an
+// Omise key is set.
 func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
 	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
-	c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
+	refunds repository.PaymentRefundRepository, gws omiseGateways, c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
 	return usecase.PaymentDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
-		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
+		Payments: payments, Tickets: tickets, PaymentRefunds: refunds, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
+		Gateway: cfg.Gateway(), Charges: gws.charges, ClientURL: cfg.ClientURL,
 	}
+}
+
+// omiseGateways are the Omise adapters; both stay nil unless an Omise key is
+// set. They are built under the simulator too when a key is set, so the
+// poller and refund worker finish Omise work started before a switch.
+type omiseGateways struct {
+	charges usecase.ChargeGateway
+	refunds usecase.RefundGateway
+}
+
+// newOmiseGateways builds the one Omise client (key set only) and its adapters.
+func newOmiseGateways(cfg *config.Config) omiseGateways {
+	if !cfg.OmiseEnabled() {
+		return omiseGateways{}
+	}
+	c := omise.New(cfg.OmiseAPIBase, cfg.OmiseSecretKey, nil)
+	return omiseGateways{charges: usecase.NewOmiseGateway(c), refunds: usecase.NewOmiseRefundGateway(c)}
+}
+
+// newPaymentRefundUsecase builds the gateway refund outbox's usecase.
+func newPaymentRefundUsecase(refunds repository.PaymentRefundRepository, gws omiseGateways, c clock.Clock, log *zap.Logger) usecase.PaymentRefundUsecase {
+	return usecase.NewPaymentRefundUsecase(refunds, gws.refunds, c, log)
 }
 
 // newTicketDeps builds the ticket usecase's dependencies.

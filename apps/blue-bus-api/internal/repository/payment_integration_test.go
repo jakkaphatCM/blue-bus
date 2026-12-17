@@ -28,7 +28,7 @@ func newPayment(orderID, userID uint, key string, due time.Time) *models.Payment
 		IdempotencyKey: key,
 		Amount:         decimal.RequireFromString("650.00"),
 		Status:         enums.PaymentStatusPending,
-		Outcome:        enums.PaymentOutcomeSuccess,
+		Outcome:        outcomeOf(enums.PaymentOutcomeSuccess),
 		CallbackDueAt:  due,
 		CallbackNextAt: due,
 	}
@@ -105,25 +105,68 @@ func TestPaymentRepo_ClaimDue(t *testing.T) {
 	mk("CCCCCC", "key-deliver-1", now, func(p *models.Payment) { d := now; p.CallbackDeliveredAt = &d })
 	mk("DDDDDD", "key-maxed-001", now, func(p *models.Payment) { p.CallbackAttempts = maxAttempts })
 
-	got, err := r.ClaimDueCallbacks(ctx, now, lease, maxAttempts, 20)
+	got, err := r.ClaimDueCallbacks(ctx, enums.PaymentGatewaySimulator, now, lease, maxAttempts, 20)
 	if err != nil || len(got) != 1 || got[0].ID != due.ID {
 		t.Fatalf("claim 1 = %+v, %v", got, err)
 	}
 	if got[0].CallbackAttempts != 1 || !got[0].CallbackNextAt.Equal(now.Add(lease)) {
 		t.Fatalf("claimed row attempts %d next %v", got[0].CallbackAttempts, got[0].CallbackNextAt)
 	}
-	if got, err := r.ClaimDueCallbacks(ctx, now.Add(lease-time.Second), lease, maxAttempts, 20); err != nil || len(got) != 0 {
+	if got, err := r.ClaimDueCallbacks(ctx, enums.PaymentGatewaySimulator, now.Add(lease-time.Second), lease, maxAttempts, 20); err != nil || len(got) != 0 {
 		t.Fatalf("claim before lease end = %+v, %v", got, err)
 	}
-	got, err = r.ClaimDueCallbacks(ctx, now.Add(lease), lease, maxAttempts, 20)
+	got, err = r.ClaimDueCallbacks(ctx, enums.PaymentGatewaySimulator, now.Add(lease), lease, maxAttempts, 20)
 	if err != nil || len(got) != 1 || got[0].ID != due.ID || got[0].CallbackAttempts != 2 {
 		t.Fatalf("claim after lease = %+v, %v", got, err)
 	}
 	if err := r.MarkCallbackDelivered(ctx, due.ID, now); err != nil {
 		t.Fatalf("deliver: %v", err)
 	}
-	if got, err := r.ClaimDueCallbacks(ctx, now.Add(45*time.Second), lease, maxAttempts, 20); err != nil || len(got) != 0 {
+	if got, err := r.ClaimDueCallbacks(ctx, enums.PaymentGatewaySimulator, now.Add(45*time.Second), lease, maxAttempts, 20); err != nil || len(got) != 0 {
 		t.Fatalf("claim after delivery = %+v, %v", got, err)
+	}
+}
+
+// Each worker claims only its own gateway's rows, only while pending; the
+// omise poll (maxAttempts 0) never runs out of attempts.
+func TestClaimDueCallbacks_FiltersByGateway(t *testing.T) {
+	db, ctx := setup(t)
+	u := newUser(t, db, "a@example.com")
+	r := repository.NewPaymentRepository(db)
+	now := time.Now().Truncate(time.Millisecond)
+	const lease = 30 * time.Second
+
+	mk := func(ref, key string, mut func(*models.Payment)) *models.Payment {
+		b := persistedBooking(t, db, ctx, u.ID, ref)
+		p := newPayment(b.OrderID, u.ID, key, now)
+		if mut != nil {
+			mut(p)
+		}
+		if err := r.Create(ctx, p); err != nil {
+			t.Fatalf("create %s: %v", key, err)
+		}
+		return p
+	}
+	omise := func(p *models.Payment) { p.Gateway, p.Outcome = enums.PaymentGatewayOmise, nil }
+	sim := mk("AAAAAA", "key-sim-00001", nil)
+	om := mk("BBBBBB", "key-omise-001", func(p *models.Payment) { omise(p); p.CallbackAttempts = 500 })
+	mk("CCCCCC", "key-omise-002", func(p *models.Payment) { omise(p); p.Status = enums.PaymentStatusFailed })
+	mk("DDDDDD", "key-sim-00002", func(p *models.Payment) { p.Status = enums.PaymentStatusSucceeded })
+
+	got, err := r.ClaimDueCallbacks(ctx, enums.PaymentGatewayOmise, now, lease, 0, 20)
+	if err != nil || len(got) != 1 || got[0].ID != om.ID || got[0].CallbackAttempts != 501 {
+		t.Fatalf("omise claim = %+v, %v; want only the pending omise row", got, err)
+	}
+	got, err = r.ClaimDueCallbacks(ctx, enums.PaymentGatewaySimulator, now, lease, 10, 20)
+	if err != nil || len(got) != 1 || got[0].ID != sim.ID {
+		t.Fatalf("simulator claim = %+v, %v; want only the pending simulator row", got, err)
+	}
+	if err := r.Reschedule(ctx, om.ID, now.Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	got, err = r.ClaimDueCallbacks(ctx, enums.PaymentGatewayOmise, now, lease, 0, 20)
+	if err != nil || len(got) != 1 || got[0].ID != om.ID {
+		t.Fatalf("claim after reschedule = %+v, %v", got, err)
 	}
 }
 
@@ -144,7 +187,7 @@ func TestPaymentRepo_ClaimSkipLocked(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			got, err := r.ClaimDueCallbacks(ctx, now, 30*time.Second, 10, 1)
+			got, err := r.ClaimDueCallbacks(ctx, enums.PaymentGatewaySimulator, now, 30*time.Second, 10, 1)
 			counts[i], errs[i] = len(got), err
 		}()
 	}
@@ -201,7 +244,7 @@ func TestPaymentRepo_ListByOrders(t *testing.T) {
 	mk := func(o *models.Order, key string, age time.Duration) uint {
 		p := &models.Payment{
 			PublicID: id.New(), OrderID: o.ID, UserID: u.ID, IdempotencyKey: key,
-			Amount: decimal.RequireFromString("650.00"), Status: enums.PaymentStatusFailed, Outcome: enums.PaymentOutcomeFailure,
+			Amount: decimal.RequireFromString("650.00"), Status: enums.PaymentStatusFailed, Outcome: outcomeOf(enums.PaymentOutcomeFailure),
 			CallbackDueAt: now, CallbackNextAt: now, CreatedAt: now.Add(-age), UpdatedAt: now,
 		}
 		if err := db.Conn(t.Context()).Create(p).Error; err != nil {
@@ -229,3 +272,5 @@ func TestPaymentRepo_ListByOrders(t *testing.T) {
 		t.Errorf("empty input = %v, %v", got, err)
 	}
 }
+
+func outcomeOf(o enums.PaymentOutcome) *enums.PaymentOutcome { return &o }

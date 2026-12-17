@@ -304,7 +304,7 @@ function PaymentSummaryCard({ order, notice }: { order: Order; notice: OrderNoti
           </div>
           <span className="text-caption text-muted">
             {order.status === "expired" ? `${t("refundDueLate")} · ` : null}
-            {tCxl("noRealTransfer")}
+            {tCxl("refundToPaymentMethod")}
           </span>
         </>
       ) : null}
@@ -313,7 +313,7 @@ function PaymentSummaryCard({ order, notice }: { order: Order; notice: OrderNoti
           {refunded?.resolvedAt
             ? `${t("refundedLate", { time: formatClock(refunded.resolvedAt, locale) })} · `
             : null}
-          {tCxl("noRealTransfer")}
+          {tCxl("refundToPaymentMethod")}
         </span>
       ) : null}
       {notice === "paid" && order.paidAt ? (

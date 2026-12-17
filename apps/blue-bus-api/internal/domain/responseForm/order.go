@@ -36,7 +36,9 @@ type OrderCancellationResponse struct {
 // are RFC 3339 in UTC; CreatedAt is when the order was placed and ServerTime
 // the now Status was judged against.
 // Payments are the order's attempts, newest first, with their shown status;
-// PaymentStatus is the order-level summary.
+// PaymentStatus is the order-level summary. PaymentGateway is the API's
+// configured gateway, which decides the pay form and the payment request's
+// fields.
 type OrderResponse struct {
 	ID         string                 `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PE"`
 	Status     string                 `json:"status" example:"pending_payment" enums:"pending_payment,paid,expired,cancelled"`
@@ -51,9 +53,10 @@ type OrderResponse struct {
 	CancellationReason *string                   `json:"cancellationReason" example:"customer" enums:"customer,replaced,trip_cancelled"`
 	Cancellation       OrderCancellationResponse `json:"cancellation"`
 
-	Bookings      []OrderBookingResponse   `json:"bookings"`
-	Payments      []PaymentAttemptResponse `json:"payments"`
-	PaymentStatus string                   `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	Bookings       []OrderBookingResponse   `json:"bookings"`
+	Payments       []PaymentAttemptResponse `json:"payments"`
+	PaymentStatus  string                   `json:"paymentStatus" example:"pending" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
+	PaymentGateway string                   `json:"paymentGateway" example:"omise" enums:"simulator,omise"`
 }
 
 func newOrderBookingResponse(b usecase.OrderBookingView) OrderBookingResponse {
@@ -73,7 +76,9 @@ func newOrderBookingResponse(b usecase.OrderBookingView) OrderBookingResponse {
 	}
 }
 
-func NewOrderResponse(v *usecase.OrderView) OrderResponse {
+// NewOrderResponse maps an order view; gateway is the configured payment
+// gateway.
+func NewOrderResponse(v *usecase.OrderView, gateway string) OrderResponse {
 	bookings := make([]OrderBookingResponse, len(v.Bookings))
 	for i, b := range v.Bookings {
 		bookings[i] = newOrderBookingResponse(b)
@@ -96,9 +101,10 @@ func NewOrderResponse(v *usecase.OrderView) OrderResponse {
 		CancellationReason: nilIfEmpty(derefReason(v.CancellationReason)),
 		Cancellation:       OrderCancellationResponse{Allowed: v.Cancellation.Allowed, Reason: nilIfEmpty(v.Cancellation.Reason)},
 
-		Bookings:      bookings,
-		Payments:      payments,
-		PaymentStatus: string(v.PaymentStatus),
+		Bookings:       bookings,
+		Payments:       payments,
+		PaymentStatus:  string(v.PaymentStatus),
+		PaymentGateway: gateway,
 	}
 }
 

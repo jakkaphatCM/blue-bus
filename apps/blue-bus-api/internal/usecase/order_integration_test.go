@@ -69,7 +69,7 @@ func (e *holdEnv) insertPayment(t *testing.T, o *OrderView, status enums.Payment
 	now := e.clk.Now()
 	p := &models.Payment{
 		PublicID: id.New(), OrderID: row.ID, UserID: row.UserID, IdempotencyKey: id.New(),
-		Amount: row.Total, Status: status, Outcome: enums.PaymentOutcomeSuccess,
+		Amount: row.Total, Status: status, Outcome: outcomeOf(enums.PaymentOutcomeSuccess),
 		CallbackDueAt: now.Add(time.Minute), CallbackNextAt: now.Add(time.Minute),
 	}
 	if status == enums.PaymentStatusFailed {
@@ -1139,3 +1139,5 @@ func TestCreateHold_ConcurrentWithCreateOrder(t *testing.T) {
 	}
 	t.Logf("order committed first in %d of %d rounds", orderedFirst, rounds)
 }
+
+func outcomeOf(o enums.PaymentOutcome) *enums.PaymentOutcome { return &o }

@@ -49,3 +49,8 @@ export const paymentFormSchema = z
 
 /** What the form holds; the parsed output is a `CreatePaymentBody`. */
 export type PaymentFormValues = z.input<typeof paymentFormSchema>;
+
+/** `POST /orders/{id}/payments` body with the Omise gateway: the one-time card token only. */
+export interface CardPaymentBody {
+  cardToken: string;
+}

@@ -30,7 +30,15 @@ export const PAYMENT_STATUSES: readonly PaymentStatus[] = [
 ];
 export type PaymentStatusFilter = PaymentStatus;
 
-export type FailureReason = "card_declined" | "insufficient_funds" | "bank_unavailable";
+export type FailureReason =
+  | "card_declined"
+  | "insufficient_funds"
+  | "bank_unavailable"
+  | "expired_card"
+  | "payment_cancelled";
+
+export type PaymentGateway = "simulator" | "omise";
+export type RefundJobStatus = "pending" | "succeeded" | "failed";
 export type TripStatus = "scheduled" | "departed" | "completed" | "cancelled";
 export type TicketStatus = "valid" | "used" | "cancelled" | "expired";
 export type CancellationReason =
@@ -194,6 +202,22 @@ export interface BookingAttempt {
   resolvedAt: string | null;
   /** The callback landed after the order's deadline. */
   late: boolean;
+  gateway: PaymentGateway;
+  /** Omise charge ID; null for the simulator. */
+  gatewayChargeId: string | null;
+  /** The gateway's raw failure code, when it gave one. */
+  gatewayFailureCode: string | null;
+}
+
+/** A refund job: this booking's own, or a whole-attempt one of its order. */
+export interface GatewayRefund {
+  id: string;
+  /** Decimal string. */
+  amount: string;
+  status: RefundJobStatus;
+  gatewayRefundId: string | null;
+  lastError: string | null;
+  createdAt: string;
 }
 
 export interface BookingDetail {
@@ -219,6 +243,7 @@ export interface BookingDetail {
   tripCancelled: boolean;
   customer: { id: string; name: string; email: string };
   attempts: BookingAttempt[];
+  gatewayRefunds: GatewayRefund[];
   order: { id: string; total: string; others: { id: string; reference: string; total: string }[] };
   tripStatus: TripStatus;
   busPlate: string;

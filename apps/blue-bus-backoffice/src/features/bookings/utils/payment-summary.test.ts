@@ -10,6 +10,9 @@ const attempt = (over: Partial<BookingAttempt>): BookingAttempt => ({
   createdAt: "2026-12-11T02:14:50Z",
   resolvedAt: "2026-12-11T02:15:00Z",
   late: false,
+  gateway: "simulator",
+  gatewayChargeId: null,
+  gatewayFailureCode: null,
   ...over,
 });
 

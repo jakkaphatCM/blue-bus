@@ -118,7 +118,7 @@ func TestCreatePayment_AmountIsOrderTotal(t *testing.T) {
 	if !p.CallbackDueAt.Equal(want) || !p.CallbackNextAt.Equal(want) || p.CallbackAttempts != 0 || p.CallbackDeliveredAt != nil {
 		t.Errorf("callback due %s next %s attempts %d, want %s / 0", p.CallbackDueAt, p.CallbackNextAt, p.CallbackAttempts, want)
 	}
-	if p.Status != enums.PaymentStatusPending || p.Outcome != enums.PaymentOutcomeSuccess || p.IdempotencyKey != "key-success-1" {
+	if p.Status != enums.PaymentStatusPending || p.Outcome == nil || *p.Outcome != enums.PaymentOutcomeSuccess || p.IdempotencyKey != "key-success-1" {
 		t.Errorf("row = %+v", p)
 	}
 }
@@ -326,8 +326,8 @@ func newPaymentUC(e *holdEnv, clk func() time.Time) PaymentUsecase {
 		Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
 		Orders:   repository.NewOrderRepository(e.db),
 		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
-		Tickets: repository.NewTicketRepository(e.db), Clock: clk, CallbackDelay: payDelay,
-		Log: zap.NewNop(),
+		Tickets: repository.NewTicketRepository(e.db), PaymentRefunds: repository.NewPaymentRefundRepository(e.db),
+		Clock: clk, CallbackDelay: payDelay, Log: zap.NewNop(),
 	})
 }
 
@@ -887,6 +887,19 @@ func TestCallback_MismatchedPayload(t *testing.T) {
 	requireOrderPending(t, e.holdEnv, e.order, e.orderHold, e.heldSeats())
 }
 
+// A callback naming an Omise attempt (no stored outcome) is ignored, not a panic.
+func TestCallback_GatewayPaymentWithoutOutcomeIgnored(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	if err := e.db.Exec(`UPDATE payments SET gateway = 'omise', outcome = NULL, gateway_charge_id = 'chrg_test_x' WHERE public_id = ?`, p.PublicID).Error; err != nil {
+		t.Fatal(err)
+	}
+	e.callback(t, e.pay, PaymentCallback{PaymentID: p.PublicID, Outcome: enums.PaymentOutcomeSuccess}, "ignored")
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusPending {
+		t.Errorf("payment status %s, want pending", pr.Status)
+	}
+}
+
 // holdOfOrder reads the hold the order was converted from.
 func (e *holdEnv) holdOfOrder(t *testing.T, orderPublicID string) models.Hold {
 	t.Helper()
@@ -915,4 +928,49 @@ func (e *holdEnv) holdOfBooking(t *testing.T, bookingPublicID string) models.Hol
 // the time that was written.
 func sameMicros(got, want time.Time) bool {
 	return got.Sub(want).Abs() < time.Microsecond
+}
+
+// omiseAttempt turns a simulator attempt into an Omise-shaped one.
+func (e *payEnv) omiseAttempt(t *testing.T) *PaymentView {
+	t.Helper()
+	p := e.startPayment(t, enums.PaymentOutcomeSuccess, nil)
+	if err := e.db.Exec(`UPDATE payments SET gateway = 'omise', outcome = NULL, gateway_charge_id = 'chrg_test_x' WHERE public_id = ?`, p.PublicID).Error; err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func (e *payEnv) paymentID(t *testing.T, publicID string) uint {
+	t.Helper()
+	return e.paymentRow(t, publicID).ID
+}
+
+func TestSettle_AmountMismatchIsRefundRequired(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.omiseAttempt(t)
+	got, err := e.pay.Settle(t.Context(), e.paymentID(t, p.PublicID), GatewayResult{Succeeded: true, AmountMismatch: true})
+	if err != nil || got != string(enums.PaymentStatusRefundRequired) {
+		t.Fatalf("Settle = %q, %v; want refund_required", got, err)
+	}
+	if n := e.count(t, "tickets"); n != 0 {
+		t.Errorf("tickets = %d, want 0", n)
+	}
+	requireOrderPending(t, e.holdEnv, e.order, e.orderHold, e.heldSeats())
+}
+
+func TestSettle_FailureStoresGatewayCode(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.omiseAttempt(t)
+	reason, code := enums.FailureCardDeclined, "stolen_or_lost_card"
+	got, err := e.pay.Settle(t.Context(), e.paymentID(t, p.PublicID), GatewayResult{FailureReason: &reason, FailureCode: &code})
+	if err != nil || got != string(enums.PaymentStatusFailed) {
+		t.Fatalf("Settle = %q, %v; want failed", got, err)
+	}
+	pr := e.paymentRow(t, p.PublicID)
+	if pr.FailureReason == nil || *pr.FailureReason != enums.FailureCardDeclined {
+		t.Errorf("failure_reason = %v, want card_declined", pr.FailureReason)
+	}
+	if pr.GatewayFailureCode == nil || *pr.GatewayFailureCode != code {
+		t.Errorf("gateway_failure_code = %v, want %s", pr.GatewayFailureCode, code)
+	}
 }

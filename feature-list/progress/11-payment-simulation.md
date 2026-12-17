@@ -1,4 +1,4 @@
-# 11 — Payment simulation
+# 11 — Payment simulation (and Omise test mode)
 
 Spec: [features/11-payment-simulation.md](../features/11-payment-simulation.md)
 Last updated: 2026-12-17
@@ -7,9 +7,9 @@ Last updated: 2026-12-17
 
 | App | State | Notes |
 | --- | --- | --- |
-| API | done; order payments in PR #30 | Payments, tickets, signed callback endpoint, durable callback outbox and worker, P4 refusal in `POST /holds`. Since 2026-12-09 attempts are on the order: `POST /orders/:orderId/payments` (was `/bookings/:id/payments`). |
-| Client | done; since 2026-12-09 `/orders/{id}/pay` and the order page `/orders/{id}` | `/bookings/{id}/pay` (simulator form, waiting state), attempts list, confirmed/refund states on the booking page, P4 message in the replace sheet. E2E: client `pnpm e2e` 13/13 passed (incl. `e2e/payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04. Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets). |
-| Backoffice | Admin payment view: feature 21, done | Payment card on `/admin/bookings/[id]` with attempts and the `refund_required` explanation. |
+| API | done; Omise test mode (2026-12-17, branch feat/payment-omise-test-mode): `PAYMENT_GATEWAY=omise` charges cards through Omise, poller and refund workers; simulator stays the default; real refunds at every refund point. Earlier: done; order payments in PR #30 | Payments, tickets, signed callback endpoint, durable callback outbox and worker, P4 refusal in `POST /holds`. Since 2026-12-09 attempts are on the order: `POST /orders/:orderId/payments` (was `/bookings/:id/payments`). |
+| Client | done; Omise's pre-built card form (OmiseCard, test keys only) when the order's gateway is omise, simulator form otherwise (E2E uses the simulator); earlier: since 2026-12-09 `/orders/{id}/pay` and the order page `/orders/{id}` | `/bookings/{id}/pay` (simulator form, waiting state), attempts list, confirmed/refund states on the booking page, P4 message in the replace sheet. E2E: client `pnpm e2e` 13/13 passed (incl. `e2e/payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04. Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets). |
+| Backoffice | Admin payment view: feature 21, done; shows gateway, charge id and refund state for Omise attempts (2026-12-17) | Payment card on `/admin/bookings/[id]` with attempts and the `refund_required` explanation. |
 
 ## Decisions
 
@@ -33,14 +33,26 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - 2026-12-09: the order page (O4-A) is the receipt: bookings with "ดูการจอง ›", total, paid time, attempt history (PAY-04) and the `refund_required` / late-success / trip-cancel explanations for the whole order. The booking page shows only its own share and `latestPaymentStatus`, never the attempts. A paid order whose bookings were later cancelled reads "ชำระเงินสำเร็จ เมื่อ {time} น. · ภายหลังยกเลิก N รายการ" (user copy choice).
 - 2026-12-09: `BOOKING_NOT_PAYABLE` now has field `orderId` and order statuses (`paid`, not `confirmed`).
 
+- 2026-12-17 (Omise test mode, design `.context/plans/2026-12-17-03-omise-test-payments-design.md`, D1-D10): a `payments` row remembers its gateway; the simulator path is untouched and stays the default; Omise charges are created outside any transaction, settled by a poller (no webhooks), refunds go through a `payment_refunds` outbox worker. User decisions: test mode only (`skey_test_` / `pkey_test_` enforced), card only, keep the simulator, real refunds at every refund point (callback `refund_required`, trip cancel, approved cancellation, admin cancel), and on an amount mismatch refund the amount Omise actually charged (a non-THB charge is a manual refund).
+- 2026-12-17 (live findings, real test keys): Omise `/search` lags ~5s behind charge creation (the chargeless adopt path tolerates it with its 2 min window); Omise returns currency `"THB"` uppercase, which the fake gateway hid (every success went `refund_required` until fixed; the comparison is case-insensitive now); Omise.js works over `http://localhost` in test mode; the test account has no 3-D Secure, so the 3DS redirect path is covered only by tests with a fake gateway; a flaky network to api.omise.co exercised the ambiguous-create path live: the attempt stayed pending, no charge existed, and the poller failed it `bank_unavailable` at the 2 min give-up (correct for that case). Adopting a charge found by search is covered by tests with a fake gateway only, not seen live.
+
+- 2026-12-17 (final review fixes): the charge call is bounded at 6s (`OmiseCreateChargeTimeout`) so the response beats the 10s write timeout; the poller has its own 2 min lease (`OmisePollLease`); the Omise client, poller and refund worker run whenever `OMISE_SECRET_KEY` is set, so switching `PAYMENT_GATEWAY` back to the simulator (shared dev DB) still finishes Omise attempts and refunds; a charge that succeeds after the 2 min give-up queues a refund of the charged amount and the attempt stays `failed`; a 401/403 from Omise (our key) fails `bank_unavailable`, not `card_declined`; a refund job re-lists once before ending `failed`.
+- 2026-12-17 switched the client to OmiseCard (Omise's pre-built form) instead of our own card fields: card data stays in Omise's iframe (PCI scope SAQ A) and card-brand rules are maintained by Omise; the pay button opens it with the total in satang.
+
 ## Open items / next steps
+
+- [ ] Omise: webhooks (`charge.complete` plus `Omise-Signature`) instead of polling only; PromptPay; an Admin retry button for a `failed` refund job.
+- [ ] Omise: the admin booking page does not auto-refresh while a refund is pending; the charge id is not shown on the mobile admin card.
+- [ ] Omise: refund metadata carries the internal numeric `booking_refund_id`; consider the public id only.
+- [ ] Omise: the pay page still offers pay-again after a `refund_required` attempt while the order is payable (reachable only through an amount mismatch).
+- [ ] Two early test charges ended `refund_required` without a refund job before the THB fix (`chrg_test_6a182t99i5q453u7l14` and the scenario-2 retry); refund by hand in the Omise dashboard if wanted.
 
 - [x] The order page refetches a pending order 500 ms after its deadline (server clock), then 1 s polls until the API reads it expired (`useOrder` `refetchAtDeadline`) (PR #31).
 
 - [x] E2E: client `pnpm e2e` 13/13 passed (incl. `payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04.
 - [x] Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets).
 - [x] Admin payment view: feature 21 (backoffice booking detail, 2026-12-11).
-- [ ] Optional: nothing settles a `refund_required` attempt as `refunded`. PAY-09 only asks to mark it for a simulated refund, which the callback does. (Updated 2026-12-17: `PaymentSummary` no longer exists; `ShownPaymentStatus` handles `refunded`.)
+- Payment status keeps its meaning with Omise: `refund_required` still means the whole attempt is owed back and nothing turns it into `refunded`. For an Omise attempt the money moves through its `payment_refunds` job (pending, succeeded with the Omise refund id, or failed for a manual refund); that job's status, not the payment status, says whether the money went back. A simulator attempt has no job (nothing to move).
 - [x] E-ticket view, QR token, PDF: done in feature 12 (the confirmed page's "ดู e-ticket" button opens `/bookings/{id}/tickets`).
 - [x] Explain a trip-closed refund on the admin booking page (feature 21, 2026-12-11); the client booking and pay pages are unchanged. Before this: today the booking just reads expired with a refund notice and the API only logs it at Warn.
 - [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting.
@@ -61,6 +73,8 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - Callback delay in E2E is 1s plus the worker poll (1s), so the spec waits up to 15s for "ยืนยันแล้ว".
 - `task test:integration` hardcodes `./...` and ignores `-- -run`; see the global notes for a focused run.
 - Shown payment status adds `expired` (a `pending` attempt whose booking is no longer pending), derived, never stored.
+- Omise: never make an Omise call inside a transaction (commit first, call, then a second transaction); card data is entered in Omise's iframe (OmiseCard) and never touches our code, axios or the API.
+- Omise: `/search` lags ~5s and currency comes back uppercase `THB`; compare case-insensitively and do not treat an early empty search as final.
 
 ## Key files
 

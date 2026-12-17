@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 // testSecret is 32 bytes, the shortest accepted JWT_ACCESS_SECRET.
@@ -25,6 +27,7 @@ func isolate(t *testing.T) {
 		"TICKET_QR_SECRET", "PAYMENT_CALLBACK_SECRET", "PAYMENT_CALLBACK_URL", "PAYMENT_CALLBACK_DELAY", "PAYMENT_CALLBACK_POLL_INTERVAL", "EMAIL_OUTBOX_POLL_INTERVAL",
 		"STORAGE_ENDPOINT", "STORAGE_REGION", "STORAGE_BUCKET", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY",
 		"STORAGE_PUBLIC_BASE_URL", "STORAGE_PATH_STYLE", "TRUSTED_PROXIES",
+		"PAYMENT_GATEWAY", "OMISE_SECRET_KEY", "OMISE_API_BASE",
 	} {
 		t.Setenv(k, "")
 	}
@@ -491,5 +494,105 @@ func TestLoad_TrustedProxies(t *testing.T) {
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TRUSTED_PROXIES") {
 			t.Errorf("%q: err = %v, want an error naming TRUSTED_PROXIES", bad, err)
 		}
+	}
+}
+
+func setBaseValid(t *testing.T) {
+	t.Helper()
+	isolate(t)
+	t.Setenv("JWT_ACCESS_SECRET", testSecret)
+	t.Setenv("GOOGLE_CLIENT_ID", "g")
+	t.Setenv("PAYMENT_CALLBACK_SECRET", testSecret)
+	t.Setenv("TICKET_QR_SECRET", testTicketSecret)
+	setStorage(t)
+}
+
+func TestPaymentGateway_DefaultSimulator(t *testing.T) {
+	setBaseValid(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PaymentGateway != PaymentGatewaySimulator {
+		t.Errorf("PaymentGateway = %q, want simulator", cfg.PaymentGateway)
+	}
+}
+
+func TestPaymentGateway_Invalid(t *testing.T) {
+	setBaseValid(t)
+	t.Setenv("PAYMENT_GATEWAY", "stripe")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "PAYMENT_GATEWAY") {
+		t.Fatalf("err = %v, want PAYMENT_GATEWAY error", err)
+	}
+}
+
+func TestOmiseSecretKey_RequiredAndTestOnly(t *testing.T) {
+	for _, key := range []string{"", "skey_live_x", "pkey_test_x"} {
+		setBaseValid(t)
+		t.Setenv("PAYMENT_GATEWAY", "omise")
+		t.Setenv("OMISE_SECRET_KEY", key)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "OMISE_SECRET_KEY") {
+			t.Errorf("key %q: err = %v, want OMISE_SECRET_KEY error", key, err)
+		}
+		if err != nil && key != "" && strings.Contains(err.Error(), key) {
+			t.Errorf("error leaks the key value: %v", err)
+		}
+	}
+	setBaseValid(t)
+	t.Setenv("PAYMENT_GATEWAY", "omise")
+	t.Setenv("OMISE_SECRET_KEY", "skey_test_abc")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PaymentGateway != PaymentGatewayOmise || cfg.OmiseSecretKey != "skey_test_abc" {
+		t.Errorf("got %q / key set=%v", cfg.PaymentGateway, cfg.OmiseSecretKey != "")
+	}
+}
+
+func TestOmiseAPIBase_Default(t *testing.T) {
+	setBaseValid(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.OmiseAPIBase != "https://api.omise.co" {
+		t.Errorf("OmiseAPIBase = %q", cfg.OmiseAPIBase)
+	}
+}
+
+// A key set under the simulator is checked like under omise (test keys only)
+// and turns the Omise workers on; no key leaves them off.
+func TestOmiseSecretKey_SimulatorMode(t *testing.T) {
+	for _, key := range []string{"skey_live_x", "pkey_test_x"} {
+		setBaseValid(t)
+		t.Setenv("PAYMENT_GATEWAY", "simulator")
+		t.Setenv("OMISE_SECRET_KEY", key)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "OMISE_SECRET_KEY") {
+			t.Errorf("key %q: err = %v, want OMISE_SECRET_KEY error", key, err)
+		}
+		if err != nil && strings.Contains(err.Error(), key) {
+			t.Errorf("error leaks the key value: %v", err)
+		}
+	}
+	setBaseValid(t)
+	t.Setenv("OMISE_SECRET_KEY", "skey_test_abc")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Gateway() != enums.PaymentGatewaySimulator || !cfg.OmiseEnabled() {
+		t.Errorf("gateway %s omise enabled %v, want simulator with omise enabled", cfg.Gateway(), cfg.OmiseEnabled())
+	}
+	setBaseValid(t)
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.OmiseEnabled() {
+		t.Error("omise enabled without a key")
 	}
 }

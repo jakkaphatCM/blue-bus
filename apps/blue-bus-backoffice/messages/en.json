@@ -164,7 +164,7 @@
   },
   "cancellations": {
     "title": "Cancellation requests",
-    "subtitle": "Review requests to cancel paid bookings. Approving cancels the booking, frees the seats and records a (simulated) refund.",
+    "subtitle": "Review requests to cancel paid bookings. Approving cancels the booking, frees the seats and records a refund.",
     "tabs": {
       "pending": "Pending",
       "decided": "Decided",
@@ -262,7 +262,7 @@
         "failed": "failed",
         "expired": "expired",
         "refund_required": "refund required",
-        "refunded": "refunded (simulated)"
+        "refunded": "refunded"
       },
       "bookingStatus": {
         "pending_payment": "Awaiting payment",
@@ -277,8 +277,8 @@
       "title": "Approve cancellation request {reference}?",
       "line1": "The booking becomes \"Cancelled\" and {count, plural, one {# ticket stops} other {# tickets stop}} working.",
       "line2": "Seats {seats} are released to other customers at once.",
-      "line3": "The total {total} becomes \"Refunded (simulated)\".",
-      "irreversible": "Cannot be undone · no real money moves",
+      "line3": "The total {total} becomes \"Refunded\".",
+      "irreversible": "Cannot be undone · refunded to the customer's payment method",
       "confirm": "Approve, cancel and refund",
       "cancel": "Cancel",
       "and": "and"
@@ -1213,7 +1213,7 @@
       "failed": "Failed",
       "succeeded": "Succeeded",
       "refund_required": "Refund required",
-      "refunded": "Refunded (simulated)",
+      "refunded": "Refunded",
       "expired": "Timed out",
       "all": "All"
     },
@@ -1275,7 +1275,7 @@
       "request_lapsed": "Cancellation request lapsed",
       "checked_in": "Checked in",
       "cancelled": "Booking cancelled",
-      "refunded": "Refund (simulated)",
+      "refunded": "Refund",
       "expired": "Expired"
     },
     "loadError": "Could not load the bookings",
@@ -1332,7 +1332,7 @@
         "failed": "Payment failed",
         "succeeded": "Paid",
         "refund_required": "Refund required",
-        "refunded": "Refunded (simulated)",
+        "refunded": "Refunded",
         "expired": "Payment timed out"
       },
       "trip": {
@@ -1391,10 +1391,21 @@
         "failure": {
           "card_declined": "Card declined",
           "insufficient_funds": "Insufficient funds",
-          "bank_unavailable": "Bank unavailable"
+          "bank_unavailable": "Bank unavailable",
+          "expired_card": "Card expired",
+          "payment_cancelled": "Payment cancelled"
         },
-        "lateRefund": "The money arrived after the payment deadline ({time} · {overrun} late), so this booking was not confirmed. Refund {amount} to the customer (simulated).",
-        "refundRequired": "The money arrived but the booking could not be confirmed. Refund {amount} to the customer (simulated).",
+        "refundStatus": {
+          "pending": "Refund pending",
+          "succeeded": "Refunded",
+          "failed": "Refund failed"
+        },
+        "refunds": "Gateway refunds",
+        "gatewayRefundId": "Refund ID {id}",
+        "refundError": "Reason: {error}",
+        "gatewayCode": "Gateway code: {code}",
+        "lateRefund": "The money arrived after the payment deadline ({time} · {overrun} late), so this booking was not confirmed. Refund {amount} to the customer.",
+        "refundRequired": "The money arrived but the booking could not be confirmed. Refund {amount} to the customer.",
         "overrun": {
           "seconds": "{count, plural, one {# second} other {# seconds}}",
           "minutes": "{count, plural, one {# minute} other {# minutes}}",
@@ -1430,7 +1441,7 @@
         "by": "By",
         "at": "When",
         "refund": "Refund",
-        "refundValue": "{amount} (simulated)"
+        "refundValue": "{amount}"
       },
       "timeline": {
         "title": "Timeline",
@@ -1441,7 +1452,7 @@
           "succeededAmount": "Payment succeeded · {amount}",
           "failed": "Payment failed",
           "refund_required": "Money arrived but the booking could not be confirmed · refund required",
-          "refunded": "Money arrived but the trip was cancelled · refunded (simulated)",
+          "refunded": "Money arrived but the trip was cancelled · refunded",
           "expired": "Payment timed out"
         },
         "late": "The money arrived after the payment deadline",
@@ -1453,7 +1464,7 @@
           "manual": "Lookup by reference"
         },
         "adminCancelled": "Admin cancelled the booking",
-        "refunded": "Refund {amount} (simulated)",
+        "refunded": "Refund {amount}",
         "quoted": "\"{text}\"",
         "requestDetail": "{reason} · \"{note}\""
       },
@@ -1469,7 +1480,7 @@
       },
       "cancelDialog": {
         "title": "Cancel booking {reference}?",
-        "refund": "Refund <b>{amount}</b> to the customer (simulated)",
+        "refund": "Refund <b>{amount}</b> to the customer",
         "seats": "Seats {seats} open to other customers at once, and every ticket stops working",
         "request": "The pending cancellation request is approved as well",
         "email": "An email goes to {email}",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { buttonVariants } from "@/components/button";
 import { cn } from "@/lib/utils";
 
 export interface PaymentWaitingProps {
@@ -8,6 +9,8 @@ export interface PaymentWaitingProps {
   amount: string;
   /** M2b: the result was asked to arrive after the deadline, around this "HH:mm". */
   lateAt?: string;
+  /** Omise 3-D Secure page the pending attempt still waits on. */
+  authorizeUri?: string;
   className?: string;
 }
 
@@ -16,7 +19,7 @@ export interface PaymentWaitingProps {
  * its result. The page announces the wait in its own live region, so this
  * card is not live itself.
  */
-export function PaymentWaiting({ amount, lateAt, className }: PaymentWaitingProps) {
+export function PaymentWaiting({ amount, lateAt, authorizeUri, className }: PaymentWaitingProps) {
   const t = useTranslations("payment");
   return (
     <section
@@ -35,6 +38,15 @@ export function PaymentWaiting({ amount, lateAt, className }: PaymentWaitingProp
       <p className="max-w-110 text-sm leading-relaxed text-muted">
         {lateAt ? t("lateNote", { time: lateAt }) : t("waitingBody", { amount })}
       </p>
+      {authorizeUri ? (
+        <a
+          href={authorizeUri}
+          data-testid="pay-authorize-link"
+          className={cn(buttonVariants({ size: "lg" }), "font-semibold")}
+        >
+          {t("authorizeLink")}
+        </a>
+      ) : null}
     </section>
   );
 }

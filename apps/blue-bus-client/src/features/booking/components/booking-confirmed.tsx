@@ -64,7 +64,7 @@ export function usePaidAtText(booking: Pick<Booking, "confirmedAt">): string | n
 
 /**
  * The booking's own share (O9A, O10): "ชำระแล้ว ฿1,300.00" with the payment
- * time; once refunded, "คืนเงินแล้ว (จำลอง)" with its own refund, or its total
+ * time; once refunded, "คืนเงินแล้ว" with its own refund, or its total
  * when the whole attempt was refunded (C4). Never the order's amount.
  */
 export function PaidSummary({ booking }: { booking: Booking }) {
@@ -82,7 +82,7 @@ export function PaidSummary({ booking }: { booking: Booking }) {
         </div>
         <span className="text-caption text-muted tabular-nums">
           {paidAt ? `${paidAt} · ` : null}
-          {tCxl("noRealTransfer")}
+          {tCxl("refundToPaymentMethod")}
         </span>
       </>
     );

@@ -10,6 +10,9 @@ import type {
 } from "@/types/booking";
 import type { TripSummary } from "@/types/trip";
 
+/** Which gateway the API takes payments through (its config, not the order's). */
+export type PaymentGateway = "simulator" | "omise";
+
 /** An order's own status; it is `paid` once its one payment confirmed every booking. */
 export type OrderStatus = "pending_payment" | "paid" | "expired" | "cancelled";
 
@@ -63,6 +66,8 @@ export interface Order {
   payments: Payment[];
   /** The order-level payment summary. */
   paymentStatus: PaymentStatus;
+  /** Which payment form the pay page shows. */
+  paymentGateway: PaymentGateway;
 }
 
 /** The current order as cached on the client, with when it arrived (device clock). */

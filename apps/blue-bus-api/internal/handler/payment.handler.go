@@ -30,13 +30,16 @@ const maxCallbackBody = 64 << 10
 
 // PaymentHandler maps the payment endpoints onto the payment usecase.
 type PaymentHandler struct {
-	uc     usecase.PaymentUsecase
-	secret []byte
-	clock  clock.Clock
+	uc      usecase.PaymentUsecase
+	secret  []byte
+	clock   clock.Clock
+	gateway enums.PaymentGateway
 }
 
 func NewPaymentHandler(uc usecase.PaymentUsecase, cfg *config.Config, c clock.Clock) *PaymentHandler {
-	return &PaymentHandler{uc: uc, secret: []byte(cfg.PaymentCallbackSecret), clock: c}
+	return &PaymentHandler{
+		uc: uc, secret: []byte(cfg.PaymentCallbackSecret), clock: c, gateway: cfg.Gateway(),
+	}
 }
 
 // Create starts a payment attempt on the caller's order.
@@ -55,12 +58,13 @@ func (h *PaymentHandler) Create(c *engine.Context) {
 		IdempotencyKey:    c.GetHeader("Idempotency-Key"),
 		Outcome:           enums.PaymentOutcome(req.Outcome),
 		DuplicateCallback: req.DuplicateCallback, LateCallback: req.LateCallback,
+		CardToken: req.CardToken,
 	}
 	if req.FailureReason != nil {
 		r := enums.PaymentFailureReason(*req.FailureReason)
 		in.FailureReason = &r
 	}
-	if fields := usecase.ValidatePaymentRequest(in); len(fields) > 0 {
+	if fields := usecase.ValidatePaymentRequest(in, h.gateway); len(fields) > 0 {
 		response.WriteError(c, apperror.Validation(fields...))
 		return
 	}

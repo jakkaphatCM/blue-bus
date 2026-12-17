@@ -236,7 +236,7 @@ func TestPaymentFlow_EndToEnd(t *testing.T) {
 		Tx: db, Users: repository.NewUserRepository(db), Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db),
 		Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
-		Tickets: repository.NewTicketRepository(db), Clock: later,
+		Tickets: repository.NewTicketRepository(db), PaymentRefunds: repository.NewPaymentRefundRepository(db), Clock: later,
 	})
 	// The signature is stamped with the handler's clock so it verifies.
 	sender := worker.NewCallbackSender(srv.URL+"/api/v1/payments/callback", []byte(paymentTestSecret), func() time.Time { return seatNow })

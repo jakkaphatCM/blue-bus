@@ -33,6 +33,9 @@ const late = bookingDetail({
       createdAt: "2026-12-11T02:23:30Z",
       resolvedAt: "2026-12-11T02:24:00Z",
       late: true,
+      gateway: "simulator",
+      gatewayChargeId: null,
+      gatewayFailureCode: null,
     },
   ],
 });
@@ -64,7 +67,7 @@ describe("PaymentCard", () => {
     expect(html).toContain(WARNING);
     expect(html).toContain("ต้องคืนเงิน");
     expect(html).toContain(
-      "เงินเข้ามาหลังหมดเวลาชำระ (11 ธ.ค. 69 09:24 · เกินมา 9 วินาที) การจองนี้จึงไม่ได้ยืนยัน ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า (จำลอง)",
+      "เงินเข้ามาหลังหมดเวลาชำระ (11 ธ.ค. 69 09:24 · เกินมา 9 วินาที) การจองนี้จึงไม่ได้ยืนยัน ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า",
     );
     expect(html).toContain("ส่ง 11 ธ.ค. 69 09:23 · ผลกลับ 09:24");
     expect(html).not.toContain("คืนเงินแล้ว");
@@ -76,7 +79,7 @@ describe("PaymentCard", () => {
       attempts: late.attempts.map((a) => ({ ...a, late: false })),
     });
     expect(html).toContain(WARNING);
-    expect(html).toContain("เงินเข้าแล้วแต่ยืนยันการจองไม่ได้ ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า (จำลอง)");
+    expect(html).toContain("เงินเข้าแล้วแต่ยืนยันการจองไม่ได้ ต้องคืนเงิน ฿1,300.00 ให้ลูกค้า");
   });
 
   it("shows the D3 warning only for refund_required", () => {
@@ -130,5 +133,73 @@ describe("PaymentCard below md (D-m)", () => {
       bookingDetail({ status: "pending_payment", paymentStatus: "pending", attempts: [] }),
     );
     expect(mobileLine(html)).toBe("ยังไม่มีการชำระเงิน");
+  });
+});
+
+describe("PaymentCard gateway data", () => {
+  const omise = bookingDetail({
+    attempts: [
+      {
+        id: "p1",
+        status: "failed",
+        amount: "1300.00",
+        failureReason: "expired_card",
+        createdAt: "2026-12-11T02:13:50Z",
+        resolvedAt: "2026-12-11T02:14:00Z",
+        late: false,
+        gateway: "omise",
+        gatewayChargeId: "chrg_test_5abc",
+        gatewayFailureCode: "expired_card",
+      },
+    ],
+    gatewayRefunds: [
+      {
+        id: "r1",
+        amount: "650.00",
+        status: "pending",
+        gatewayRefundId: null,
+        lastError: "stale",
+        createdAt: "2026-12-11T03:00:00Z",
+      },
+      {
+        id: "r2",
+        amount: "650.00",
+        status: "succeeded",
+        gatewayRefundId: "rfnd_test_1",
+        lastError: null,
+        createdAt: "2026-12-11T03:01:00Z",
+      },
+      {
+        id: "r3",
+        amount: "1300.00",
+        status: "failed",
+        gatewayRefundId: null,
+        lastError: "charge not found",
+        createdAt: "2026-12-11T03:02:00Z",
+      },
+    ],
+  });
+
+  it("shows the charge id, the raw failure code and the translated reason", () => {
+    const html = wrap(omise);
+    expect(html).toContain("chrg_test_5abc");
+    expect(html).toContain("บัตรหมดอายุ");
+    expect(html).toContain("รหัสจากเกตเวย์: expired_card");
+  });
+
+  it("lists a refund row per status and shows lastError only for failed", () => {
+    const html = wrap(omise);
+    expect(html).toContain("กำลังคืนเงิน");
+    expect(html).toContain("คืนเงินแล้ว");
+    expect(html).toContain("คืนเงินไม่สำเร็จ");
+    expect(html).toContain("rfnd_test_1");
+    expect(html).toContain("สาเหตุ: charge not found");
+    expect(html).not.toContain("stale");
+  });
+
+  it("hides the refunds section and the charge id for a simulator booking", () => {
+    const html = wrap(bookingDetail());
+    expect(html).not.toContain("payment-gateway-refunds");
+    expect(html).not.toContain("payment-charge-id");
   });
 });

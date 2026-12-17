@@ -100,7 +100,7 @@ describe("BookingDetails", () => {
       tickets: paid.tickets.map((t) => ({ ...t, status: "cancelled" as const, qrToken: null })),
     });
     expect(html).toContain('data-testid="booking-refunded"');
-    expect(html).toContain("คืนเงินแล้ว (จำลอง)");
+    expect(html).toContain("คืนเงินแล้ว");
     expect(html).toContain("฿1,300.00");
     expect(html).not.toContain("฿2,600.00");
     expect(hrefsOf(html, "booking-order-link")).toEqual(["/orders/o1"]);
@@ -227,7 +227,7 @@ describe("BookingDetails", () => {
   it("states this booking's own refund when the late success was refunded (W3)", () => {
     const html = render(withOrder({ paymentStatus: "refunded" }));
     expect(html).toContain("RJ33ZR");
-    expect(html).toContain("คืนเงินแล้ว (จำลอง)");
+    expect(html).toContain("คืนเงินแล้ว");
     expect(html).toContain("฿1,100.00");
   });
 });

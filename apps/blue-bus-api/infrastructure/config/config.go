@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 type Config struct {
@@ -52,6 +54,11 @@ type Config struct {
 	PaymentCallbackDelay        time.Duration
 	PaymentCallbackPollInterval time.Duration
 	EmailOutboxPollInterval     time.Duration
+
+	// PaymentGateway is "simulator" (default) or "omise" (test mode only).
+	PaymentGateway string
+	OmiseSecretKey string
+	OmiseAPIBase   string
 
 	ClientURL     string
 	BackofficeURL string
@@ -97,6 +104,10 @@ const (
 	paymentSecretPlaceholder = "change-me-to-32-random-bytes"
 	paymentSecretMinBytes    = 32
 
+	PaymentGatewaySimulator = "simulator"
+	PaymentGatewayOmise     = "omise"
+	omiseTestKeyPrefix      = "skey_test_"
+
 	// PAYMENT_CALLBACK_DELAY bounds (0s fires the callback on the next poll).
 	paymentCallbackDelayMax = 30 * time.Second
 	// PAYMENT_CALLBACK_POLL_INTERVAL bounds.
@@ -137,6 +148,10 @@ func Load() (*Config, error) {
 
 		PaymentCallbackSecret: os.Getenv("PAYMENT_CALLBACK_SECRET"),
 		PaymentCallbackURL:    env("PAYMENT_CALLBACK_URL", "http://localhost:8080/api/v1/payments/callback"),
+
+		PaymentGateway: env("PAYMENT_GATEWAY", PaymentGatewaySimulator),
+		OmiseSecretKey: os.Getenv("OMISE_SECRET_KEY"),
+		OmiseAPIBase:   env("OMISE_API_BASE", "https://api.omise.co"),
 
 		ClientURL:     env("CLIENT_URL", "http://localhost:3000"),
 		BackofficeURL: env("BACKOFFICE_URL", "http://localhost:3001"),
@@ -210,6 +225,18 @@ func Load() (*Config, error) {
 		return nil, errors.New("config: PAYMENT_CALLBACK_SECRET is the .env.example placeholder; generate one with `openssl rand -base64 48`")
 	case len(cfg.PaymentCallbackSecret) < paymentSecretMinBytes:
 		return nil, fmt.Errorf("config: PAYMENT_CALLBACK_SECRET must be at least %d bytes; generate one with `openssl rand -base64 48`", paymentSecretMinBytes)
+	}
+
+	switch cfg.PaymentGateway {
+	case PaymentGatewaySimulator, PaymentGatewayOmise:
+	default:
+		return nil, errors.New("config: PAYMENT_GATEWAY must be simulator or omise")
+	}
+	// A key set in either mode runs the Omise poller and refund worker, so it
+	// is checked in either mode.
+	if (cfg.PaymentGateway == PaymentGatewayOmise || cfg.OmiseSecretKey != "") &&
+		!strings.HasPrefix(cfg.OmiseSecretKey, omiseTestKeyPrefix) {
+		return nil, errors.New("config: OMISE_SECRET_KEY is required with PAYMENT_GATEWAY=omise and, when set, must be a test key (skey_test_...)")
 	}
 
 	switch {
@@ -328,4 +355,19 @@ func envList(key string, def []string) []string {
 		}
 	}
 	return out
+}
+
+// OmiseEnabled reports whether an Omise key is set. The Omise client, its
+// poller and its refund worker run whenever it is, whichever gateway takes
+// new payments, so Omise attempts and refunds made before a switch to the
+// simulator still finish.
+func (c *Config) OmiseEnabled() bool { return c.OmiseSecretKey != "" }
+
+// Gateway is the payment gateway that takes new payments (simulator unless
+// omise). It is the only derivation of PAYMENT_GATEWAY.
+func (c *Config) Gateway() enums.PaymentGateway {
+	if c.PaymentGateway == PaymentGatewayOmise {
+		return enums.PaymentGatewayOmise
+	}
+	return enums.PaymentGatewaySimulator
 }

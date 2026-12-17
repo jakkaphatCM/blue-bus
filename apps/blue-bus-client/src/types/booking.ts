@@ -28,7 +28,16 @@ export interface BookingLeg {
 export type PaymentStatus =
   "pending" | "succeeded" | "failed" | "expired" | "refund_required" | "refunded";
 
-export type FailureReason = "card_declined" | "insufficient_funds" | "bank_unavailable";
+/**
+ * Why an attempt failed. The simulator offers the first three; Omise also
+ * reports an expired card and a payment the customer cancelled (3-D Secure).
+ */
+export type FailureReason =
+  | "card_declined"
+  | "insufficient_funds"
+  | "bank_unavailable"
+  | "expired_card"
+  | "payment_cancelled";
 
 /** One payment attempt; `status` is the shown status (a pending attempt on a dead booking reads `expired`). */
 export interface Payment {
@@ -37,6 +46,8 @@ export interface Payment {
   /** Decimal string. */
   amount: string;
   failureReason: FailureReason | null;
+  /** Omise 3-D Secure page to send the customer to; null when none (or the simulator). */
+  authorizeUri: string | null;
   createdAt: string;
   resolvedAt: string | null;
 }

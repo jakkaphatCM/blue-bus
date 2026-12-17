@@ -270,9 +270,11 @@ func (u *bookingUsecase) cancelConfirmedLocked(ctx context.Context, b *models.Bo
 	if _, err := u.tickets.CancelByBooking(ctx, b.ID); err != nil {
 		return apperror.Internal(err)
 	}
-	if err := u.payments.AddBookingRefund(ctx, &models.BookingRefund{
-		BookingID: b.ID, PaymentID: p.ID, Amount: b.Total, CreatedAt: now,
-	}); err != nil {
+	br := &models.BookingRefund{BookingID: b.ID, PaymentID: p.ID, Amount: b.Total, CreatedAt: now}
+	if err := u.payments.AddBookingRefund(ctx, br); err != nil {
+		return apperror.Internal(err)
+	}
+	if err := enqueueGatewayRefund(ctx, u.paymentRefunds, p, b.Total, &br.ID, now); err != nil {
 		return apperror.Internal(err)
 	}
 	if err := u.bookings.MarkCancelled(ctx, b.ID, reason, &by, now); err != nil {

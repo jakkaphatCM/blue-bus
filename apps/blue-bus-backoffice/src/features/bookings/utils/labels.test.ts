@@ -56,7 +56,7 @@ describe("label keys", () => {
 
   it("uses the agreed Thai wording", () => {
     expect(th.bookings.status.pending_payment).toBe("รอชำระเงิน");
-    expect(th.bookings.payment.refunded).toBe("คืนเงินแล้ว (จำลอง)");
+    expect(th.bookings.payment.refunded).toBe("คืนเงินแล้ว");
   });
 });
 

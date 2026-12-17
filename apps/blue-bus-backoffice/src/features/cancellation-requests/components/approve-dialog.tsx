@@ -22,8 +22,8 @@ export interface ApproveDialogProps {
 }
 
 /**
- * A3: confirm the approval. "ยกเลิก" is focused first; the refund is simulated
- * and no money moves. Other failures show in the dialog and leave it open.
+ * A3: confirm the approval. "ยกเลิก" is focused first; the refund is recorded
+ * and sent to the payment method. Other failures show in the dialog and leave it open.
  */
 export function ApproveDialog({ review, onClose, onExit }: ApproveDialogProps) {
   const t = useTranslations("cancellations.approve");
