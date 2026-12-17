@@ -60,6 +60,9 @@ func TestResultFromCharge(t *testing.T) {
 			if r.Succeeded != tc.succeeded || r.AmountMismatch != tc.mismatch {
 				t.Errorf("result %+v, want succeeded=%v mismatch=%v", r, tc.succeeded, tc.mismatch)
 			}
+			if tc.succeeded && (r.ChargeSatang != tc.c.Amount || r.ChargeCurrency != tc.c.Currency) {
+				t.Errorf("charge %d %s, want %d %s", r.ChargeSatang, r.ChargeCurrency, tc.c.Amount, tc.c.Currency)
+			}
 			if !tc.succeeded && (r.FailureReason == nil || *r.FailureReason != tc.reason) {
 				t.Errorf("reason %v, want %s", r.FailureReason, tc.reason)
 			}

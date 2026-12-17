@@ -361,3 +361,33 @@ func TestRefundJob_StaleLeaseCannotFinish(t *testing.T) {
 		t.Errorf("job = %+v, want succeeded by the live lease", r)
 	}
 }
+
+// A charge that does not match the attempt is refunded for what Omise
+// actually charged, not for the attempt's amount.
+func TestSettle_AmountMismatchRefundsChargedAmount(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.omiseAttempt(t)
+	got, err := e.pay.Settle(t.Context(), e.paymentID(t, p.PublicID),
+		GatewayResult{Succeeded: true, AmountMismatch: true, ChargeSatang: 259900, ChargeCurrency: "thb"})
+	if err != nil || got != string(enums.PaymentStatusRefundRequired) {
+		t.Fatalf("Settle = %q, %v; want refund_required", got, err)
+	}
+	e.requireOneJob(t, e.paymentID(t, p.PublicID), "2599.00", nil, e.clk.Now())
+}
+
+// A charge in another currency is left for a manual refund.
+func TestSettle_AmountMismatchOtherCurrencyNotQueued(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.omiseAttempt(t)
+	got, err := e.pay.Settle(t.Context(), e.paymentID(t, p.PublicID),
+		GatewayResult{Succeeded: true, AmountMismatch: true, ChargeSatang: 260000, ChargeCurrency: "usd"})
+	if err != nil || got != string(enums.PaymentStatusRefundRequired) {
+		t.Fatalf("Settle = %q, %v; want refund_required", got, err)
+	}
+	if pr := e.paymentRow(t, p.PublicID); pr.Status != enums.PaymentStatusRefundRequired {
+		t.Errorf("payment = %s, want refund_required", pr.Status)
+	}
+	if n := e.count(t, "payment_refunds"); n != 0 {
+		t.Errorf("refund jobs = %d, want 0", n)
+	}
+}

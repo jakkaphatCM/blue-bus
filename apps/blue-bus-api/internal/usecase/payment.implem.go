@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"go.uber.org/zap"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
@@ -353,7 +354,7 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment, r
 	if r.AmountMismatch {
 		u.log.Warn("gateway charge does not match the attempt; refund required",
 			zap.String("payment", lp.PublicID))
-		return u.refund(ctx, lp, now)
+		return u.refundMismatch(ctx, lp, r, now)
 	}
 
 	// The operator cancelled a trip and the order, or a booking of it, with
@@ -475,6 +476,30 @@ func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time
 		return "", err
 	}
 	if err := enqueueGatewayRefund(ctx, u.refunds, p, p.Amount, nil, now); err != nil {
+		return "", err
+	}
+	return string(enums.PaymentStatusRefundRequired), nil
+}
+
+// refundMismatch ends a success whose charge does not match the attempt
+// refund_required and refunds what the gateway actually charged. A charge in
+// another currency than THB is not refunded automatically: it is logged for a
+// manual refund.
+func (u *paymentUsecase) refundMismatch(ctx context.Context, p *models.Payment, r GatewayResult, now time.Time) (string, error) {
+	if err := u.payments.Resolve(ctx, p.ID, enums.PaymentStatusRefundRequired, now); err != nil {
+		return "", err
+	}
+	if p.Gateway != enums.PaymentGatewayOmise || p.GatewayChargeID == nil {
+		return string(enums.PaymentStatusRefundRequired), nil
+	}
+	if r.ChargeCurrency != "thb" || r.ChargeSatang <= 0 {
+		u.log.Error("gateway charge cannot be refunded automatically; refund it by hand",
+			zap.String("payment", p.PublicID), zap.String("charge", *p.GatewayChargeID),
+			zap.String("currency", r.ChargeCurrency), zap.Int64("amount", r.ChargeSatang))
+		return string(enums.PaymentStatusRefundRequired), nil
+	}
+	amount := decimal.New(r.ChargeSatang, -2)
+	if err := enqueueGatewayRefund(ctx, u.refunds, p, amount, nil, now); err != nil {
 		return "", err
 	}
 	return string(enums.PaymentStatusRefundRequired), nil

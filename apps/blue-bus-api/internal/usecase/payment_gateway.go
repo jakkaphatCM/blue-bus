@@ -12,12 +12,16 @@ import (
 // simulator callback or a gateway charge. A failure with a nil FailureReason
 // and nil FailureCode keeps the reason the attempt already stores (simulator).
 // AmountMismatch marks a success whose amount or currency does not match the
-// attempt: it settles as refund_required.
+// attempt: it settles as refund_required, and the refund is for what the
+// gateway actually charged (ChargeSatang in ChargeCurrency, set for every
+// gateway success).
 type GatewayResult struct {
 	Succeeded      bool
 	FailureReason  *enums.PaymentFailureReason
 	FailureCode    *string
 	AmountMismatch bool
+	ChargeSatang   int64
+	ChargeCurrency string
 }
 
 // ChargeInfo is the part of a gateway charge that settling needs.
@@ -50,7 +54,10 @@ func OmiseFailureReason(code string) enums.PaymentFailureReason {
 func ResultFromCharge(c ChargeInfo, wantSatang int64) (r GatewayResult, final bool) {
 	switch c.Status {
 	case "successful":
-		return GatewayResult{Succeeded: true, AmountMismatch: c.Amount != wantSatang || c.Currency != "thb"}, true
+		return GatewayResult{
+			Succeeded: true, AmountMismatch: c.Amount != wantSatang || c.Currency != "thb",
+			ChargeSatang: c.Amount, ChargeCurrency: c.Currency,
+		}, true
 	case "failed":
 		code := ""
 		if c.FailureCode != nil {

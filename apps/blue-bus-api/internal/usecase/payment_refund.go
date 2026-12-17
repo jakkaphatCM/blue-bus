@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/shopspring/decimal"
 	"go.uber.org/zap"
@@ -173,10 +174,16 @@ func (u *paymentRefundUsecase) retry(ctx context.Context, job repository.Claimed
 // refundErrText is a short, key-free description of a failed refund: the
 // error text, capped. Gateway errors carry only a status and a code.
 func refundErrText(err error) string {
-	s := err.Error()
-	const maxLen = 200
-	if len(s) > maxLen {
-		s = s[:maxLen]
+	return truncateUTF8(err.Error(), 200)
+}
+
+// truncateUTF8 cuts s to at most n bytes without splitting a rune.
+func truncateUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
 	}
-	return s
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
