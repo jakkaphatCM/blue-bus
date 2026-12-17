@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 type Config struct {
@@ -351,4 +353,12 @@ func envList(key string, def []string) []string {
 		}
 	}
 	return out
+}
+
+// Gateway is the payment gateway the config names (simulator unless omise).
+func (c *Config) Gateway() enums.PaymentGateway {
+	if c.PaymentGateway == PaymentGatewayOmise {
+		return enums.PaymentGatewayOmise
+	}
+	return enums.PaymentGatewaySimulator
 }

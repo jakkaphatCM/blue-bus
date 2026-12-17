@@ -38,17 +38,8 @@ type PaymentHandler struct {
 
 func NewPaymentHandler(uc usecase.PaymentUsecase, cfg *config.Config, c clock.Clock) *PaymentHandler {
 	return &PaymentHandler{
-		uc: uc, secret: []byte(cfg.PaymentCallbackSecret), clock: c, gateway: configuredGateway(cfg),
+		uc: uc, secret: []byte(cfg.PaymentCallbackSecret), clock: c, gateway: cfg.Gateway(),
 	}
-}
-
-// configuredGateway is the payment gateway the config names (simulator when
-// unset).
-func configuredGateway(cfg *config.Config) enums.PaymentGateway {
-	if cfg.PaymentGateway == config.PaymentGatewayOmise {
-		return enums.PaymentGatewayOmise
-	}
-	return enums.PaymentGatewaySimulator
 }
 
 // Create starts a payment attempt on the caller's order.

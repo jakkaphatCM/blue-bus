@@ -27,7 +27,7 @@ type OrderHandler struct {
 }
 
 func NewOrderHandler(uc usecase.OrderUsecase, cfg *config.Config) *OrderHandler {
-	return &OrderHandler{uc: uc, gateway: string(configuredGateway(cfg))}
+	return &OrderHandler{uc: uc, gateway: string(cfg.Gateway())}
 }
 
 // Create answers POST /api/v1/orders: 201 with a new order, 200 with the

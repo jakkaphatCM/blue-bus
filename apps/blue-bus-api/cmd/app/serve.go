@@ -10,6 +10,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/database"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/httpserver"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/objectstore"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/omise"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/realtime"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/handler"
@@ -121,6 +122,7 @@ func coreProviders() fx.Option {
 		newTokenIssuer,
 		newHoldDeps,
 		newBookingDeps,
+		newOmiseGateways,
 		newPaymentDeps,
 		objectstore.NewS3Store, // no network call at startup
 
@@ -292,24 +294,38 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the
-// configured gateway and simulated callback delay. The Omise charge client
-// is not wired yet, so with omise CreatePayment answers 500.
+// configured gateway and simulated callback delay. Charges is nil unless the
+// gateway is omise.
 func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
 	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
-	refunds repository.PaymentRefundRepository, c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
+	refunds repository.PaymentRefundRepository, gws omiseGateways, c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
 	return usecase.PaymentDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
 		Payments: payments, Tickets: tickets, PaymentRefunds: refunds, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
-		Gateway: enums.PaymentGateway(cfg.PaymentGateway), ClientURL: cfg.ClientURL,
+		Gateway: cfg.Gateway(), Charges: gws.charges, ClientURL: cfg.ClientURL,
 	}
 }
 
-// newPaymentRefundUsecase builds the gateway refund outbox's usecase. The
-// Omise client is not wired yet, so its refund gateway is nil and the worker
-// logs an error and does not run.
-func newPaymentRefundUsecase(refunds repository.PaymentRefundRepository, c clock.Clock, log *zap.Logger) usecase.PaymentRefundUsecase {
-	return usecase.NewPaymentRefundUsecase(refunds, nil, c, log)
+// omiseGateways are the Omise adapters; both stay nil unless the gateway is
+// omise, so the simulator never builds a client.
+type omiseGateways struct {
+	charges usecase.ChargeGateway
+	refunds usecase.RefundGateway
+}
+
+// newOmiseGateways builds the one Omise client (omise only) and its adapters.
+func newOmiseGateways(cfg *config.Config) omiseGateways {
+	if cfg.Gateway() != enums.PaymentGatewayOmise {
+		return omiseGateways{}
+	}
+	c := omise.New(cfg.OmiseAPIBase, cfg.OmiseSecretKey, nil)
+	return omiseGateways{charges: usecase.NewOmiseGateway(c), refunds: usecase.NewOmiseRefundGateway(c)}
+}
+
+// newPaymentRefundUsecase builds the gateway refund outbox's usecase.
+func newPaymentRefundUsecase(refunds repository.PaymentRefundRepository, gws omiseGateways, c clock.Clock, log *zap.Logger) usecase.PaymentRefundUsecase {
+	return usecase.NewPaymentRefundUsecase(refunds, gws.refunds, c, log)
 }
 
 // newTicketDeps builds the ticket usecase's dependencies.
