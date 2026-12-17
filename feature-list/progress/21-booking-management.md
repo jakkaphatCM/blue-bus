@@ -1,7 +1,7 @@
 # 21 — Booking management
 
 Spec: [features/21-booking-management.md](../features/21-booking-management.md)
-Last updated: 2026-12-11
+Last updated: 2026-12-17
 
 ## Status
 
@@ -42,7 +42,7 @@ Design: `.context/plans/2026-12-11-01-booking-management-design.md` (mockup `.co
 - [ ] Backoffice minors, deferred from the PR 2 whole-branch review:
   - `use-bookings` hook untested; the cancellation count key literal can drift (move it to `src/lib` or pin it with a test).
   - Duplicate `Pagination` type vs `@/types/api`.
-  - No component-level debounce/URL wiring test (vitest has no DOM environment); a third copy of the Bangkok-day logic (`trip-filter-picker`); `useFilterOptions` sits in `components/`; `SearchBox` has a hard-coded id; an aborted request leaves its pending set; pager and empty-state links are built from props.
+  - No component-level debounce/URL wiring test (jsdom and Testing Library are available per file now); a third copy of the Bangkok-day logic (`trip-filter-picker`); `useFilterOptions` sits in `components/`; `SearchBox` has a hard-coded id; an aborted request leaves its pending set; pager and empty-state links are built from props.
   - The "‹ การจอง" back link drops the list's filters.
   - A hand-edited invalid URL (`from` > `to`, bad `tripId`) gets the generic load error.
   - The trip filter label reads "เที่ยวที่เลือก" when the trip has no bookings.
@@ -50,7 +50,7 @@ Design: `.context/plans/2026-12-11-01-booking-management-design.md` (mockup `.co
   - The download hook is untested; `utils/test-booking.ts` lives in `utils/`; detail sections have no `aria-labelledby`.
   - No interaction test for the cancel dialog's submit, in-flight and 400 paths (static markup only).
   - Timeline wording: "(ไป-กลับ)" missing in `paidWith`, the "ระบบชำระเงิน" actor wording, `payment_submitted` shown alongside the results.
-- [ ] Deferred minors from review: no deterministic test forces both orderings of the check-in race; admin note validation exists three times (Reject, `ValidateCancellationRequest`, admin cancel), extract a helper; the detail repeats ~6 reads the booking view already did; `PaymentStatus.Valid()` sits away from its type; no index on `cancelled_by`; no handler test for `from == to`. (The post-seat-lock re-check, the note SQLSTATE, `timelineKindOrder` completeness and the list status pair are now pinned by tests.)
+- [ ] Deferred minors from review: no deterministic test forces both orderings of the check-in race; admin note validation exists three times (Reject, `ValidateCancellationRequest`, admin cancel), extract a helper; the detail repeats ~6 reads the booking view already did; `PaymentStatus.Valid()` sits away from its type; no index on `cancelled_by`. (A handler test for `from == to` exists; the post-seat-lock re-check, the note SQLSTATE, `timelineKindOrder` completeness and the list status pair are now pinned by tests.)
 
 ## Gotchas
 

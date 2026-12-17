@@ -1,7 +1,7 @@
 # 08 — Seat reservation
 
 Spec: [features/08-seat-reservation.md](../features/08-seat-reservation.md)
-Last updated: 2026-12-10
+Last updated: 2026-12-17
 
 ## Status
 
@@ -29,10 +29,10 @@ Last updated: 2026-12-10
 ## Open items / next steps
 
 - [ ] `/hold` active and expired screenshots, plus the resume banner on `/` and `/trips`.
-- [ ] Minor deferred: shared clock ticks forever after expiry; CTA label flickers before navigation; hook timer/invalidate wiring and error branching untested; duplicated `money()`/`stationName` helpers.
+- [ ] Minor deferred: the shared clock keeps ticking past expiry while a countdown stays mounted (it stops when the last one unmounts); CTA label flickers before navigation; hook timer/invalidate wiring and error branching untested; duplicated `money()` helper (`stationName` now lives only in `lib/station-name.ts`).
 - [x] HOLD-07 round-trip UI shipped with feature 06 (2026-12-08): the seat page holds both legs in one call (see progress 06).
 - [x] ATR-07 block endpoints: done in feature 20 part 3 (PR #25).
-- [ ] Trip cancel / close-booking (feature 20) must lock `trip_seats` in `ORDER BY trip_id, bus_seat_id`, or `CreateHold` must re-check `IsBookable` after `LockForHold`: it checks bookability before locking seats and trips are not in the lock order, so a hold can otherwise slip in.
+- [x] Done (verified 2026-12-17: `CreateHold` re-checks `IsBookable` per leg after `LockForHold`, `hold.implem.go`). Trip cancel / close-booking (feature 20) must lock `trip_seats` in `ORDER BY trip_id, bus_seat_id`, or `CreateHold` must re-check `IsBookable` after `LockForHold`: it checks bookability before locking seats and trips are not in the lock order, so a hold can otherwise slip in.
 - [x] Booking (feature 10) follows the same lock order and marks the hold `converted` (done, see 10). Payment (feature 11) must do the same.
 
 ## Gotchas

@@ -1,7 +1,7 @@
 # 10 — Booking
 
 Spec: [features/10-booking.md](../features/10-booking.md)
-Last updated: 2026-12-09
+Last updated: 2026-12-17
 
 ## Status
 
@@ -40,9 +40,9 @@ Design: `.context/plans/2026-12-03-01-booking-design.md`.
 
 ## Open items / next steps
 
-- [ ] Minor, client (deferred from reviews): `TRIP_NOT_BOOKABLE` reselect link goes to a closed trip's seat page; the redirect trusts a cached pending booking without a deadline check; `checkout-page.tsx` is 445 lines / 5 components; the replace sheet keeps its cancel link active while replacing, flattens seats of all legs and duplicates `PopoverSheet` dialog wiring; `useSeatHoldFlow` decisions are untested (could be a pure function); a test seeds `booking: null` in `writeCreatedHold`.
+- [ ] Minor, client (deferred from reviews): `TRIP_NOT_BOOKABLE` reselect link goes to a closed trip's seat page; the redirect trusts a cached pending order without a deadline check; `checkout-page.tsx` is 470 lines / 5 components; the replace sheet keeps its cancel link active while replacing, flattens seats of all legs and duplicates `PopoverSheet` dialog wiring. (Done, verified 2026-12-17: the hold decisions moved to the pure, tested `utils/hold-decision.ts`; no test seeds `booking: null` any more.)
 - [ ] Minor, validation: whitespace/ß drift between client and server normalization; gaps in `passenger-schema` tests; `toBookingRequest` duplicates email normalization.
-- [ ] Minor, API tests and docs: worker test lacks an error-log assertion; a bare `{}` block in the concurrency test; no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline; doc comment says `heldBooking` but the func is `hold`.
+- [ ] Minor, API tests: no router test for `HOLD_EXPIRED`, unknown-id 404 and current-after-deadline (the usecase tests cover them). (Done, verified 2026-12-17: the sweeper test asserts the error log, the `heldBooking` comment is gone.)
 - [ ] M1d (re-hold refused because another customer took a seat) has not been checked in a browser.
 - [x] Payment (feature 11) took over the pay button and `confirmed`, following the lock order and checking `IsStillScheduled` under the seat lock; see [11-payment-simulation.md](11-payment-simulation.md).
 

@@ -1,7 +1,7 @@
 # 25 — Check-in
 
 Spec: [features/25-check-in.md](../features/25-check-in.md)
-Last updated: 2026-12-07
+Last updated: 2026-12-17
 
 ## Status
 
@@ -28,11 +28,11 @@ Last updated: 2026-12-07
 - [x] Backoffice check-in actions, history tab, E2E (part 2)
 - [x] Client `checkedInAt` display (part 2)
 - [x] Camera scanner (part 3)
-- [ ] CHK-09 undo (P2, not planned)
+- [x] Accepted (2026-12-17): CHK-09 undo (P2, not planned)
 - [ ] The full-screen scanner overlay does not make the shell inert and has no heading in camera mode.
 - [ ] `useCamera` status can read a stale "live" or "denied" for a moment after the window reopens.
-- [ ] A native `getSupportedFormats` rejection does not fall back to the ponyfill.
-- [ ] The detector load error is not logged.
+- [x] A native `getSupportedFormats` rejection falls back to the ponyfill (`qr-detector.ts`). Verified 2026-12-17.
+- [x] The detector load error is logged (`console.warn` in `use-qr-scan.ts`). Verified 2026-12-17.
 
 ## Gotchas
 

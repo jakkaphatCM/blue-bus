@@ -1,7 +1,7 @@
 # 15 — Cancellation
 
 Spec: [features/15-cancellation.md](../features/15-cancellation.md)
-Last updated: 2026-12-11
+Last updated: 2026-12-17
 
 ## Status
 
@@ -24,7 +24,7 @@ Design: `.context/plans/2026-12-06-03-cancellation-design.md`, decisions C1-C12 
 - [x] Feature 21 (admin cancel) settles a pending request when it cancels a confirmed booking, approved by that Admin in the same transaction (2026-12-11, API PR 1).
 - [ ] The whole-row link on the backoffice queue table relies on `position: relative` on `<tr>`; check once in Safari (older WebKit did not treat `<tr>` as a containing block).
 - [x] `passenger-list.tsx` duplicate-key warning on round trips with equal seat numbers: no longer applies (a booking has one trip, and seat chips are keyed by index).
-- [ ] Round-trip order cancel has no E2E (unit tests only).
+- [x] Round-trip order cancel has an E2E: client `e2e/round-trip.spec.ts` "a customer cancels the unpaid round trip whole (O3)". Verified 2026-12-17.
 
 ## Gotchas
 

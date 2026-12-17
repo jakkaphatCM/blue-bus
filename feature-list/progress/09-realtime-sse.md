@@ -1,7 +1,7 @@
 # 09 — Realtime seat updates (SSE)
 
 Spec: [features/09-realtime-sse.md](../features/09-realtime-sse.md)
-Last updated: 2026-12-03
+Last updated: 2026-12-17
 
 ## Status
 
@@ -27,7 +27,7 @@ Last updated: 2026-12-03
 
 ## Open items / next steps
 
-- [ ] Pending: screenshots (390px/1280px), dev check with two browsers (needs the user's API restarted), PR body; backoffice E2E was not run (same one-line global-setup change).
+- [ ] Pending: screenshots (390px/1280px), dev check with two browsers (needs the user's API restarted), PR body. The backoffice E2E has since passed (9/9 on 2026-12-04, see progress 11).
 - [ ] Deferred minors, API: `Heartbeat <= 0` panics (`time.NewTicker`); the per-connect existence check uses the heavy `FindSummaryByPublicID`; `Out[any](200)` documents JSON for an SSE response; no test for a stalled reader or the handler's Draining branch; no liveness check on the LISTEN connection; no fxtest for `RunListener`; the sweeper does not reach later holds if 100+ persistently failing holds sit at the head of the order (status/broadcast only).
 - [ ] Deferred minors, client: cancelled first fetch is not aborted (no `AbortSignal`); pending buffer is cleared on the next event, not when data lands; E2E contexts close only on the success path and do not wait for SSE `ready` before the rival holds.
 - [ ] No per-client stream cap (deploy concern; add at the proxy or a limiter).
