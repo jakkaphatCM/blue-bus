@@ -48,7 +48,7 @@ type PaymentAttemptResponse struct {
 	ID            string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PB"`
 	Status        string  `json:"status" example:"failed" enums:"pending,succeeded,failed,expired,refund_required,refunded"`
 	Amount        string  `json:"amount" example:"1300.00"`
-	FailureReason *string `json:"failureReason" example:"card_declined" enums:"card_declined,insufficient_funds,bank_unavailable"`
+	FailureReason *string `json:"failureReason" example:"card_declined" enums:"card_declined,insufficient_funds,bank_unavailable,expired_card,payment_cancelled"`
 	CreatedAt     string  `json:"createdAt" example:"2026-12-02T18:31:00Z"`
 	ResolvedAt    *string `json:"resolvedAt" example:"2026-12-02T18:31:02Z"`
 	// AuthorizeURI is where the browser completes 3-D Secure while a gateway

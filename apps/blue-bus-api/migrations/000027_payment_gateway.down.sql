@@ -1,3 +1,7 @@
+-- Dev only: this rollback deletes every Omise payment (gateway = 'omise'),
+-- and with them, through ON DELETE CASCADE, their booking_refunds and
+-- payment_refunds rows, because the restored schema cannot hold them. Never
+-- run it on a database with real Omise payments.
 DROP TABLE IF EXISTS payment_refunds;
 DROP INDEX IF EXISTS payments_gateway_pending_idx;
 DELETE FROM payments WHERE gateway = 'omise';
