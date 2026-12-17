@@ -34,6 +34,9 @@ export const OMISE_TEST_CARDS = [
   { number: "4111 1111 1114 0011", result: "reason.insufficient_funds" },
 ] as const;
 
+/** Longest cardholder name the field takes. */
+const NAME_MAX = 50;
+
 const EMPTY: CardFormValues = { name: "", number: "", expiry: "", cvc: "" };
 
 /** Omise `response.code`s the form explains; anything else reads as generic. */
@@ -209,6 +212,7 @@ function CardForm({
               label={t("name")}
               error={err("name")}
               autoComplete="cc-name"
+              maxLength={NAME_MAX}
               autoCapitalize="characters"
               spellCheck={false}
             />
@@ -260,7 +264,7 @@ function CardForm({
               <TextField
                 {...bind(field)}
                 onChange={(e) => {
-                  field.onChange(formatCvc(e.target.value));
+                  field.onChange(formatCvc(e.target.value, form.getValues("number")));
                 }}
                 id={`${id}-cvc`}
                 field="cvc"

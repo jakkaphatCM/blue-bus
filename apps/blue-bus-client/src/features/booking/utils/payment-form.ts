@@ -57,16 +57,34 @@ export interface CardPaymentBody {
   cardToken: string;
 }
 
-const CARD_DIGITS_MAX = 19;
 const CARD_DIGITS_MIN = 13;
+
+/** How many digits a card number and its CVC have, judged by the number's prefix. */
+export interface CardLimits {
+  digits: number;
+  cvc: number;
+}
+
+/**
+ * The card's length limits by brand prefix: American Express (34, 37) 15
+ * digits with a 4-digit CVC, Diners (36) 14, UnionPay (62) up to 19, and
+ * every other card (Visa, Mastercard, JCB, an unknown prefix) 16 with 3.
+ */
+export function cardLimits(number: string): CardLimits {
+  const n = number.replace(/\D/gu, "");
+  if (/^3[47]/u.test(n)) return { digits: 15, cvc: 4 };
+  if (n.startsWith("36")) return { digits: 14, cvc: 3 };
+  if (n.startsWith("62")) return { digits: 19, cvc: 3 };
+  return { digits: 16, cvc: 3 };
+}
 
 function digits(raw: string, max: number): string {
   return raw.replace(/\D/gu, "").slice(0, max);
 }
 
-/** The card number as typed: digits only, at most 19, in groups of four. */
+/** The card number as typed: digits only, at most the brand's length, in groups of four. */
 export function formatCardNumber(raw: string): string {
-  return digits(raw, CARD_DIGITS_MAX).replace(/(\d{4})(?=\d)/gu, "$1 ");
+  return digits(raw, cardLimits(raw).digits).replace(/(\d{4})(?=\d)/gu, "$1 ");
 }
 
 /** The expiry as typed: `MM/YY`, the slash added once a third digit comes. */
@@ -75,9 +93,9 @@ export function formatExpiry(raw: string): string {
   return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
 }
 
-/** The CVC as typed: at most 4 digits. */
-export function formatCvc(raw: string): string {
-  return digits(raw, 4);
+/** The CVC as typed: at most the length the card number's brand uses. */
+export function formatCvc(raw: string, number: string): string {
+  return digits(raw, cardLimits(number).cvc);
 }
 
 function luhn(number: string): boolean {
@@ -119,7 +137,7 @@ export function makeCardFormSchema(now: () => Date) {
       else if (
         !/^\d+$/u.test(number) ||
         number.length < CARD_DIGITS_MIN ||
-        number.length > CARD_DIGITS_MAX ||
+        number.length > cardLimits(number).digits ||
         !luhn(number)
       ) {
         issue("number", "INVALID_VALUE");
@@ -137,7 +155,9 @@ export function makeCardFormSchema(now: () => Date) {
       }
 
       if (v.cvc === "") issue("cvc", "REQUIRED");
-      else if (!/^\d{3,4}$/u.test(v.cvc)) issue("cvc", "INVALID_VALUE");
+      else if (!/^\d+$/u.test(v.cvc) || v.cvc.length !== cardLimits(number).cvc) {
+        issue("cvc", "INVALID_VALUE");
+      }
     })
     .transform((v): CardInput => {
       const [mm = "", yy = ""] = v.expiry.trim().split("/");

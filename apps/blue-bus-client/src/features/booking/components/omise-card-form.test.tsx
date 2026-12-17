@@ -78,6 +78,16 @@ describe("OmiseCardForm", () => {
     expect(screen.getByLabelText<HTMLInputElement>(th.payment.card.expiry).value).toBe("12/30");
   });
 
+  it("stops typing at the card's length, the CVC's length and the name limit", () => {
+    renderForm();
+    const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+    fireEvent.change(field(th.payment.card.number), { target: { value: "4242424242424242424" } });
+    fireEvent.change(field(th.payment.card.cvc), { target: { value: "1234" } });
+    expect(field(th.payment.card.number).value).toBe("4242 4242 4242 4242");
+    expect(field(th.payment.card.cvc).value).toBe("123");
+    expect(field(th.payment.card.name).maxLength).toBe(50);
+  });
+
   it("tokenizes the card and hands over the token on submit", async () => {
     const omise = stubOmise(200, { object: "token", id: "tokn_test_x" });
     const onToken = renderForm();

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   cardFormSchema,
+  cardLimits,
   formatCardNumber,
+  formatCvc,
   formatExpiry,
   makeCardFormSchema,
   paymentFormSchema,
@@ -119,8 +121,18 @@ describe("cardFormSchema", () => {
     expect(issues({ cvc })).toEqual([{ path: ["cvc"], message: "INVALID_VALUE" }]);
   });
 
-  it("accepts a 4-digit CVC", () => {
-    expect(issues({ cvc: "1234" })).toEqual([]);
+  it("takes 3 CVC digits for Visa and 4 for American Express", () => {
+    expect(issues({ cvc: "1234" })).toEqual([{ path: ["cvc"], message: "INVALID_VALUE" }]);
+    expect(issues({ number: "378282246310005", cvc: "1234" })).toEqual([]);
+    expect(issues({ number: "378282246310005", cvc: "123" })).toEqual([
+      { path: ["cvc"], message: "INVALID_VALUE" },
+    ]);
+  });
+
+  it("rejects a Visa number longer than 16 digits", () => {
+    expect(issues({ number: "4242424242424242424" })).toEqual([
+      { path: ["number"], message: "INVALID_VALUE" },
+    ]);
   });
 
   it("reports REQUIRED for every empty field", () => {
@@ -134,10 +146,30 @@ describe("cardFormSchema", () => {
 });
 
 describe("card input formatting", () => {
-  it("groups the number by four and stops at 19 digits", () => {
+  it("groups the number by four and stops at the brand's length", () => {
     expect(formatCardNumber("4242424242424242")).toBe("4242 4242 4242 4242");
     expect(formatCardNumber("42a42 4")).toBe("4242 4");
-    expect(formatCardNumber("1".repeat(25))).toBe("1111 1111 1111 1111 111");
+    expect(formatCardNumber("4242424242424242424")).toBe("4242 4242 4242 4242");
+    expect(formatCardNumber("3782822463100059999")).toBe("3782 8224 6310 005");
+    expect(formatCardNumber("6250947000000014999")).toBe("6250 9470 0000 0014 999");
+  });
+
+  it("stops the CVC at the brand's length", () => {
+    expect(formatCvc("12345", "4242424242424242")).toBe("123");
+    expect(formatCvc("12a345", "378282246310005")).toBe("1234");
+  });
+
+  it.each([
+    ["4242", { digits: 16, cvc: 3 }],
+    ["5555", { digits: 16, cvc: 3 }],
+    ["3530", { digits: 16, cvc: 3 }],
+    ["34", { digits: 15, cvc: 4 }],
+    ["37", { digits: 15, cvc: 4 }],
+    ["36", { digits: 14, cvc: 3 }],
+    ["62", { digits: 19, cvc: 3 }],
+    ["", { digits: 16, cvc: 3 }],
+  ])("limits a number starting %j to %j", (prefix, limits) => {
+    expect(cardLimits(prefix)).toEqual(limits);
   });
 
   it("puts the slash after the month", () => {
