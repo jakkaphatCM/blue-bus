@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/shopspring/decimal"
 	"reflect"
 	"slices"
 	"strings"
@@ -1020,43 +1021,88 @@ func TestAdminBookingSummary_MatchesListCounts(t *testing.T) {
 }
 
 // The detail lists the booking's own refund job and the order's
-// whole-attempt jobs, oldest first; a simulator booking has none.
+// whole-attempt jobs, oldest first, never the order's other booking's job;
+// a simulator booking has none.
 func TestAdminBookingDetail_ShowsGatewayRefunds(t *testing.T) {
-	t.Run("omise", func(t *testing.T) {
+	// omiseRoundTrip is a paid Omise round trip with both trips far out.
+	omiseRoundTrip := func(t *testing.T) (*payEnv, *models.User, models.Booking) {
 		e := newPayEnv(t)
 		e.confirmedFarOut(t)
+		mustExecUC(t, e.db, "UPDATE trips SET departure_at = ?, arrival_at = ? WHERE id = ?",
+			cancelDeparture.Add(24*time.Hour), cancelDeparture.Add(28*time.Hour), e.ret.ID)
 		e.paidAsOmise(t)
 		admin := e.admin(t, "Admin Somsri", "admin@example.com")
-		if _, err := e.adminBookingUC().Cancel(t.Context(), admin.ID, e.bk1.PublicID, adminCancelNote); err != nil {
-			t.Fatalf("Cancel: %v", err)
-		}
-		brs := e.refundRows(t)
-		if len(brs) != 1 {
-			t.Fatalf("booking refunds = %+v", brs)
-		}
+		bk2 := e.bookingRow(t, e.order.Bookings[1].PublicID)
+		return e, admin, bk2
+	}
+	wholeJob := func(t *testing.T, e *payEnv, paymentID uint) *models.PaymentRefund {
 		e.clk.Advance(time.Minute)
-		whole := &models.PaymentRefund{
-			PublicID: "01JDX3M8Q5Z7K2V9W4Y6T1R0PG", PaymentID: brs[0].PaymentID, Amount: brs[0].Amount,
-			Status: enums.RefundJobFailed, LastError: ptr("charge not found"), NextAt: e.clk.Now(), CreatedAt: e.clk.Now(),
+		w := &models.PaymentRefund{
+			PublicID: "01JDX3M8Q5Z7K2V9W4Y6T1R0PG", PaymentID: paymentID, Amount: decimal.RequireFromString("2600.00"),
+			Status: enums.RefundJobFailed, LastError: ptr("charge not found"), NextAt: e.clk.Now(),
 		}
-		if err := repository.NewPaymentRefundRepository(e.db).Enqueue(t.Context(), whole); err != nil {
+		if err := repository.NewPaymentRefundRepository(e.db).Enqueue(t.Context(), w); err != nil {
 			t.Fatal(err)
 		}
-		mustExecUC(t, e.db, "UPDATE payment_refunds SET created_at = ? WHERE public_id = ?", e.clk.Now(), whole.PublicID)
-
-		v := mustAdminGet(t, e.adminBookingUC(), e.bk1.PublicID)
-		if len(v.GatewayRefunds) != 2 {
-			t.Fatalf("GatewayRefunds = %+v, want 2", v.GatewayRefunds)
+		mustExecUC(t, e.db, "UPDATE payment_refunds SET created_at = ? WHERE public_id = ?", e.clk.Now(), w.PublicID)
+		return w
+	}
+	ids := func(rs []AdminGatewayRefund) []string {
+		out := make([]string, len(rs))
+		for i, r := range rs {
+			out[i] = r.PublicID
 		}
-		own, order := v.GatewayRefunds[0], v.GatewayRefunds[1]
+		return out
+	}
+	jobOf := func(t *testing.T, e *payEnv, bookingID uint) models.PaymentRefund {
+		var j models.PaymentRefund
+		if err := e.db.Where("booking_refund_id = (SELECT id FROM booking_refunds WHERE booking_id = ?)", bookingID).First(&j).Error; err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+
+	t.Run("own row and order row, not the other booking's", func(t *testing.T) {
+		e, admin, bk2 := omiseRoundTrip(t)
+		uc := e.adminBookingUC()
+		for _, id := range []string{e.bk1.PublicID, bk2.PublicID} {
+			if _, err := uc.Cancel(t.Context(), admin.ID, id, adminCancelNote); err != nil {
+				t.Fatalf("Cancel %s: %v", id, err)
+			}
+		}
+		j1, j2 := jobOf(t, e, e.bookingRow(t, e.bk1.PublicID).ID), jobOf(t, e, bk2.ID)
+		whole := wholeJob(t, e, j1.PaymentID)
+
+		v1 := mustAdminGet(t, uc, e.bk1.PublicID)
+		if got, want := ids(v1.GatewayRefunds), []string{j1.PublicID, whole.PublicID}; !slices.Equal(got, want) {
+			t.Fatalf("booking 1 rows = %v, want %v", got, want)
+		}
+		v2 := mustAdminGet(t, uc, bk2.PublicID)
+		if got, want := ids(v2.GatewayRefunds), []string{j2.PublicID, whole.PublicID}; !slices.Equal(got, want) {
+			t.Fatalf("booking 2 rows = %v, want %v", got, want)
+		}
+		own, order := v1.GatewayRefunds[0], v1.GatewayRefunds[1]
 		if own.Status != enums.RefundJobPending || own.Amount.StringFixed(2) != "1300.00" || own.LastError != nil {
 			t.Errorf("booking-level row = %+v", own)
 		}
-		if order.PublicID != whole.PublicID || order.Status != enums.RefundJobFailed || order.LastError == nil || *order.LastError != "charge not found" {
+		if order.Status != enums.RefundJobFailed || order.LastError == nil || *order.LastError != "charge not found" {
 			t.Errorf("order-level row = %+v", order)
 		}
-		if len(v.Attempts) == 0 || v.Attempts[0].Gateway != enums.PaymentGateway("omise") || v.Attempts[0].GatewayChargeID == nil || *v.Attempts[0].GatewayChargeID != paidChargeID {
-			t.Errorf("attempts = %+v", v.Attempts)
+		a := v1.Attempts[0]
+		if a.Gateway != enums.PaymentGateway("omise") || a.GatewayChargeID == nil || *a.GatewayChargeID != paidChargeID {
+			t.Errorf("attempt = %+v", a)
+		}
+	})
+	t.Run("no refund of its own sees only order rows", func(t *testing.T) {
+		e, admin, bk2 := omiseRoundTrip(t)
+		uc := e.adminBookingUC()
+		if _, err := uc.Cancel(t.Context(), admin.ID, e.bk1.PublicID, adminCancelNote); err != nil {
+			t.Fatal(err)
+		}
+		whole := wholeJob(t, e, jobOf(t, e, e.bookingRow(t, e.bk1.PublicID).ID).PaymentID)
+		v := mustAdminGet(t, uc, bk2.PublicID)
+		if got, want := ids(v.GatewayRefunds), []string{whole.PublicID}; !slices.Equal(got, want) {
+			t.Fatalf("booking 2 rows = %v, want %v", got, want)
 		}
 	})
 	t.Run("simulator", func(t *testing.T) {
