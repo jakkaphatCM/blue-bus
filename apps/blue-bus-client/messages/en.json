@@ -549,6 +549,14 @@
         "unavailable": "Could not load card payment. Try again."
       }
     },
+    "method": {
+      "title": "Payment method",
+      "card": "Credit / debit card",
+      "cardHint": "Visa, Mastercard and JCB",
+      "step1": "Press Pay",
+      "step2": "Enter your card in Omise's window and confirm",
+      "step3": "Wait a moment for the result; keep this page open"
+    },
     "outcomeTitle": "Outcome to simulate",
     "outcome": {
       "success": "Payment succeeds",

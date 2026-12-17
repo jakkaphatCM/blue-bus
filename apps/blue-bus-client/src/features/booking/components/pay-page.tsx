@@ -45,6 +45,7 @@ import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { OrderCancel } from "./order-cancel";
 import { PaymentAttempts } from "./payment-attempts";
 import { PaymentWaiting } from "./payment-waiting";
+import { OmisePaymentMethod } from "./omise-payment-method";
 import { OmiseTestBanner } from "./omise-test-banner";
 import { money, PriceLines } from "./price-lines";
 import { SimulatorForm } from "./simulator-form";
@@ -394,7 +395,9 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
             />
           ) : (
             <>
-              {omise ? null : (
+              {omise ? (
+                <OmisePaymentMethod className="max-lg:order-3" />
+              ) : (
                 <SimulatorForm
                   id={formId}
                   form={form}
@@ -439,9 +442,6 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
               {t("submit", { amount: money(order.total) })}
             </Button>
           )}
-          {omise && !waiting ? (
-            <p className="text-caption text-muted max-lg:order-4">{tCard("secureNote")}</p>
-          ) : null}
           {order.cancellation.allowed || order.cancellation.reason === "payment_in_progress" ? (
             <div className="flex flex-col max-lg:order-5">
               <OrderCancel
