@@ -115,4 +115,23 @@ describe("SeatView", () => {
       within(screen.getByTestId("seat-card")).getByTestId("booking-cancelled-later"),
     ).toBeTruthy();
   });
+
+  it("names an empty seat as empty for screen readers", () => {
+    render(view(props()));
+    expect(screen.getByRole("img", { name: "ที่นั่ง 3A ว่าง" })).toBe(
+      screen.getByTestId("seat-view-3A"),
+    );
+  });
+
+  it("drops the selection when the seat's passenger leaves", async () => {
+    const { rerender } = render(view(props()));
+    await userEvent.click(screen.getByTestId("seat-view-1C"));
+    const without = manifestRows().filter((r) => r.seatNo !== "1C");
+    rerender(view(props({ manifest: manifest({ rows: without, total: 5 }) })));
+    expect(screen.queryByTestId("seat-card")).toBeNull();
+    // A new passenger on 1C later must not pop the card open by itself.
+    rerender(view(props()));
+    expect(screen.queryByTestId("seat-card")).toBeNull();
+    expect(screen.getByTestId("seat-view-1C").getAttribute("aria-expanded")).toBe("false");
+  });
 });

@@ -172,6 +172,9 @@ export function SeatView({ manifest, ...p }: SeatViewProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const infos = seatInfos(manifest);
   const open = selected ? infos.get(selected) : undefined;
+  // The seat's passenger left (an unpaid order expired): drop the selection,
+  // so a later passenger on that seat does not open the card by itself.
+  if (selected && !open?.rows.length) setSelected(null);
 
   const renderSeat = (seat: ManifestSeat, cellClass: string) => {
     const info = infos.get(seat.seatNo);
@@ -184,6 +187,7 @@ export function SeatView({ manifest, ...p }: SeatViewProps) {
     if (look === "empty") {
       return (
         <span
+          role="img"
           data-testid={`seat-view-${seat.seatNo}`}
           data-look={look}
           aria-label={t("seatLabel", { seatNo: seat.seatNo, look: t(`look.${look}`) })}
