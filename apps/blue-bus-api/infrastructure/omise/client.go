@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -20,17 +21,48 @@ const apiVersion = "2019-05-29"
 // DefaultTimeout bounds every call of a client built with a nil http.Client.
 const DefaultTimeout = 10 * time.Second
 
+// ConnectTimeout bounds opening one connection (DNS, TCP) for a client built
+// with a nil http.Client, so a host that does not answer fails fast and the
+// call can try again within its deadline (the create call has 6s).
+const ConnectTimeout = 2 * time.Second
+
+// ConnectAttempts is how many times one call tries to open a connection. Only
+// a connection that never opened is tried again: then Omise received nothing,
+// so no charge or refund can be made twice. A request that was sent is never
+// repeated.
+const ConnectAttempts = 3
+
 type Client struct {
 	base, key string
 	http      *http.Client
+	// callTimeout bounds one call, connect retries included (DefaultTimeout).
+	callTimeout time.Duration
+	// retryWait is the pause before connect attempt n+1 (n from 1).
+	retryWait func(n int) time.Duration
 }
 
-// New builds a client; a nil httpc gets DefaultTimeout.
+// New builds a client; a nil httpc gets DefaultTimeout and ConnectTimeout.
 func New(base, secretKey string, httpc *http.Client) *Client {
 	if httpc == nil {
-		httpc = &http.Client{Timeout: DefaultTimeout}
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		tr.DialContext = (&net.Dialer{Timeout: ConnectTimeout, KeepAlive: 30 * time.Second}).DialContext
+		httpc = &http.Client{Timeout: DefaultTimeout, Transport: tr}
 	}
-	return &Client{base: strings.TrimRight(base, "/"), key: secretKey, http: httpc}
+	return &Client{
+		base: strings.TrimRight(base, "/"), key: secretKey, http: httpc, callTimeout: DefaultTimeout,
+		retryWait: func(n int) time.Duration { return time.Duration(n) * 200 * time.Millisecond },
+	}
+}
+
+// notSent reports an error from opening the connection (DNS lookup or TCP
+// connect): the request never left this machine.
+func notSent(err error) bool {
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return true
+	}
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
 }
 
 type Charge struct {
@@ -98,20 +130,9 @@ func IsAuthFailure(err error) bool {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, form url.Values, out any) error {
-	var body io.Reader
-	if form != nil {
-		body = strings.NewReader(form.Encode())
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
-	if err != nil {
-		return errors.New("omise: build request")
-	}
-	req.SetBasicAuth(c.key, "")
-	req.Header.Set("Omise-Version", apiVersion)
-	if form != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	}
-	resp, err := c.http.Do(req)
+	ctx, cancel := context.WithTimeout(ctx, c.callTimeout)
+	defer cancel()
+	resp, err := c.send(ctx, method, path, form)
 	if err != nil {
 		// url.Error holds only the URL (no key); keep the cause for timeouts.
 		return fmt.Errorf("omise: request failed: %w", err)
@@ -133,6 +154,37 @@ func (c *Client) do(ctx context.Context, method, path string, form url.Values, o
 		return fmt.Errorf("omise: decode response: %w", err)
 	}
 	return nil
+}
+
+// send makes the request, opening the connection up to ConnectAttempts times
+// while it fails before anything is sent (notSent) and ctx allows.
+func (c *Client) send(ctx context.Context, method, path string, form url.Values) (*http.Response, error) {
+	for attempt := 1; ; attempt++ {
+		var body io.Reader
+		if form != nil {
+			body = strings.NewReader(form.Encode())
+		}
+		req, err := http.NewRequestWithContext(ctx, method, c.base+path, body)
+		if err != nil {
+			return nil, errors.New("omise: build request")
+		}
+		req.SetBasicAuth(c.key, "")
+		req.Header.Set("Omise-Version", apiVersion)
+		if form != nil {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		resp, err := c.http.Do(req)
+		if err == nil || attempt >= ConnectAttempts || !notSent(err) || ctx.Err() != nil {
+			return resp, err
+		}
+		t := time.NewTimer(c.retryWait(attempt))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return nil, err
+		case <-t.C:
+		}
+	}
 }
 
 func (c *Client) CreateCharge(ctx context.Context, p CreateChargeParams) (*Charge, error) {
