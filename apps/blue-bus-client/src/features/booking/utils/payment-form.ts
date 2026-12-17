@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { bangkokDateKey } from "@/lib/bangkok-time";
 import type { FailureReason } from "@/types/booking";
+import type { CardInput } from "./omise";
 
 export const FAILURE_REASONS = [
   "card_declined",
@@ -49,3 +51,107 @@ export const paymentFormSchema = z
 
 /** What the form holds; the parsed output is a `CreatePaymentBody`. */
 export type PaymentFormValues = z.input<typeof paymentFormSchema>;
+
+/** `POST /orders/{id}/payments` body with the Omise gateway: the one-time card token only. */
+export interface CardPaymentBody {
+  cardToken: string;
+}
+
+const CARD_DIGITS_MAX = 19;
+const CARD_DIGITS_MIN = 13;
+
+function digits(raw: string, max: number): string {
+  return raw.replace(/\D/gu, "").slice(0, max);
+}
+
+/** The card number as typed: digits only, at most 19, in groups of four. */
+export function formatCardNumber(raw: string): string {
+  return digits(raw, CARD_DIGITS_MAX).replace(/(\d{4})(?=\d)/gu, "$1 ");
+}
+
+/** The expiry as typed: `MM/YY`, the slash added once a third digit comes. */
+export function formatExpiry(raw: string): string {
+  const d = digits(raw, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+}
+
+/** The CVC as typed: at most 4 digits. */
+export function formatCvc(raw: string): string {
+  return digits(raw, 4);
+}
+
+function luhn(number: string): boolean {
+  let sum = 0;
+  for (let i = 0; i < number.length; i++) {
+    let d = Number(number[number.length - 1 - i]);
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+
+const EXPIRY = /^(\d{2})\/(\d{2})$/u;
+
+/**
+ * The card form (Omise gateway). `now` decides "not in the past" by the
+ * Asia/Bangkok month: a card is good through the last day of its month.
+ * Issue messages are field error codes, translated as `fieldErrors.<code>`.
+ */
+export function makeCardFormSchema(now: () => Date) {
+  return z
+    .object({
+      name: z.string(),
+      number: z.string(),
+      expiry: z.string(),
+      cvc: z.string(),
+    })
+    .superRefine((v, ctx) => {
+      const issue = (path: string, message: string) => {
+        ctx.addIssue({ code: "custom", path: [path], message });
+      };
+      if (v.name.trim() === "") issue("name", "REQUIRED");
+
+      const number = v.number.replace(/ /gu, "");
+      if (number === "") issue("number", "REQUIRED");
+      else if (
+        !/^\d+$/u.test(number) ||
+        number.length < CARD_DIGITS_MIN ||
+        number.length > CARD_DIGITS_MAX ||
+        !luhn(number)
+      ) {
+        issue("number", "INVALID_VALUE");
+      }
+
+      const expiry = v.expiry.trim();
+      const m = EXPIRY.exec(expiry);
+      const month = Number(m?.[1]);
+      if (expiry === "") issue("expiry", "REQUIRED");
+      else if (!m || month < 1 || month > 12) issue("expiry", "INVALID_VALUE");
+      else {
+        const current = bangkokDateKey(now()).slice(0, 7);
+        const card = `20${m[2] ?? ""}-${m[1] ?? ""}`;
+        if (card < current) issue("expiry", "CARD_EXPIRED");
+      }
+
+      if (v.cvc === "") issue("cvc", "REQUIRED");
+      else if (!/^\d{3,4}$/u.test(v.cvc)) issue("cvc", "INVALID_VALUE");
+    })
+    .transform((v): CardInput => {
+      const [mm = "", yy = ""] = v.expiry.trim().split("/");
+      return {
+        name: v.name.trim(),
+        number: v.number.replace(/ /gu, ""),
+        expirationMonth: Number(mm),
+        expirationYear: 2000 + Number(yy),
+        securityCode: v.cvc,
+      };
+    });
+}
+
+export const cardFormSchema = makeCardFormSchema(() => new Date());
+
+/** What the card form holds; the parsed output is a `CardInput`. */
+export type CardFormValues = z.input<typeof cardFormSchema>;

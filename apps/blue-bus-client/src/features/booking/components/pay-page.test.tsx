@@ -1,11 +1,44 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render as mount, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Order } from "@/types/order";
+import type * as UseOrders from "../api/use-orders";
+import type { OmiseJs } from "../utils/omise";
 import messages from "../../../../messages/th.json";
-import { orderFixture, pendingRoundTrip } from "../utils/test-fixtures";
+import { orderFixture, paymentFixture, pendingRoundTrip } from "../utils/test-fixtures";
 import { OrderCancel } from "./order-cancel";
-import { PaySummary } from "./pay-page";
+import { PayPage, PaySummary } from "./pay-page";
+
+const mocks = vi.hoisted(() => ({
+  order: undefined as Order | undefined,
+  mutate:
+    vi.fn<
+      (
+        vars: { body: unknown; idempotencyKey: string },
+        opts: { onSuccess: (r: unknown) => void },
+      ) => void
+    >(),
+  replace: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: mocks.replace, push: vi.fn(), refresh: vi.fn() }),
+}));
+
+vi.mock("../api/use-orders", async (importOriginal) => ({
+  ...(await importOriginal<typeof UseOrders>()),
+  useOrder: () => ({
+    data: mocks.order,
+    dataUpdatedAt: Date.now(),
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+  useCreatePayment: () => ({ mutate: mocks.mutate, isPending: false }),
+}));
 
 function render(node: React.ReactNode) {
   return renderToStaticMarkup(
@@ -61,5 +94,115 @@ describe("OrderCancel", () => {
     const html = cancel(pendingRoundTrip(), true);
     expect(html).not.toContain('data-testid="order-cancel"');
     expect(html).toContain(messages.cancellation.unpaid.awaiting);
+  });
+});
+
+describe("PayPage gateways", () => {
+  const assign = vi.fn();
+  const AUTHORIZE = "https://api.omise.co/payments/paym_test_1/authorize";
+
+  // The order's clock: ten minutes left from now.
+  function pending(over: Partial<Order> = {}): Order {
+    const now = Date.now();
+    return orderFixture({
+      serverTime: new Date(now).toISOString(),
+      expiresAt: new Date(now + 600_000).toISOString(),
+      ...over,
+    });
+  }
+
+  function renderPage(order: Order) {
+    mocks.order = order;
+    const view = mount(
+      <NextIntlClientProvider locale="th" messages={messages} timeZone="Asia/Bangkok">
+        <PayPage orderId={order.id} />
+      </NextIntlClientProvider>,
+    );
+    return {
+      rerender: () => {
+        view.rerender(
+          <NextIntlClientProvider locale="th" messages={messages} timeZone="Asia/Bangkok">
+            <PayPage orderId={order.id} />
+          </NextIntlClientProvider>,
+        );
+      },
+    };
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("location", {
+      href: window.location.href,
+      origin: window.location.origin,
+      assign,
+    });
+    vi.stubEnv("NEXT_PUBLIC_OMISE_PUBLIC_KEY", "pkey_test_5abc");
+    assign.mockReset();
+    mocks.mutate.mockReset();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    delete window.Omise;
+  });
+
+  it("renders the card form and the test banner for omise, not the simulator", async () => {
+    renderPage(pending({ paymentGateway: "omise" }));
+    expect(await screen.findByTestId("card-form")).toBeTruthy();
+    expect(screen.getByTestId("pay-test-banner")).toBeTruthy();
+    expect(screen.queryByTestId("pay-form")).toBeNull();
+    expect(screen.queryByTestId("pay-sim-banner")).toBeNull();
+  });
+
+  it("renders the simulator as before", async () => {
+    renderPage(pending({ paymentGateway: "simulator" }));
+    expect(await screen.findByTestId("pay-form")).toBeTruthy();
+    expect(screen.getByTestId("pay-sim-banner")).toBeTruthy();
+    expect(screen.queryByTestId("card-form")).toBeNull();
+    expect(screen.queryByTestId("pay-test-banner")).toBeNull();
+  });
+
+  it("shows the config error and no way to pay for a key that is not a test key", async () => {
+    vi.stubEnv("NEXT_PUBLIC_OMISE_PUBLIC_KEY", "pkey_5live");
+    renderPage(pending({ paymentGateway: "omise" }));
+    expect(await screen.findByTestId("card-config-error")).toBeTruthy();
+    expect(screen.queryByTestId("card-form")).toBeNull();
+    expect(screen.getByTestId<HTMLButtonElement>("pay-submit").disabled).toBe(true);
+  });
+
+  it("sends the 3-D Secure page once when the pending attempt has an authorize URI", async () => {
+    const attempt = { ...paymentFixture("pending"), authorizeUri: AUTHORIZE };
+    const page = renderPage(pending({ paymentGateway: "omise", payments: [attempt] }));
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith(AUTHORIZE);
+    });
+    page.rerender();
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("pays with the card token and follows the authorize URI of the new attempt", async () => {
+    window.Omise = {
+      setPublicKey: vi.fn(),
+      createToken: vi.fn<OmiseJs["createToken"]>((_type, _card, cb) => {
+        cb(200, { object: "token", id: "tokn_test_x" });
+      }),
+    };
+    mocks.mutate.mockImplementation((_vars, opts) => {
+      opts.onSuccess({
+        payment: { ...paymentFixture("pending"), authorizeUri: AUTHORIZE },
+        created: true,
+      });
+    });
+    renderPage(pending({ paymentGateway: "omise" }));
+    await userEvent.type(await screen.findByLabelText(messages.payment.card.name), "Somchai");
+    await userEvent.type(screen.getByLabelText(messages.payment.card.number), "4242424242424242");
+    await userEvent.type(screen.getByLabelText(messages.payment.card.expiry), "1230");
+    await userEvent.type(screen.getByLabelText(messages.payment.card.cvc), "123");
+    fireEvent.submit(screen.getByTestId("card-form"));
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith(AUTHORIZE);
+    });
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0]?.[0].body).toEqual({ cardToken: "tokn_test_x" });
   });
 });

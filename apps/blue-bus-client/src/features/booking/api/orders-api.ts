@@ -2,7 +2,7 @@ import { api } from "@/service/api";
 import type { ItemEnvelope } from "@/types/api";
 import type { Payment } from "@/types/booking";
 import type { Order } from "@/types/order";
-import type { CreatePaymentBody } from "../utils/payment-form";
+import type { CardPaymentBody, CreatePaymentBody } from "../utils/payment-form";
 import type { CreateBookingBody } from "../utils/to-booking-request";
 
 function orderPath(id: string): string {
@@ -32,12 +32,13 @@ export async function cancelOrder(id: string): Promise<Order> {
 }
 
 /**
- * One payment attempt for the whole order. 201 = a new attempt, 200 = the
- * same Idempotency-Key answered again.
+ * One payment attempt for the whole order: the simulator's outcome, or an
+ * Omise card token (the order's `paymentGateway` says which). 201 = a new
+ * attempt, 200 = the same Idempotency-Key answered again.
  */
 export async function createPayment(
   orderId: string,
-  body: CreatePaymentBody,
+  body: CreatePaymentBody | CardPaymentBody,
   idempotencyKey: string,
 ): Promise<{ payment: Payment; created: boolean }> {
   const res = await api.post<ItemEnvelope<Payment>>(`${orderPath(orderId)}/payments`, body, {

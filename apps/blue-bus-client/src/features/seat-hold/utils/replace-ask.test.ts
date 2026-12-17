@@ -15,6 +15,7 @@ function payment(status: PaymentStatus): Payment {
     status,
     amount: "1100.00",
     failureReason: null,
+    authorizeUri: null,
     createdAt: "2026-12-02T18:31:00Z",
     resolvedAt: null,
   };

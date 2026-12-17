@@ -20,7 +20,8 @@ import { latestPayment } from "@/lib/order-payment";
 import { orderHref } from "@/lib/order-urls";
 import { stationLabel } from "@/lib/station-name";
 import { cn } from "@/lib/utils";
-import type { Order, OrderBooking } from "@/types/order";
+import type { Payment } from "@/types/booking";
+import type { Order, OrderBooking, PaymentGateway } from "@/types/order";
 import { useCreatePayment, useOrder } from "../api/use-orders";
 import {
   keepSubmitError,
@@ -28,8 +29,10 @@ import {
   submitErrorAction,
   type AttemptKey,
 } from "../utils/pay-flow";
+import { isTestPublicKey } from "../utils/omise";
 import {
   paymentFormSchema,
+  type CardPaymentBody,
   type CreatePaymentBody,
   type PaymentFormValues,
 } from "../utils/payment-form";
@@ -41,6 +44,7 @@ import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { OrderCancel } from "./order-cancel";
 import { PaymentAttempts } from "./payment-attempts";
 import { PaymentWaiting } from "./payment-waiting";
+import { OmiseCardForm, OmiseTestBanner } from "./omise-card-form";
 import { money, PriceLines } from "./price-lines";
 import { SimulatorForm } from "./simulator-form";
 
@@ -54,6 +58,25 @@ const DEFAULT_VALUES: PaymentFormValues = {
 };
 
 const newKey = () => crypto.randomUUID();
+
+/** Read at render: Next inlines `NEXT_PUBLIC_*` at build time. */
+const omisePublicKey = () => process.env.NEXT_PUBLIC_OMISE_PUBLIC_KEY;
+
+/**
+ * The Omise 3-D Secure page of the attempt the page waits for. Read from the
+ * order too, not only from the create response: a replay that lands while
+ * the first create is still in flight answers `authorizeUri: null`.
+ */
+function pendingAuthorizeUri(latest: Payment | undefined): string | null {
+  return latest?.status === "pending" ? latest.authorizeUri : null;
+}
+
+/** Leaves for `uri` unless this page already did (`sent` remembers it). */
+function authorizeOnce(sent: { current: string | null }, uri: string | null): void {
+  if (uri === null || sent.current === uri) return;
+  sent.current = uri;
+  window.location.assign(uri);
+}
 
 /** "โหมดจำลองการชำระเงิน …": always on top of the page (P2). */
 function SimulationBanner() {
@@ -239,6 +262,19 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
   // M2b copy: only this tab knows the attempt it just sent asked to be late.
   const [lateChosen, setLateChosen] = useState(false);
+  // While Omise.js tokenizes the card (omise gateway).
+  const [tokenizing, setTokenizing] = useState(false);
+  const omise = order.paymentGateway === "omise";
+  const publicKey = omise ? omisePublicKey() : undefined;
+  const cardReady = !omise || isTestPublicKey(publicKey);
+
+  // 3-D Secure: leave for the bank's page once per URI, whether it came from
+  // the create response or from the order while the page polls.
+  const authorizedRef = useRef<string | null>(null);
+  const pollAuthorizeUri = pendingAuthorizeUri(latestPayment(order));
+  useEffect(() => {
+    authorizeOnce(authorizedRef, pollAuthorizeUri);
+  }, [pollAuthorizeUri]);
   const [prevStage, setPrevStage] = useState(stage);
   if (stage !== prevStage) {
     setPrevStage(stage);
@@ -261,20 +297,27 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
   const waiting = stage === "waiting";
   const latest = latestPayment(order);
   const blocked = submitError !== null && submitErrorAction(submitError).blocksSubmit;
-  const canSubmit = !waiting && face.tone !== "expired" && !createPayment.isPending && !blocked;
+  // Whether a submit may go out; the card form checks it once it has a token.
+  const payable =
+    !waiting && face.tone !== "expired" && !createPayment.isPending && !blocked && cardReady;
+  const canSubmit = payable && !tokenizing;
 
-  const onSubmit = (body: CreatePaymentBody) => {
-    if (!canSubmit) return;
+  const onSubmit = (body: CreatePaymentBody | CardPaymentBody) => {
+    if (!payable) return;
+    // The same key on a retry after a network error or a 5xx: the API answers
+    // with the attempt the lost request made (a card token is single use, so
+    // each submit tokenizes again; a replayed key never charges the new one).
     keyRef.current = keyForSubmit(keyRef.current, latest?.id ?? null, newKey);
     const idempotencyKey = keyRef.current.key;
     setSubmitError(null);
-    setLateChosen(body.lateCallback);
+    setLateChosen("lateCallback" in body && body.lateCallback);
     createPayment.mutate(
       { body, idempotencyKey },
       {
-        onSuccess: () => {
+        onSuccess: ({ payment }) => {
           // The API holds an attempt for this key: the next attempt needs another.
           keyRef.current = null;
+          authorizeOnce(authorizedRef, payment.authorizeUri);
         },
         onError: (raw) => {
           const error = parseApiError(raw);
@@ -324,13 +367,26 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
             />
           ) : (
             <>
-              <SimulatorForm
-                id={formId}
-                form={form}
-                onSubmit={onSubmit}
-                disabled={createPayment.isPending}
-                className="max-lg:order-3"
-              />
+              {omise ? (
+                <OmiseCardForm
+                  id={formId}
+                  publicKey={publicKey}
+                  onToken={(cardToken) => {
+                    onSubmit({ cardToken });
+                  }}
+                  onBusyChange={setTokenizing}
+                  disabled={createPayment.isPending}
+                  className="max-lg:order-3"
+                />
+              ) : (
+                <SimulatorForm
+                  id={formId}
+                  form={form}
+                  onSubmit={onSubmit}
+                  disabled={createPayment.isPending}
+                  className="max-lg:order-3"
+                />
+              )}
               <PaymentAttempts payments={order.payments} className="max-lg:order-6" />
             </>
           )}
@@ -354,7 +410,7 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
               size="lg"
               block
               disabled={!canSubmit}
-              aria-busy={createPayment.isPending || undefined}
+              aria-busy={createPayment.isPending || tokenizing || undefined}
               data-testid="pay-submit"
               className="font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100 max-lg:order-4"
             >
@@ -383,7 +439,14 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
   );
 }
 
-/** `/orders/[orderId]/pay`: the simulated payment for an order awaiting payment. */
+function GatewayBanner({ gateway }: { gateway: PaymentGateway }) {
+  return gateway === "omise" ? <OmiseTestBanner /> : <SimulationBanner />;
+}
+
+/**
+ * `/orders/[orderId]/pay`: the payment for an order awaiting payment, through
+ * the simulator or an Omise test card (the order's `paymentGateway`).
+ */
 export function PayPage({ orderId }: { orderId: string }) {
   const t = useTranslations("payment");
   const query = useOrder(orderId, { pollWhileAwaiting: true });
@@ -406,7 +469,7 @@ export function PayPage({ orderId }: { orderId: string }) {
   return (
     <PageMain data-testid="pay-page" className="gap-4 pt-5 pb-8 lg:max-w-240 lg:gap-5 lg:py-8">
       <h1 className="text-title font-bold">{t("title")}</h1>
-      <SimulationBanner />
+      {query.data ? <GatewayBanner gateway={query.data.paymentGateway} /> : null}
       {body}
     </PageMain>
   );

@@ -67,6 +67,8 @@ const FIELD_ERROR_CODES = new Set([
   "PENDING_BOOKING_EXISTS",
   "PAYMENT_IN_PROGRESS",
   "CANCELLATION_BLOCKED",
+  // Client-only: the card form's expiry is in the past (Omise card form).
+  "CARD_EXPIRED",
 ]);
 
 // Auth.js error types that mean the visitor backed out of Google: denied

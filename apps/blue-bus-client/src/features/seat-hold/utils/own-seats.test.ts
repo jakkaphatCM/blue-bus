@@ -59,6 +59,7 @@ function order(tripId = "T1", seatNos = ["1C", "1D"]): Order {
     ],
     payments: [],
     paymentStatus: "pending",
+    paymentGateway: "simulator",
   };
 }
 

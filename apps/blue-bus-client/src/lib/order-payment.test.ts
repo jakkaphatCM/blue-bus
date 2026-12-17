@@ -9,6 +9,7 @@ function payment(id: string, status: PaymentStatus): Payment {
     status,
     amount: "2200.00",
     failureReason: null,
+    authorizeUri: null,
     createdAt: "2026-12-02T18:31:00Z",
     resolvedAt: null,
   };

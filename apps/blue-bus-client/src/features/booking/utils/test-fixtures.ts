@@ -224,6 +224,7 @@ export function paymentFixture(status: PaymentStatus, id = "P1"): Payment {
     status,
     amount: "1100.00",
     failureReason: status === "failed" ? "card_declined" : null,
+    authorizeUri: null,
     createdAt: "2026-12-02T18:31:00Z",
     resolvedAt: null,
   };
@@ -266,6 +267,7 @@ export function orderFixture(over: Partial<Order> = {}): Order {
     bookings: [orderBookingFixture()],
     payments: [],
     paymentStatus: "pending",
+    paymentGateway: "simulator",
     ...over,
   };
 }
