@@ -1082,7 +1082,8 @@
     "scanOpensAt": "Scan QR · opens {time}",
     "tabs": {
       "manifest": "Passengers {count}",
-      "history": "History {count}"
+      "history": "History {count}",
+      "seats": "Seat map"
     },
     "search": "Search name, seat or booking reference",
     "checkInAction": "Check in",
@@ -1174,6 +1175,27 @@
       "verifyError": "Could not check the ticket. Scan again",
       "checkIn": "Check in",
       "checkInError": "Check-in failed. Scan the ticket again to see its current status."
+    },
+    "seats": {
+      "countsLabel": "Seat summary",
+      "counts": {
+        "checkedIn": "Arrived {count}",
+        "notArrived": "Not arrived {count}",
+        "empty": "Empty {count}"
+      },
+      "look": {
+        "checkedIn": "checked in",
+        "notArrived": "not arrived",
+        "empty": "empty"
+      },
+      "seatLabel": "Seat {seatNo} {look}",
+      "mapLabel": "Seat map",
+      "front": "Front",
+      "legendLabel": "What the colours mean",
+      "cardLabel": "Passenger in seat {seatNo}",
+      "booking": "Booking {reference}",
+      "notCheckedIn": "Not checked in",
+      "checkedIn": "Checked in"
     }
   },
   "bookings": {

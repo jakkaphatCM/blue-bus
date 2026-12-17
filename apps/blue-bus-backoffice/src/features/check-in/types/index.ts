@@ -59,6 +59,21 @@ export interface ManifestRow {
   bookingCancelled: boolean;
 }
 
+/** One seat of the trip's bus: `row` 1-based front to back, `col` 0-based. */
+export interface ManifestSeat {
+  seatNo: string;
+  row: number;
+  col: number;
+}
+
+/** The bus seat layout carried by the manifest: positions only. */
+export interface ManifestLayout {
+  rows: number;
+  /** 0-based column after which the aisle runs. */
+  aisleAfterCol: number;
+  seats: ManifestSeat[];
+}
+
 export interface Manifest {
   trip: CheckInTrip;
   opensAt: string;
@@ -68,6 +83,7 @@ export interface Manifest {
   rows: ManifestRow[];
   allowedSteps: TripStep[];
   overdue: boolean;
+  layout: ManifestLayout;
 }
 
 export interface CheckInHistoryItem {

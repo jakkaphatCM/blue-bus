@@ -25,7 +25,7 @@ export interface ManifestListProps {
   onCheckIn?: (row: ManifestRow) => void;
 }
 
-interface RowProps {
+export interface RowProps {
   row: ManifestRow;
   viewerId: string;
   canCheckIn: boolean;
@@ -35,7 +35,8 @@ interface RowProps {
   onCheckIn?: (row: ManifestRow) => void;
 }
 
-function CheckInButton({
+/** A row's check-in button: hidden once checked in or without the right; shared with the seat card. */
+export function CheckInButton({
   row,
   canCheckIn,
   busyTicketId,
@@ -62,7 +63,7 @@ function CheckInButton({
   );
 }
 
-function CheckedInMark({
+export function CheckedInMark({
   row,
   viewerId,
   long,

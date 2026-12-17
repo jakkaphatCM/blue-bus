@@ -50,6 +50,23 @@ type ManifestView struct {
 	// trip page needs no second request for its status button.
 	AllowedSteps []enums.TripStatus
 	Overdue      bool
+	// Layout is the trip's seats and where they sit, read with the rows so
+	// the Staff seat view (MAN-02) shows the same moment as the list.
+	Layout ManifestLayoutView
+}
+
+// ManifestLayoutView is a trip's seat layout: Rows front to back, the aisle
+// after the 0-based column AisleAfterCol, every seat's position. Positions
+// only: who sits where comes from the manifest rows.
+type ManifestLayoutView struct {
+	Rows, AisleAfterCol int
+	Seats               []ManifestSeatView
+}
+
+// ManifestSeatView is one seat: Row 1-based, Col 0-based.
+type ManifestSeatView struct {
+	SeatNo   string
+	Row, Col int
 }
 
 // CheckInHistoryView is one check-in on a trip.

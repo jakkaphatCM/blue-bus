@@ -3,11 +3,13 @@ package usecase
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/repository"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/seatlayout"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/models"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/apperror"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
@@ -57,8 +59,13 @@ func (u *checkInUsecase) Manifest(ctx context.Context, actor models.User, tripID
 		if err != nil {
 			return err
 		}
+		layout, err := u.layout(ctx, row.Trip.ID, now)
+		if err != nil {
+			return err
+		}
 		v := &ManifestView{
-			Trip: adminTripView(row.TripDetailRow), OpensAt: CheckInOpensAt(row.Trip.DepartureAt),
+			Layout: layout,
+			Trip:   adminTripView(row.TripDetailRow), OpensAt: CheckInOpensAt(row.Trip.DepartureAt),
 			Total: len(rows), Rows: make([]ManifestRowView, 0, len(rows)), ServerTime: now,
 			AllowedSteps: AllowedSteps(row.Trip.Status, row.Trip.DepartureAt, now),
 			Overdue:      Overdue(row.Trip.Status, row.Trip.DepartureAt, now),
@@ -90,6 +97,28 @@ func (u *checkInUsecase) Manifest(ctx context.Context, actor models.User, tripID
 	})
 	if err != nil {
 		return nil, keepAppError(err)
+	}
+	return out, nil
+}
+
+// layout reads the trip's seat positions and the aisle of its bus template
+// (the summary row carries the bus layout and row count).
+func (u *checkInUsecase) layout(ctx context.Context, tripID uint, now time.Time) (ManifestLayoutView, error) {
+	sum, err := u.d.Trips.FindSummaryByID(ctx, tripID, now)
+	if err != nil {
+		return ManifestLayoutView{}, err
+	}
+	tmpl, ok := seatlayout.Lookup(sum.Layout)
+	if !ok {
+		return ManifestLayoutView{}, fmt.Errorf("trip %s: unknown layout %q", sum.PublicID, sum.Layout)
+	}
+	seats, err := u.d.Trips.SeatPositions(ctx, tripID)
+	if err != nil {
+		return ManifestLayoutView{}, err
+	}
+	out := ManifestLayoutView{Rows: sum.RowCount, AisleAfterCol: tmpl.Left - 1, Seats: make([]ManifestSeatView, len(seats))}
+	for i, s := range seats {
+		out.Seats[i] = ManifestSeatView{SeatNo: s.SeatNo, Row: s.RowNo, Col: s.ColNo}
 	}
 	return out, nil
 }

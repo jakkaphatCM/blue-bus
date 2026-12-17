@@ -1,4 +1,4 @@
-import type { CheckInTrip, CheckInVerdict, Manifest, ManifestRow } from "../types";
+import type { CheckInTrip, CheckInVerdict, Manifest, ManifestLayout, ManifestRow } from "../types";
 
 export const trip: CheckInTrip = {
   id: "01TRIP0000000000000000000A",
@@ -78,6 +78,17 @@ export function manifestRows(): ManifestRow[] {
   ];
 }
 
+/** A 2-2 bus of `rows` rows: seats 1A..{rows}D, aisle after column B. */
+export function layout22(rows = 10): ManifestLayout {
+  const seats = [];
+  for (let row = 1; row <= rows; row++) {
+    for (const [col, letter] of ["A", "B", "C", "D"].entries()) {
+      seats.push({ seatNo: `${String(row)}${letter}`, row, col });
+    }
+  }
+  return { rows, aisleAfterCol: 1, seats };
+}
+
 export function manifest(over: Partial<Manifest> = {}): Manifest {
   return {
     trip,
@@ -88,6 +99,7 @@ export function manifest(over: Partial<Manifest> = {}): Manifest {
     rows: manifestRows(),
     allowedSteps: [],
     overdue: false,
+    layout: layout22(),
     ...over,
   };
 }

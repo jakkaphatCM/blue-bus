@@ -185,6 +185,13 @@ describe("StaffTripBody", () => {
     expect(html).not.toContain('data-testid="manifest-search"');
   });
 
+  it("offers the seat tab to Staff and renders the seat view on it", () => {
+    expect(body()).toContain('data-testid="staff-trip-tab-seats"');
+    const html = body({ tab: "seats" });
+    expect(html).toContain('data-testid="seat-view"');
+    expect(html).not.toContain('data-testid="manifest-row"');
+  });
+
   it("links to the scanner while check-in is open", () => {
     const html = body();
     expect(html).toContain('href="/staff/trips/01TRIP0000000000000000000A/scan"');

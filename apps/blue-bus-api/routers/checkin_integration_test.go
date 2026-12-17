@@ -168,6 +168,13 @@ func TestCheckInRoutes_SupervisorFlow(t *testing.T) {
 	}
 	assertKeys(t, "manifest row", r.Body.Data.Item["rows"].([]any)[0].(map[string]any),
 		"ticketId", "passengerName", "seatNo", "bookingReference", "checkIn", "bookingCancelled")
+	layout, _ := r.Body.Data.Item["layout"].(map[string]any)
+	assertKeys(t, "manifest layout", layout, "rows", "aisleAfterCol", "seats")
+	if seats, _ := layout["seats"].([]any); len(seats) == 0 {
+		t.Errorf("layout has no seats: %v", layout)
+	} else {
+		assertKeys(t, "layout seat", seats[0].(map[string]any), "seatNo", "row", "col")
+	}
 
 	r = h.do(http.MethodGet, "/api/v1/trips/"+f.tripID+"/check-ins", sup, nil)
 	if r.Status != http.StatusOK || !strings.Contains(r.Raw, `"kind":"trip.checkIn"`) || strings.Count(r.Raw, `"ticketId"`) != 1 {

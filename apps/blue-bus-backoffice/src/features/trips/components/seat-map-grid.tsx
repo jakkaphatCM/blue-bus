@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { AdminSeat, AdminSeatMap } from "../types";
-import { seatRows } from "../utils/seat-grid";
+import { SeatGrid } from "@/components/seat-grid";
 import { hasBooking, isSelectable, seatLook, type SeatLook } from "../utils/seat-select";
 
 /** Background, border and text per look, shared by the seats and the legend swatches. */
@@ -14,8 +14,6 @@ export const SEAT_SWATCH: Record<SeatLook, string> = {
 };
 
 const LOOKS: SeatLook[] = ["available", "booked", "pending", "held", "blocked"];
-
-const SEAT_SIZE = "h-11 w-12 md:h-10 md:w-11";
 
 export interface SeatMapGridProps {
   map: AdminSeatMap;
@@ -35,15 +33,13 @@ export interface SeatMapGridProps {
 export function SeatMapGrid({ map, selected, editable, focused, onSeat }: SeatMapGridProps) {
   const t = useTranslations("trips.seatsPage");
 
-  const cell = (seat: AdminSeat | null, key: string) => {
-    if (!seat) return <span key={key} aria-hidden="true" className={SEAT_SIZE} />;
+  const renderSeat = (seat: AdminSeat, cellClass: string) => {
     const look = seatLook(seat);
     const toggle = editable && isSelectable(seat);
     const opens = hasBooking(seat);
     const isSelected = toggle && selected.has(seat.seatNo);
     return (
       <button
-        key={key}
         type="button"
         data-testid={`seat-${seat.seatNo}`}
         data-look={look}
@@ -55,7 +51,7 @@ export function SeatMapGrid({ map, selected, editable, focused, onSeat }: SeatMa
           onSeat(seat);
         }}
         className={cn(
-          SEAT_SIZE,
+          cellClass,
           "flex items-center justify-center rounded-field border text-caption font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default",
           SEAT_SWATCH[look],
           toggle && !isSelected && "hover:border-brand",
@@ -69,45 +65,7 @@ export function SeatMapGrid({ map, selected, editable, focused, onSeat }: SeatMa
   };
 
   return (
-    <div
-      role="group"
-      aria-label={t("mapLabel")}
-      data-testid="seat-map"
-      className="inline-grid gap-1.5 self-center"
-    >
-      <div className="flex flex-col items-center gap-1 pb-1">
-        <div className="h-6 w-0 min-w-full">
-          <svg
-            viewBox="0 0 300 34"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            className="block h-full w-full text-ink"
-          >
-            <path
-              d="M2 32 Q150 -10 298 32"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="4"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-        </div>
-        <span data-testid="seat-map-front" className="text-xs font-semibold text-ink">
-          {t("front")}
-        </span>
-      </div>
-      {seatRows(map).map((row) => (
-        <div key={row.no} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="w-5 text-right text-xs text-disabled">
-            {row.no}
-          </span>
-          {row.left.map((s, i) => cell(s, s?.seatNo ?? `${String(row.no)}-l${String(i)}`))}
-          <span aria-hidden="true" data-testid="seat-aisle" className="w-5" />
-          {row.right.map((s, i) => cell(s, s?.seatNo ?? `${String(row.no)}-r${String(i)}`))}
-        </div>
-      ))}
-    </div>
+    <SeatGrid layout={map} renderSeat={renderSeat} frontLabel={t("front")} label={t("mapLabel")} />
   );
 }
 

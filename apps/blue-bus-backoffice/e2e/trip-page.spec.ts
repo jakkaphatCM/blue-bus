@@ -202,6 +202,17 @@ test("staff checks in a booking by reference and the admin sees it", async ({ pa
     await expect(staffPage.getByTestId("scan-button")).toBeVisible();
     await expect(staffPage.getByTestId("scan-button")).toHaveAttribute("href", /\/scan$/);
 
+    // MAN-02: the seat tab draws the bus from the manifest's layout; both
+    // booked seats read "not arrived" and a tapped seat offers check-in.
+    await staffPage.getByTestId("staff-trip-tab-seats").click();
+    await expect(staffPage.getByTestId("seat-counts")).toContainText("ยังไม่มา 2");
+    await expect(staffPage.getByTestId("seat-view-1A")).toHaveAttribute("data-look", "notArrived");
+    await expect(staffPage.getByTestId("seat-view-2A")).toHaveAttribute("data-look", "empty");
+    await staffPage.getByTestId("seat-view-1B").click();
+    await expect(staffPage.getByTestId("seat-card")).toContainText("สมหญิง ใจงาม");
+    await expect(staffPage.getByTestId("seat-card").getByTestId("manifest-check-in")).toBeEnabled();
+    await staffPage.getByTestId("staff-trip-tab-manifest").click();
+
     // Look the booking up by its reference and check every ticket in.
     await staffPage.getByTestId("lookup-reference").fill(booking.reference);
     await staffPage.getByTestId("lookup-submit").click();
@@ -225,6 +236,12 @@ test("staff checks in a booking by reference and the admin sees it", async ({ pa
     await expect(staffPage.getByTestId("lookup-check-in")).toHaveCount(0);
     await expect(staffPage.getByTestId("lookup-check-in-all")).toHaveCount(0);
     await staffPage.getByTestId("lookup-done").click();
+
+    // The seat tab follows: both seats now read checked in.
+    await staffPage.getByTestId("staff-trip-tab-seats").click();
+    await expect(staffPage.getByTestId("seat-view-1A")).toHaveAttribute("data-look", "checkedIn");
+    await expect(staffPage.getByTestId("seat-view-1B")).toHaveAttribute("data-look", "checkedIn");
+    await expect(staffPage.getByTestId("seat-counts")).toContainText("มาแล้ว 2");
 
     // The admin sees the count on the trip page and no check-in buttons on the passengers page.
     await login(page, ACCOUNTS.admin);
