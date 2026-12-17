@@ -23,6 +23,7 @@ func RegisterCheckInRoutes(e *engine.Engine, h *handler.CheckInHandler, authn *m
 		engine.Summary("Read a trip's passenger manifest"),
 		engine.Description("Passengers to board, in seat order: a valid or used ticket of a confirmed booking, or any ticket with a check-in (bookingCancelled marks a checked-in ticket whose booking was cancelled later). "+
 			"checkedIn and total count the same rows; opensAt is when check-in opens (2 hours before departure); serverTime is the moment of the read. "+
+			"layout is the bus seat layout read with the rows (rows, aisleAfterCol, every seat's seatNo, row and col; positions only, no state or passenger) for the Staff seat view. "+
 			"Admin sees every trip; Staff only trips they cover, otherwise TRIP_NOT_FOUND."),
 		tags,
 		engine.In[requestForm.TripPath](),

@@ -558,3 +558,13 @@ func (r *tripRepository) SeatCounts(ctx context.Context, tripID uint, now time.T
 	}
 	return c, nil
 }
+
+func (r *tripRepository) SeatPositions(ctx context.Context, tripID uint) ([]SeatPositionRow, error) {
+	var out []SeatPositionRow
+	err := r.db.Conn(ctx).Table("trip_seats").
+		Select("seat_no, row_no, col_no").
+		Where("trip_id = ?", tripID).
+		Order("row_no, col_no").
+		Scan(&out).Error
+	return out, mapErr(err)
+}

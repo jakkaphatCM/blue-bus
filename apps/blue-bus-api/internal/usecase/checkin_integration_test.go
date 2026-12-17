@@ -215,6 +215,24 @@ func TestCheckInManifest_AdminAndCounts(t *testing.T) {
 	}
 }
 
+// The manifest carries the bus layout (positions only) read with its rows,
+// so the Staff seat view needs no second request (MAN-02).
+func TestCheckInManifest_Layout(t *testing.T) {
+	e := newHoldEnv(t)
+	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour)) // 2-2, 10 rows
+	staff := e.statusActor(t, "s@example.com", enums.StaffPresetSupervisor)
+	v, err := e.checkInUC().Manifest(t.Context(), staff, trip.PublicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Layout.Rows != 10 || v.Layout.AisleAfterCol != 1 || len(v.Layout.Seats) != 40 {
+		t.Fatalf("layout = rows %d aisle %d seats %d, want 10, 1, 40", v.Layout.Rows, v.Layout.AisleAfterCol, len(v.Layout.Seats))
+	}
+	if v.Layout.Seats[0] != (ManifestSeatView{SeatNo: "1A", Row: 1, Col: 0}) {
+		t.Errorf("first seat = %+v", v.Layout.Seats[0])
+	}
+}
+
 func TestCheckInManifest_CheckerOutOfScope404(t *testing.T) {
 	e := newHoldEnv(t)
 	trip := e.cat.Trip(t, e.cat.RouteAB, holdNow.Add(time.Hour))

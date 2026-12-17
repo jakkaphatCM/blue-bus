@@ -102,6 +102,22 @@ type ManifestResponse struct {
 	// trip still scheduled at or after departure.
 	AllowedSteps []string `json:"allowedSteps" enums:"scheduled,departed,completed"`
 	Overdue      bool     `json:"overdue"`
+	// Layout is the bus seat layout (positions only, no state or passenger).
+	Layout ManifestLayoutResponse `json:"layout"`
+}
+
+// ManifestLayoutResponse is the trip's seat layout for the Staff seat view.
+type ManifestLayoutResponse struct {
+	Rows          int                    `json:"rows" example:"10"`
+	AisleAfterCol int                    `json:"aisleAfterCol" example:"1" description:"0-based column after which the aisle runs"`
+	Seats         []ManifestSeatResponse `json:"seats"`
+}
+
+// ManifestSeatResponse is one seat's position: row 1-based, col 0-based.
+type ManifestSeatResponse struct {
+	SeatNo string `json:"seatNo" example:"1A"`
+	Row    int    `json:"row" example:"1"`
+	Col    int    `json:"col" example:"0"`
 }
 
 func NewManifestResponse(v *usecase.ManifestView) ManifestResponse {
@@ -116,7 +132,12 @@ func NewManifestResponse(v *usecase.ManifestView) ManifestResponse {
 	for i, s := range v.AllowedSteps {
 		steps[i] = string(s)
 	}
+	seats := make([]ManifestSeatResponse, len(v.Layout.Seats))
+	for i, s := range v.Layout.Seats {
+		seats[i] = ManifestSeatResponse{SeatNo: s.SeatNo, Row: s.Row, Col: s.Col}
+	}
 	return ManifestResponse{
+		Layout:       ManifestLayoutResponse{Rows: v.Layout.Rows, AisleAfterCol: v.Layout.AisleAfterCol, Seats: seats},
 		AllowedSteps: steps, Overdue: v.Overdue,
 		Trip: NewAdminTripResponse(v.Trip), OpensAt: formatTime(v.OpensAt), CheckedIn: v.CheckedIn, Total: v.Total,
 		ServerTime: formatTime(v.ServerTime), Rows: rows,

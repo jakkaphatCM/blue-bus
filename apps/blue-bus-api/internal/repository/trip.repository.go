@@ -129,6 +129,17 @@ type TripRepository interface {
 	// IDsDepartingBetween returns the IDs of the non-cancelled trips with
 	// from <= departure_at < to, ordered departure_at, id.
 	IDsDepartingBetween(ctx context.Context, from, to time.Time) ([]uint, error)
+	// SeatPositions returns every seat of the trip with its position, ordered
+	// row_no, col_no. Positions only: no state, hold or booking. No lock.
+	SeatPositions(ctx context.Context, tripID uint) ([]SeatPositionRow, error)
+}
+
+// SeatPositionRow is one seat of a trip and where it sits: row_no 1-based
+// front to back, col_no 0-based left to right.
+type SeatPositionRow struct {
+	SeatNo string `gorm:"column:seat_no"`
+	RowNo  int    `gorm:"column:row_no"`
+	ColNo  int    `gorm:"column:col_no"`
 }
 
 // SeatCounts is a trip's seats by state at one moment. A held seat counts as
