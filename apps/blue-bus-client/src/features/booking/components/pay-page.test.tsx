@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Order } from "@/types/order";
 import type * as UseOrders from "../api/use-orders";
 import type { OmiseCardJs } from "../utils/omise";
+import en from "../../../../messages/en.json";
 import messages from "../../../../messages/th.json";
 import { orderFixture, paymentFixture, pendingRoundTrip } from "../utils/test-fixtures";
 import { OrderCancel } from "./order-cancel";
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
     vi.fn<
       (
         vars: { body: unknown; idempotencyKey: string },
-        opts: { onSuccess: (r: unknown) => void },
+        opts: { onSuccess: (r: unknown) => void; onError: (e: unknown) => void },
       ) => void
     >(),
   replace: vi.fn(),
@@ -119,9 +120,13 @@ describe("PayPage gateways", () => {
       </NextIntlClientProvider>,
     );
     return {
-      rerender: () => {
+      rerender: (lang: "th" | "en" = "th") => {
         view.rerender(
-          <NextIntlClientProvider locale="th" messages={messages} timeZone="Asia/Bangkok">
+          <NextIntlClientProvider
+            locale={lang}
+            messages={lang === "th" ? messages : en}
+            timeZone="Asia/Bangkok"
+          >
             <PayPage orderId={order.id} />
           </NextIntlClientProvider>,
         );
@@ -265,6 +270,55 @@ describe("PayPage gateways", () => {
     expect(mocks.mutate).not.toHaveBeenCalled();
     await openCard(card);
     expect(card.open).toHaveBeenCalledTimes(2);
+  });
+
+  it("pays once when the form closes before it hands over the token", async () => {
+    const card = stubOmiseCard();
+    renderPage(pending({ paymentGateway: "omise" }));
+    const settings = await openCard(card);
+    act(() => {
+      settings.onFormClosed();
+      settings.onCreateTokenSuccess("tokn_test_x");
+    });
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(mocks.mutate.mock.calls[0]?.[0].body).toEqual({ cardToken: "tokn_test_x" });
+    expect(payButton().disabled).toBe(false);
+  });
+
+  it("frees the pay button after a token even when the form never reports closing", async () => {
+    mocks.mutate.mockImplementation((_vars, opts) => {
+      opts.onError(new Error("network down"));
+    });
+    const card = stubOmiseCard();
+    renderPage(pending({ paymentGateway: "omise" }));
+    const settings = await openCard(card);
+    act(() => {
+      settings.onCreateTokenSuccess("tokn_test_x");
+    });
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId("pay-error")).toBeTruthy();
+    expect(payButton().disabled).toBe(false);
+    await openCard(card);
+    expect(card.open).toHaveBeenCalledTimes(2);
+  });
+
+  it("configures Omise's form again in the new language before the next open", async () => {
+    const card = stubOmiseCard();
+    const page = renderPage(pending({ paymentGateway: "omise" }));
+    const first = await openCard(card);
+    expect(card.configure).toHaveBeenLastCalledWith(expect.objectContaining({ locale: "th" }));
+    act(() => {
+      first.onFormClosed();
+    });
+    page.rerender("en");
+    await openCard(card);
+    expect(card.open).toHaveBeenCalledTimes(2);
+    expect(card.configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ locale: "en", submitLabel: en.payment.card.submitLabel }),
+    );
+    const lastConfigure = card.configure.mock.invocationCallOrder.at(-1) ?? 0;
+    const lastOpen = card.open.mock.invocationCallOrder.at(-1) ?? 0;
+    expect(lastConfigure).toBeLessThan(lastOpen);
   });
 
   it("says card payment is unavailable when Omise.js does not load", async () => {

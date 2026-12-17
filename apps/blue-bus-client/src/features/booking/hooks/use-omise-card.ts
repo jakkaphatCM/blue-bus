@@ -23,7 +23,7 @@ export interface UseOmiseCardOptions {
 export interface OmiseCardControl {
   /** Opens Omise's card form for `amount` (the API's baht string). */
   open: (amount: string) => void;
-  /** From the press until Omise's form closes (loading Omise.js included). */
+  /** From the press until Omise's form closes or hands over a token (loading Omise.js included). */
   busy: boolean;
   problem: CardProblem | null;
 }
@@ -72,6 +72,11 @@ export function useOmiseCard({ publicKey, onToken }: UseOmiseCardOptions): Omise
             currency: "THB",
             defaultPaymentMethod: "credit_card",
             onCreateTokenSuccess: (nonce) => {
+              // Free the button now: Omise may not report the close after a
+              // token, and a failed payment must leave a way to try again.
+              // The page's pay checks (a payment in flight) still block a
+              // second submit.
+              setOpen(false);
               if (isCardToken(nonce)) onTokenRef.current(nonce);
               else setProblem("generic");
             },
