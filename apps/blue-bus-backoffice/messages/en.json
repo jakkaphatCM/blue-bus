@@ -278,7 +278,7 @@
       "line1": "The booking becomes \"Cancelled\" and {count, plural, one {# ticket stops} other {# tickets stop}} working.",
       "line2": "Seats {seats} are released to other customers at once.",
       "line3": "The total {total} becomes \"Refunded\".",
-      "irreversible": "Cannot be undone · no real money moves",
+      "irreversible": "Cannot be undone · refunded to the customer's payment method",
       "confirm": "Approve, cancel and refund",
       "cancel": "Cancel",
       "and": "and"
