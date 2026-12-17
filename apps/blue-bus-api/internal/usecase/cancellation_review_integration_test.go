@@ -33,7 +33,7 @@ func (e *holdEnv) reviewUC(clk func() time.Time) CancellationReviewUsecase {
 		Orders:   repository.NewOrderRepository(e.db),
 		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
 		Tickets: repository.NewTicketRepository(e.db), CancellationRequests: repository.NewCancellationRequestRepository(e.db),
-		Clock: clk, QRSecret: []byte("review-test-qr-secret-0123456789abcdef"),
+		PaymentRefunds: repository.NewPaymentRefundRepository(e.db), Clock: clk, QRSecret: []byte("review-test-qr-secret-0123456789abcdef"),
 	})
 }
 

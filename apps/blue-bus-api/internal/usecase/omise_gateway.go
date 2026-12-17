@@ -60,3 +60,33 @@ func (g omiseGateway) IsDefinitive(err error) (string, bool) {
 	}
 	return ae.Code, true
 }
+
+// omiseRefunds adapts the Omise client to RefundGateway.
+type omiseRefunds struct {
+	c *omise.Client
+}
+
+// NewOmiseRefundGateway wraps an Omise client as the refund gateway.
+func NewOmiseRefundGateway(c *omise.Client) RefundGateway {
+	return omiseRefunds{c: c}
+}
+
+func (g omiseRefunds) ListRefunds(ctx context.Context, chargeID string) ([]GatewayRefund, error) {
+	rs, err := g.c.ListRefunds(ctx, chargeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GatewayRefund, len(rs))
+	for i, r := range rs {
+		out[i] = GatewayRefund{ID: r.ID, Metadata: r.Metadata}
+	}
+	return out, nil
+}
+
+func (g omiseRefunds) CreateRefund(ctx context.Context, chargeID string, satang int64, meta map[string]string) (string, error) {
+	r, err := g.c.CreateRefund(ctx, chargeID, satang, meta)
+	if err != nil {
+		return "", err
+	}
+	return r.ID, nil
+}

@@ -41,7 +41,8 @@ func newOmisePaymentUC(e *holdEnv, clk func() time.Time, f *fakeCharges) Payment
 		Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
 		Orders:   repository.NewOrderRepository(e.db),
 		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
-		Tickets: repository.NewTicketRepository(e.db), Clock: clk, CallbackDelay: payDelay,
+		Tickets: repository.NewTicketRepository(e.db), PaymentRefunds: repository.NewPaymentRefundRepository(e.db),
+		Clock: clk, CallbackDelay: payDelay,
 		Gateway: enums.PaymentGatewayOmise, ClientURL: omiseClientURL, Log: zap.NewNop(),
 	}
 	if f != nil {

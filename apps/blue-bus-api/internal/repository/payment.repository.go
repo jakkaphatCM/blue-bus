@@ -58,8 +58,8 @@ type PaymentRepository interface {
 	// ListByOrders lists the orders' attempts ordered by order_id, each
 	// order's newest first (the ListByOrder order).
 	ListByOrders(ctx context.Context, orderIDs []uint) ([]models.Payment, error)
-	// AddBookingRefund inserts a booking's refund. A second refund of the
-	// same booking is a unique violation of booking_refunds_booking_id_key
+	// AddBookingRefund inserts a booking's refund and sets br.ID (the refund
+	// outbox links to it). A second refund of the same booking is a unique violation of booking_refunds_booking_id_key
 	// (returned as is).
 	AddBookingRefund(ctx context.Context, br *models.BookingRefund) error
 	// RefundsByBookings returns the refunds of the given bookings keyed by

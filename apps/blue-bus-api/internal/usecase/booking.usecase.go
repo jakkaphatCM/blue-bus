@@ -228,7 +228,10 @@ type BookingDeps struct {
 	CancellationRequests repository.CancellationRequestRepository
 	// CheckIns supplies TicketView.CheckedInAt; nil means no check-in data.
 	CheckIns repository.CheckInRepository
-	Clock    clock.Clock
+	// PaymentRefunds is the gateway refund outbox, written when a booking of
+	// an Omise payment is refunded.
+	PaymentRefunds repository.PaymentRefundRepository
+	Clock          clock.Clock
 	// QRSecret signs ticket QR tokens (TICKET_QR_SECRET).
 	QRSecret []byte
 }
@@ -245,6 +248,7 @@ type bookingUsecase struct {
 	tickets              repository.TicketRepository
 	cancellationRequests repository.CancellationRequestRepository
 	checkIns             repository.CheckInRepository
+	paymentRefunds       repository.PaymentRefundRepository
 	now                  clock.Clock
 	qrSecret             []byte
 }
@@ -255,6 +259,6 @@ func NewBookingUsecase(d BookingDeps) BookingUsecase { return newBookingUsecase(
 func newBookingUsecase(d BookingDeps) *bookingUsecase {
 	return &bookingUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds, orders: d.Orders,
-		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, cancellationRequests: d.CancellationRequests, checkIns: d.CheckIns, now: d.Clock, qrSecret: d.QRSecret,
+		bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, cancellationRequests: d.CancellationRequests, checkIns: d.CheckIns, paymentRefunds: d.PaymentRefunds, now: d.Clock, qrSecret: d.QRSecret,
 	}
 }

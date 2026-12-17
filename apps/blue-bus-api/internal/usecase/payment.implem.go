@@ -474,15 +474,22 @@ func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time
 	if err := u.payments.Resolve(ctx, p.ID, enums.PaymentStatusRefundRequired, now); err != nil {
 		return "", err
 	}
+	if err := enqueueGatewayRefund(ctx, u.refunds, p, p.Amount, nil, now); err != nil {
+		return "", err
+	}
 	return string(enums.PaymentStatusRefundRequired), nil
 }
 
 // refundTripCancelled ends a success on an order whose trip the operator
-// cancelled: refunded at once (simulated), not refund_required.
+// cancelled: refunded at once, not refund_required (an Omise charge goes back
+// through the refund outbox).
 func (u *paymentUsecase) refundTripCancelled(ctx context.Context, p *models.Payment, o *models.Order, now time.Time) (string, error) {
 	u.log.Info("payment arrived for an order whose trip was cancelled; refunded",
 		zap.String("payment", p.PublicID), zap.String("order", o.PublicID))
 	if err := u.payments.Resolve(ctx, p.ID, enums.PaymentStatusRefunded, now); err != nil {
+		return "", err
+	}
+	if err := enqueueGatewayRefund(ctx, u.refunds, p, p.Amount, nil, now); err != nil {
 		return "", err
 	}
 	return string(enums.PaymentStatusRefunded), nil

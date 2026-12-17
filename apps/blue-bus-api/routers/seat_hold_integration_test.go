@@ -204,14 +204,16 @@ func newHoldHarness(t *testing.T) *holdHarness {
 	bookingDeps := usecase.BookingDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db), Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
-		Tickets: repository.NewTicketRepository(db), CancellationRequests: repository.NewCancellationRequestRepository(db), CheckIns: repository.NewCheckInRepository(db), Clock: now, QRSecret: []byte(cfg.TicketQRSecret),
+		Tickets: repository.NewTicketRepository(db), CancellationRequests: repository.NewCancellationRequestRepository(db), CheckIns: repository.NewCheckInRepository(db),
+		PaymentRefunds: repository.NewPaymentRefundRepository(db), Clock: now, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 	bookings := usecase.NewBookingUsecase(bookingDeps)
 	payments := usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Tx: db, Users: users, Trips: repository.NewTripRepository(db), Seats: repository.NewTripSeatRepository(db),
 		Holds: repository.NewHoldRepository(db), Orders: repository.NewOrderRepository(db),
 		Bookings: repository.NewBookingRepository(db), Payments: repository.NewPaymentRepository(db),
-		Tickets: repository.NewTicketRepository(db), Clock: now, CallbackDelay: 2 * time.Second, Log: log,
+		Tickets: repository.NewTicketRepository(db), PaymentRefunds: repository.NewPaymentRefundRepository(db),
+		Clock: now, CallbackDelay: 2 * time.Second, Log: log,
 	})
 	store := testsupport.NewFakeStore("http://img.test")
 	e := httpserver.NewEngine(cfg, log)
@@ -259,7 +261,8 @@ func newHoldHarness(t *testing.T) *holdHarness {
 		Bookings: repository.NewBookingRepository(db), Orders: repository.NewOrderRepository(db),
 		Access: repository.NewStaffAccessRepository(db), Clock: now, Users: users, Payments: repository.NewPaymentRepository(db), Tickets: repository.NewTicketRepository(db),
 		CancellationRequests: repository.NewCancellationRequestRepository(db), CheckIns: repository.NewCheckInRepository(db), Log: log,
-		Emails: usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(db), now, cfg),
+		PaymentRefunds: repository.NewPaymentRefundRepository(db),
+		Emails:         usecase.NewEmailEnqueuer(repository.NewEmailOutboxRepository(db), now, cfg),
 	}))
 	routers.RegisterTripOpsRoutes(e, tripOps, authn)
 	routers.RegisterTripStatusRoutes(e, tripOps, authn)

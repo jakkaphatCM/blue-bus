@@ -149,17 +149,20 @@ type PaymentUsecase interface {
 
 // PaymentDeps are the payment usecase's dependencies.
 type PaymentDeps struct {
-	Tx            TxRunner
-	Users         repository.UserRepository
-	Trips         repository.TripRepository
-	Seats         repository.TripSeatRepository
-	Holds         repository.HoldRepository
-	Orders        repository.OrderRepository
-	Bookings      repository.BookingRepository
-	Payments      repository.PaymentRepository
-	Tickets       repository.TicketRepository
-	Clock         clock.Clock
-	CallbackDelay time.Duration
+	Tx       TxRunner
+	Users    repository.UserRepository
+	Trips    repository.TripRepository
+	Seats    repository.TripSeatRepository
+	Holds    repository.HoldRepository
+	Orders   repository.OrderRepository
+	Bookings repository.BookingRepository
+	Payments repository.PaymentRepository
+	Tickets  repository.TicketRepository
+	// PaymentRefunds is the gateway refund outbox; needed only for gateway
+	// payments (a refund of an Omise charge without it is an error).
+	PaymentRefunds repository.PaymentRefundRepository
+	Clock          clock.Clock
+	CallbackDelay  time.Duration
 	// Gateway is the configured gateway; empty means the simulator.
 	Gateway enums.PaymentGateway
 	// Charges is the card gateway, needed only when Gateway is omise.
@@ -180,6 +183,7 @@ type paymentUsecase struct {
 	bookings      repository.BookingRepository
 	payments      repository.PaymentRepository
 	tickets       repository.TicketRepository
+	refunds       repository.PaymentRefundRepository
 	now           clock.Clock
 	callbackDelay time.Duration
 	gateway       enums.PaymentGateway
@@ -200,7 +204,7 @@ func NewPaymentUsecase(d PaymentDeps) PaymentUsecase {
 	}
 	return &paymentUsecase{
 		tx: d.Tx, users: d.Users, trips: d.Trips, seats: d.Seats, holds: d.Holds,
-		orders: d.Orders, bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets,
+		orders: d.Orders, bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, refunds: d.PaymentRefunds,
 		now: d.Clock, callbackDelay: d.CallbackDelay, log: log,
 		gateway: gw, charges: d.Charges, clientURL: strings.TrimRight(d.ClientURL, "/"),
 	}

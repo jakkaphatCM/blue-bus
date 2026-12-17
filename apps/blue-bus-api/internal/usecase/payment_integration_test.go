@@ -326,8 +326,8 @@ func newPaymentUC(e *holdEnv, clk func() time.Time) PaymentUsecase {
 		Seats: repository.NewTripSeatRepository(e.db), Holds: repository.NewHoldRepository(e.db),
 		Orders:   repository.NewOrderRepository(e.db),
 		Bookings: repository.NewBookingRepository(e.db), Payments: repository.NewPaymentRepository(e.db),
-		Tickets: repository.NewTicketRepository(e.db), Clock: clk, CallbackDelay: payDelay,
-		Log: zap.NewNop(),
+		Tickets: repository.NewTicketRepository(e.db), PaymentRefunds: repository.NewPaymentRefundRepository(e.db),
+		Clock: clk, CallbackDelay: payDelay, Log: zap.NewNop(),
 	})
 }
 

@@ -31,7 +31,8 @@ func (e *holdEnv) adminBookingUC() AdminBookingUsecase {
 		Orders: repository.NewOrderRepository(e.db), Bookings: repository.NewBookingRepository(e.db),
 		Payments: repository.NewPaymentRepository(e.db), Tickets: repository.NewTicketRepository(e.db),
 		CancellationRequests: repository.NewCancellationRequestRepository(e.db),
-		CheckIns:             repository.NewCheckInRepository(e.db), Clock: e.clk.Now,
+		CheckIns:             repository.NewCheckInRepository(e.db),
+		PaymentRefunds:       repository.NewPaymentRefundRepository(e.db), Clock: e.clk.Now,
 	}, NewEmailEnqueuer(repository.NewEmailOutboxRepository(e.db), e.clk.Now, &config.Config{ClientURL: "http://client.test/"}))
 }
 

@@ -91,6 +91,7 @@ func newServeCmd() *cobra.Command {
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
 					worker.RunPaymentGatewayPoll,
+					worker.RunPaymentRefunds,
 					worker.RunEmailOutbox,
 					worker.RunObjectDeletions,
 					worker.RunTripGenerator,
@@ -143,6 +144,7 @@ func coreProviders() fx.Option {
 		repository.NewOrderRepository,
 		repository.NewBookingRepository,
 		repository.NewPaymentRepository,
+		repository.NewPaymentRefundRepository,
 		repository.NewEmailOutboxRepository,
 		repository.NewTicketRepository,
 		repository.NewCancellationRequestRepository,
@@ -157,6 +159,7 @@ func coreProviders() fx.Option {
 		usecase.NewBookingUsecase,
 		usecase.NewOrderUsecase,
 		usecase.NewPaymentUsecase,
+		newPaymentRefundUsecase,
 		usecase.NewEmailOutboxUsecase,
 		usecase.NewEmailEnqueuer,
 		usecase.NewObjectDeletionUsecase,
@@ -220,10 +223,11 @@ func newBookingDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
 	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
 	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
-	c clock.Clock, cfg *config.Config) usecase.BookingDeps {
+	refunds repository.PaymentRefundRepository, c clock.Clock, cfg *config.Config) usecase.BookingDeps {
 	return usecase.BookingDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
-		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, CheckIns: checkIns, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
+		Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests, CheckIns: checkIns,
+		PaymentRefunds: refunds, Clock: c, QRSecret: []byte(cfg.TicketQRSecret),
 	}
 }
 
@@ -279,11 +283,11 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 	orders repository.OrderRepository, bookings repository.BookingRepository, access repository.StaffAccessRepository,
 	users repository.UserRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
 	cancellationRequests repository.CancellationRequestRepository, checkIns repository.CheckInRepository,
-	emails usecase.EmailEnqueuer, c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
+	refunds repository.PaymentRefundRepository, emails usecase.EmailEnqueuer, c clock.Clock, log *zap.Logger) usecase.TripOpsDeps {
 	return usecase.TripOpsDeps{
 		Tx: tx, Trips: trips, Routes: routes, Buses: buses, Holds: holds, Seats: seats, Orders: orders, Bookings: bookings,
 		Access: access, Users: users, Payments: payments, Tickets: tickets, CancellationRequests: cancellationRequests,
-		CheckIns: checkIns, Emails: emails, Clock: c, Log: log,
+		CheckIns: checkIns, PaymentRefunds: refunds, Emails: emails, Clock: c, Log: log,
 	}
 }
 
@@ -293,12 +297,19 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
 	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
-	c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
+	refunds repository.PaymentRefundRepository, c clock.Clock, cfg *config.Config, log *zap.Logger) usecase.PaymentDeps {
 	return usecase.PaymentDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
-		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
+		Payments: payments, Tickets: tickets, PaymentRefunds: refunds, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
 		Gateway: enums.PaymentGateway(cfg.PaymentGateway), ClientURL: cfg.ClientURL,
 	}
+}
+
+// newPaymentRefundUsecase builds the gateway refund outbox's usecase. The
+// Omise client is not wired yet, so its refund gateway is nil and the worker
+// logs an error and does not run.
+func newPaymentRefundUsecase(refunds repository.PaymentRefundRepository, c clock.Clock, log *zap.Logger) usecase.PaymentRefundUsecase {
+	return usecase.NewPaymentRefundUsecase(refunds, nil, c, log)
 }
 
 // newTicketDeps builds the ticket usecase's dependencies.
