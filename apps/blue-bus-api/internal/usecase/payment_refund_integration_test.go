@@ -375,6 +375,18 @@ func TestSettle_AmountMismatchRefundsChargedAmount(t *testing.T) {
 	e.requireOneJob(t, e.paymentID(t, p.PublicID), "2599.00", nil, e.clk.Now())
 }
 
+// Omise answers the currency in uppercase; it must still be refunded.
+func TestSettle_AmountMismatchUppercaseTHBRefundsChargedAmount(t *testing.T) {
+	e := newPayEnv(t)
+	p := e.omiseAttempt(t)
+	got, err := e.pay.Settle(t.Context(), e.paymentID(t, p.PublicID),
+		GatewayResult{Succeeded: true, AmountMismatch: true, ChargeSatang: 259900, ChargeCurrency: "THB"})
+	if err != nil || got != string(enums.PaymentStatusRefundRequired) {
+		t.Fatalf("Settle = %q, %v; want refund_required", got, err)
+	}
+	e.requireOneJob(t, e.paymentID(t, p.PublicID), "2599.00", nil, e.clk.Now())
+}
+
 // A charge in another currency is left for a manual refund.
 func TestSettle_AmountMismatchOtherCurrencyNotQueued(t *testing.T) {
 	e := newPayEnv(t)

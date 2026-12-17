@@ -40,6 +40,7 @@ func TestResultFromCharge(t *testing.T) {
 		reason    enums.PaymentFailureReason
 	}{
 		{"successful", ChargeInfo{Status: "successful", Currency: "thb", Amount: 130000}, true, true, false, ""},
+		{"uppercase THB as Omise returns", ChargeInfo{Status: "successful", Currency: "THB", Amount: 130000}, true, true, false, ""},
 		{"amount differs", ChargeInfo{Status: "successful", Currency: "thb", Amount: 130001}, true, true, true, ""},
 		{"currency differs", ChargeInfo{Status: "successful", Currency: "usd", Amount: 130000}, true, true, true, ""},
 		{"failed", ChargeInfo{Status: "failed", Currency: "thb", Amount: 130000, FailureCode: &code}, true, false, false, enums.FailureExpiredCard},

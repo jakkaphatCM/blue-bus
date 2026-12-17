@@ -2,11 +2,17 @@ package usecase
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/shopspring/decimal"
 
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
+
+// isTHB reports whether a currency code a gateway returned is Thai baht.
+// Omise answers "THB" in uppercase while requests send "thb", so every
+// comparison against a gateway value goes through here.
+func isTHB(currency string) bool { return strings.EqualFold(currency, "thb") }
 
 // GatewayResult is one final result for a payment attempt, from the
 // simulator callback or a gateway charge. A failure with a nil FailureReason
@@ -55,7 +61,7 @@ func ResultFromCharge(c ChargeInfo, wantSatang int64) (r GatewayResult, final bo
 	switch c.Status {
 	case "successful":
 		return GatewayResult{
-			Succeeded: true, AmountMismatch: c.Amount != wantSatang || c.Currency != "thb",
+			Succeeded: true, AmountMismatch: c.Amount != wantSatang || !isTHB(c.Currency),
 			ChargeSatang: c.Amount, ChargeCurrency: c.Currency,
 		}, true
 	case "failed":

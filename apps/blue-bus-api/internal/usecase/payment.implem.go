@@ -492,7 +492,7 @@ func (u *paymentUsecase) refundMismatch(ctx context.Context, p *models.Payment, 
 	if p.Gateway != enums.PaymentGatewayOmise || p.GatewayChargeID == nil {
 		return string(enums.PaymentStatusRefundRequired), nil
 	}
-	if r.ChargeCurrency != "thb" || r.ChargeSatang <= 0 {
+	if !isTHB(r.ChargeCurrency) || r.ChargeSatang <= 0 {
 		u.log.Error("gateway charge cannot be refunded automatically; refund it by hand",
 			zap.String("payment", p.PublicID), zap.String("charge", *p.GatewayChargeID),
 			zap.String("currency", r.ChargeCurrency), zap.Int64("amount", r.ChargeSatang))

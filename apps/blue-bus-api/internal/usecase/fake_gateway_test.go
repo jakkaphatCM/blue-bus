@@ -47,7 +47,7 @@ func (f *fakeCharges) record(req *ChargeRequest) {
 func (f *fakeCharges) CreateCharge(_ context.Context, req ChargeRequest) (ChargeInfo, string, string, error) {
 	f.record(&req)
 	if f.create == nil {
-		return ChargeInfo{Status: "successful", Currency: "thb", Amount: req.AmountSatang}, "chrg_test_fake", "", nil
+		return ChargeInfo{Status: "successful", Currency: "THB", Amount: req.AmountSatang}, "chrg_test_fake", "", nil
 	}
 	return f.create(req)
 }
