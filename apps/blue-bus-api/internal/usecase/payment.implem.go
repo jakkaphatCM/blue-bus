@@ -351,6 +351,12 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment, r
 	}
 	// Replays and the parallel duplicate land here.
 	if lp.Status != enums.PaymentStatusPending {
+		if lp.Status == enums.PaymentStatusFailed {
+			// A charge that turned up after the poller gave up on it.
+			if err := u.refundAfterGiveUp(ctx, lp, r, u.now()); err != nil {
+				return "", err
+			}
+		}
 		return string(lp.Status), nil
 	}
 	now := u.now()
@@ -487,27 +493,61 @@ func (u *paymentUsecase) refund(ctx context.Context, p *models.Payment, now time
 }
 
 // refundMismatch ends a success whose charge does not match the attempt
-// refund_required and refunds what the gateway actually charged. A charge in
-// another currency than THB is not refunded automatically: it is logged for a
-// manual refund.
+// refund_required and refunds what the gateway actually charged.
 func (u *paymentUsecase) refundMismatch(ctx context.Context, p *models.Payment, r GatewayResult, now time.Time) (string, error) {
 	if err := u.payments.Resolve(ctx, p.ID, enums.PaymentStatusRefundRequired, now); err != nil {
 		return "", err
 	}
+	if err := u.refundCharged(ctx, p, r, now); err != nil {
+		return "", err
+	}
+	return string(enums.PaymentStatusRefundRequired), nil
+}
+
+// refundAfterGiveUp handles a gateway success that reaches an attempt
+// already failed: the poller gave up on it as chargeless (no charge found
+// within OmiseChargelessGiveUp), and the charge turned up after all, through
+// the create call's late answer or a poll that was still searching. Money was
+// taken for nothing booked, so a whole-attempt refund of the charged amount
+// is queued, once (a repeat finds the job); the attempt keeps its status. The
+// caller holds the payment row lock.
+func (u *paymentUsecase) refundAfterGiveUp(ctx context.Context, p *models.Payment, r GatewayResult, now time.Time) error {
 	if p.Gateway != enums.PaymentGatewayOmise || p.GatewayChargeID == nil {
-		return string(enums.PaymentStatusRefundRequired), nil
+		return nil
+	}
+	if u.refunds == nil {
+		return errors.New("refund outbox is not configured")
+	}
+	jobs, err := u.refunds.ListByPayments(ctx, []uint{p.ID})
+	if err != nil {
+		return err
+	}
+	for i := range jobs {
+		if jobs[i].BookingRefundID == nil {
+			return nil // already queued
+		}
+	}
+	u.log.Warn("gateway charge succeeded after the attempt failed; refunding it",
+		zap.String("payment", p.PublicID), zap.String("charge", *p.GatewayChargeID))
+	return u.refundCharged(ctx, p, r, now)
+}
+
+// refundCharged queues a whole-attempt refund of what the gateway actually
+// charged (ChargeSatang in ChargeCurrency), in the caller's transaction. A
+// charge in another currency than THB is not refunded automatically: it is
+// logged for a manual refund. A payment without a gateway charge
+// (simulator) needs nothing.
+func (u *paymentUsecase) refundCharged(ctx context.Context, p *models.Payment, r GatewayResult, now time.Time) error {
+	if p.Gateway != enums.PaymentGatewayOmise || p.GatewayChargeID == nil {
+		return nil
 	}
 	if !isTHB(r.ChargeCurrency) || r.ChargeSatang <= 0 {
 		u.log.Error("gateway charge cannot be refunded automatically; refund it by hand",
 			zap.String("payment", p.PublicID), zap.String("charge", *p.GatewayChargeID),
 			zap.String("currency", r.ChargeCurrency), zap.Int64("amount", r.ChargeSatang))
-		return string(enums.PaymentStatusRefundRequired), nil
+		return nil
 	}
-	amount := decimal.New(r.ChargeSatang, -2)
-	if err := enqueueGatewayRefund(ctx, u.refunds, p, amount, nil, now); err != nil {
-		return "", err
-	}
-	return string(enums.PaymentStatusRefundRequired), nil
+	return enqueueGatewayRefund(ctx, u.refunds, p, decimal.New(r.ChargeSatang, -2), nil, now)
 }
 
 // refundTripCancelled ends a success on an order whose trip the operator

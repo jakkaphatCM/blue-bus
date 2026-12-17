@@ -3,6 +3,7 @@
 package usecase
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -246,4 +247,76 @@ func TestPollOmise_ClaimUsesPollLease(t *testing.T) {
 	if want := e.clk.Now().Add(OmisePollLease); !leased.Equal(want) {
 		t.Errorf("leased until %s, want %s", leased, want)
 	}
+}
+
+// requireFailedWithRefund checks an attempt that failed bank_unavailable at
+// the give-up and whose charge later turned out successful: it stays
+// failed, keeps the charge, the order stays unpaid, and exactly one
+// whole-attempt refund of the charged amount is queued.
+func (e *payEnv) requireFailedWithRefund(t *testing.T, publicID, chargeID string) {
+	t.Helper()
+	row := e.paymentRow(t, publicID)
+	if row.Status != enums.PaymentStatusFailed || row.FailureReason == nil || *row.FailureReason != enums.FailureBankUnavailable {
+		t.Errorf("row status %s reason %v, want failed bank_unavailable", row.Status, row.FailureReason)
+	}
+	if row.GatewayChargeID == nil || *row.GatewayChargeID != chargeID {
+		t.Errorf("charge id = %v, want %s", row.GatewayChargeID, chargeID)
+	}
+	if or := e.orderRow(t, e.order.PublicID); or.Status != enums.OrderStatusPendingPayment {
+		t.Errorf("order status = %s, want pending_payment", or.Status)
+	}
+	e.requireOneJob(t, row.ID, "2600.00", nil, e.clk.Now())
+
+	// The same success again queues nothing more and keeps the status.
+	got, err := e.pay.Settle(t.Context(), row.ID, GatewayResult{Succeeded: true, ChargeSatang: 260000, ChargeCurrency: "THB"})
+	if err != nil || got != string(enums.PaymentStatusFailed) {
+		t.Fatalf("second Settle = %q, %v; want failed", got, err)
+	}
+	if n := len(e.refundJobs(t)); n != 1 {
+		t.Errorf("refund jobs = %d after a repeat, want 1", n)
+	}
+}
+
+// The poller gives up on a chargeless attempt while the create call is still
+// out; the create then answers a successful charge. The money goes back.
+func TestCreatePayment_Omise_ChargeAfterGiveUpRefunded(t *testing.T) {
+	f := &fakeCharges{}
+	e := newOmisePayEnv(t, f)
+	f.createCtx = func(_ context.Context, req ChargeRequest) (ChargeInfo, string, string, error) {
+		mustExecUC(t, e.db, "UPDATE payments SET created_at = ? WHERE public_id = ?", e.clk.Now(), req.PaymentPublicID)
+		e.clk.Advance(OmiseChargelessGiveUp + time.Second)
+		e.poll(t, 1) // search finds nothing: failed bank_unavailable
+		return ChargeInfo{Status: "successful", Currency: "THB", Amount: 260000}, "chrg_test_late", "", nil
+	}
+	v, created, err := e.pay.CreatePayment(t.Context(), e.omiseIn("key-omise-late"))
+	if err != nil || !created {
+		t.Fatalf("CreatePayment: created=%v err=%v", created, err)
+	}
+	if v.Status != enums.PaymentStatusFailed {
+		t.Errorf("view status = %s, want failed", v.Status)
+	}
+	e.requireFailedWithRefund(t, v.PublicID, "chrg_test_late")
+	requireNoCallInTx(t, f)
+}
+
+// One poll is still searching when its lease runs out; another poll claims
+// the row and gives up. The first poll then finds the charge, adopts it and
+// sees it successful. The money goes back.
+func TestPollOmise_ChargeFoundAfterGiveUpRefunded(t *testing.T) {
+	f := &fakeCharges{create: chargeError(&fakeAPIError{status: 503})}
+	e := newOmisePayEnv(t, f)
+	v := e.startOmise(t, "key-poll-late")
+	other := newOmisePaymentUC(e.holdEnv, e.clk.Now, &fakeCharges{})
+	f.find = func(string) (*ChargeInfo, string, error) {
+		e.clk.Advance(OmisePollLease + time.Second)
+		if n, err := other.PollOmise(t.Context()); err != nil || n != 1 {
+			t.Fatalf("other PollOmise = %d, %v; want the give-up", n, err)
+		}
+		return &ChargeInfo{Status: "successful", Currency: "THB", Amount: 260000}, "chrg_test_found", nil
+	}
+	f.retrieve = retrieveAnswer(ChargeInfo{Status: "successful", Currency: "THB", Amount: 260000})
+
+	e.poll(t, 1)
+	e.requireFailedWithRefund(t, v.PublicID, "chrg_test_found")
+	requireNoCallInTx(t, f)
 }

@@ -149,7 +149,10 @@ type PaymentUsecase interface {
 	// cancelled). A payment that is no longer pending is returned unchanged.
 	HandleCallback(ctx context.Context, cb PaymentCallback) (status string, err error)
 	// Settle applies one final result (simulator or gateway) to a pending
-	// attempt in one transaction and returns the stored status.
+	// attempt in one transaction and returns the stored status. A gateway
+	// success on an Omise attempt that already failed (the poller gave up
+	// on it as chargeless) queues one whole-attempt refund of the charged
+	// amount and keeps the failed status.
 	Settle(ctx context.Context, paymentID uint, r GatewayResult) (status string, err error)
 	// ClaimDueCallbacks leases the due, undelivered callbacks in one short
 	// statement; delivery happens outside any transaction.
