@@ -415,7 +415,7 @@ func orderCancellation(o *models.Order, ps []models.Payment, now time.Time) Orde
 // paymentViewOn is the attempt with its shown status on its order at now
 // (models.Payment.ShownStatusOn).
 func paymentViewOn(p *models.Payment, o *models.Order, now time.Time) *PaymentView {
-	return &PaymentView{
+	v := &PaymentView{
 		PublicID:      p.PublicID,
 		Status:        p.ShownStatusOn(*o, now),
 		Amount:        p.Amount,
@@ -423,6 +423,11 @@ func paymentViewOn(p *models.Payment, o *models.Order, now time.Time) *PaymentVi
 		CreatedAt:     p.CreatedAt,
 		ResolvedAt:    p.ResolvedAt,
 	}
+	// The authorize URI is useful only while the attempt can still be paid.
+	if v.Status == enums.PaymentStatusPending {
+		v.AuthorizeURI = p.AuthorizeURI
+	}
+	return v
 }
 
 // view loads the order's bookings (with their details, trips and refunds)

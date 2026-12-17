@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/config"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/requestForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/domain/responseForm"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/engine"
@@ -21,11 +22,12 @@ const (
 // reading and the unpaid cancel) onto the order usecase. Routes behind it
 // require the customer role.
 type OrderHandler struct {
-	uc usecase.OrderUsecase
+	uc      usecase.OrderUsecase
+	gateway string
 }
 
-func NewOrderHandler(uc usecase.OrderUsecase) *OrderHandler {
-	return &OrderHandler{uc: uc}
+func NewOrderHandler(uc usecase.OrderUsecase, cfg *config.Config) *OrderHandler {
+	return &OrderHandler{uc: uc, gateway: string(configuredGateway(cfg))}
 }
 
 // Create answers POST /api/v1/orders: 201 with a new order, 200 with the
@@ -59,7 +61,7 @@ func (h *OrderHandler) Create(c *engine.Context) {
 		response.WriteError(c, err)
 		return
 	}
-	data := engine.Data{Kind: KindOrder, Item: responseForm.NewOrderResponse(v)}
+	data := engine.Data{Kind: KindOrder, Item: responseForm.NewOrderResponse(v, h.gateway)}
 	if created {
 		c.Created(data)
 		return
@@ -82,7 +84,7 @@ func (h *OrderHandler) Current(c *engine.Context) {
 	}
 	out := responseForm.CurrentOrderResponse{}
 	if v != nil {
-		o := responseForm.NewOrderResponse(v)
+		o := responseForm.NewOrderResponse(v, h.gateway)
 		out.Order = &o
 	}
 	c.OK(engine.Data{Kind: KindOrderCurrent, Item: out})
@@ -100,7 +102,7 @@ func (h *OrderHandler) Get(c *engine.Context) {
 		response.WriteError(c, err)
 		return
 	}
-	c.OK(engine.Data{Kind: KindOrder, Item: responseForm.NewOrderResponse(v)})
+	c.OK(engine.Data{Kind: KindOrder, Item: responseForm.NewOrderResponse(v, h.gateway)})
 }
 
 // Cancel answers POST /api/v1/orders/:orderId/cancel: the caller cancels an
@@ -116,5 +118,5 @@ func (h *OrderHandler) Cancel(c *engine.Context) {
 		response.WriteError(c, err)
 		return
 	}
-	c.OK(engine.Data{Kind: KindOrder, Item: responseForm.NewOrderResponse(v)})
+	c.OK(engine.Data{Kind: KindOrder, Item: responseForm.NewOrderResponse(v, h.gateway)})
 }

@@ -25,6 +25,9 @@ type PaymentRepository interface {
 	// ResolveFailed sets status failed and resolved_at, and writes the given
 	// failure reason and gateway code (nil leaves a column as it is).
 	ResolveFailed(ctx context.Context, id uint, reason *enums.PaymentFailureReason, code *string, at time.Time) error
+	// SetCharge records a gateway attempt's charge id and 3-D Secure
+	// authorize URI ("" stores NULL) and when to check the charge next.
+	SetCharge(ctx context.Context, id uint, chargeID, authorizeURI string, nextAt time.Time) error
 	// Resolve sets status and resolved_at.
 	Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error
 	// ClaimDueCallbacks leases up to limit undelivered rows whose

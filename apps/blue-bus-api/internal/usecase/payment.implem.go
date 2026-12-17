@@ -15,16 +15,27 @@ import (
 )
 
 // CreatePayment locks only the users row: that serializes double submits and
-// keeps "one pending attempt per order" race-free. The callback re-checks the
-// order, its trips and seats under its own locks, so the checks here are
-// early answers, not the final word.
+// keeps "one pending attempt per order" race-free. The callback (or the
+// gateway result) re-checks the order, its trips and seats under its own
+// locks, so the checks here are early answers, not the final word. An Omise
+// attempt is inserted and committed first; the card is charged after that,
+// outside any transaction (design D4).
 func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInput) (*PaymentView, bool, error) {
-	if fields := ValidatePaymentRequest(in); len(fields) > 0 {
+	if fields := ValidatePaymentRequest(in, u.gateway); len(fields) > 0 {
 		return nil, false, apperror.Validation(fields...)
 	}
+	isOmise := u.gateway == enums.PaymentGatewayOmise
+	if isOmise && u.charges == nil {
+		return nil, false, apperror.Internal(errors.New("payment: omise gateway has no charge client"))
+	}
 
-	var view *PaymentView
-	created := false
+	var (
+		view    *PaymentView
+		created bool
+		p       *models.Payment
+		orderID string // the order's public ID
+		satang  int64
+	)
 	err := u.tx.InTx(ctx, func(ctx context.Context) error {
 		if _, err := u.users.FindByIDForUpdate(ctx, in.UserID); err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
@@ -87,30 +98,36 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 			return apperror.Internal(err)
 		}
 
-		due := now.Add(u.callbackDelay)
-		if in.LateCallback {
-			due = o.ExpiresAt.Add(u.callbackDelay)
+		p = &models.Payment{
+			PublicID:       id.New(),
+			OrderID:        o.ID,
+			UserID:         in.UserID,
+			IdempotencyKey: in.IdempotencyKey,
+			Amount:         o.Total,
+			Status:         enums.PaymentStatusPending,
+			Gateway:        u.gateway,
 		}
-		p := &models.Payment{
-			PublicID:          id.New(),
-			OrderID:           o.ID,
-			UserID:            in.UserID,
-			IdempotencyKey:    in.IdempotencyKey,
-			Amount:            o.Total,
-			Status:            enums.PaymentStatusPending,
-			Gateway:           enums.PaymentGatewaySimulator,
-			Outcome:           &in.Outcome,
-			FailureReason:     in.FailureReason,
-			DuplicateCallback: in.DuplicateCallback,
-			LateCallback:      in.LateCallback,
-			CallbackDueAt:     due,
-			CallbackNextAt:    due,
+		if isOmise {
+			// No charge yet: due now, so the poller resolves the attempt if
+			// the charge call below never answers.
+			if satang, err = satangOf(o.Total); err != nil {
+				return apperror.Internal(err)
+			}
+			p.CallbackDueAt, p.CallbackNextAt = now, now
+		} else {
+			due := now.Add(u.callbackDelay)
+			if in.LateCallback {
+				due = o.ExpiresAt.Add(u.callbackDelay)
+			}
+			p.Outcome, p.FailureReason = &in.Outcome, in.FailureReason
+			p.DuplicateCallback, p.LateCallback = in.DuplicateCallback, in.LateCallback
+			p.CallbackDueAt, p.CallbackNextAt = due, due
 		}
 		if err := u.payments.Create(ctx, p); err != nil {
 			return apperror.Internal(err)
 		}
 		view = paymentViewOn(p, o, now)
-		created = true
+		orderID, created = o.PublicID, true
 		return nil
 	})
 	if err != nil {
@@ -120,7 +137,95 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 		}
 		return nil, false, apperror.Internal(err)
 	}
-	return view, created, nil
+	if !created || !isOmise {
+		return view, created, nil
+	}
+	v, err := u.chargeCard(ctx, p, orderID, in.CardToken, satang)
+	if err != nil {
+		return nil, false, err
+	}
+	return v, true, nil
+}
+
+// chargeCard charges the card for a committed Omise attempt, with no
+// transaction open, and records what the gateway answered:
+//   - a final charge (non-3DS card) is settled at once through Settle;
+//   - a pending charge (3-D Secure) keeps the attempt pending with its
+//     authorize URI, rechecked by the poller after OmisePollFast;
+//   - a refusal (4xx) fails the attempt as card_declined with the code;
+//   - anything else is ambiguous (a charge may exist): the attempt stays
+//     pending without a charge id and the poller resolves it.
+//
+// The request's cancellation is ignored from here on: a charge in flight
+// must be recorded even when the browser has gone.
+func (u *paymentUsecase) chargeCard(ctx context.Context, p *models.Payment, orderPublicID, token string, satang int64) (*PaymentView, error) {
+	ctx = context.WithoutCancel(ctx)
+	log := u.log.With(zap.String("payment", p.PublicID))
+	info, chargeID, uri, err := u.charges.CreateCharge(ctx, ChargeRequest{
+		AmountSatang: satang, Token: token, ReturnURI: u.clientURL + "/orders/" + orderPublicID,
+		PaymentPublicID: p.PublicID, OrderPublicID: orderPublicID,
+	})
+	if err != nil {
+		code, definitive := u.charges.IsDefinitive(err)
+		if !definitive {
+			log.Warn("omise charge outcome unknown; the poller resolves it", zap.Error(err))
+			return u.attemptView(ctx, p.ID, nil)
+		}
+		reason := enums.FailureCardDeclined
+		var codePtr *string
+		if code != "" {
+			codePtr = &code
+		}
+		if _, err := u.Settle(ctx, p.ID, GatewayResult{FailureReason: &reason, FailureCode: codePtr}); err != nil {
+			log.Error("could not record a refused omise charge", zap.Error(err))
+		}
+		return u.attemptView(ctx, p.ID, nil)
+	}
+
+	if err := u.tx.InTx(ctx, func(ctx context.Context) error {
+		return u.payments.SetCharge(ctx, p.ID, chargeID, uri, u.now().Add(OmisePollFast))
+	}); err != nil {
+		// The poller finds the charge by the attempt's public ID; the
+		// browser still gets the authorize URI to finish 3-D Secure.
+		log.Error("could not store the omise charge", zap.String("charge", chargeID), zap.Error(err))
+		var fallback *string
+		if uri != "" {
+			fallback = &uri
+		}
+		return u.attemptView(ctx, p.ID, fallback)
+	}
+	if r, final := ResultFromCharge(info, satang); final {
+		if _, err := u.Settle(ctx, p.ID, r); err != nil {
+			log.Error("could not settle the omise charge; the poller retries", zap.String("charge", chargeID), zap.Error(err))
+		}
+	}
+	return u.attemptView(ctx, p.ID, nil)
+}
+
+// attemptView reads the attempt and its order in one snapshot and builds the
+// attempt's view now. authorizeURI, when set, stands in for a stored one the
+// write of which failed.
+func (u *paymentUsecase) attemptView(ctx context.Context, paymentID uint, authorizeURI *string) (*PaymentView, error) {
+	var view *PaymentView
+	err := u.tx.InReadSnapshot(ctx, func(ctx context.Context) error {
+		p, err := u.payments.FindByID(ctx, paymentID)
+		if err != nil {
+			return err
+		}
+		o, err := u.orders.FindByID(ctx, p.OrderID)
+		if err != nil {
+			return err
+		}
+		if p.AuthorizeURI == nil {
+			p.AuthorizeURI = authorizeURI
+		}
+		view = paymentViewOn(p, o, u.now())
+		return nil
+	})
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	return view, nil
 }
 
 // HandleCallback reads the attempt without a lock to reject unknown and

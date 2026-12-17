@@ -1,0 +1,62 @@
+package usecase
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/infrastructure/omise"
+)
+
+// omiseGateway adapts the Omise client to ChargeGateway.
+type omiseGateway struct {
+	c *omise.Client
+}
+
+// NewOmiseGateway wraps an Omise client as the card gateway.
+func NewOmiseGateway(c *omise.Client) ChargeGateway {
+	return omiseGateway{c: c}
+}
+
+func chargeInfo(ch *omise.Charge) ChargeInfo {
+	return ChargeInfo{Status: ch.Status, Currency: ch.Currency, Amount: ch.Amount, FailureCode: ch.FailureCode}
+}
+
+func (g omiseGateway) CreateCharge(ctx context.Context, req ChargeRequest) (ChargeInfo, string, string, error) {
+	ch, err := g.c.CreateCharge(ctx, omise.CreateChargeParams{
+		AmountSatang: req.AmountSatang,
+		Token:        req.Token,
+		ReturnURI:    req.ReturnURI,
+		Description:  req.PaymentPublicID,
+		RefID:        req.PaymentPublicID,
+		Metadata:     map[string]string{"order_id": req.OrderPublicID, "payment_id": req.PaymentPublicID},
+	})
+	if err != nil {
+		return ChargeInfo{}, "", "", err
+	}
+	return chargeInfo(ch), ch.ID, ch.AuthorizeURI, nil
+}
+
+func (g omiseGateway) RetrieveCharge(ctx context.Context, chargeID string) (ChargeInfo, error) {
+	ch, err := g.c.RetrieveCharge(ctx, chargeID)
+	if err != nil {
+		return ChargeInfo{}, err
+	}
+	return chargeInfo(ch), nil
+}
+
+func (g omiseGateway) FindCharge(ctx context.Context, paymentPublicID string) (*ChargeInfo, string, error) {
+	ch, err := g.c.FindChargeByDescription(ctx, paymentPublicID)
+	if err != nil || ch == nil {
+		return nil, "", err
+	}
+	info := chargeInfo(ch)
+	return &info, ch.ID, nil
+}
+
+func (g omiseGateway) IsDefinitive(err error) (string, bool) {
+	var ae *omise.APIError
+	if !omise.IsDefinitive(err) || !errors.As(err, &ae) {
+		return "", false
+	}
+	return ae.Code, true
+}

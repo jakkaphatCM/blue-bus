@@ -51,6 +51,9 @@ type PaymentAttemptResponse struct {
 	FailureReason *string `json:"failureReason" example:"card_declined" enums:"card_declined,insufficient_funds,bank_unavailable"`
 	CreatedAt     string  `json:"createdAt" example:"2026-12-02T18:31:00Z"`
 	ResolvedAt    *string `json:"resolvedAt" example:"2026-12-02T18:31:02Z"`
+	// AuthorizeURI is where the browser completes 3-D Secure while a gateway
+	// attempt waits for it; null otherwise.
+	AuthorizeURI *string `json:"authorizeUri" example:"https://api.omise.co/payments/paym_test_5xyz/authorize"`
 }
 
 // TicketResponse is one e-ticket, for one passenger on one leg.

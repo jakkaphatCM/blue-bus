@@ -63,6 +63,15 @@ func (r *paymentRepository) ResolveFailed(ctx context.Context, id uint, reason *
 	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).Updates(set).Error)
 }
 
+func (r *paymentRepository) SetCharge(ctx context.Context, id uint, chargeID, authorizeURI string, nextAt time.Time) error {
+	var uri *string
+	if authorizeURI != "" {
+		uri = &authorizeURI
+	}
+	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).
+		Updates(map[string]any{"gateway_charge_id": chargeID, "authorize_uri": uri, "callback_next_at": nextAt}).Error)
+}
+
 func (r *paymentRepository) Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).
 		Updates(map[string]any{"status": s, "resolved_at": at}).Error)

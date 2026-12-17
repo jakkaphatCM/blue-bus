@@ -1,6 +1,12 @@
 package usecase
 
-import "github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+import (
+	"fmt"
+
+	"github.com/shopspring/decimal"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
+)
 
 // GatewayResult is one final result for a payment attempt, from the
 // simulator callback or a gateway charge. A failure with a nil FailureReason
@@ -58,4 +64,14 @@ func ResultFromCharge(c ChargeInfo, wantSatang int64) (r GatewayResult, final bo
 	default:
 		return GatewayResult{}, false
 	}
+}
+
+// satangOf is total in satang (total x 100). A total with a fraction of a
+// satang is an error; floats are never involved.
+func satangOf(total decimal.Decimal) (int64, error) {
+	s := total.Mul(decimal.NewFromInt(100))
+	if !s.Equal(s.Truncate(0)) {
+		return 0, fmt.Errorf("amount %s is not a whole number of satang", total.String())
+	}
+	return s.IntPart(), nil
 }

@@ -13,6 +13,7 @@ func NewPaymentAttemptResponse(p *usecase.PaymentView) PaymentAttemptResponse {
 	return PaymentAttemptResponse{
 		ID: p.PublicID, Status: string(p.Status), Amount: p.Amount.StringFixed(2),
 		FailureReason: reason, CreatedAt: formatTime(p.CreatedAt), ResolvedAt: formatTimePtr(p.ResolvedAt),
+		AuthorizeURI: p.AuthorizeURI,
 	}
 }
 

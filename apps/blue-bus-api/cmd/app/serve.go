@@ -18,6 +18,7 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/worker"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/routers"
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/google"
@@ -286,7 +287,8 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the
-// configured simulated callback delay.
+// configured gateway and simulated callback delay. The Omise charge client
+// is not wired yet, so with omise CreatePayment answers 500.
 func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
 	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
@@ -294,6 +296,7 @@ func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 	return usecase.PaymentDeps{
 		Tx: tx, Users: users, Trips: trips, Seats: seats, Holds: holds, Orders: orders, Bookings: bookings,
 		Payments: payments, Tickets: tickets, Clock: c, CallbackDelay: cfg.PaymentCallbackDelay, Log: log,
+		Gateway: enums.PaymentGateway(cfg.PaymentGateway), ClientURL: cfg.ClientURL,
 	}
 }
 
