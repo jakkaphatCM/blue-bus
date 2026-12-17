@@ -77,23 +77,29 @@ func (r *paymentRepository) Resolve(ctx context.Context, id uint, s enums.Paymen
 		Updates(map[string]any{"status": s, "resolved_at": at}).Error)
 }
 
-func (r *paymentRepository) ClaimDueCallbacks(ctx context.Context, now time.Time, lease time.Duration, maxAttempts, limit int) ([]models.Payment, error) {
+func (r *paymentRepository) ClaimDueCallbacks(ctx context.Context, gateway enums.PaymentGateway, now time.Time, lease time.Duration, maxAttempts, limit int) ([]models.Payment, error) {
 	var out []models.Payment
 	err := r.db.Conn(ctx).Raw(`
 UPDATE payments
 SET callback_next_at = ?, callback_attempts = callback_attempts + 1
 WHERE id IN (
   SELECT id FROM payments
-  WHERE gateway = 'simulator' AND callback_delivered_at IS NULL AND callback_next_at <= ? AND callback_attempts < ?
+  WHERE gateway = ? AND status = 'pending' AND callback_delivered_at IS NULL AND callback_next_at <= ?
+    AND (? = 0 OR callback_attempts < ?)
   ORDER BY callback_next_at, id
   LIMIT ?
   FOR UPDATE SKIP LOCKED
 )
-RETURNING *`, now.Add(lease), now, maxAttempts, limit).Scan(&out).Error
+RETURNING *`, now.Add(lease), gateway, now, maxAttempts, maxAttempts, limit).Scan(&out).Error
 	if err != nil {
 		return nil, mapErr(err)
 	}
 	return out, nil
+}
+
+func (r *paymentRepository) Reschedule(ctx context.Context, id uint, next time.Time) error {
+	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).
+		Update("callback_next_at", next).Error)
 }
 
 func (r *paymentRepository) FindPendingByOrder(ctx context.Context, orderID uint) (*models.Payment, error) {

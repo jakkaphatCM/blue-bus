@@ -205,6 +205,7 @@ func TestRunPaymentCallbacks_TicksUntilStopped(t *testing.T) {
 	fp := &fakePayments{}
 	lc := fxtest.NewLifecycle(t)
 	RunPaymentCallbacks(lc, fp, &config.Config{
+		PaymentGateway:        config.PaymentGatewaySimulator,
 		PaymentCallbackSecret: cbSecret, PaymentCallbackURL: "http://127.0.0.1:1", PaymentCallbackPollInterval: 10 * time.Millisecond,
 	}, zap.NewNop())
 	lc.RequireStart()

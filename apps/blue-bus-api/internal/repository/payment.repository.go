@@ -30,12 +30,15 @@ type PaymentRepository interface {
 	SetCharge(ctx context.Context, id uint, chargeID, authorizeURI string, nextAt time.Time) error
 	// Resolve sets status and resolved_at.
 	Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error
-	// ClaimDueCallbacks leases up to limit undelivered rows whose
-	// callback_next_at <= now and callback_attempts < maxAttempts: in one
-	// statement (FOR UPDATE SKIP LOCKED) it sets callback_next_at = now+lease,
-	// bumps callback_attempts and returns the rows as updated. now is passed
-	// in, never read from the database.
-	ClaimDueCallbacks(ctx context.Context, now time.Time, lease time.Duration, maxAttempts, limit int) ([]models.Payment, error)
+	// ClaimDueCallbacks leases up to limit pending, undelivered rows of the
+	// gateway whose callback_next_at <= now and callback_attempts <
+	// maxAttempts (0 means no limit): in one statement (FOR UPDATE SKIP
+	// LOCKED) it sets callback_next_at = now+lease, bumps callback_attempts
+	// and returns the rows as updated. now is passed in, never read from the
+	// database.
+	ClaimDueCallbacks(ctx context.Context, gateway enums.PaymentGateway, now time.Time, lease time.Duration, maxAttempts, limit int) ([]models.Payment, error)
+	// Reschedule sets when a claimed row is due again.
+	Reschedule(ctx context.Context, id uint, next time.Time) error
 	MarkCallbackDelivered(ctx context.Context, id uint, at time.Time) error
 
 	// FindPendingByOrder finds the order's pending attempt. No lock.

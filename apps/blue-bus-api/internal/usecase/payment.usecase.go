@@ -67,8 +67,18 @@ const (
 	CallbackMaxAttempts = 10
 )
 
-// OmisePollFast is how soon a pending Omise charge is checked again.
-const OmisePollFast = 3 * time.Second
+// Omise poll cadence (design D6). A pending charge is checked again after
+// OmisePollFast for the first OmisePollFastWindow after the attempt was
+// created, then after OmisePollSlow; it is never given up, because Omise
+// expires an unauthorized charge itself. An attempt with no charge id still
+// has none found OmiseChargelessGiveUp after creation fails bank_unavailable
+// (Omise search lags a few seconds, so an earlier miss proves nothing).
+const (
+	OmisePollFast         = 3 * time.Second
+	OmisePollSlow         = 60 * time.Second
+	OmisePollFastWindow   = 15 * time.Minute
+	OmiseChargelessGiveUp = 2 * time.Minute
+)
 
 // ChargeRequest is one card charge for a payment attempt. The payment public
 // ID is the charge's description and idempotency reference.
@@ -130,6 +140,11 @@ type PaymentUsecase interface {
 	ClaimDueCallbacks(ctx context.Context) ([]CallbackJob, error)
 	// MarkCallbackDelivered records a 2xx delivery.
 	MarkCallbackDelivered(ctx context.Context, paymentID uint) error
+	// PollOmise claims up to CallbackBatch due pending Omise attempts and
+	// reads each one's charge from Omise, with no transaction open: a final
+	// charge is settled and the row marked delivered, anything else is
+	// rescheduled (design D6). It returns how many attempts it settled.
+	PollOmise(ctx context.Context) (settled int, err error)
 }
 
 // PaymentDeps are the payment usecase's dependencies.

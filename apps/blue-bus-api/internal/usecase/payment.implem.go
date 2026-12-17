@@ -555,7 +555,7 @@ func ignoreNotFound(err error) (string, error) {
 }
 
 func (u *paymentUsecase) ClaimDueCallbacks(ctx context.Context) ([]CallbackJob, error) {
-	rows, err := u.payments.ClaimDueCallbacks(ctx, u.now(), CallbackLease, CallbackMaxAttempts, CallbackBatch)
+	rows, err := u.payments.ClaimDueCallbacks(ctx, enums.PaymentGatewaySimulator, u.now(), CallbackLease, CallbackMaxAttempts, CallbackBatch)
 	if err != nil {
 		return nil, err
 	}

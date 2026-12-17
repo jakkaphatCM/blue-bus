@@ -24,6 +24,9 @@ type fakeCharges struct {
 	openTx  *atomic.Int32
 	creates []ChargeRequest
 	inTx    []bool
+	// retrieves and finds are the charge IDs and payment public IDs asked for.
+	retrieves []string
+	finds     []string
 
 	// create answers CreateCharge; nil answers a successful charge for the
 	// requested amount.
@@ -51,6 +54,9 @@ func (f *fakeCharges) CreateCharge(_ context.Context, req ChargeRequest) (Charge
 
 func (f *fakeCharges) RetrieveCharge(_ context.Context, chargeID string) (ChargeInfo, error) {
 	f.record(nil)
+	f.mu.Lock()
+	f.retrieves = append(f.retrieves, chargeID)
+	f.mu.Unlock()
 	if f.retrieve == nil {
 		return ChargeInfo{}, fmt.Errorf("fake gateway: no charge %s", chargeID)
 	}
@@ -59,6 +65,9 @@ func (f *fakeCharges) RetrieveCharge(_ context.Context, chargeID string) (Charge
 
 func (f *fakeCharges) FindCharge(_ context.Context, paymentPublicID string) (*ChargeInfo, string, error) {
 	f.record(nil)
+	f.mu.Lock()
+	f.finds = append(f.finds, paymentPublicID)
+	f.mu.Unlock()
 	if f.find == nil {
 		return nil, "", nil
 	}
@@ -77,6 +86,18 @@ func (f *fakeCharges) createCalls() []ChargeRequest {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]ChargeRequest(nil), f.creates...)
+}
+
+func (f *fakeCharges) retrieveCalls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.retrieves...)
+}
+
+func (f *fakeCharges) findCalls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.finds...)
 }
 
 func (f *fakeCharges) callsInTx() []bool {

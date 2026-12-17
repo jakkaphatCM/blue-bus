@@ -90,6 +90,7 @@ func newServeCmd() *cobra.Command {
 					// background workers (serve only, not the CLI commands)
 					worker.RunHoldSweeper,
 					worker.RunPaymentCallbacks,
+					worker.RunPaymentGatewayPoll,
 					worker.RunEmailOutbox,
 					worker.RunObjectDeletions,
 					worker.RunTripGenerator,
