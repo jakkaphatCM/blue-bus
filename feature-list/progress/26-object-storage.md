@@ -1,7 +1,7 @@
 # 26 — Object storage
 
 Spec: [features/26-object-storage.md](../features/26-object-storage.md)
-Last updated: 2026-12-15
+Last updated: 2026-12-17
 
 ## Status
 
@@ -38,7 +38,7 @@ Design: `.context/plans/2026-12-14-03-bus-images-design.md`.
 ## Open items / next steps
 
 - [ ] Follow-ups from the PR 2 frontend review (not blocking):
-  - an attach whose response was lost can duplicate on retry; refetch the bus before retrying after a network-level attach failure;
+  - an attach whose response was lost can duplicate on retry: the bus detail is refetched after an attach error now, but retry still starts a new upload instead of checking whether the image landed;
   - no `xhr.timeout` on the storage PUT (the user can still cancel);
   - a 0-byte file is refused by the server, not by the browser pre-check;
   - no polite live announcement when an upload succeeds (failures use `role="alert"`).

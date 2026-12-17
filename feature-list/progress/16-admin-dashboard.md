@@ -1,7 +1,7 @@
 # 16 — Admin dashboard
 
 Spec: [features/16-admin-dashboard.md](../features/16-admin-dashboard.md)
-Last updated: 2026-12-13
+Last updated: 2026-12-17
 
 ## Status
 
@@ -32,7 +32,7 @@ Design: `.context/plans/2026-12-11-03-admin-dashboard-design.md` (mockup `.conte
 
 - [ ] Index on `bookings(confirmed_at)` if revenue gets slow.
 - [ ] Per-trip check-in counts on the admin trip list (would let the check-in card link).
-- [ ] Backoffice minors deferred from review: no interaction tests (preset click, custom range, retry; vitest has no DOM environment); the custom start navigates before the end is re-picked (one extra fetch); "กำหนดเอง" stays pressed when a custom pick equals a preset; a long revenue figure might overflow at exactly 1024px (not seen at 1100); `display:grid` on the trip `ul`/`li` may drop list semantics in Safari/VoiceOver; `src/lib/bus-plate.ts` is tested only through `trips/utils/bus-label` re-export.
+- [ ] Backoffice minors deferred from review: no interaction tests (preset click, custom range, retry; jsdom and Testing Library are available per file now, as the profile tests use); the custom start navigates before the end is re-picked (one extra fetch); "กำหนดเอง" stays pressed when a custom pick equals a preset; a long revenue figure might overflow at exactly 1024px (not seen at 1100); `display:grid` on the trip `ul`/`li` may drop list semantics in Safari/VoiceOver; `src/lib/bus-plate.ts` is tested only through `trips/utils/bus-label` re-export.
 - [ ] API minors deferred from review: summary query field descriptions copy the list's; no `completed` fixture in the revenue test; upcoming tie order pinned only by insertion order.
 - [ ] Known before this work: the shell says "Backoffice", not "Blue Bus".
 

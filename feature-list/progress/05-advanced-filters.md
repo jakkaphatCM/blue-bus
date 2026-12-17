@@ -1,7 +1,7 @@
 # 05 — Advanced filters
 
 Spec: [features/05-advanced-filters.md](../features/05-advanced-filters.md)
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 ## Status
 
@@ -29,10 +29,10 @@ Last updated: 2026-12-16
 - [ ] The sort sheet picks and closes on radio `onChange`, so arrow keys pick and close in one step.
 - [ ] `FilterSheet` hard-codes the title id `filter-sheet-title`; `FilterSheet` still takes an `activeCount` prop it does not use.
 - [ ] Weak `toContain` assertions in some component tests; `FilterSidebar` and `FilterButton` have no tests of their own.
-- [ ] The bottom bar has no `env(safe-area-inset-bottom)` padding.
+- [ ] The bottom bar has no `env(safe-area-inset-bottom)` padding. Note (2026-12-17): no page sets `viewport-fit=cover`, so every `env(safe-area-inset-*)` is 0 today; that has to come first.
 - [ ] The sticky side bar can sit under the bottom bar on short desktop screens.
-- [ ] `ModalDialog` lives in `filter-sheet.tsx`; move it to `src/components/` if a third dialog needs it.
-- [ ] Below lg the hidden side bar stays mounted, so its field test ids are duplicated while the sheet is open (E2E scopes to `filter-sidebar`).
+- [x] Accepted (2026-12-17), until a third dialog needs it: `ModalDialog` lives in `filter-sheet.tsx`; move it to `src/components/` if a third dialog needs it.
+- [x] Accepted (2026-12-17), test ids only (DOM ids come from `useId`): below lg the hidden side bar stays mounted, so its field test ids are duplicated while the sheet is open (E2E scopes to `filter-sidebar`).
 
 ## Gotchas
 

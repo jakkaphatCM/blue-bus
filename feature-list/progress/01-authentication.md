@@ -1,7 +1,7 @@
 # 01 — Authentication
 
 Spec: [features/01-authentication.md](../features/01-authentication.md)
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 ## Status
 
@@ -16,7 +16,7 @@ Last updated: 2026-12-16
 - [x] AUTH-01 — client only (Customer role). API + client E2E.
 - [x] AUTH-02 — generic error, deactivated refused (`ACCOUNT_DISABLED`), role landing. Client + backoffice E2E.
 - [x] AUTH-03 — API session revoked on logout, protected pages go to `/login?callbackUrl=`. Client + backoffice E2E.
-- [ ] AUTH-04 — done in API + client (Staff/Admin refused by the API) except the manual Google check, pending (user, D17).
+- [ ] AUTH-04 — done in API + client (Staff/Admin refused by the API) except the manual Google check, pending (user, D17; the same task as the manual Google check below).
 - [x] AUTH-05 — identical response, single-use 30-min link, sessions end; staff link points at the backoffice. API integration + both E2E suites.
 - [x] AUTH-06 — API `RequireRoles`; backoffice proxy + area layouts redirect the wrong role; nav lists only permitted modules. Backoffice E2E.
 - [x] AUTH-07 — refresh in the Auth.js `jwt` callback (both apps), expiry to `/login?callbackUrl=` and back. Unit tests; client E2E covers the callback return.
@@ -90,9 +90,9 @@ Phase C (backoffice), 2026-12-02:
 - [x] Gin trusted proxies are set from `TRUSTED_PROXIES` (2026-12-16; empty by default, so `ClientIP` is the TCP peer and `X-Forwarded-For` is ignored). A deploy behind a proxy must list it.
 - [ ] An in-flight reset mail is lost on shutdown (async send).
 - [x] PROF-02 (feature 02, 2026-12-15): a password change calls `RevokeAllForUserExcept` (the calling session stays) plus `InvalidateUnused`, not `RevokeAllForUser`; D3 is fulfilled by `users.phone` / `users.language` (migration 000025). (STF-04/07 use `RevokeAllForUser`, PR #38.) The API middleware already refuses inactive users on the next request, but a deactivated or demoted staff member keeps the backoffice shell until the next token refresh or the first API call that returns 401/403; the API still enforces everything.
-- [ ] L10N: language switcher and persistence.
-- [ ] Neither app validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401. Role and status can now change inside the app (feature 22, PR #38): a deactivated or password-reset staff member's backoffice shell stays visible until the first API call. That call gets 401, the refresh is refused because the session was revoked, and the user is signed out; pages fetch on load, so this is quick (the staff-accounts E2E sees `/login` on the next navigation after a reset). In the backoffice, role and ability still come from the JWT copy of `user`, which only updates on refresh (up to 24 h), so a role change (none exists in the UI yet) would lag the same way.
-- [ ] Backoffice `AppNav` marks the active item with `startsWith`; Home needs an exact match once child module pages exist.
+- [x] L10N: language switcher and persistence (feature 28: `LanguageSwitcher` in both apps; sign-in applies the account language). Verified 2026-12-17.
+- [x] Accepted (2026-12-17): neither app validates the session with the API (no `/me` probe): a session revoked elsewhere (reset on another device, logout-all) looks signed in until the first API call returns 401. Role and status can now change inside the app (feature 22, PR #38): a deactivated or password-reset staff member's backoffice shell stays visible until the first API call. That call gets 401, the refresh is refused because the session was revoked, and the user is signed out; pages fetch on load, so this is quick (the staff-accounts E2E sees `/login` on the next navigation after a reset). In the backoffice, role and ability still come from the JWT copy of `user`, which only updates on refresh (up to 24 h), so a role change (none exists in the UI yet) would lag the same way.
+- [x] Backoffice `AppNav`: an area home matches only itself and a module owns its sub-pages (`isActiveNavItem`, `components/nav/nav-items.ts`). Verified 2026-12-17.
 - [x] Transient refresh failures no longer sign the user out (both apps, PR #35).
   - (1) Browser path: `nextToken` marks the JWT `refreshPending: true` when a refresh fails transiently **and** the access token has expired (`accessTokenExpired`, no leeway). The session callback copies it to the browser, and the axios 401 handler (`unauthorizedAction`) then fails that request instead of signing out; the next request refreshes again. A session revoked elsewhere still has a valid token, is never marked, and signs out on the refused retry.
   - (2) Server path: the refresh single-flight reuses a transient rejection for 5 s (`REFRESH_FAILURE_REUSE_MS`), so a server component's `auth()` in the same request no longer rotates the refresh token where it cannot write the cookie.

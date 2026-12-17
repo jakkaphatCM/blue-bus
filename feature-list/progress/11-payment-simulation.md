@@ -1,7 +1,7 @@
 # 11 — Payment simulation
 
 Spec: [features/11-payment-simulation.md](../features/11-payment-simulation.md)
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 ## Status
 
@@ -40,7 +40,7 @@ Design: `.context/plans/2026-12-04-01-payment-design.md`.
 - [x] E2E: client `pnpm e2e` 13/13 passed (incl. `payment.spec.ts`) and backoffice `pnpm e2e` 9/9 passed, on 2026-12-04.
 - [x] Browser checks on the dev stack at 390px, 1280px and 2560px: pay form, missing-reason error, failure + attempts, success with duplicate callback (one succeeded payment, two tickets, seats booked with `hold_id` null, verified in DB), confirmed page, late-callback waiting, P4 seat sheet, and the expired + `refund_required` page (late callback arrived 2s after the deadline: booking expired, payment `refund_required`, seat released, no tickets).
 - [x] Admin payment view: feature 21 (backoffice booking detail, 2026-12-11).
-- [ ] Refund execution (`refund_required` to `refunded`): feature 15. `PaymentSummary` ignores `refunded`; revisit there.
+- [ ] Optional: nothing settles a `refund_required` attempt as `refunded`. PAY-09 only asks to mark it for a simulated refund, which the callback does. (Updated 2026-12-17: `PaymentSummary` no longer exists; `ShownPaymentStatus` handles `refunded`.)
 - [x] E-ticket view, QR token, PDF: done in feature 12 (the confirmed page's "ดู e-ticket" button opens `/bookings/{id}/tickets`).
 - [x] Explain a trip-closed refund on the admin booking page (feature 21, 2026-12-11); the client booking and pay pages are unchanged. Before this: today the booking just reads expired with a refund notice and the API only logs it at Warn.
 - [ ] Minor, deferred from reviews: reason select starts on the placeholder; focus lost when the replace sheet swaps to waiting.

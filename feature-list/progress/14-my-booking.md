@@ -1,7 +1,7 @@
 # 14 — My Booking
 
 Spec: [features/14-my-booking.md](../features/14-my-booking.md)
-Last updated: 2026-12-11
+Last updated: 2026-12-17
 Status: done, merged (PR #13)
 
 ## Status
@@ -35,7 +35,7 @@ Design: `.context/plans/2026-12-06-01-my-booking-design.md`.
 ## Open items / next steps
 
 - [x] Cancellation reason to tell a replaced booking apart from a customer-cancelled one: done in feature 15 (`cancellation_reason`).
-- [ ] `completed` is set by feature 20; until then "เดินทางแล้ว" is derived (M1).
+- [x] Accepted (2026-12-17): no feature sets a booking `completed`; feature 20 completes trips only, so "เดินทางแล้ว" stays derived from the last arrival (M1, CLAUDE.md "Booking status").
 - [x] The refund-owed rule and the refund amount formula each have one definition: `refundOwed` (`booking-display.ts`, replaces `bookingNotice`) and `refundAmount` (`cancellation.ts`, used by `operatorRefund` and `PaidSummary`) (PR #31). The `cancellationCard` view "unpaid" was already gone.
 
 ## Gotchas

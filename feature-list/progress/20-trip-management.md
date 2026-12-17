@@ -1,7 +1,7 @@
 # 20 — Trip management
 
 Spec: [features/20-trip-management.md](../features/20-trip-management.md)
-Last updated: 2026-12-10
+Last updated: 2026-12-17
 
 ## Status
 
@@ -54,13 +54,13 @@ Last updated: 2026-12-10
 - [x] Part 2 backoffice (2026-12-07, merged PR #22): trip page, edit/cancel/delete dialogs, status buttons, staff section, Staff home.
 - [x] Part 2 client (2026-12-07, merged PR #23): operator-cancelled bookings in My Booking (list card and booking page); `GET /bookings` summaries carry `cancellationReason`. Part 2 is complete; part 3 (ATR-07) is next.
 - [x] Part 3: ATR-07 (2026-12-07, PR #25). Blocked seats are `TripActivity.Blocked`; reconcile treats `History || Blocked` as cancel-and-detach, so a trip with only blocked seats is never deleted.
-- [ ] Later: bus position and turnaround between legs (not modelled).
+- [x] Accepted (2026-12-17): bus position and turnaround between legs are not modelled.
 - [x] `tripCancelled` has one Go definition, `ownTripCancelled` (`booking.implem.go`), used by the booking read, the list leg and the order booking (PR #31).
 - [x] Backoffice for part 1: `src/features/trips/` pages for slots and trips, nav + CASL `Schedule` subject (merged PR #20).
-- [ ] E2E seeding: reuse the seed usecase from the Playwright setups once feature 03 lands (not wired now).
+- [x] E2E seeding: both Playwright global setups run `seed --days 2`. Verified 2026-12-17.
 - [x] Staff section on the trip page (part 2 backoffice, done), on the existing assignment API of feature 22 (show home-station coverage too); `GET /admin/trips` is now the trip list and the assignment picker.
 - [x] Recurring timetable (part 1, 2026-12-06): Admin sets time + weekdays per slot and trips are generated. One-off create (ATR-01) exists as `POST /admin/trips`.
-- [ ] Trip cancel must not rely on assignments being absent for cancelled trips: feature 22 reads trip and station status without a lock when assigning (trips are outside the seat lock order), so an assignment can land on a trip that is being cancelled. Trip cancel does not touch home stations or assignments.
+- [x] Checked 2026-12-17, holds: a cancelled trip gets no status steps (`AllowedSteps`) and check-in refuses it (`JudgeTicket`), so a stray assignment grants nothing. Trip cancel must not rely on assignments being absent for cancelled trips: feature 22 reads trip and station status without a lock when assigning (trips are outside the seat lock order), so an assignment can land on a trip that is being cancelled. Trip cancel does not touch home stations or assignments.
 
 ## Gotchas
 

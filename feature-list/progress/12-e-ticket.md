@@ -1,7 +1,7 @@
 # 12 — E-ticket
 
 Spec: [features/12-e-ticket.md](../features/12-e-ticket.md)
-Last updated: 2026-12-14
+Last updated: 2026-12-17
 
 ## Status
 
@@ -27,9 +27,9 @@ Design: `.context/plans/2026-12-05-01-e-ticket-design.md`.
 
 ## Open items / next steps
 
-- [ ] TKT-05 PDF storage and presigned links: stays out (2026-12-14, scope A of feature 26, user decision). Feature 26 shipped object storage for bus images only; the PDF is still rendered on every download (E1), because the user scoped feature 26 to bus images (a stored PDF would also go stale after a cancellation, E5). Revisit if rendering load or shareable links become a real need.
-- [ ] TKT-06 state changes (set `cancelled`, `used`, `expired`): 15 (booking cancel), 20 (trip cancel/complete), 25 (check-in). This feature only displays the status a row has.
-- [ ] Verification endpoint (scan): feature 13, calls `ticketqr.Verify` then reads the ticket.
+- [x] Accepted (2026-12-17): TKT-05 PDF storage and presigned links stay out (2026-12-14, scope A of feature 26, user decision). Feature 26 shipped object storage for bus images only; the PDF is still rendered on every download (E1), because the user scoped feature 26 to bus images (a stored PDF would also go stale after a cancellation, E5). Revisit if rendering load or shareable links become a real need.
+- [x] TKT-06 state changes (verified 2026-12-17): every cancel path sets `cancelled` through `cancelConfirmedLocked` (booking cancel, admin cancel, trip cancel) and check-in sets `used`. Nothing writes `expired`; the spec does not ask for it.
+- [x] Verification endpoint (scan): built in feature 13 (`checkInUsecase.Verify` calls `ticketqr.Verify` then reads the ticket). Verified 2026-12-17.
 - [x] Backoffice PDF button for Admin: feature 21 (2026-12-11).
 - [ ] Minor, deferred from reviews: `fitPage` silently returns the smallest layout when nothing fits; the PDF `statusLabel` falls back to the raw enum for an unknown status; the download card variant ignores `hint={false}`; focus drops to the body at the pager ends (disabled buttons); once, the pager stopped mid-snap after a full-page screenshot during smooth scroll (not reproduced).
 

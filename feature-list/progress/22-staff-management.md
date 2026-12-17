@@ -1,7 +1,7 @@
 # 22 — Staff management
 
 Spec: [features/22-staff-management.md](../features/22-staff-management.md)
-Last updated: 2026-12-10
+Last updated: 2026-12-17
 
 ## Status
 
@@ -28,11 +28,11 @@ Design: `.context/plans/2026-12-06-05-staff-assignment-design.md`.
 
 ## Open items / next steps
 
-- [ ] Accepted backoffice gaps (frontend-review found no blocking items): focus lands on body after a remove/add; "เสร็จสิ้น" closes while a row is pending; success `role="status"` is inserted together with its content; `aria-live` wraps whole lists; hard-coded hex colours in staff components; no Testing Library installed (component test uses `renderToStaticMarkup`); the list page mounts both table and cards; the date input is the native `<input type="date">`; station chip remove button is 32px, below the touch token.
-- [ ] 23: add `staffPreset` to the login/me payload and the Auth.js session; the dashboard lists trips through `StaffTripScope`.
-- [ ] 13/24/25: every staff endpoint for a trip calls `CanAccessTrip` after the role check.
-- [ ] 20: trip-side staff section; trip cancel does not touch home stations or assignments.
-- [ ] 19: deactivating a station does not remove it as a home station.
+- [ ] Accepted backoffice gaps (frontend-review found no blocking items): focus lands on body after a remove/add; "เสร็จสิ้น" closes while a row is pending; success `role="status"` is inserted together with its content; `aria-live` wraps whole lists; hard-coded hex colours in staff components; the component test uses `renderToStaticMarkup` (Testing Library is installed now); the list page mounts both table and cards; the date input is the native `<input type="date">`; station chip remove button is 32px, below the touch token.
+- [x] 23 (verified 2026-12-17): the dashboard lists trips through `StaffTripScope` (`ListForStaff`). `staffPreset` stays out of the login/me payload and the session on purpose (progress 20, 2026-12-07): the API scopes every list.
+- [x] 13/24/25: every staff endpoint for a trip calls `CanAccessTrip` after the role check (`tripFor` in check-in, `SetStatus` in trip ops). Verified 2026-12-17.
+- [x] 20: trip-side staff section (`trip-staff-box.tsx`); trip cancel does not touch home stations or assignments (only delete removes assignments). Verified 2026-12-17.
+- [x] 19: deactivating a station does not remove it as a home station (only `RemoveHomeStation` deletes one). Verified 2026-12-17.
 - [x] STF-04 locks the users row and calls `SessionRepository.RevokeAllForUser` in the deactivate transaction (2026-12-10).
 
 ## Gotchas
