@@ -44,10 +44,19 @@ type Charge struct {
 	FailureMessage *string `json:"failure_message"`
 }
 
+// Refund is a refund on a charge. Metadata values are any JSON value: a
+// refund made in the dashboard may carry numbers or objects, and one such
+// refund must not break decoding the whole list. Read them with MetaString.
 type Refund struct {
-	ID       string            `json:"id"`
-	Amount   int64             `json:"amount"`
-	Metadata map[string]string `json:"metadata"`
+	ID       string         `json:"id"`
+	Amount   int64          `json:"amount"`
+	Metadata map[string]any `json:"metadata"`
+}
+
+// MetaString returns the metadata value under key when it is a string.
+func (r Refund) MetaString(key string) (string, bool) {
+	v, ok := r.Metadata[key].(string)
+	return v, ok
 }
 
 type CreateChargeParams struct {

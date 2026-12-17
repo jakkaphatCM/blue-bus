@@ -81,7 +81,7 @@ func TestListRefunds_DecodesMetadata(t *testing.T) {
 	}))
 	defer srv.Close()
 	rs, err := New(srv.URL, "k", nil).ListRefunds(context.Background(), "chrg_1")
-	if err != nil || len(rs) != 1 || rs[0].ID != "rfnd_test_1" || rs[0].Amount != 5000 || rs[0].Metadata["payment_refund_id"] != "p1" {
+	if v, _ := rs[0].MetaString("payment_refund_id"); err != nil || len(rs) != 1 || rs[0].ID != "rfnd_test_1" || rs[0].Amount != 5000 || v != "p1" {
 		t.Fatalf("rs = %+v err = %v", rs, err)
 	}
 }
@@ -122,5 +122,29 @@ func TestFindChargeByDescription(t *testing.T) {
 	ch, err = c.FindChargeByDescription(context.Background(), "want")
 	if err != nil || ch == nil || ch.ID != "chrg_test_9" {
 		t.Fatalf("want: %+v %v", ch, err)
+	}
+}
+
+// A refund made in the dashboard may carry non-string metadata values; the
+// list still decodes and string values stay readable.
+func TestListRefunds_ToleratesNonStringMetadata(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"object":"list","data":[` +
+			`{"id":"rfnd_test_dash","amount":100,"metadata":{"ticket":42,"note":{"a":1},"flag":true,"payment_refund_id":null}},` +
+			`{"id":"rfnd_test_1","amount":5000,"metadata":{"payment_refund_id":"p1"}}]}`))
+	}))
+	defer srv.Close()
+	rs, err := New(srv.URL, "k", nil).ListRefunds(context.Background(), "chrg_1")
+	if err != nil || len(rs) != 2 {
+		t.Fatalf("rs = %+v err = %v", rs, err)
+	}
+	if v, ok := rs[0].MetaString("payment_refund_id"); ok || v != "" {
+		t.Errorf("null value read as %q %v", v, ok)
+	}
+	if v, ok := rs[0].MetaString("ticket"); ok || v != "" {
+		t.Errorf("numeric value read as %q %v", v, ok)
+	}
+	if v, ok := rs[1].MetaString("payment_refund_id"); !ok || v != "p1" {
+		t.Errorf("string value = %q %v, want p1", v, ok)
 	}
 }

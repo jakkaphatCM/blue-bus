@@ -403,3 +403,46 @@ func TestSettle_AmountMismatchOtherCurrencyNotQueued(t *testing.T) {
 		t.Errorf("refund jobs = %d, want 0", n)
 	}
 }
+
+// The last attempt's create times out although Omise made the refund: one
+// more list before failing finds it, so the job does not end failed (and get
+// refunded again by hand).
+func TestRefundJob_LastAttemptAdoptsRefundMadeDespiteError(t *testing.T) {
+	e, job := lateOmiseJob(t)
+	mustExecUC(t, e.db, "UPDATE payment_refunds SET attempts = ? WHERE id = ?", RefundMaxAttempts-1, job.ID)
+	made := false
+	f := &fakeRefunds{
+		list: func(string) ([]GatewayRefund, error) {
+			if !made {
+				return nil, nil
+			}
+			return []GatewayRefund{{ID: "rfnd_test_late", Metadata: map[string]string{refundMetaKey: job.PublicID}}}, nil
+		},
+		create: func(fakeRefundCall) (string, error) {
+			made = true
+			return "", errors.New("fake gateway: timeout")
+		},
+	}
+	if n, err := e.refundUC(f).RunDue(t.Context()); err != nil || n != 1 {
+		t.Fatalf("RunDue = %d, %v; want the made refund adopted", n, err)
+	}
+	r := e.refundJobs(t)[0]
+	if r.Status != enums.RefundJobSucceeded || r.GatewayRefundID == nil || *r.GatewayRefundID != "rfnd_test_late" {
+		t.Errorf("job = %+v, want succeeded rfnd_test_late", r)
+	}
+	if len(f.lists) != 2 || len(f.creates) != 1 {
+		t.Errorf("lists %d creates %d, want 2 / 1", len(f.lists), len(f.creates))
+	}
+}
+
+// An earlier attempt does not list again: it retries on schedule.
+func TestRefundJob_EarlierAttemptDoesNotRelist(t *testing.T) {
+	e, _ := lateOmiseJob(t)
+	f := &fakeRefunds{create: func(fakeRefundCall) (string, error) { return "", errors.New("fake gateway: timeout") }}
+	if _, err := e.refundUC(f).RunDue(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.lists) != 1 {
+		t.Errorf("lists = %d, want 1", len(f.lists))
+	}
+}

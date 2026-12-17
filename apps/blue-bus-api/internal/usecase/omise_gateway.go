@@ -78,9 +78,21 @@ func (g omiseRefunds) ListRefunds(ctx context.Context, chargeID string) ([]Gatew
 	}
 	out := make([]GatewayRefund, len(rs))
 	for i, r := range rs {
-		out[i] = GatewayRefund{ID: r.ID, Metadata: r.Metadata}
+		out[i] = GatewayRefund{ID: r.ID, Metadata: stringMetadata(r)}
 	}
 	return out, nil
+}
+
+// stringMetadata keeps a refund's string metadata values; others (a number
+// set in the dashboard, say) are never ours and are dropped.
+func stringMetadata(r omise.Refund) map[string]string {
+	out := make(map[string]string, len(r.Metadata))
+	for k := range r.Metadata {
+		if v, ok := r.MetaString(k); ok {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func (g omiseRefunds) CreateRefund(ctx context.Context, chargeID string, satang int64, meta map[string]string) (string, error) {

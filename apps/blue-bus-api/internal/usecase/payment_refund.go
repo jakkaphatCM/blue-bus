@@ -19,11 +19,14 @@ import (
 
 // Refund outbox limits (design D8): at most RefundBatch jobs are claimed per
 // tick and run one after another, each gateway call bounded by
-// RefundCallTimeout (two calls per job). RefundLease must exceed
-// RefundBatch*2*RefundCallTimeout so a claimed job stays leased until the
-// whole batch is done. A job that fails RefundMaxAttempts times ends failed.
+// RefundCallTimeout (RefundCallsPerJob at most: list, create, and on the
+// last attempt one more list). RefundLease must exceed
+// RefundBatch*RefundCallsPerJob*RefundCallTimeout so a claimed job stays
+// leased until the whole batch is done. A job that fails RefundMaxAttempts
+// times ends failed.
 const (
-	RefundLease       = 2 * time.Minute
+	RefundCallsPerJob = 3
+	RefundLease       = 3 * time.Minute
 	RefundBatch       = 5
 	RefundMaxAttempts = 10
 	RefundCallTimeout = 10 * time.Second
@@ -108,6 +111,15 @@ func (u *paymentRefundUsecase) RunDue(ctx context.Context) (int, error) {
 		}
 		lease := *job.LeasedUntil
 		refundID, err := u.refund(ctx, job)
+		if err != nil && ctx.Err() == nil && job.Attempts >= RefundMaxAttempts {
+			// Before giving up: a create that timed out may have made the
+			// refund all the same, and a failed job is refunded by hand.
+			if id, found, lerr := u.findMade(ctx, job); lerr == nil && found {
+				u.log.Warn("gateway refund made despite an error; adopted",
+					zap.String("refund", job.PublicID), zap.Error(err))
+				refundID, err = id, nil
+			}
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return done, nil
@@ -131,16 +143,8 @@ func (u *paymentRefundUsecase) refund(ctx context.Context, job repository.Claime
 	if job.ChargeID == "" {
 		return "", errors.New("payment has no gateway charge")
 	}
-	lctx, cancel := context.WithTimeout(ctx, RefundCallTimeout)
-	existing, err := u.gateway.ListRefunds(lctx, job.ChargeID)
-	cancel()
-	if err != nil {
-		return "", err
-	}
-	for _, r := range existing {
-		if r.Metadata[refundMetaKey] == job.PublicID {
-			return r.ID, nil
-		}
+	if id, found, err := u.findMade(ctx, job); err != nil || found {
+		return id, err
 	}
 	satang, err := satangOf(job.Amount)
 	if err != nil {
@@ -153,6 +157,26 @@ func (u *paymentRefundUsecase) refund(ctx context.Context, job repository.Claime
 	cctx, cancel := context.WithTimeout(ctx, RefundCallTimeout)
 	defer cancel()
 	return u.gateway.CreateRefund(cctx, job.ChargeID, satang, meta)
+}
+
+// findMade looks up the gateway refund already made for job, by its
+// metadata.
+func (u *paymentRefundUsecase) findMade(ctx context.Context, job repository.ClaimedRefund) (string, bool, error) {
+	if job.ChargeID == "" {
+		return "", false, nil
+	}
+	lctx, cancel := context.WithTimeout(ctx, RefundCallTimeout)
+	defer cancel()
+	existing, err := u.gateway.ListRefunds(lctx, job.ChargeID)
+	if err != nil {
+		return "", false, err
+	}
+	for _, r := range existing {
+		if r.Metadata[refundMetaKey] == job.PublicID {
+			return r.ID, true, nil
+		}
+	}
+	return "", false, nil
 }
 
 // retry backs the job off, or ends it failed at RefundMaxAttempts.
