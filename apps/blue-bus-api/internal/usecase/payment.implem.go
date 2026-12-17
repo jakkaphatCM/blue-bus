@@ -148,14 +148,30 @@ func (u *paymentUsecase) HandleCallback(ctx context.Context, cb PaymentCallback)
 		return CallbackIgnored, nil
 	}
 
-	settle := u.settleSuccess
-	if *p.Outcome == enums.PaymentOutcomeFailure {
-		settle = u.settleFailure
+	return u.Settle(ctx, p.ID, GatewayResult{
+		Succeeded:     *p.Outcome == enums.PaymentOutcomeSuccess,
+		FailureReason: nil, // the simulator's stored reason is already on the row
+	})
+}
+
+// Settle applies one final result to a pending attempt in one transaction.
+// Both the simulator callback and gateway results come through here.
+func (u *paymentUsecase) Settle(ctx context.Context, paymentID uint, r GatewayResult) (string, error) {
+	p, err := u.payments.FindByID(ctx, paymentID)
+	switch {
+	case errors.Is(err, repository.ErrNotFound):
+		return CallbackIgnored, nil
+	case err != nil:
+		return "", apperror.Internal(err)
 	}
 	var status string
 	err = u.tx.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		status, err = settle(ctx, p)
+		if r.Succeeded {
+			status, err = u.settleSuccess(ctx, p, r)
+		} else {
+			status, err = u.settleFailure(ctx, p, r)
+		}
 		return err
 	})
 	if err != nil {
@@ -166,7 +182,7 @@ func (u *paymentUsecase) HandleCallback(ctx context.Context, cb PaymentCallback)
 
 // settleFailure marks a pending attempt failed. It touches no seats, so the
 // payment row is its only lock.
-func (u *paymentUsecase) settleFailure(ctx context.Context, p *models.Payment) (string, error) {
+func (u *paymentUsecase) settleFailure(ctx context.Context, p *models.Payment, r GatewayResult) (string, error) {
 	lp, err := u.payments.FindByIDForUpdate(ctx, p.ID)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
@@ -177,7 +193,12 @@ func (u *paymentUsecase) settleFailure(ctx context.Context, p *models.Payment) (
 	if lp.Status != enums.PaymentStatusPending {
 		return string(lp.Status), nil
 	}
-	if err := u.payments.Resolve(ctx, lp.ID, enums.PaymentStatusFailed, u.now()); err != nil {
+	if r.FailureReason == nil && r.FailureCode == nil {
+		// Simulator: the attempt already carries its failure_reason.
+		if err := u.payments.Resolve(ctx, lp.ID, enums.PaymentStatusFailed, u.now()); err != nil {
+			return "", err
+		}
+	} else if err := u.payments.ResolveFailed(ctx, lp.ID, r.FailureReason, r.FailureCode, u.now()); err != nil {
 		return "", err
 	}
 	return string(enums.PaymentStatusFailed), nil
@@ -192,7 +213,7 @@ func (u *paymentUsecase) settleFailure(ctx context.Context, p *models.Payment) (
 // or a trip is cancelled and the trip cancel's pass has not reached the order
 // yet. A missing user, hold or order means the order was deleted, and its
 // payment with it (ON DELETE CASCADE), so the callback is ignored.
-func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (string, error) {
+func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment, r GatewayResult) (string, error) {
 	// user_id and hold_id never change, so an unlocked read is enough to
 	// know which rows to lock.
 	ref, err := u.orders.FindByID(ctx, p.OrderID)
@@ -222,6 +243,13 @@ func (u *paymentUsecase) settleSuccess(ctx context.Context, p *models.Payment) (
 		return string(lp.Status), nil
 	}
 	now := u.now()
+
+	// A charge we cannot account for (amount or currency differs) goes back.
+	if r.AmountMismatch {
+		u.log.Warn("gateway charge does not match the attempt; refund required",
+			zap.String("payment", lp.PublicID))
+		return u.refund(ctx, lp, now)
+	}
 
 	// The operator cancelled a trip and the order, or a booking of it, with
 	// it: the money goes straight back. Checked before any seat or status

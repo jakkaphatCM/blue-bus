@@ -48,6 +48,21 @@ func (r *paymentRepository) FindByIDForUpdate(ctx context.Context, id uint) (*mo
 	return r.first(ctx, true, "id = ?", id)
 }
 
+func (r *paymentRepository) FindByID(ctx context.Context, id uint) (*models.Payment, error) {
+	return r.first(ctx, false, "id = ?", id)
+}
+
+func (r *paymentRepository) ResolveFailed(ctx context.Context, id uint, reason *enums.PaymentFailureReason, code *string, at time.Time) error {
+	set := map[string]any{"status": enums.PaymentStatusFailed, "resolved_at": at}
+	if reason != nil {
+		set["failure_reason"] = *reason
+	}
+	if code != nil {
+		set["gateway_failure_code"] = *code
+	}
+	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).Updates(set).Error)
+}
+
 func (r *paymentRepository) Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).
 		Updates(map[string]any{"status": s, "resolved_at": at}).Error)

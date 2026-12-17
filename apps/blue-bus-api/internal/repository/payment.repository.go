@@ -20,6 +20,11 @@ type PaymentRepository interface {
 	// FindByPublicID does not lock.
 	FindByPublicID(ctx context.Context, publicID string) (*models.Payment, error)
 	FindByIDForUpdate(ctx context.Context, id uint) (*models.Payment, error)
+	// FindByID does not lock.
+	FindByID(ctx context.Context, id uint) (*models.Payment, error)
+	// ResolveFailed sets status failed and resolved_at, and writes the given
+	// failure reason and gateway code (nil leaves a column as it is).
+	ResolveFailed(ctx context.Context, id uint, reason *enums.PaymentFailureReason, code *string, at time.Time) error
 	// Resolve sets status and resolved_at.
 	Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error
 	// ClaimDueCallbacks leases up to limit undelivered rows whose

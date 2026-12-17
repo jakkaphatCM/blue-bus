@@ -87,6 +87,9 @@ type PaymentUsecase interface {
 	// becomes refund_required (refunded when a trip of the order was
 	// cancelled). A payment that is no longer pending is returned unchanged.
 	HandleCallback(ctx context.Context, cb PaymentCallback) (status string, err error)
+	// Settle applies one final result (simulator or gateway) to a pending
+	// attempt in one transaction and returns the stored status.
+	Settle(ctx context.Context, paymentID uint, r GatewayResult) (status string, err error)
 	// ClaimDueCallbacks leases the due, undelivered callbacks in one short
 	// statement; delivery happens outside any transaction.
 	ClaimDueCallbacks(ctx context.Context) ([]CallbackJob, error)
