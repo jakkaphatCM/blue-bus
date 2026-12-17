@@ -80,6 +80,22 @@ const (
 	OmiseChargelessGiveUp = 2 * time.Minute
 )
 
+// OmiseCreateChargeTimeout bounds the create-charge call. POST
+// /orders/:id/payments runs a transaction, this call, a second transaction,
+// Settle and a snapshot read inside the server's 10s WriteTimeout
+// (engine.ServerConfig), so the call gives up well before it: a charge
+// still unanswered then is ambiguous and the poller resolves it.
+const OmiseCreateChargeTimeout = 6 * time.Second
+
+// OmisePollLease is how long a poll claim keeps its rows. A claimed row costs
+// up to two Omise calls (search, retrieve), each bounded by the client's
+// omise.DefaultTimeout, and the batch runs one row after another, so the
+// lease must exceed CallbackBatch*2*omise.DefaultTimeout (100s), pinned by
+// TestOmisePollLease_CoversFullBatch; otherwise another instance re-claims a
+// row still being handled. It is also the retry delay of a row whose
+// handling failed.
+const OmisePollLease = 2 * time.Minute
+
 // ChargeRequest is one card charge for a payment attempt. The payment public
 // ID is the charge's description and idempotency reference.
 type ChargeRequest struct {
@@ -190,6 +206,8 @@ type paymentUsecase struct {
 	charges       ChargeGateway
 	clientURL     string
 	log           *zap.Logger
+	// createChargeTimeout is OmiseCreateChargeTimeout (tests shorten it).
+	createChargeTimeout time.Duration
 }
 
 // NewPaymentUsecase builds the PaymentUsecase.
@@ -207,5 +225,6 @@ func NewPaymentUsecase(d PaymentDeps) PaymentUsecase {
 		orders: d.Orders, bookings: d.Bookings, payments: d.Payments, tickets: d.Tickets, refunds: d.PaymentRefunds,
 		now: d.Clock, callbackDelay: d.CallbackDelay, log: log,
 		gateway: gw, charges: d.Charges, clientURL: strings.TrimRight(d.ClientURL, "/"),
+		createChargeTimeout: OmiseCreateChargeTimeout,
 	}
 }

@@ -17,15 +17,18 @@ import (
 
 const apiVersion = "2019-05-29"
 
+// DefaultTimeout bounds every call of a client built with a nil http.Client.
+const DefaultTimeout = 10 * time.Second
+
 type Client struct {
 	base, key string
 	http      *http.Client
 }
 
-// New builds a client; a nil httpc gets a 10s timeout.
+// New builds a client; a nil httpc gets DefaultTimeout.
 func New(base, secretKey string, httpc *http.Client) *Client {
 	if httpc == nil {
-		httpc = &http.Client{Timeout: 10 * time.Second}
+		httpc = &http.Client{Timeout: DefaultTimeout}
 	}
 	return &Client{base: strings.TrimRight(base, "/"), key: secretKey, http: httpc}
 }

@@ -154,18 +154,23 @@ func (u *paymentUsecase) CreatePayment(ctx context.Context, in CreatePaymentInpu
 //   - a pending charge (3-D Secure) keeps the attempt pending with its
 //     authorize URI, rechecked by the poller after OmisePollFast;
 //   - a refusal (4xx) fails the attempt as card_declined with the code;
-//   - anything else is ambiguous (a charge may exist): the attempt stays
-//     pending without a charge id and the poller resolves it.
+//   - anything else, a call cut off at OmiseCreateChargeTimeout included, is
+//     ambiguous (a charge may exist): the attempt stays pending without a
+//     charge id and the poller resolves it.
 //
 // The request's cancellation is ignored from here on: a charge in flight
 // must be recorded even when the browser has gone.
 func (u *paymentUsecase) chargeCard(ctx context.Context, p *models.Payment, orderPublicID, token string, satang int64) (*PaymentView, error) {
 	ctx = context.WithoutCancel(ctx)
 	log := u.log.With(zap.String("payment", p.PublicID))
-	info, chargeID, uri, err := u.charges.CreateCharge(ctx, ChargeRequest{
+	// Bounded so the request still answers inside the server's write
+	// window; a call cut off here is ambiguous like any other timeout.
+	cctx, cancel := context.WithTimeout(ctx, u.createChargeTimeout)
+	info, chargeID, uri, err := u.charges.CreateCharge(cctx, ChargeRequest{
 		AmountSatang: satang, Token: token, ReturnURI: u.clientURL + "/orders/" + orderPublicID,
 		PaymentPublicID: p.PublicID, OrderPublicID: orderPublicID,
 	})
+	cancel()
 	if err != nil {
 		code, definitive := u.charges.IsDefinitive(err)
 		if !definitive {

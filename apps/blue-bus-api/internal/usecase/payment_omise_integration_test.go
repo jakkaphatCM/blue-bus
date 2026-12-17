@@ -268,3 +268,34 @@ func TestCreatePayment_Omise_NoGatewayClient(t *testing.T) {
 		t.Errorf("payments = %d, want 0", n)
 	}
 }
+
+// A charge call that does not answer within the bound is ambiguous: the
+// attempt stays pending without a charge, for the poller, and the request
+// answers within the bound (inside the server's write window).
+func TestCreatePayment_Omise_SlowChargeBoundedAndAmbiguous(t *testing.T) {
+	f := &fakeCharges{createCtx: func(ctx context.Context, _ ChargeRequest) (ChargeInfo, string, string, error) {
+		select {
+		case <-ctx.Done():
+			return ChargeInfo{}, "", "", ctx.Err()
+		case <-time.After(5 * time.Second):
+			return ChargeInfo{Status: "successful", Currency: "thb", Amount: 260000}, "chrg_test_slow", "", nil
+		}
+	}}
+	e := newOmisePayEnv(t, f)
+	e.pay.(*paymentUsecase).createChargeTimeout = 100 * time.Millisecond
+
+	start := time.Now()
+	v, created, err := e.pay.CreatePayment(t.Context(), e.omiseIn("key-omise-slow"))
+	if err != nil || !created {
+		t.Fatalf("CreatePayment: created=%v err=%v", created, err)
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("CreatePayment took %s, want it bounded by the charge timeout", took)
+	}
+	if v.Status != enums.PaymentStatusPending || v.AuthorizeURI != nil {
+		t.Fatalf("view = %+v, want pending", v)
+	}
+	if row := e.paymentRow(t, v.PublicID); row.GatewayChargeID != nil || row.Status != enums.PaymentStatusPending {
+		t.Errorf("row charge %v status %s, want pending without a charge", row.GatewayChargeID, row.Status)
+	}
+}

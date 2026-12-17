@@ -231,3 +231,19 @@ func TestPollOmise_AdoptKeepsStoredAuthorizeURI(t *testing.T) {
 	}
 	requireRescheduled(t, row, e.clk.Now().Add(OmisePollFast))
 }
+
+// A poll claim leases its row for OmisePollLease while the row is handled.
+func TestPollOmise_ClaimUsesPollLease(t *testing.T) {
+	f := &fakeCharges{create: chargeError(&fakeAPIError{status: 503})}
+	e := newOmisePayEnv(t, f)
+	v := e.startOmise(t, "key-poll-lease")
+	var leased time.Time
+	f.find = func(string) (*ChargeInfo, string, error) {
+		leased = e.paymentRow(t, v.PublicID).CallbackNextAt
+		return nil, "", nil
+	}
+	e.poll(t, 0)
+	if want := e.clk.Now().Add(OmisePollLease); !leased.Equal(want) {
+		t.Errorf("leased until %s, want %s", leased, want)
+	}
+}

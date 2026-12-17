@@ -30,9 +30,12 @@ type fakeCharges struct {
 
 	// create answers CreateCharge; nil answers a successful charge for the
 	// requested amount.
-	create   func(ChargeRequest) (ChargeInfo, string, string, error)
-	retrieve func(chargeID string) (ChargeInfo, error)
-	find     func(paymentPublicID string) (*ChargeInfo, string, error)
+	create func(ChargeRequest) (ChargeInfo, string, string, error)
+	// createCtx, when set, answers CreateCharge in place of create and sees
+	// the call's context (to test the call's time bound).
+	createCtx func(context.Context, ChargeRequest) (ChargeInfo, string, string, error)
+	retrieve  func(chargeID string) (ChargeInfo, error)
+	find      func(paymentPublicID string) (*ChargeInfo, string, error)
 }
 
 func (f *fakeCharges) record(req *ChargeRequest) {
@@ -44,8 +47,11 @@ func (f *fakeCharges) record(req *ChargeRequest) {
 	f.inTx = append(f.inTx, f.openTx != nil && f.openTx.Load() > 0)
 }
 
-func (f *fakeCharges) CreateCharge(_ context.Context, req ChargeRequest) (ChargeInfo, string, string, error) {
+func (f *fakeCharges) CreateCharge(ctx context.Context, req ChargeRequest) (ChargeInfo, string, string, error) {
 	f.record(&req)
+	if f.createCtx != nil {
+		return f.createCtx(ctx, req)
+	}
 	if f.create == nil {
 		return ChargeInfo{Status: "successful", Currency: "THB", Amount: req.AmountSatang}, "chrg_test_fake", "", nil
 	}

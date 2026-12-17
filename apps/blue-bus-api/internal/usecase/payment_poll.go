@@ -24,7 +24,7 @@ func (u *paymentUsecase) PollOmise(ctx context.Context) (int, error) {
 		u.log.Error("omise poll skipped: no charge gateway configured")
 		return 0, errNoChargeGateway
 	}
-	rows, err := u.payments.ClaimDueCallbacks(ctx, enums.PaymentGatewayOmise, u.now(), CallbackLease, 0, CallbackBatch)
+	rows, err := u.payments.ClaimDueCallbacks(ctx, enums.PaymentGatewayOmise, u.now(), OmisePollLease, 0, CallbackBatch)
 	if err != nil {
 		return 0, err
 	}
