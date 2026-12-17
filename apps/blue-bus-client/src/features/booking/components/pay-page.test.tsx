@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render as mount, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as mount, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Order } from "@/types/order";
 import type * as UseOrders from "../api/use-orders";
-import type { OmiseJs } from "../utils/omise";
+import type { OmiseCardJs } from "../utils/omise";
 import messages from "../../../../messages/th.json";
 import { orderFixture, paymentFixture, pendingRoundTrip } from "../utils/test-fixtures";
 import { OrderCancel } from "./order-cancel";
@@ -129,6 +129,42 @@ describe("PayPage gateways", () => {
     };
   }
 
+  function stubOmiseCard() {
+    const card = {
+      configure: vi.fn<OmiseCardJs["configure"]>(),
+      open: vi.fn<OmiseCardJs["open"]>(),
+    };
+    window.OmiseCard = card;
+    return card;
+  }
+
+  function omiseScripts(): HTMLScriptElement[] {
+    return [...document.querySelectorAll<HTMLScriptElement>("script")].filter(
+      (s) => s.src === "https://cdn.omise.co/omise.js",
+    );
+  }
+
+  const payButton = () => screen.getByTestId<HTMLButtonElement>("pay-submit");
+
+  /** Presses pay and answers the Omise popup it opens. */
+  async function openCard(card: ReturnType<typeof stubOmiseCard>) {
+    await userEvent.click(await screen.findByTestId("pay-submit"));
+    await waitFor(() => {
+      expect(card.open).toHaveBeenCalled();
+    });
+    const settings = card.open.mock.lastCall?.[0];
+    if (!settings) throw new Error("OmiseCard.open was not called");
+    return settings;
+  }
+
+  async function payByCard(card: ReturnType<typeof stubOmiseCard>, nonce = "tokn_test_x") {
+    const settings = await openCard(card);
+    act(() => {
+      settings.onCreateTokenSuccess(nonce);
+      settings.onFormClosed();
+    });
+  }
+
   beforeEach(() => {
     vi.stubGlobal("location", {
       href: window.location.href,
@@ -143,13 +179,17 @@ describe("PayPage gateways", () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
-    delete window.Omise;
+    delete window.OmiseCard;
+    for (const s of omiseScripts()) s.remove();
   });
 
-  it("renders the card form and the test banner for omise, not the simulator", async () => {
+  it("shows no card fields for omise, only the test banner and the pay button", async () => {
+    stubOmiseCard();
     renderPage(pending({ paymentGateway: "omise" }));
-    expect(await screen.findByTestId("card-form")).toBeTruthy();
+    expect(await screen.findByTestId("pay-submit")).toBeTruthy();
     expect(screen.getByTestId("pay-test-banner")).toBeTruthy();
+    expect(screen.getByText(messages.payment.card.secureNote)).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByTestId("pay-form")).toBeNull();
     expect(screen.queryByTestId("pay-sim-banner")).toBeNull();
   });
@@ -158,43 +198,96 @@ describe("PayPage gateways", () => {
     renderPage(pending({ paymentGateway: "simulator" }));
     expect(await screen.findByTestId("pay-form")).toBeTruthy();
     expect(screen.getByTestId("pay-sim-banner")).toBeTruthy();
-    expect(screen.queryByTestId("card-form")).toBeNull();
     expect(screen.queryByTestId("pay-test-banner")).toBeNull();
   });
 
   it("shows the config error and no way to pay for a key that is not a test key", async () => {
     vi.stubEnv("NEXT_PUBLIC_OMISE_PUBLIC_KEY", "pkey_5live");
+    const card = stubOmiseCard();
     renderPage(pending({ paymentGateway: "omise" }));
     expect(await screen.findByTestId("card-config-error")).toBeTruthy();
-    expect(screen.queryByTestId("card-form")).toBeNull();
-    expect(screen.getByTestId<HTMLButtonElement>("pay-submit").disabled).toBe(true);
+    expect(payButton().disabled).toBe(true);
+    fireEvent.click(payButton());
+    expect(card.open).not.toHaveBeenCalled();
   });
 
-  async function submitCard() {
-    window.Omise = {
-      setPublicKey: vi.fn(),
-      createToken: vi.fn<OmiseJs["createToken"]>((_type, _card, cb) => {
-        cb(200, { object: "token", id: "tokn_test_x" });
-      }),
-    };
-    await userEvent.type(await screen.findByLabelText(messages.payment.card.name), "Somchai");
-    await userEvent.type(screen.getByLabelText(messages.payment.card.number), "4242424242424242");
-    await userEvent.type(screen.getByLabelText(messages.payment.card.expiry), "1230");
-    await userEvent.type(screen.getByLabelText(messages.payment.card.cvc), "123");
-    fireEvent.submit(screen.getByTestId("card-form"));
-    await waitFor(() => {
-      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+  it("opens Omise's card form for the order total in satang, THB, the page language", async () => {
+    const card = stubOmiseCard();
+    renderPage(pending({ paymentGateway: "omise", total: "1300.50" }));
+    const settings = await openCard(card);
+    expect(settings).toMatchObject({
+      amount: 130050,
+      currency: "THB",
+      defaultPaymentMethod: "credit_card",
     });
-  }
+    expect(card.configure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        publicKey: "pkey_test_5abc",
+        currency: "THB",
+        locale: "th",
+        frameLabel: messages.common.appName,
+        submitLabel: messages.payment.card.submitLabel,
+        defaultPaymentMethod: "credit_card",
+      }),
+    );
+  });
+
+  it("pays with the card token under an idempotency key", async () => {
+    const card = stubOmiseCard();
+    renderPage(pending({ paymentGateway: "omise" }));
+    await payByCard(card);
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    const vars = mocks.mutate.mock.calls[0]?.[0];
+    expect(vars?.body).toEqual({ cardToken: "tokn_test_x" });
+    expect(vars?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/u);
+  });
+
+  it("refuses a nonce that is not a card token without calling the API", async () => {
+    const card = stubOmiseCard();
+    renderPage(pending({ paymentGateway: "omise" }));
+    await payByCard(card, "src_test_x");
+    const error = await screen.findByTestId("card-error");
+    expect(error.textContent).toBe(messages.payment.card.error.generic);
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it("opens one popup at a time and returns to idle when it closes without a token", async () => {
+    const card = stubOmiseCard();
+    renderPage(pending({ paymentGateway: "omise" }));
+    const settings = await openCard(card);
+    expect(payButton().disabled).toBe(true);
+    fireEvent.click(payButton());
+    expect(card.open).toHaveBeenCalledTimes(1);
+    act(() => {
+      settings.onFormClosed();
+    });
+    expect(payButton().disabled).toBe(false);
+    expect(mocks.mutate).not.toHaveBeenCalled();
+    await openCard(card);
+    expect(card.open).toHaveBeenCalledTimes(2);
+  });
+
+  it("says card payment is unavailable when Omise.js does not load", async () => {
+    renderPage(pending({ paymentGateway: "omise" }));
+    await userEvent.click(await screen.findByTestId("pay-submit"));
+    for (const s of omiseScripts()) s.dispatchEvent(new Event("error"));
+    const error = await screen.findByTestId("card-error");
+    expect(error.textContent).toBe(messages.payment.card.error.unavailable);
+    await waitFor(() => {
+      expect(payButton().disabled).toBe(false);
+    });
+  });
 
   it("follows the authorize URI the order shows after this page's submit, once", async () => {
     // A replay during the in-flight create answers without the URI.
     mocks.mutate.mockImplementation((_vars, opts) => {
       opts.onSuccess({ payment: paymentFixture("pending"), created: false });
     });
+    const card = stubOmiseCard();
     const order = pending({ paymentGateway: "omise" });
     const page = renderPage(order);
-    await submitCard();
+    await payByCard(card);
+    expect(mocks.mutate).toHaveBeenCalledTimes(1);
     expect(assign).not.toHaveBeenCalled();
     mocks.order = {
       ...order,
@@ -218,24 +311,15 @@ describe("PayPage gateways", () => {
   });
 
   it("pays with the card token and follows the authorize URI of the new attempt", async () => {
-    window.Omise = {
-      setPublicKey: vi.fn(),
-      createToken: vi.fn<OmiseJs["createToken"]>((_type, _card, cb) => {
-        cb(200, { object: "token", id: "tokn_test_x" });
-      }),
-    };
     mocks.mutate.mockImplementation((_vars, opts) => {
       opts.onSuccess({
         payment: { ...paymentFixture("pending"), authorizeUri: AUTHORIZE },
         created: true,
       });
     });
+    const card = stubOmiseCard();
     renderPage(pending({ paymentGateway: "omise" }));
-    await userEvent.type(await screen.findByLabelText(messages.payment.card.name), "Somchai");
-    await userEvent.type(screen.getByLabelText(messages.payment.card.number), "4242424242424242");
-    await userEvent.type(screen.getByLabelText(messages.payment.card.expiry), "1230");
-    await userEvent.type(screen.getByLabelText(messages.payment.card.cvc), "123");
-    fireEvent.submit(screen.getByTestId("card-form"));
+    await payByCard(card);
     await waitFor(() => {
       expect(assign).toHaveBeenCalledWith(AUTHORIZE);
     });

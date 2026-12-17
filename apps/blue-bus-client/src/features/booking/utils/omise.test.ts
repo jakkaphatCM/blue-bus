@@ -1,22 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CardInput, OmiseJs, OmiseTokenResponse } from "./omise";
+import type { OmiseCardJs, OmiseCardSettings } from "./omise";
 
-const CARD: CardInput = {
-  name: "SOMCHAI JAIDEE",
-  number: "4242424242424242",
-  expirationMonth: 12,
-  expirationYear: 2030,
-  securityCode: "123",
+const SETTINGS: OmiseCardSettings = {
+  publicKey: "pkey_test_1",
+  locale: "th",
+  frameLabel: "Blue Bus",
+  submitLabel: "ชำระเงิน",
 };
 
-function stubOmise(status: number, response: OmiseTokenResponse): OmiseJs {
-  return {
-    setPublicKey: vi.fn(),
-    createToken: vi.fn<OmiseJs["createToken"]>((_type, _card, cb) => {
-      cb(status, response);
-    }),
-  };
+function stubCard(): OmiseCardJs {
+  return { configure: vi.fn(), open: vi.fn() };
 }
 
 async function load() {
@@ -31,76 +25,100 @@ function omiseScripts(): HTMLScriptElement[] {
 }
 
 beforeEach(() => {
-  delete window.Omise;
+  delete window.OmiseCard;
   for (const s of omiseScripts()) s.remove();
 });
 afterEach(() => {
-  delete window.Omise;
+  delete window.OmiseCard;
 });
 
-describe("createCardToken", () => {
-  it("resolves the token id on 200 and sends the card fields Omise expects", async () => {
-    const { createCardToken } = await load();
-    const omise = stubOmise(200, { object: "token", id: "tokn_test_x" });
-    await expect(createCardToken(omise, CARD)).resolves.toBe("tokn_test_x");
-    expect(omise.createToken).toHaveBeenCalledWith(
-      "card",
-      {
-        name: "SOMCHAI JAIDEE",
-        number: "4242424242424242",
-        expiration_month: 12,
-        expiration_year: 2030,
-        security_code: "123",
-      },
-      expect.any(Function),
+describe("loadOmiseCard", () => {
+  it("injects the script once, then configures the card form for a card payment in THB", async () => {
+    const { loadOmiseCard } = await load();
+    const first = loadOmiseCard(SETTINGS);
+    const second = loadOmiseCard(SETTINGS);
+    const scripts = omiseScripts();
+    expect(scripts).toHaveLength(1);
+    const card = stubCard();
+    window.OmiseCard = card;
+    scripts[0]?.dispatchEvent(new Event("load"));
+    await expect(first).resolves.toBe(card);
+    await expect(second).resolves.toBe(card);
+    expect(card.configure).toHaveBeenCalledTimes(1);
+    expect(card.configure).toHaveBeenCalledWith({
+      publicKey: "pkey_test_1",
+      currency: "THB",
+      locale: "th",
+      frameLabel: "Blue Bus",
+      submitLabel: "ชำระเงิน",
+      defaultPaymentMethod: "credit_card",
+    });
+  });
+
+  it("uses an OmiseCard already on the page without a second script", async () => {
+    const { loadOmiseCard } = await load();
+    const card = stubCard();
+    window.OmiseCard = card;
+    await expect(loadOmiseCard(SETTINGS)).resolves.toBe(card);
+    expect(omiseScripts()).toHaveLength(0);
+  });
+
+  it("configures again only when the key or the language changes", async () => {
+    const { loadOmiseCard } = await load();
+    const card = stubCard();
+    window.OmiseCard = card;
+    await loadOmiseCard(SETTINGS);
+    await loadOmiseCard(SETTINGS);
+    expect(card.configure).toHaveBeenCalledTimes(1);
+    await loadOmiseCard({ ...SETTINGS, locale: "en", submitLabel: "Pay" });
+    expect(card.configure).toHaveBeenCalledTimes(2);
+    expect(card.configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ locale: "en", submitLabel: "Pay" }),
     );
   });
 
-  it("rejects with the response code otherwise", async () => {
-    const { createCardToken } = await load();
-    const omise = stubOmise(400, { object: "error", code: "invalid_card", message: "x" });
-    await expect(createCardToken(omise, CARD)).rejects.toMatchObject({ code: "invalid_card" });
-  });
-
-  it("rejects with an unknown code when the response names none", async () => {
-    const { createCardToken } = await load();
-    const omise = stubOmise(500, { object: "error" });
-    await expect(createCardToken(omise, CARD)).rejects.toMatchObject({ code: "unknown" });
-  });
-});
-
-describe("loadOmise", () => {
-  it("injects the script once, then sets the public key", async () => {
-    const { loadOmise } = await load();
-    const first = loadOmise("pkey_test_1");
-    const second = loadOmise("pkey_test_1");
-    const scripts = omiseScripts();
-    expect(scripts).toHaveLength(1);
-    const omise = stubOmise(200, { object: "token", id: "t" });
-    window.Omise = omise;
-    scripts[0]?.dispatchEvent(new Event("load"));
-    await expect(first).resolves.toBe(omise);
-    await expect(second).resolves.toBe(omise);
-    expect(omise.setPublicKey).toHaveBeenCalledWith("pkey_test_1");
-  });
-
-  it("uses an Omise already on the page without a second script", async () => {
-    const { loadOmise } = await load();
-    const omise = stubOmise(200, { object: "token", id: "t" });
-    window.Omise = omise;
-    await expect(loadOmise("pkey_test_2")).resolves.toBe(omise);
-    expect(omiseScripts()).toHaveLength(0);
-    expect(omise.setPublicKey).toHaveBeenCalledWith("pkey_test_2");
-  });
-
   it("rejects when the script fails, and tries again on the next call", async () => {
-    const { loadOmise } = await load();
-    const failed = loadOmise("pkey_test_1");
+    const { loadOmiseCard } = await load();
+    const failed = loadOmiseCard(SETTINGS);
     omiseScripts()[0]?.dispatchEvent(new Event("error"));
     await expect(failed).rejects.toThrow();
     expect(omiseScripts()).toHaveLength(0);
-    void loadOmise("pkey_test_1").catch(() => undefined);
+    void loadOmiseCard(SETTINGS).catch(() => undefined);
     expect(omiseScripts()).toHaveLength(1);
+  });
+
+  it("rejects when the script loads without OmiseCard", async () => {
+    const { loadOmiseCard } = await load();
+    const loaded = loadOmiseCard(SETTINGS);
+    omiseScripts()[0]?.dispatchEvent(new Event("load"));
+    await expect(loaded).rejects.toThrow();
+  });
+});
+
+describe("toSatang", () => {
+  it("turns the API's baht string into whole satang without floats", async () => {
+    const { toSatang } = await load();
+    expect(toSatang("1300.00")).toBe(130000);
+    expect(toSatang("650.5")).toBe(65050);
+    expect(toSatang("0.29")).toBe(29);
+    expect(toSatang("1234567.89")).toBe(123456789);
+    expect(toSatang("12")).toBe(1200);
+  });
+
+  it("refuses anything that is not a plain amount", async () => {
+    const { toSatang } = await load();
+    for (const bad of ["", "-1.00", "1.234", "1,300.00", "abc", "1e3"]) {
+      expect(() => toSatang(bad), bad).toThrow();
+    }
+  });
+});
+
+describe("isCardToken", () => {
+  it("accepts only a card token nonce", async () => {
+    const { isCardToken } = await load();
+    expect(isCardToken("tokn_test_5x")).toBe(true);
+    expect(isCardToken("src_test_5x")).toBe(false);
+    expect(isCardToken("")).toBe(false);
   });
 });
 

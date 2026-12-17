@@ -29,6 +29,7 @@ import {
   submitErrorAction,
   type AttemptKey,
 } from "../utils/pay-flow";
+import { useOmiseCard } from "../hooks/use-omise-card";
 import { isTestPublicKey } from "../utils/omise";
 import {
   paymentFormSchema,
@@ -44,7 +45,7 @@ import { DeadlineStrip, EXPIRED_FACE } from "./deadline-strip";
 import { OrderCancel } from "./order-cancel";
 import { PaymentAttempts } from "./payment-attempts";
 import { PaymentWaiting } from "./payment-waiting";
-import { OmiseCardForm, OmiseTestBanner } from "./omise-card-form";
+import { OmiseTestBanner } from "./omise-test-banner";
 import { money, PriceLines } from "./price-lines";
 import { SimulatorForm } from "./simulator-form";
 
@@ -240,6 +241,7 @@ interface PayContentProps {
 function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
   const t = useTranslations("payment");
   const tb = useTranslations("booking");
+  const tCard = useTranslations("payment.card");
   const { formError } = useErrorText();
   const locale = useTimeLocale();
   const router = useRouter();
@@ -262,11 +264,18 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
   // M2b copy: only this tab knows the attempt it just sent asked to be late.
   const [lateChosen, setLateChosen] = useState(false);
-  // While Omise.js tokenizes the card (omise gateway).
-  const [tokenizing, setTokenizing] = useState(false);
   const omise = order.paymentGateway === "omise";
   const publicKey = omise ? omisePublicKey() : undefined;
   const cardReady = !omise || isTestPublicKey(publicKey);
+  // Omise's card form (omise gateway): its token pays through `onSubmit`,
+  // read at token time so the latest pay checks apply.
+  const onSubmitRef = useRef<(body: CardPaymentBody) => void>(() => undefined);
+  const card = useOmiseCard({
+    publicKey,
+    onToken: (cardToken) => {
+      onSubmitRef.current({ cardToken });
+    },
+  });
 
   // 3-D Secure: leave for the bank's page once per URI, whether it came from
   // the create response or from the order while the page polls. Only after
@@ -294,16 +303,18 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
     if (leaving) router.replace(receiptHref);
   }, [leaving, router, receiptHref]);
 
+  // No pay path while there is no form: a token arriving now is dropped.
+  onSubmitRef.current = () => undefined;
   if (stage === null || stage === "closed") return <BookingLoading />;
 
   const face = countdown ?? EXPIRED_FACE;
   const waiting = stage === "waiting";
   const latest = latestPayment(order);
   const blocked = submitError !== null && submitErrorAction(submitError).blocksSubmit;
-  // Whether a submit may go out; the card form checks it once it has a token.
+  // Whether a submit may go out; checked again when Omise hands over a token.
   const payable =
     !waiting && face.tone !== "expired" && !createPayment.isPending && !blocked && cardReady;
-  const canSubmit = payable && !tokenizing;
+  const canSubmit = payable && !card.busy;
 
   const onSubmit = (body: CreatePaymentBody | CardPaymentBody) => {
     if (!payable) return;
@@ -332,6 +343,7 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
       },
     );
   };
+  onSubmitRef.current = onSubmit;
 
   return (
     <>
@@ -341,6 +353,16 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
             reason: latest.failureReason ? t(`reason.${latest.failureReason}`) : t("status.failed"),
             b: (chunks) => <b className="font-bold">{chunks}</b>,
           })}
+        </Alert>
+      ) : null}
+      {omise && !cardReady ? (
+        <Alert tone="error" data-testid="card-config-error">
+          {tCard("configError")}
+        </Alert>
+      ) : null}
+      {card.problem ? (
+        <Alert tone="error" data-testid="card-error" data-code={card.problem}>
+          {tCard(`error.${card.problem}`)}
         </Alert>
       ) : null}
       {submitError ? (
@@ -372,18 +394,7 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
             />
           ) : (
             <>
-              {omise ? (
-                <OmiseCardForm
-                  id={formId}
-                  publicKey={publicKey}
-                  onToken={(cardToken) => {
-                    onSubmit({ cardToken });
-                  }}
-                  onBusyChange={setTokenizing}
-                  disabled={createPayment.isPending}
-                  className="max-lg:order-3"
-                />
-              ) : (
+              {omise ? null : (
                 <SimulatorForm
                   id={formId}
                   form={form}
@@ -410,18 +421,27 @@ function PayContent({ order, receivedAt, onRefetch }: PayContentProps) {
           <PaySummary order={order} className={cn("max-lg:order-2", waiting && "max-lg:hidden")} />
           {waiting ? null : (
             <Button
-              type="submit"
-              form={formId}
+              {...(omise
+                ? {
+                    type: "button" as const,
+                    onClick: () => {
+                      if (canSubmit) card.open(order.total);
+                    },
+                  }
+                : { type: "submit" as const, form: formId })}
               size="lg"
               block
               disabled={!canSubmit}
-              aria-busy={createPayment.isPending || tokenizing || undefined}
+              aria-busy={createPayment.isPending || card.busy || undefined}
               data-testid="pay-submit"
               className="font-semibold disabled:bg-divider disabled:text-neutral-foreground disabled:opacity-100 max-lg:order-4"
             >
               {t("submit", { amount: money(order.total) })}
             </Button>
           )}
+          {omise && !waiting ? (
+            <p className="text-caption text-muted max-lg:order-4">{tCard("secureNote")}</p>
+          ) : null}
           {order.cancellation.allowed || order.cancellation.reason === "payment_in_progress" ? (
             <div className="flex flex-col max-lg:order-5">
               <OrderCancel

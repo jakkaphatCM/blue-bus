@@ -148,8 +148,7 @@
     "BOOKING_NOT_PAYABLE": "This booking can no longer be paid.",
     "PENDING_BOOKING_EXISTS": "You already have a booking waiting for payment.",
     "PAYMENT_IN_PROGRESS": "A payment is still waiting for its result. Please wait a moment.",
-    "CANCELLATION_BLOCKED": "This can't be cancelled right now.",
-    "CARD_EXPIRED": "This card has expired"
+    "CANCELLATION_BLOCKED": "This can't be cancelled right now."
   },
   "search": {
     "formLabel": "Search trips",
@@ -542,17 +541,10 @@
     "testBannerBody": "No real money is charged. Use a test card below with any future expiry date and any CVC.",
     "testCardsLabel": "Test cards",
     "card": {
-      "title": "Card details",
-      "name": "Name on card",
-      "number": "Card number",
-      "expiry": "Expiry (MM/YY)",
-      "cvc": "CVC",
-      "secureNote": "Card details go straight to Omise. Our system never receives or stores them.",
+      "submitLabel": "Pay",
+      "secureNote": "You enter your card in Omise's window; we never receive your card details",
       "configError": "Card payment is not set up: the Omise test key is missing.",
       "error": {
-        "invalid_card": "The card number is not valid. Check it again.",
-        "invalid_security_code": "The CVC is not valid.",
-        "invalid_expiration_date": "The expiry date is not valid.",
         "generic": "The card could not be verified. Check the details and try again.",
         "unavailable": "Could not load card payment. Try again."
       }
