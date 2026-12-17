@@ -29,6 +29,8 @@ const FAILURES: readonly FailureReason[] = [
   "card_declined",
   "insufficient_funds",
   "bank_unavailable",
+  "expired_card",
+  "payment_cancelled",
 ];
 const CANCEL_REASONS = Object.keys(CANCELLATION_REASON_KEY) as CancellationReason[];
 const REQUEST_REASONS: readonly CancellationRequestView["reason"][] = [

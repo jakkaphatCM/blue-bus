@@ -62,10 +62,25 @@ type AdminAttemptResponse struct {
 	ID            string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PD"`
 	Status        string  `json:"status" example:"succeeded" enums:"pending,failed,succeeded,refund_required,refunded,expired"`
 	Amount        string  `json:"amount" example:"1300.00"`
-	FailureReason *string `json:"failureReason" example:"card_declined"`
+	FailureReason *string `json:"failureReason" example:"card_declined" enums:"card_declined,insufficient_funds,bank_unavailable,expired_card,payment_cancelled"`
 	CreatedAt     string  `json:"createdAt" example:"2026-12-02T18:31:00Z"`
 	ResolvedAt    *string `json:"resolvedAt" example:"2026-12-02T18:31:03Z"`
 	Late          bool    `json:"late" example:"false"`
+	// Gateway is simulator or omise; the other two are null for the simulator.
+	Gateway            string  `json:"gateway" example:"omise" enums:"simulator,omise"`
+	GatewayChargeID    *string `json:"gatewayChargeId" example:"chrg_test_5xyz"`
+	GatewayFailureCode *string `json:"gatewayFailureCode" example:"insufficient_fund"`
+}
+
+// AdminGatewayRefundResponse is one refund job of the booking or of a
+// whole-attempt refund of its order.
+type AdminGatewayRefundResponse struct {
+	ID              string  `json:"id" example:"01JDX3M8Q5Z7K2V9W4Y6T1R0PG"`
+	Amount          string  `json:"amount" example:"650.00"`
+	Status          string  `json:"status" example:"pending" enums:"pending,succeeded,failed"`
+	GatewayRefundID *string `json:"gatewayRefundId" example:"rfnd_test_5xyz"`
+	LastError       *string `json:"lastError" example:"charge not found"`
+	CreatedAt       string  `json:"createdAt" example:"2026-12-02T18:31:00Z"`
 }
 
 // AdminOrderOtherResponse is another booking of the same order.
@@ -114,6 +129,7 @@ type AdminBookingResponse struct {
 	BookingResponse
 	Customer         AdminBookingCustomerResponse `json:"customer"`
 	Attempts         []AdminAttemptResponse       `json:"attempts"`
+	GatewayRefunds   []AdminGatewayRefundResponse `json:"gatewayRefunds"`
 	Order            AdminOrderResponse           `json:"order"`
 	TripStatus       string                       `json:"tripStatus" example:"scheduled" enums:"scheduled,departed,completed,cancelled"`
 	BusPlate         string                       `json:"busPlate" example:"11-1101 กรุงเทพมหานคร"`
@@ -134,6 +150,14 @@ func NewAdminBookingResponse(v *usecase.AdminBookingView) AdminBookingResponse {
 			ID: a.PublicID, Status: string(a.Status), Amount: a.Amount.StringFixed(2),
 			FailureReason: nilIfEmpty(derefFailure(a.FailureReason)), CreatedAt: formatTime(a.CreatedAt),
 			ResolvedAt: formatTimePtr(a.ResolvedAt), Late: a.Late,
+			Gateway: string(a.Gateway), GatewayChargeID: a.GatewayChargeID, GatewayFailureCode: a.GatewayFailureCode,
+		}
+	}
+	refunds := make([]AdminGatewayRefundResponse, len(v.GatewayRefunds))
+	for i, r := range v.GatewayRefunds {
+		refunds[i] = AdminGatewayRefundResponse{
+			ID: r.PublicID, Amount: r.Amount.StringFixed(2), Status: string(r.Status),
+			GatewayRefundID: r.GatewayRefundID, LastError: r.LastError, CreatedAt: formatTime(r.CreatedAt),
 		}
 	}
 	others := make([]AdminOrderOtherResponse, len(v.Order.Others))
@@ -159,6 +183,7 @@ func NewAdminBookingResponse(v *usecase.AdminBookingView) AdminBookingResponse {
 		BookingResponse: br,
 		Customer:        AdminBookingCustomerResponse{ID: v.Customer.PublicID, Name: v.Customer.Name, Email: v.Customer.Email},
 		Attempts:        attempts,
+		GatewayRefunds:  refunds,
 		Order:           AdminOrderResponse{ID: v.Order.PublicID, Total: v.Order.Total.StringFixed(2), Others: others},
 		TripStatus:      string(v.TripStatus), BusPlate: v.BusPlate,
 		AdminCancel:      AdminCancelResponse{Allowed: v.AdminCancel.Allowed, Reason: adminBlockPtr(v.AdminCancel)},

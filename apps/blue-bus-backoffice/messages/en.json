@@ -1391,8 +1391,19 @@
         "failure": {
           "card_declined": "Card declined",
           "insufficient_funds": "Insufficient funds",
-          "bank_unavailable": "Bank unavailable"
+          "bank_unavailable": "Bank unavailable",
+          "expired_card": "Card expired",
+          "payment_cancelled": "Payment cancelled"
         },
+        "refundStatus": {
+          "pending": "Refund pending",
+          "succeeded": "Refunded",
+          "failed": "Refund failed"
+        },
+        "refunds": "Gateway refunds",
+        "gatewayRefundId": "Refund ID {id}",
+        "refundError": "Reason: {error}",
+        "gatewayCode": "Gateway code: {code}",
         "lateRefund": "The money arrived after the payment deadline ({time} · {overrun} late), so this booking was not confirmed. Refund {amount} to the customer (simulated).",
         "refundRequired": "The money arrived but the booking could not be confirmed. Refund {amount} to the customer (simulated).",
         "overrun": {

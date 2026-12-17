@@ -339,8 +339,14 @@ func (u *adminBookingUsecase) detail(ctx context.Context, b *models.Booking, now
 		v.Attempts[i] = AdminAttemptView{
 			PublicID: p.PublicID, Status: p.ShownStatusOn(*o, now), Amount: p.Amount, FailureReason: p.FailureReason,
 			CreatedAt: p.CreatedAt, ResolvedAt: p.ResolvedAt, Late: p.LateCallback,
+			Gateway: p.Gateway, GatewayChargeID: p.GatewayChargeID, GatewayFailureCode: p.GatewayFailureCode,
 		}
 	}
+	jobs, err := u.gatewayRefunds(ctx, payments, refund)
+	if err != nil {
+		return nil, err
+	}
+	v.GatewayRefunds = jobs
 	var others []string
 	for _, ob := range orderBookings {
 		if ob.ID == b.ID {
@@ -366,6 +372,40 @@ func (u *adminBookingUsecase) detail(ctx context.Context, b *models.Booking, now
 		v.CancellationNote = b.CancellationNote
 	}
 	return v, nil
+}
+
+// gatewayRefunds lists the refund jobs on the order's attempts that concern
+// this booking: the ones linked to its booking_refunds row and the
+// whole-attempt ones (no booking_refunds link), by created_at then id.
+func (u *adminBookingUsecase) gatewayRefunds(ctx context.Context, payments []models.Payment, refund *models.BookingRefund) ([]AdminGatewayRefund, error) {
+	out := []AdminGatewayRefund{}
+	ids := make([]uint, len(payments))
+	for i, p := range payments {
+		ids[i] = p.ID
+	}
+	jobs, err := u.b.paymentRefunds.ListByPayments(ctx, ids)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	mine := jobs[:0:0]
+	for _, j := range jobs {
+		if j.BookingRefundID == nil || (refund != nil && *j.BookingRefundID == refund.ID) {
+			mine = append(mine, j)
+		}
+	}
+	slices.SortStableFunc(mine, func(a, b models.PaymentRefund) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return int(a.ID) - int(b.ID)
+	})
+	for _, j := range mine {
+		out = append(out, AdminGatewayRefund{
+			PublicID: j.PublicID, Amount: j.Amount, Status: j.Status,
+			GatewayRefundID: j.GatewayRefundID, LastError: j.LastError, CreatedAt: j.CreatedAt,
+		})
+	}
+	return out, nil
 }
 
 // deciders loads every user the timeline may name besides the customer:

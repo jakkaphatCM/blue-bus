@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert } from "@/components/alert";
 import { formatCurrency } from "@/lib/format-currency";
 import { formatDateTimeWithYear, formatTime, type Locale } from "@/lib/format-date";
-import type { BookingAttempt, BookingDetail } from "../types";
+import type { BookingAttempt, BookingDetail, GatewayRefund } from "../types";
 import { bookingHref } from "../utils/filters";
 import { attemptsSummary } from "../utils/payment-summary";
 import { PAYMENT_STATUS_KEY } from "../utils/labels";
@@ -72,7 +72,46 @@ function AttemptRow({ attempt, n }: { attempt: BookingAttempt; n: number }) {
       <PaymentStatusBadge status={attempt.status} />
       <span className="w-full text-caption text-faint tabular-nums">
         {failure ? `${when} · ${failure}` : when}
+        {attempt.gatewayFailureCode
+          ? ` · ${t("gatewayCode", { code: attempt.gatewayFailureCode })}`
+          : null}
       </span>
+      {attempt.gateway === "omise" && attempt.gatewayChargeId ? (
+        <span
+          data-testid="payment-charge-id"
+          className="w-full break-all font-mono text-caption text-faint select-all"
+        >
+          {attempt.gatewayChargeId}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/** One refund job: amount, status, the gateway's refund ID, and the error only when it failed. */
+function RefundRow({ refund }: { refund: GatewayRefund }) {
+  const t = useTranslations("bookings.detail.payment");
+  const locale = useLocale() as Locale;
+  return (
+    <li
+      data-testid="payment-gateway-refund"
+      className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-line py-2 text-sm first:border-t-0"
+    >
+      <span className="font-medium tabular-nums">{baht(refund.amount)}</span>
+      <span className="text-caption font-semibold">{t(`refundStatus.${refund.status}`)}</span>
+      <span className="w-full text-caption text-faint tabular-nums">
+        {formatDateTimeWithYear(refund.createdAt, locale)}
+      </span>
+      {refund.gatewayRefundId ? (
+        <span className="w-full break-all font-mono text-caption text-faint select-all">
+          {t("gatewayRefundId", { id: refund.gatewayRefundId })}
+        </span>
+      ) : null}
+      {refund.status === "failed" && refund.lastError ? (
+        <span className="w-full break-words text-caption text-danger">
+          {t("refundError", { error: refund.lastError })}
+        </span>
+      ) : null}
     </li>
   );
 }
@@ -155,6 +194,16 @@ export function PaymentCard({ booking }: { booking: BookingDetail }) {
           </div>
         )}
       </div>
+      {booking.gatewayRefunds.length > 0 ? (
+        <div data-testid="payment-gateway-refunds" className="flex flex-col gap-1">
+          <h3 className="text-caption font-semibold text-muted">{t("refunds")}</h3>
+          <ul className="flex flex-col">
+            {booking.gatewayRefunds.map((refund) => (
+              <RefundRow key={refund.id} refund={refund} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </DetailCard>
   );
 }

@@ -1391,8 +1391,19 @@
         "failure": {
           "card_declined": "บัตรถูกปฏิเสธ",
           "insufficient_funds": "ยอดเงินไม่เพียงพอ",
-          "bank_unavailable": "ธนาคารไม่พร้อมให้บริการ"
+          "bank_unavailable": "ธนาคารไม่พร้อมให้บริการ",
+          "expired_card": "บัตรหมดอายุ",
+          "payment_cancelled": "ยกเลิกการชำระเงิน"
         },
+        "refundStatus": {
+          "pending": "กำลังคืนเงิน",
+          "succeeded": "คืนเงินแล้ว",
+          "failed": "คืนเงินไม่สำเร็จ"
+        },
+        "refunds": "การคืนเงินผ่านเกตเวย์",
+        "gatewayRefundId": "รหัสคืนเงิน {id}",
+        "refundError": "สาเหตุ: {error}",
+        "gatewayCode": "รหัสจากเกตเวย์: {code}",
         "lateRefund": "เงินเข้ามาหลังหมดเวลาชำระ ({time} · เกินมา {overrun}) การจองนี้จึงไม่ได้ยืนยัน ต้องคืนเงิน {amount} ให้ลูกค้า (จำลอง)",
         "refundRequired": "เงินเข้าแล้วแต่ยืนยันการจองไม่ได้ ต้องคืนเงิน {amount} ให้ลูกค้า (จำลอง)",
         "overrun": {

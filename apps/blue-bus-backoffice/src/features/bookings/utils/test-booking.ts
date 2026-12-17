@@ -95,6 +95,9 @@ export function bookingDetail(over: Partial<BookingDetail> = {}): BookingDetail 
         createdAt: "2026-12-11T02:14:50Z",
         resolvedAt: "2026-12-11T02:15:00Z",
         late: false,
+        gateway: "simulator",
+        gatewayChargeId: null,
+        gatewayFailureCode: null,
       },
       {
         id: "p1",
@@ -104,8 +107,12 @@ export function bookingDetail(over: Partial<BookingDetail> = {}): BookingDetail 
         createdAt: "2026-12-11T02:13:50Z",
         resolvedAt: "2026-12-11T02:14:00Z",
         late: false,
+        gateway: "simulator",
+        gatewayChargeId: null,
+        gatewayFailureCode: null,
       },
     ],
+    gatewayRefunds: [],
     order: {
       id: "01JORDER00000000000000001",
       total: "2600.00",

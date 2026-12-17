@@ -54,6 +54,22 @@ type AdminAttemptView struct {
 	CreatedAt     time.Time
 	ResolvedAt    *time.Time
 	Late          bool
+	// Gateway is simulator or omise; the charge ID and failure code are the
+	// gateway's, nil when it has none.
+	Gateway            enums.PaymentGateway
+	GatewayChargeID    *string
+	GatewayFailureCode *string
+}
+
+// AdminGatewayRefund is one refund job of the booking: its own, or a
+// whole-attempt refund of its order.
+type AdminGatewayRefund struct {
+	PublicID        string
+	Amount          decimal.Decimal
+	Status          enums.RefundJobStatus
+	GatewayRefundID *string
+	LastError       *string
+	CreatedAt       time.Time
 }
 
 // AdminBookingCustomer is the account that made the booking.
@@ -95,7 +111,8 @@ type AdminCancelView struct {
 type AdminBookingView struct {
 	Booking          BookingView
 	Customer         AdminBookingCustomer
-	Attempts         []AdminAttemptView // newest first
+	Attempts         []AdminAttemptView   // newest first
+	GatewayRefunds   []AdminGatewayRefund // created_at, id; never nil
 	Order            AdminOrderView
 	TripStatus       enums.TripStatus
 	BusPlate         string

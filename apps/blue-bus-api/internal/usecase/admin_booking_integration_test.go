@@ -1018,3 +1018,56 @@ func TestAdminBookingSummary_MatchesListCounts(t *testing.T) {
 		t.Errorf("Total with a status filter %d, want %d", got.Summary.Total, all)
 	}
 }
+
+// The detail lists the booking's own refund job and the order's
+// whole-attempt jobs, oldest first; a simulator booking has none.
+func TestAdminBookingDetail_ShowsGatewayRefunds(t *testing.T) {
+	t.Run("omise", func(t *testing.T) {
+		e := newPayEnv(t)
+		e.confirmedFarOut(t)
+		e.paidAsOmise(t)
+		admin := e.admin(t, "Admin Somsri", "admin@example.com")
+		if _, err := e.adminBookingUC().Cancel(t.Context(), admin.ID, e.bk1.PublicID, adminCancelNote); err != nil {
+			t.Fatalf("Cancel: %v", err)
+		}
+		brs := e.refundRows(t)
+		if len(brs) != 1 {
+			t.Fatalf("booking refunds = %+v", brs)
+		}
+		e.clk.Advance(time.Minute)
+		whole := &models.PaymentRefund{
+			PublicID: "01JDX3M8Q5Z7K2V9W4Y6T1R0PG", PaymentID: brs[0].PaymentID, Amount: brs[0].Amount,
+			Status: enums.RefundJobFailed, LastError: ptr("charge not found"), NextAt: e.clk.Now(), CreatedAt: e.clk.Now(),
+		}
+		if err := repository.NewPaymentRefundRepository(e.db).Enqueue(t.Context(), whole); err != nil {
+			t.Fatal(err)
+		}
+		mustExecUC(t, e.db, "UPDATE payment_refunds SET created_at = ? WHERE public_id = ?", e.clk.Now(), whole.PublicID)
+
+		v := mustAdminGet(t, e.adminBookingUC(), e.bk1.PublicID)
+		if len(v.GatewayRefunds) != 2 {
+			t.Fatalf("GatewayRefunds = %+v, want 2", v.GatewayRefunds)
+		}
+		own, order := v.GatewayRefunds[0], v.GatewayRefunds[1]
+		if own.Status != enums.RefundJobPending || own.Amount.StringFixed(2) != "1300.00" || own.LastError != nil {
+			t.Errorf("booking-level row = %+v", own)
+		}
+		if order.PublicID != whole.PublicID || order.Status != enums.RefundJobFailed || order.LastError == nil || *order.LastError != "charge not found" {
+			t.Errorf("order-level row = %+v", order)
+		}
+		if len(v.Attempts) == 0 || v.Attempts[0].Gateway != enums.PaymentGateway("omise") || v.Attempts[0].GatewayChargeID == nil || *v.Attempts[0].GatewayChargeID != paidChargeID {
+			t.Errorf("attempts = %+v", v.Attempts)
+		}
+	})
+	t.Run("simulator", func(t *testing.T) {
+		e := newPayEnv(t)
+		e.confirmedFarOut(t)
+		v := mustAdminGet(t, e.adminBookingUC(), e.bk1.PublicID)
+		if v.GatewayRefunds == nil || len(v.GatewayRefunds) != 0 {
+			t.Errorf("GatewayRefunds = %#v, want empty non-nil", v.GatewayRefunds)
+		}
+		if v.Attempts[0].Gateway != enums.PaymentGateway("simulator") || v.Attempts[0].GatewayChargeID != nil {
+			t.Errorf("attempt = %+v", v.Attempts[0])
+		}
+	})
+}
