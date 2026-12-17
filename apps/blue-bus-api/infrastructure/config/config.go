@@ -228,13 +228,15 @@ func Load() (*Config, error) {
 	}
 
 	switch cfg.PaymentGateway {
-	case PaymentGatewaySimulator:
-	case PaymentGatewayOmise:
-		if !strings.HasPrefix(cfg.OmiseSecretKey, omiseTestKeyPrefix) {
-			return nil, errors.New("config: OMISE_SECRET_KEY is required with PAYMENT_GATEWAY=omise and must be a test key (skey_test_...)")
-		}
+	case PaymentGatewaySimulator, PaymentGatewayOmise:
 	default:
 		return nil, errors.New("config: PAYMENT_GATEWAY must be simulator or omise")
+	}
+	// A key set in either mode runs the Omise poller and refund worker, so it
+	// is checked in either mode.
+	if (cfg.PaymentGateway == PaymentGatewayOmise || cfg.OmiseSecretKey != "") &&
+		!strings.HasPrefix(cfg.OmiseSecretKey, omiseTestKeyPrefix) {
+		return nil, errors.New("config: OMISE_SECRET_KEY is required with PAYMENT_GATEWAY=omise and, when set, must be a test key (skey_test_...)")
 	}
 
 	switch {
@@ -355,7 +357,14 @@ func envList(key string, def []string) []string {
 	return out
 }
 
-// Gateway is the payment gateway the config names (simulator unless omise).
+// OmiseEnabled reports whether an Omise key is set. The Omise client, its
+// poller and its refund worker run whenever it is, whichever gateway takes
+// new payments, so Omise attempts and refunds made before a switch to the
+// simulator still finish.
+func (c *Config) OmiseEnabled() bool { return c.OmiseSecretKey != "" }
+
+// Gateway is the payment gateway that takes new payments (simulator unless
+// omise). It is the only derivation of PAYMENT_GATEWAY.
 func (c *Config) Gateway() enums.PaymentGateway {
 	if c.PaymentGateway == PaymentGatewayOmise {
 		return enums.PaymentGatewayOmise

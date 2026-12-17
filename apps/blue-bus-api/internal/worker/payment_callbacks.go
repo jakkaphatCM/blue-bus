@@ -24,12 +24,10 @@ import (
 // body to the API's callback URL with no transaction open, and mark the row
 // delivered on a 2xx. Undelivered rows are re-claimed after their lease.
 // Stop cancels the cycle in flight and waits for the loop to exit. It runs
-// only when the simulator is the configured gateway and claims only
-// simulator rows (Omise attempts are settled by RunPaymentGatewayPoll).
+// whichever gateway takes new payments and claims only simulator rows (Omise
+// attempts are settled by RunPaymentGatewayPoll), so simulator attempts made
+// before a switch to omise are still delivered.
 func RunPaymentCallbacks(lc fx.Lifecycle, payments usecase.PaymentUsecase, cfg *config.Config, log *zap.Logger) {
-	if cfg.PaymentGateway != config.PaymentGatewaySimulator {
-		return
-	}
 	log = log.Named("payment-callbacks")
 	sender := NewCallbackSender(cfg.PaymentCallbackURL, []byte(cfg.PaymentCallbackSecret), time.Now)
 	ctx, cancel := context.WithCancel(context.Background())

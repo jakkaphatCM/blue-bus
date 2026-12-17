@@ -13,11 +13,12 @@ import (
 
 // RunPaymentGatewayPoll settles pending Omise attempts every
 // PaymentCallbackPollInterval by reading their charges from Omise
-// (PaymentUsecase.PollOmise, design D6). It runs only when Omise is the
-// configured gateway. Stop cancels the cycle in flight and waits for the
-// loop to exit.
+// (PaymentUsecase.PollOmise, design D6). It runs whenever an Omise key is
+// set (config.OmiseEnabled), whichever gateway takes new payments, so Omise
+// attempts made before a switch to the simulator are still settled. Stop
+// cancels the cycle in flight and waits for the loop to exit.
 func RunPaymentGatewayPoll(lc fx.Lifecycle, payments usecase.PaymentUsecase, cfg *config.Config, log *zap.Logger) {
-	if cfg.PaymentGateway != config.PaymentGatewayOmise {
+	if !cfg.OmiseEnabled() {
 		return
 	}
 	log = log.Named("payment-gateway-poll")

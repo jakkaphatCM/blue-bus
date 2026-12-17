@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 )
 
 // testSecret is 32 bytes, the shortest accepted JWT_ACCESS_SECRET.
@@ -558,5 +560,39 @@ func TestOmiseAPIBase_Default(t *testing.T) {
 	}
 	if cfg.OmiseAPIBase != "https://api.omise.co" {
 		t.Errorf("OmiseAPIBase = %q", cfg.OmiseAPIBase)
+	}
+}
+
+// A key set under the simulator is checked like under omise (test keys only)
+// and turns the Omise workers on; no key leaves them off.
+func TestOmiseSecretKey_SimulatorMode(t *testing.T) {
+	for _, key := range []string{"skey_live_x", "pkey_test_x"} {
+		setBaseValid(t)
+		t.Setenv("PAYMENT_GATEWAY", "simulator")
+		t.Setenv("OMISE_SECRET_KEY", key)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "OMISE_SECRET_KEY") {
+			t.Errorf("key %q: err = %v, want OMISE_SECRET_KEY error", key, err)
+		}
+		if err != nil && strings.Contains(err.Error(), key) {
+			t.Errorf("error leaks the key value: %v", err)
+		}
+	}
+	setBaseValid(t)
+	t.Setenv("OMISE_SECRET_KEY", "skey_test_abc")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Gateway() != enums.PaymentGatewaySimulator || !cfg.OmiseEnabled() {
+		t.Errorf("gateway %s omise enabled %v, want simulator with omise enabled", cfg.Gateway(), cfg.OmiseEnabled())
+	}
+	setBaseValid(t)
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.OmiseEnabled() {
+		t.Error("omise enabled without a key")
 	}
 }

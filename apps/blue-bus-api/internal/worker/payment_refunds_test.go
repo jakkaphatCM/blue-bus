@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/fx"
 	"go.uber.org/fx/fxtest"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
@@ -46,9 +47,36 @@ func TestPaymentRefundLoop_TicksUntilCancelled(t *testing.T) {
 	}
 }
 
-func TestRunPaymentRefunds_SimulatorDoesNotRun(t *testing.T) {
-	lc := fxtest.NewLifecycle(t)
+// hookCounter is an fx lifecycle that counts the hooks appended to it.
+type hookCounter struct {
+	*fxtest.Lifecycle
+	hooks int
+}
+
+func (h *hookCounter) Append(hook fx.Hook) {
+	h.hooks++
+	h.Lifecycle.Append(hook)
+}
+
+// Without an Omise key the worker does not run.
+func TestRunPaymentRefunds_NoKeyDoesNotRun(t *testing.T) {
+	lc := &hookCounter{Lifecycle: fxtest.NewLifecycle(t)}
 	RunPaymentRefunds(lc, &countingRefunder{enabled: true}, &config.Config{PaymentGateway: config.PaymentGatewaySimulator}, zap.NewNop())
+	lc.RequireStart().RequireStop()
+	if lc.hooks != 0 {
+		t.Errorf("hooks = %d, want the worker not started", lc.hooks)
+	}
+}
+
+// With a key the worker runs under the simulator too, so refunds queued
+// while Omise took payments still go out after a switch.
+func TestRunPaymentRefunds_KeyUnderSimulatorRuns(t *testing.T) {
+	lc := &hookCounter{Lifecycle: fxtest.NewLifecycle(t)}
+	RunPaymentRefunds(lc, &countingRefunder{enabled: true},
+		&config.Config{PaymentGateway: config.PaymentGatewaySimulator, OmiseSecretKey: "skey_test_x"}, zap.NewNop())
+	if lc.hooks != 1 {
+		t.Fatalf("hooks = %d, want the worker started", lc.hooks)
+	}
 	lc.RequireStart().RequireStop()
 }
 
@@ -56,7 +84,7 @@ func TestRunPaymentRefunds_NoGatewayLogsOnce(t *testing.T) {
 	core, logs := observer.New(zap.ErrorLevel)
 	lc := fxtest.NewLifecycle(t)
 	c := &countingRefunder{}
-	RunPaymentRefunds(lc, c, &config.Config{PaymentGateway: config.PaymentGatewayOmise}, zap.New(core))
+	RunPaymentRefunds(lc, c, &config.Config{PaymentGateway: config.PaymentGatewayOmise, OmiseSecretKey: "skey_test_x"}, zap.New(core))
 	lc.RequireStart().RequireStop()
 	if logs.Len() != 1 {
 		t.Errorf("error logs = %d, want 1", logs.Len())
@@ -68,7 +96,7 @@ func TestRunPaymentRefunds_NoGatewayLogsOnce(t *testing.T) {
 
 func TestRunPaymentRefunds_StopsOnStop(t *testing.T) {
 	lc := fxtest.NewLifecycle(t)
-	RunPaymentRefunds(lc, &countingRefunder{enabled: true}, &config.Config{PaymentGateway: config.PaymentGatewayOmise}, zap.NewNop())
+	RunPaymentRefunds(lc, &countingRefunder{enabled: true}, &config.Config{PaymentGateway: config.PaymentGatewayOmise, OmiseSecretKey: "skey_test_x"}, zap.NewNop())
 	lc.RequireStart()
 	stopped := make(chan struct{})
 	go func() { lc.RequireStop(); close(stopped) }()

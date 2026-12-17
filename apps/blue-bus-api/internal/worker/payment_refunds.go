@@ -12,12 +12,13 @@ import (
 )
 
 // RunPaymentRefunds sends queued gateway refunds every usecase.RefundPoll
-// (design D8). It runs only when Omise is the configured gateway; without a
-// refund gateway it logs an error once and does not run. A failed cycle is
-// logged and retried on the next tick. Stop cancels the cycle in flight and
-// waits for the loop to exit.
+// (design D8). It runs whenever an Omise key is set (config.OmiseEnabled),
+// whichever gateway takes new payments, so refunds queued before a switch to
+// the simulator still go out; without a refund gateway it logs an error once
+// and does not run. A failed cycle is logged and retried on the next tick.
+// Stop cancels the cycle in flight and waits for the loop to exit.
 func RunPaymentRefunds(lc fx.Lifecycle, uc usecase.PaymentRefundUsecase, cfg *config.Config, log *zap.Logger) {
-	if cfg.PaymentGateway != config.PaymentGatewayOmise {
+	if !cfg.OmiseEnabled() {
 		return
 	}
 	log = log.Named("payment-refund")

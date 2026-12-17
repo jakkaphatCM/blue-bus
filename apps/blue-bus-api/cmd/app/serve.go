@@ -19,7 +19,6 @@ import (
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/usecase"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/internal/worker"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/routers"
-	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/enums"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/middlewares"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/shared/utils/clock"
 	"github.com/jakkaphatCM/blue-bus/apps/blue-bus-api/third-party/google"
@@ -294,8 +293,8 @@ func newTripOpsDeps(tx usecase.TxRunner, trips repository.TripRepository, routes
 }
 
 // newPaymentDeps builds the payment usecase's dependencies with the
-// configured gateway and simulated callback delay. Charges is nil unless the
-// gateway is omise.
+// configured gateway and simulated callback delay. Charges is nil unless an
+// Omise key is set.
 func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips repository.TripRepository,
 	seats repository.TripSeatRepository, holds repository.HoldRepository, orders repository.OrderRepository,
 	bookings repository.BookingRepository, payments repository.PaymentRepository, tickets repository.TicketRepository,
@@ -307,16 +306,17 @@ func newPaymentDeps(tx usecase.TxRunner, users repository.UserRepository, trips 
 	}
 }
 
-// omiseGateways are the Omise adapters; both stay nil unless the gateway is
-// omise, so the simulator never builds a client.
+// omiseGateways are the Omise adapters; both stay nil unless an Omise key is
+// set. They are built under the simulator too when a key is set, so the
+// poller and refund worker finish Omise work started before a switch.
 type omiseGateways struct {
 	charges usecase.ChargeGateway
 	refunds usecase.RefundGateway
 }
 
-// newOmiseGateways builds the one Omise client (omise only) and its adapters.
+// newOmiseGateways builds the one Omise client (key set only) and its adapters.
 func newOmiseGateways(cfg *config.Config) omiseGateways {
-	if cfg.Gateway() != enums.PaymentGatewayOmise {
+	if !cfg.OmiseEnabled() {
 		return omiseGateways{}
 	}
 	c := omise.New(cfg.OmiseAPIBase, cfg.OmiseSecretKey, nil)
