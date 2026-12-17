@@ -206,3 +206,28 @@ func TestPollOmise_NoGatewayClient(t *testing.T) {
 		t.Errorf("attempts %d -> %d, want unclaimed", before.CallbackAttempts, after.CallbackAttempts)
 	}
 }
+
+// The create request stores its charge and 3-D Secure URI after the poll
+// claimed the row chargeless: the poll's adopt must not erase the URI, and
+// it handles the stored charge.
+func TestPollOmise_AdoptKeepsStoredAuthorizeURI(t *testing.T) {
+	f := &fakeCharges{create: chargeError(&fakeAPIError{status: 503})}
+	e := newOmisePayEnv(t, f)
+	v := e.startOmise(t, "key-poll-race")
+	f.find = func(string) (*ChargeInfo, string, error) {
+		mustExecUC(t, e.db, "UPDATE payments SET gateway_charge_id = ?, authorize_uri = ? WHERE public_id = ?",
+			"chrg_test_3ds", omiseURI, v.PublicID)
+		return &ChargeInfo{Status: "pending", Currency: "thb", Amount: 260000}, "chrg_test_3ds", nil
+	}
+	f.retrieve = retrieveAnswer(ChargeInfo{Status: "pending", Currency: "thb", Amount: 260000})
+
+	e.poll(t, 0)
+	row := e.paymentRow(t, v.PublicID)
+	if row.AuthorizeURI == nil || *row.AuthorizeURI != omiseURI || row.GatewayChargeID == nil || *row.GatewayChargeID != "chrg_test_3ds" {
+		t.Errorf("row charge %v uri %v, want the stored charge and URI kept", row.GatewayChargeID, row.AuthorizeURI)
+	}
+	if got := f.retrieveCalls(); !slices.Equal(got, []string{"chrg_test_3ds"}) {
+		t.Errorf("retrieves = %v, want the stored charge checked", got)
+	}
+	requireRescheduled(t, row, e.clk.Now().Add(OmisePollFast))
+}

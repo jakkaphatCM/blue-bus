@@ -72,11 +72,25 @@ func (u *paymentUsecase) pollOne(ctx context.Context, p *models.Payment) (bool, 
 			reason := enums.FailureBankUnavailable
 			return u.settleAndDeliver(ctx, p.ID, GatewayResult{FailureReason: &reason})
 		}
-		if err := u.payments.SetCharge(ctx, p.ID, id, "", now.Add(OmisePollFast)); err != nil {
+		adopted, err := u.payments.AdoptCharge(ctx, p.ID, id, now.Add(OmisePollFast))
+		if err != nil {
 			return false, err
 		}
-		log.Info("omise poll: adopted the attempt's charge", zap.String("charge", id))
-		chargeID = id
+		if adopted {
+			log.Info("omise poll: adopted the attempt's charge", zap.String("charge", id))
+			chargeID = id
+		} else {
+			// The create request stored its charge (and 3-D Secure URI)
+			// meanwhile: keep that and check the stored charge.
+			cur, err := u.payments.FindByID(ctx, p.ID)
+			if err != nil {
+				return false, err
+			}
+			if cur.GatewayChargeID == nil {
+				return false, errors.New("omise poll: charge not adopted and none stored")
+			}
+			chargeID = *cur.GatewayChargeID
+		}
 	}
 
 	info, err := u.charges.RetrieveCharge(ctx, chargeID)

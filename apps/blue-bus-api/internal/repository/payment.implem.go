@@ -72,6 +72,15 @@ func (r *paymentRepository) SetCharge(ctx context.Context, id uint, chargeID, au
 		Updates(map[string]any{"gateway_charge_id": chargeID, "authorize_uri": uri, "callback_next_at": nextAt}).Error)
 }
 
+func (r *paymentRepository) AdoptCharge(ctx context.Context, id uint, chargeID string, nextAt time.Time) (bool, error) {
+	res := r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ? AND gateway_charge_id IS NULL", id).
+		Updates(map[string]any{"gateway_charge_id": chargeID, "callback_next_at": nextAt})
+	if res.Error != nil {
+		return false, mapErr(res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}
+
 func (r *paymentRepository) Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error {
 	return mapErr(r.db.Conn(ctx).Model(&models.Payment{}).Where("id = ?", id).
 		Updates(map[string]any{"status": s, "resolved_at": at}).Error)

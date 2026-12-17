@@ -28,6 +28,12 @@ type PaymentRepository interface {
 	// SetCharge records a gateway attempt's charge id and 3-D Secure
 	// authorize URI ("" stores NULL) and when to check the charge next.
 	SetCharge(ctx context.Context, id uint, chargeID, authorizeURI string, nextAt time.Time) error
+	// AdoptCharge records a charge id found for an attempt that has none,
+	// and when to check it next. It writes only while gateway_charge_id is
+	// NULL and never touches authorize_uri, so a charge the create request
+	// stored meanwhile (with its 3-D Secure URI) wins; it reports whether it
+	// wrote.
+	AdoptCharge(ctx context.Context, id uint, chargeID string, nextAt time.Time) (bool, error)
 	// Resolve sets status and resolved_at.
 	Resolve(ctx context.Context, id uint, s enums.PaymentStatus, at time.Time) error
 	// ClaimDueCallbacks leases up to limit pending, undelivered rows of the
