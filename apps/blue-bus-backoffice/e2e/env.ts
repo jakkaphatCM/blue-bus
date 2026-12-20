@@ -22,6 +22,8 @@ export const API_ENV = {
   JWT_ACCESS_SECRET: "e2e-only-jwt-access-secret-0123456789abcdef",
   GOOGLE_CLIENT_ID: "e2e-google-client-id-unused",
   TICKET_QR_SECRET: "e2e-only-ticket-qr-secret-not-for-prod-000001",
+  // Pinned: the API .env may select omise, and the specs drive the simulator.
+  PAYMENT_GATEWAY: "simulator",
   PAYMENT_CALLBACK_SECRET: "e2e-only-payment-callback-secret-not-for-prod-0001",
   PAYMENT_CALLBACK_URL: `${API_URL}/api/v1/payments/callback`,
   // Its own bucket (created by minio-init); the other STORAGE_* come from .env.

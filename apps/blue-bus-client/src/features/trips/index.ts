@@ -1,3 +1,6 @@
+export { HomeGuide } from "./components/home-guide";
+export { HomeHero } from "./components/home-hero";
+export { HomeSearch } from "./components/home-search";
 export { SearchForm } from "./components/search-form";
 export { SearchNavigationProvider } from "./components/search-pending";
 export { RETURN_DATE_FIELD_ID } from "./components/date-field";

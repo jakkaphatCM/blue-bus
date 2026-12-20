@@ -14,7 +14,46 @@
     }
   },
   "home": {
-    "tagline": "Book bus tickets online"
+    "tagline": "Book bus tickets online",
+    "subtitle": "Pick your trip, choose your seat, pay and get your ticket right away",
+    "destinations": {
+      "title": "Where do you want to go?",
+      "hint": "Choose a station to set it as your destination"
+    },
+    "steps": {
+      "title": "Book in 4 steps",
+      "search": {
+        "title": "Find a trip",
+        "body": "Choose where you leave from, where you're going and the date"
+      },
+      "seat": {
+        "title": "Choose your seat",
+        "body": "We hold it for 10 minutes while you finish booking"
+      },
+      "pay": {
+        "title": "Pay",
+        "body": "Enter the passenger details and pay online"
+      },
+      "ticket": {
+        "title": "Get your ticket and board",
+        "body": "Show the QR code on your ticket to staff at the boarding point"
+      }
+    },
+    "features": {
+      "title": "What we offer",
+      "live": {
+        "title": "Live seat availability",
+        "body": "The seat map updates as soon as someone books or releases a seat"
+      },
+      "round": {
+        "title": "Round trips in one go",
+        "body": "Choose both trips and pay once"
+      },
+      "cancel": {
+        "title": "Plans changed?",
+        "body": "You can request a cancellation up to 24 hours before departure"
+      }
+    }
   },
   "auth": {
     "login": {

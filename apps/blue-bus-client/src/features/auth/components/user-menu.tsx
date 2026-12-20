@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { clearCheckoutDraft } from "@/lib/checkout-draft-key";
 import { isSignedIn } from "@/lib/session-state";
+import { cn } from "@/lib/utils";
 
 function initial(name: string): string {
   const first = name.trim().codePointAt(0);
@@ -50,18 +51,25 @@ const LOGOUT_PATHS = ["M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3", "M10 17l5-5-5
 function SignedOutLinks() {
   const t = useTranslations("auth.userMenu");
   const pathname = usePathname();
-  // Hide the link to the page the visitor is already on.
+  // Hide the link to the page the visitor is already on. A phone has room for
+  // one link next to the logo: sign-in, whose page links to sign-up.
   return (
     <div className="flex items-center gap-1">
       {pathname !== "/login" ? (
-        <Link href="/login" className="inline-flex min-h-touch items-center px-2.5 text-sm">
+        <Link
+          href="/login"
+          className="inline-flex min-h-touch items-center px-2.5 text-sm whitespace-nowrap"
+        >
           {t("login")}
         </Link>
       ) : null}
       {pathname !== "/register" ? (
         <Link
           href="/register"
-          className="group inline-flex min-h-touch items-center hover:no-underline"
+          className={cn(
+            "group min-h-touch items-center whitespace-nowrap hover:no-underline",
+            pathname === "/login" ? "inline-flex" : "hidden sm:inline-flex",
+          )}
         >
           {/* 36px pill (mockup) inside a 44px touch target. */}
           <span className="inline-flex h-9 items-center rounded-full bg-brand px-3.5 text-sm font-medium text-brand-foreground group-hover:bg-brand-hover">

@@ -37,11 +37,17 @@ export interface SearchFormProps {
    * while the search itself stays the same.
    */
   outId?: string | null;
+  /** A destination picked outside the form; each new object fills "to" once. */
+  picked?: PickedDestination | null;
+}
+
+export interface PickedDestination {
+  stationId: string;
 }
 
 const FORM_FIELDS = ["from", "to", "date", "returnDate"] as const;
 
-export function SearchForm({ initial, outId }: SearchFormProps) {
+export function SearchForm({ initial, outId, picked }: SearchFormProps) {
   const t = useTranslations("search");
   const router = useRouter();
   const navigation = useSearchNavigation();
@@ -59,6 +65,7 @@ export function SearchForm({ initial, outId }: SearchFormProps) {
     clearErrors,
     setValue,
     getValues,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<SearchFormValues>({
     // The schema leaves the round-trip fields optional so one-way input stays valid.
@@ -92,6 +99,16 @@ export function SearchForm({ initial, outId }: SearchFormProps) {
       if (field) setError(field, { type: "server", message: f.code });
     }
   }, [urlSearch.error, setError]);
+
+  useEffect(() => {
+    if (!picked) return;
+    clearErrors("to");
+    setValue("to", picked.stationId, { shouldDirty: true });
+    // The two ends must differ, so a pick equal to the origin frees the origin.
+    if (getValues("from") === picked.stationId) setValue("from", "", { shouldDirty: true });
+    // Focus also scrolls the form back into view; go to what is still missing.
+    setFocus(getValues("from") === "" ? "from" : "date");
+  }, [picked, clearErrors, setValue, getValues, setFocus]);
 
   const onValid = (values: SearchFormValues) => {
     const criteria: SearchCriteria = { from: values.from, to: values.to, date: values.date };
