@@ -1,6 +1,5 @@
-import { PageMain } from "@/components/page-main";
 import { HoldResumeBanner } from "@/features/seat-hold";
-import { parseSearchParams, SearchForm } from "@/features/trips";
+import { HomeGuide, HomeHero, HomeSearch, parseSearchParams } from "@/features/trips";
 import { bangkokDateKey } from "@/lib/bangkok-time";
 import { firstParam, prefillDate, type SearchParamValue } from "@/lib/search-params";
 
@@ -26,9 +25,13 @@ export async function HomePage({ searchParams }: HomePageProps) {
   return (
     <>
       <HoldResumeBanner />
-      <PageMain className="gap-3.5 px-4 pt-4 pb-8 lg:max-w-6xl lg:py-6">
-        <SearchForm key={params.toString()} initial={criteria} />
-      </PageMain>
+      <main className="flex flex-1 flex-col">
+        <HomeHero />
+        <div className="relative mx-auto -mt-16 flex w-full max-w-6xl flex-col gap-8 px-4 pb-10 lg:gap-12 lg:pb-16">
+          <HomeSearch key={params.toString()} initial={criteria} />
+          <HomeGuide />
+        </div>
+      </main>
     </>
   );
 }
